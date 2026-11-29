@@ -119,6 +119,8 @@ describe("theme preference and system tracking", () => {
 
 		render(<ThemeToggle />);
 		const trigger = screen.getByRole("button", { name: "Change theme" });
+		expect(trigger.querySelector(".lucide-sun-moon")).not.toBeNull();
+		expect(trigger.querySelector(".lucide-monitor")).toBeNull();
 
 		fireEvent.click(trigger);
 		const systemOption = screen.getByRole("menuitem", {
@@ -133,6 +135,7 @@ describe("theme preference and system tracking", () => {
 		fireEvent.click(darkOption);
 		expect(window.localStorage.getItem(themeStorageKey)).toBe("dark");
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
+		expect(trigger.querySelector(".lucide-moon")).not.toBeNull();
 
 		act(() => {
 			scheme.setDark(false);
@@ -146,9 +149,16 @@ describe("theme preference and system tracking", () => {
 				.getAttribute("aria-current"),
 		).toBe("true");
 
+		fireEvent.click(screen.getByRole("menuitem", { name: "Light" }));
+		expect(window.localStorage.getItem(themeStorageKey)).toBe("light");
+		expect(document.documentElement.classList.contains("dark")).toBe(false);
+		expect(trigger.querySelector(".lucide-sun")).not.toBeNull();
+
+		fireEvent.click(trigger);
 		fireEvent.click(screen.getByRole("menuitem", { name: "Follow system" }));
 		expect(window.localStorage.getItem(themeStorageKey)).toBe("system");
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
+		expect(trigger.querySelector(".lucide-sun-moon")).not.toBeNull();
 
 		act(() => {
 			scheme.setDark(true);

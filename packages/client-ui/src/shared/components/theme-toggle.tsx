@@ -1,4 +1,4 @@
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Moon, Sun, SunMoon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
 	setThemePreference,
@@ -15,13 +15,13 @@ import {
 import { Tooltip } from "./ui/tooltip.js";
 
 const themeOptions = [
-	{ value: "system", labelKey: "app.themeSystem", icon: Monitor },
+	{ value: "system", labelKey: "app.themeSystem", icon: SunMoon },
 	{ value: "light", labelKey: "app.themeLight", icon: Sun },
 	{ value: "dark", labelKey: "app.themeDark", icon: Moon },
 ] as const satisfies readonly {
 	value: ThemePreference;
 	labelKey: "app.themeSystem" | "app.themeLight" | "app.themeDark";
-	icon: typeof Monitor;
+	icon: typeof SunMoon;
 }[];
 
 export default function ThemeToggle() {
