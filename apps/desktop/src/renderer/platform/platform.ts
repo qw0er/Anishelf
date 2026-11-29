@@ -1,10 +1,11 @@
 import {
 	browserPlatform,
 	type ClientPlatform,
+	createSystemMediaHost,
 } from "@anishelf/client-ui/browser-platform";
+import appIcon from "../../../assets/app-icon.png?inline";
 import type { DesktopBridge } from "../../ipc/desktop.js";
 import { createDesktopExternalPlayers } from "./external-players.js";
-import { createSystemMediaHost } from "./system-media.js";
 import { createVideoDownloads } from "./video-downloads.js";
 
 export async function createDesktopPlatform(
@@ -40,9 +41,15 @@ export async function createDesktopPlatform(
 			return browserPlatform.device;
 		},
 		externalPlayers,
-		...(media && {
-			systemMedia: createSystemMediaHost(media, options.fetchResource),
-		}),
+		...(media &&
+			typeof MediaMetadata === "function" && {
+				systemMedia: createSystemMediaHost(media, {
+					fetchResource: options.fetchResource,
+					defaultArtwork: [
+						{ src: appIcon, type: "image/png", sizes: "1024x1024" },
+					],
+				}),
+			}),
 		keepDisplayAwake() {
 			const request = Symbol();
 			displayRequests.add(request);

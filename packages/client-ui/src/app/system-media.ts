@@ -3,11 +3,8 @@ import type {
 	SystemMediaHost,
 	SystemMediaMetadata,
 	SystemMediaSession,
-} from "@anishelf/client-ui/browser-platform";
-import appIcon from "../../../assets/app-icon.png?inline";
+} from "../shared/platform.js";
 
-// Chromium accepts data URLs for media artwork served from the desktop renderer.
-const defaultArtwork = { src: appIcon, type: "image/png", sizes: "1024x1024" };
 const seekActions = ["seekto", "seekbackward", "seekforward"] as const;
 const defaultSeekSeconds = 10;
 const commands = {
@@ -34,6 +31,11 @@ const commands = {
 
 type FetchResource = (path: string, init: RequestInit) => Promise<Response>;
 
+export interface SystemMediaHostOptions {
+	fetchResource: FetchResource;
+	defaultArtwork?: readonly MediaImage[];
+}
+
 async function loadArtwork(
 	fetchResource: FetchResource,
 	url: string,
@@ -58,7 +60,7 @@ async function loadArtwork(
 
 export function createSystemMediaHost(
 	media: MediaSession,
-	fetchResource: FetchResource,
+	options: SystemMediaHostOptions,
 ): SystemMediaHost {
 	let active: SystemMediaSession | undefined;
 	return {
@@ -66,20 +68,33 @@ export function createSystemMediaHost(
 			active?.close();
 			let canSeek = false;
 			let metadata: SystemMediaMetadata | undefined;
-			let artwork = defaultArtwork;
+			let artwork: MediaImage | undefined;
 			let artworkRequest: AbortController | undefined;
 			function resetArtwork() {
 				artworkRequest?.abort();
 				artworkRequest = undefined;
-				if (artwork !== defaultArtwork) URL.revokeObjectURL(artwork.src);
-				artwork = defaultArtwork;
+				if (artwork?.src) URL.revokeObjectURL(artwork.src);
+				artwork = undefined;
 			}
 			function publishMetadata() {
-				if (metadata)
-					media.metadata = new MediaMetadata({
-						title: metadata.title,
-						artwork: [artwork],
+				if (!metadata) return;
+				const images = artwork
+					? [artwork]
+					: [...(options.defaultArtwork ?? [])];
+				media.metadata = new MediaMetadata({
+					title: metadata.title,
+					...(images.length > 0 ? { artwork: images } : {}),
+				});
+			}
+			function setPositionState(state?: MediaPositionState) {
+				if (typeof media.setPositionState !== "function") return;
+				try {
+					media.setPositionState(state);
+				} catch (error) {
+					console.debug("platform.system_media_position_unavailable", {
+						errorType: error instanceof Error ? error.name : "unknown",
 					});
+				}
 			}
 			function setAction(action: keyof typeof commands, enabled: boolean) {
 				const dispatch: MediaSessionActionHandler = (details) => {
@@ -87,7 +102,7 @@ export function createSystemMediaHost(
 					const command = commands[action](details);
 					if (!command) return;
 					void handleAction(command).catch((error: unknown) => {
-						console.warn("desktop.system_media_action_failed", {
+						console.warn("platform.system_media_action_failed", {
 							action,
 							errorType: error instanceof Error ? error.name : "unknown",
 						});
@@ -96,7 +111,7 @@ export function createSystemMediaHost(
 				try {
 					media.setActionHandler(action, enabled ? dispatch : null);
 				} catch (error) {
-					console.debug("desktop.system_media_action_unavailable", {
+					console.debug("platform.system_media_action_unavailable", {
 						action,
 						errorType: error instanceof Error ? error.name : "unknown",
 					});
@@ -113,7 +128,11 @@ export function createSystemMediaHost(
 					if (!artworkChanged || !next.artworkUrl) return;
 					const request = new AbortController();
 					artworkRequest = request;
-					void loadArtwork(fetchResource, next.artworkUrl, request.signal)
+					void loadArtwork(
+						options.fetchResource,
+						next.artworkUrl,
+						request.signal,
+					)
 						.then(({ blob, sizes }) => {
 							if (request.signal.aborted) return;
 							artwork = {
@@ -122,11 +141,11 @@ export function createSystemMediaHost(
 								sizes,
 							};
 							publishMetadata();
-							console.debug("desktop.system_media_artwork_loaded");
+							console.debug("platform.system_media_artwork_loaded");
 						})
 						.catch((error: unknown) => {
 							if (!request.signal.aborted)
-								console.debug("desktop.system_media_artwork_failed", {
+								console.debug("platform.system_media_artwork_failed", {
 									errorType: error instanceof Error ? error.name : "unknown",
 								});
 						});
@@ -141,7 +160,7 @@ export function createSystemMediaHost(
 					if (canSeek !== hasDuration) {
 						canSeek = hasDuration;
 						for (const action of seekActions) setAction(action, canSeek);
-						if (!canSeek) media.setPositionState();
+						if (!canSeek) setPositionState();
 					}
 					if (
 						!hasDuration ||
@@ -150,7 +169,7 @@ export function createSystemMediaHost(
 						playbackRate <= 0
 					)
 						return;
-					media.setPositionState({
+					setPositionState({
 						duration: durationMs / 1000,
 						position: Math.max(0, Math.min(positionMs, durationMs)) / 1000,
 						playbackRate,
@@ -166,15 +185,15 @@ export function createSystemMediaHost(
 					media.metadata = null;
 					resetArtwork();
 					media.playbackState = "none";
-					media.setPositionState();
-					console.debug("desktop.system_media_closed");
+					setPositionState();
+					console.debug("platform.system_media_closed");
 				},
 			};
 			active = session;
 			session.setMetadata(initialMetadata);
 			setAction("play", true);
 			setAction("pause", true);
-			console.debug("desktop.system_media_opened");
+			console.debug("platform.system_media_opened");
 			return session;
 		},
 	};

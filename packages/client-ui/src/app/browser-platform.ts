@@ -17,6 +17,10 @@ export type {
 	SystemMediaSession,
 	VideoDownloadProgress,
 } from "../shared/platform.js";
+export {
+	createSystemMediaHost,
+	type SystemMediaHostOptions,
+} from "./system-media.js";
 export { createBrowserExternalPlayers };
 
 function downloadFile(url: string, filename: string) {

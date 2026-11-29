@@ -5,7 +5,10 @@ import {
 	createClientRoutes,
 	initializeClient,
 } from "@anishelf/client-ui";
-import { browserPlatform } from "@anishelf/client-ui/browser-platform";
+import {
+	browserPlatform,
+	createSystemMediaHost,
+} from "@anishelf/client-ui/browser-platform";
 import type { BuildInfo } from "@anishelf/contracts/http";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,15 +30,37 @@ async function start() {
 		open: (path) => window.location.replace(path),
 	});
 	const onAuthRequired = () => session.onAuthRequired();
+	const cookieConnection = createCookieConnection({
+		origin: window.location.origin,
+		fetch: (path, init) => fetch(path, init),
+		onAuthRequired,
+	});
+	const systemMedia =
+		typeof navigator !== "undefined" &&
+		navigator.mediaSession &&
+		typeof MediaMetadata === "function"
+			? createSystemMediaHost(navigator.mediaSession, {
+					fetchResource: cookieConnection.connection.fetchResource,
+					defaultArtwork: [
+						{ src: "/icon-192.png", type: "image/png", sizes: "192x192" },
+						{ src: "/icon-512.png", type: "image/png", sizes: "512x512" },
+					],
+				})
+			: undefined;
 	const runtime = await initializeClient({
-		...createCookieConnection({
-			origin: window.location.origin,
-			fetch: (path, init) => fetch(path, init),
-			onAuthRequired,
-		}),
+		...cookieConnection,
 		...__ANISHELF_BUILD__,
 		onAuthRequired,
-		platform: browserPlatform,
+		platform: {
+			...browserPlatform,
+			get device() {
+				return browserPlatform.device;
+			},
+			get externalPlayers() {
+				return browserPlatform.externalPlayers;
+			},
+			...(systemMedia ? { systemMedia } : {}),
+		},
 		navigate: (path) => session.navigate(path),
 		restartSession: (path) => session.restart(path),
 	});
