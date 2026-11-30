@@ -1,16 +1,12 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { offlineCachePath } from "@anishelf/contracts/offline-cache";
 import type {
 	KeyboardEvent,
 	MenuItem,
 	MenuItemConstructorOptions,
 } from "electron";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-	userDataDir: "",
 	trayInstances: [] as Array<{
 		icon: unknown;
 		setToolTip: ReturnType<typeof vi.fn>;
@@ -49,7 +45,6 @@ vi.mock("electron", () => {
 
 	return {
 		app: {
-			getPath: vi.fn(() => state.userDataDir),
 			getAppPath: vi.fn(() => "/app"),
 			getLocale: vi.fn(() => "en-US"),
 		},
@@ -79,14 +74,9 @@ function clickItem(item: MenuItemConstructorOptions | undefined) {
 }
 
 beforeEach(() => {
-	state.userDataDir = mkdtempSync(join(tmpdir(), "anishelf-tray-test-"));
 	state.trayInstances.length = 0;
 	state.buildFromTemplate.mockClear();
 	state.createFromPath.mockClear();
-});
-
-afterEach(() => {
-	rmSync(state.userDataDir, { recursive: true, force: true });
 });
 
 test("buildTrayMenuTemplate includes static quick navigation and pending review count", () => {
@@ -145,15 +135,16 @@ test("buildTrayMenuTemplate includes static quick navigation and pending review 
 test("DesktopTray updates language and pending review count cleanly and preserves count when enabled", () => {
 	const actions = createActions();
 	const tray = new DesktopTray(actions, "/icon.png", "en-US");
-	expect(tray.enabled).toBe(false);
+	expect(tray.visible).toBe(false);
 
 	// Updating before tray is enabled retains pendingReviewCount for later enablement.
 	tray.setPendingReviewCount(3.8);
 	tray.setPendingReviewCount(3);
 	expect(state.buildFromTemplate).not.toHaveBeenCalled();
 
-	tray.setEnabled(true);
-	expect(tray.enabled).toBe(true);
+	tray.show();
+	tray.show();
+	expect(tray.visible).toBe(true);
 	expect(state.trayInstances).toHaveLength(1);
 	expect(state.buildFromTemplate).toHaveBeenCalledTimes(1);
 	expect(
@@ -183,6 +174,6 @@ test("DesktopTray updates language and pending review count cleanly and preserve
 	).toContain("打开 Anishelf");
 
 	tray.dispose();
-	expect(tray.enabled).toBe(false);
+	expect(tray.visible).toBe(false);
 	expect(instance?.destroy).toHaveBeenCalledTimes(1);
 });

@@ -231,7 +231,8 @@ Simultaneous accounts and cross-source episode mappings remain future work. See 
 - **C07:** The Electron app starts a bundled local backend or connects to an
   external server. It includes library management, acquisition and shared playback,
   native external-player commands, a local directory picker, window persistence,
-  optional tray and launch-at-login settings. Packaging targets Linux, Windows and
+  tray visibility, background operation with a tray exit, and launch-at-login settings.
+  Packaging targets Linux, Windows and
   macOS; real-device acceptance across platforms remains outstanding. See the
   [desktop guide](../apps/desktop/README.md).
 
@@ -241,7 +242,7 @@ Simultaneous accounts and cross-source episode mappings remain future work. See 
 
 - **Desktop playback power:** Keep the display and system awake during built-in
   playback, including offline playback. Release the request when playback stops
-  or the playback window closes, including when it closes to the tray. Pause
+  or the playback window closes or hides. Pause
   built-in playback and save its position on system sleep and supported lock
   events. On wake, revalidate the backend session and refresh subscription and
   download status.

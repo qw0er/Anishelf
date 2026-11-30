@@ -38,6 +38,12 @@ export interface DesktopLoginItemState {
 	enabled: boolean;
 }
 
+export interface DesktopPreferences {
+	showTrayIcon: boolean;
+	keepRunningInBackground: boolean;
+	startHiddenAtLogin: boolean;
+}
+
 export interface DesktopUpdateCheck {
 	status:
 		| "available"
@@ -66,8 +72,8 @@ export interface DesktopBridge {
 	onMenuCommand(listener: (command: DesktopMenuCommand) => void): () => void;
 	getLaunchAtLogin(): Promise<DesktopLoginItemState>;
 	setLaunchAtLogin(enabled: boolean): Promise<void>;
-	getCloseToTray(): Promise<boolean>;
-	setCloseToTray(enabled: boolean): Promise<void>;
+	getPreferences(): Promise<DesktopPreferences>;
+	setPreference(key: keyof DesktopPreferences, enabled: boolean): Promise<void>;
 	setVideoPlaying(playing: boolean): Promise<void>;
 	onPowerEvent(listener: (event: DesktopPowerEvent) => void): () => void;
 	setWindowControlsColors(color: string, symbolColor: string): Promise<void>;

@@ -14,10 +14,9 @@ import { DesktopLoginPage } from "./auth/login-page.js";
 import { syncDesktopLanguage } from "./desktop-language.js";
 import { createDesktopPlatform } from "./platform/platform.js";
 import { createDesktopServerClient } from "./server/connection.js";
+import { DesktopBehaviorSettings } from "./settings/desktop-behavior-settings.js";
 import { DesktopExternalPlayerSettings } from "./settings/external-player-settings.js";
 import { ServerConnectionSettings } from "./settings/server-connection-settings.js";
-import { StartupSettings } from "./settings/startup-settings.js";
-import { TraySettings } from "./settings/tray-settings.js";
 import { syncWindowControlsTheme } from "./window-controls-theme.js";
 import "./styles.css";
 
@@ -71,10 +70,6 @@ async function start() {
 		cacheServer:
 			client.server.kind === "local" ? "local" : client.server.origin,
 	});
-	const [closeToTray, launchAtLogin] = await Promise.all([
-		desktop.getCloseToTray(),
-		desktop.getLaunchAtLogin(),
-	]);
 	const { origin } = client.connection;
 	const runtime = await initializeClient({
 		...client,
@@ -114,14 +109,7 @@ async function start() {
 							switchToLocal={desktop.useLocalBackend}
 							restart={() => session.restart("/settings?section=desktop")}
 						/>
-						<StartupSettings
-							status={launchAtLogin}
-							save={desktop.setLaunchAtLogin}
-						/>
-						<TraySettings
-							closeToTray={closeToTray}
-							save={desktop.setCloseToTray}
-						/>
+						<DesktopBehaviorSettings desktop={desktop} />
 					</>
 				),
 				showSecuritySettings: client.server.kind === "external",

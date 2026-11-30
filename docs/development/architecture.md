@@ -192,8 +192,9 @@ window.
   player discovery (user shell `PATH`, app bundles, Homebrew/MacPorts, WinGet
   and Scoop) and detached launch without a shell; native file downloads with
   progress, reveal-in-folder and retry; a native resource directory picker for
-  the bundled backend; saved window state with an integrated title bar; optional
-  close-to-tray and launch-at-login; quick-navigation tray and macOS Dock menus
+  the bundled backend; saved window state with an integrated title bar;
+  optional tray visibility, tray-backed background operation, and hidden launch at sign-in;
+  quick-navigation tray and macOS Dock menus
   backed by a pending-review badge monitor; a macOS native menu bar synced with
   the in-app language; taskbar download and offline-cache progress; display-sleep
   prevention during playback; system sleep, lock and resume handling (pausing

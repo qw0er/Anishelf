@@ -35,14 +35,19 @@ saved in `window-state.json` in the desktop profile. If the saved position is no
 longer visible on a connected display, the window opens at a default position.
 On Wayland, the compositor controls window positioning.
 
-In **Settings → Desktop → Window and tray**, enable **Keep running in the
-tray when closing the window** to keep the window and bundled backend alive
-after closing the window. The option is off by default. Use **Open Anishelf**
-in the tray menu to show the window, jump directly to **Library**, **History**,
-**Offline Cache**, **Review** (with pending review count), or **Subscriptions**,
-and **Quit Anishelf** to exit and stop the bundled backend. On Linux, tray
-visibility depends on the desktop environment. Launching Anishelf again brings
-the existing window back.
+In **Settings → Desktop → Window and tray**, enable **Keep running after closing
+the window** to hide the window and keep Anishelf and its bundled backend running.
+This also keeps the tray icon visible. Use **Open Anishelf** or **Quit Anishelf**
+from the tray menu to reopen the window or stop the app and its bundled backend.
+External servers continue running. Background operation is on by default on macOS
+and off on Windows and Linux.
+
+You can enable **Show the tray icon** on its own to get shortcuts to **Library**,
+**History**, **Offline Cache**, **Review** (with pending review count), and
+**Subscriptions** while the app is open. On Linux, tray visibility depends on the
+desktop environment. You can also reopen the window from your system's app
+launcher. If you previously enabled close-to-tray, the upgrade enables the tray
+icon, background operation, and hidden launch at sign-in.
 
 On macOS, Anishelf provides a native application menu bar with **About
 Anishelf**, **Check for Updates…**, **Settings…** (`Cmd+,`), **Go** navigation
@@ -54,9 +59,11 @@ On macOS and Linux, the native app badge shows the pending review count.
 
 In **Settings → Desktop → Startup**, enable **Launch Anishelf when you sign in
 to your computer** to start the desktop app when you sign in. The bundled
-backend starts with it. When the tray is enabled, the window stays hidden in
-the tray; otherwise it opens normally. Windows and macOS use the system login
-item. Linux writes an XDG autostart entry to
+backend starts with it. Enable **Hide the window when launching at sign-in** to
+start with a tray icon and a hidden window. The temporary icon is removed when
+you open the window unless background operation or the tray setting keeps it
+visible. Windows and macOS use the system login item. Linux writes an XDG
+autostart entry to
 `$XDG_CONFIG_HOME/autostart/app.anishelf.desktop.desktop` and uses the AppImage
 path for AppImage builds. Launch at login is available in packaged builds.
 
@@ -90,8 +97,7 @@ Desktop system media controls can show the current title and artwork and
 control playback for streamed and cached videos. Anishelf uses the matched anime
 cover when available during streaming and the app icon for other videos and
 offline playback. The available controls depend on the operating system and
-media format. Playback can be paused or resumed while the window is hidden in
-the tray.
+media format. Playback can be paused or resumed while the window is hidden.
 
 During built-in playback (including offline playback), Anishelf keeps the
 display and system awake until playback stops or the window closes. On system

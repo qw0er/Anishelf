@@ -33,8 +33,9 @@ const desktop: DesktopBridge = {
 	getLaunchAtLogin: () => ipcRenderer.invoke("desktop:login-item:get"),
 	setLaunchAtLogin: (enabled) =>
 		ipcRenderer.invoke("desktop:login-item:set", enabled),
-	getCloseToTray: () => ipcRenderer.invoke("desktop:tray:get"),
-	setCloseToTray: (enabled) => ipcRenderer.invoke("desktop:tray:set", enabled),
+	getPreferences: () => ipcRenderer.invoke("desktop:preferences:get"),
+	setPreference: (key, enabled) =>
+		ipcRenderer.invoke("desktop:preferences:set", key, enabled),
 	setVideoPlaying: (playing) =>
 		ipcRenderer.invoke("desktop:playback:set-playing", playing),
 	onPowerEvent(listener) {

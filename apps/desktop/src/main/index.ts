@@ -153,30 +153,31 @@ ${logPath}`;
 	process.once("SIGTERM", stop);
 	process.once("SIGINT", stop);
 
-	app.on("second-instance", () => {
-		console.info("desktop.second_instance_received");
-		desktop?.showWindow();
+	app.on("window-all-closed", () => {
+		if (quitting || recovering || !desktop || desktop.keepRunningInBackground)
+			return;
+		console.info("desktop.last_window_closed");
+		app.quit();
 	});
 
-	void app
-		.whenReady()
-		.then(async () => {
-			const externalOrigin = await readServerOrigin(profileDir);
-			if (quitting) return;
-			const connection = externalOrigin ?? (await startLocalBackend());
-			if (quitting) return;
-			desktop = new DesktopApplication(
-				(error) => void recover(error),
-				startLocalBackend,
-				stopLocalBackend,
-			);
-			const startHidden = launchedAtLogin();
-			if (startHidden) console.info("desktop.launched_at_login");
-			await desktop.start(connection, { startHidden });
-		})
-		.catch(recover);
+	const startup = app.whenReady().then(async () => {
+		const externalOrigin = await readServerOrigin(profileDir);
+		if (quitting) return;
+		const connection = externalOrigin ?? (await startLocalBackend());
+		if (quitting) return;
+		desktop = new DesktopApplication(
+			(error) => void recover(error),
+			startLocalBackend,
+			stopLocalBackend,
+		);
+		await desktop.start(connection, { launchedAtLogin: launchedAtLogin() });
+	});
+	app.on("second-instance", () => {
+		console.info("desktop.second_instance_received");
+		void startup.then(
+			() => desktop?.showWindow(),
+			() => {},
+		);
+	});
+	void startup.catch(recover);
 }
-
-app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") app.quit();
-});

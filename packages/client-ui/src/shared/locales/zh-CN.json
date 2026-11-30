@@ -892,15 +892,17 @@
 	"startupSettings": {
 		"title": "启动",
 		"launchAtLogin": "登录电脑时启动 Anishelf",
-		"launchAtLoginHelp": "Anishelf 会在后台启动并保持本机后端运行。启用托盘后，窗口会保持隐藏，直到您从托盘打开。",
+		"startHiddenAtLogin": "登录自启时隐藏窗口",
 		"unavailable": "仅打包后的应用支持开机启动。",
 		"saveFailed": "无法保存启动设置，请重试。"
 	},
 	"desktopSettings": {
 		"title": "窗口与托盘",
-		"closeToTray": "关闭窗口时保留在托盘",
-		"closeToTrayHelp": "本机后端会继续运行。可通过托盘菜单重新打开窗口或退出 Anishelf。",
-		"saveFailed": "无法保存托盘设置，请重试。"
+		"showTrayIcon": "显示托盘图标",
+		"keepRunningInBackground": "关闭窗口后继续运行",
+		"keepRunningInBackgroundHelp": "本机后端的任务会继续执行。托盘图标会保持显示，可从托盘打开窗口或退出 Anishelf。",
+		"loadFailed": "无法加载桌面设置。",
+		"saveFailed": "无法保存桌面设置，请重试。"
 	},
 	"serverConnection": {
 		"mode": "连接方式",

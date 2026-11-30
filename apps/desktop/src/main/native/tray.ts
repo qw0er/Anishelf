@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
 	app,
@@ -62,7 +60,6 @@ export function buildTrayMenuTemplate(options: {
 }
 
 export class DesktopTray {
-	private readonly path: string;
 	private locale: DesktopLocale;
 	private pendingReviewCount = 0;
 	private tray: Tray | undefined;
@@ -72,20 +69,10 @@ export class DesktopTray {
 		private readonly iconPath: string,
 		initialLocale = app.getLocale(),
 	) {
-		this.path = join(app.getPath("userData"), "tray.json");
 		this.locale = resolveDesktopLocale(initialLocale);
-		try {
-			if (JSON.parse(readFileSync(this.path, "utf8")) === true)
-				this.tray = this.createTray();
-		} catch (error) {
-			if (
-				!(error instanceof Error && "code" in error && error.code === "ENOENT")
-			)
-				console.warn("desktop.tray_restore_failed", { error });
-		}
 	}
 
-	get enabled(): boolean {
+	get visible(): boolean {
 		return this.tray !== undefined;
 	}
 
@@ -107,23 +94,14 @@ export class DesktopTray {
 		console.debug("desktop.tray_review_count_updated", { count: next });
 	}
 
-	setEnabled(value: unknown): void {
-		if (typeof value !== "boolean")
-			throw new Error("Expected a tray preference.");
-		if (value === this.enabled) return;
-
-		let next: Tray | undefined;
+	show(): void {
+		if (this.tray) return;
 		try {
-			if (value) next = this.createTray();
-			this.save(value);
+			this.tray = this.createTray();
 		} catch (error) {
-			next?.destroy();
-			console.warn("desktop.tray_preference_failed", { error });
-			throw new Error("Could not save the desktop tray preference.");
+			console.warn("desktop.tray_show_failed", { error });
+			throw error;
 		}
-		this.dispose();
-		this.tray = next;
-		console.info("desktop.tray_preference_saved", { enabled: value });
 	}
 
 	dispose(): void {
@@ -165,22 +143,5 @@ export class DesktopTray {
 				pendingReviewCount: this.pendingReviewCount,
 			}),
 		);
-	}
-
-	private save(enabled: boolean): void {
-		const temporary = `${this.path}.${randomUUID()}.tmp`;
-		try {
-			writeFileSync(temporary, `${JSON.stringify(enabled)}\n`, {
-				mode: 0o600,
-				flag: "wx",
-			});
-			renameSync(temporary, this.path);
-		} finally {
-			try {
-				rmSync(temporary, { force: true });
-			} catch {
-				console.warn("desktop.tray_preference_cleanup_failed");
-			}
-		}
 	}
 }

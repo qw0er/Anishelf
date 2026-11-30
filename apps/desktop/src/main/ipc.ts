@@ -38,8 +38,8 @@ export interface DesktopIpcHandlers {
 	): Promise<DesktopMenuCommand | null>;
 	getLaunchAtLogin(): Promise<DesktopLoginItemState>;
 	setLaunchAtLogin(enabled: unknown): Promise<void>;
-	getCloseToTray(): Promise<boolean>;
-	setCloseToTray(enabled: unknown): Promise<void>;
+	getPreferences: DesktopBridge["getPreferences"];
+	setPreference(key: unknown, enabled: unknown): Promise<void>;
 	setVideoPlaying(sender: WebContents, playing: unknown): Promise<void>;
 	setWindowControlsColors(
 		sender: WebContents,
@@ -113,9 +113,9 @@ export function registerDesktopIpc(
 		handle("desktop:login-item:set", (_, enabled) =>
 			handlers.setLaunchAtLogin(enabled),
 		);
-		handle("desktop:tray:get", handlers.getCloseToTray);
-		handle("desktop:tray:set", (_, enabled) =>
-			handlers.setCloseToTray(enabled),
+		handle("desktop:preferences:get", () => handlers.getPreferences());
+		handle("desktop:preferences:set", (_, key, enabled) =>
+			handlers.setPreference(key, enabled),
 		);
 		handle("desktop:playback:set-playing", handlers.setVideoPlaying);
 		handle(

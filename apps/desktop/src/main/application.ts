@@ -16,8 +16,13 @@ import {
 import type {
 	DesktopMenuCommand,
 	DesktopPowerEvent,
+	DesktopPreferences,
 	ServerSignInResult,
 } from "../ipc/desktop.js";
+import {
+	DesktopPreferenceStore,
+	isDesktopPreference,
+} from "./desktop-preferences.js";
 import { registerDesktopIpc } from "./ipc.js";
 import { DesktopDockMenu } from "./native/dock-menu.js";
 import { downloadMedia, revealDownload } from "./native/download.js";
@@ -144,12 +149,20 @@ function logLocalShutdownFailure(error: unknown) {
 	console.warn("desktop.backend_shutdown_failed", { error });
 }
 
+function shouldShowTray(preferences: DesktopPreferences): boolean {
+	return preferences.showTrayIcon || preferences.keepRunningInBackground;
+}
+
 export class DesktopApplication {
 	private readonly windows = new Set<WebContents>();
 	private readonly playbackPower = new Map<WebContents, PlaybackPower>();
 	private readonly taskbarProgress = new TaskbarProgress();
 	private readonly readyMenuWindows = new Set<WebContents>();
 	private readonly cleanup: Array<() => void> = [];
+	private readonly preferences = new DesktopPreferenceStore(
+		app.getPath("userData"),
+		process.platform,
+	);
 	private offlineCache: DesktopOfflineCache | undefined;
 	private tray: DesktopTray | undefined;
 	private menu: DesktopMenu | undefined;
@@ -161,7 +174,6 @@ export class DesktopApplication {
 	private openingWindow = false;
 	private switching = false;
 	private disposed = false;
-	private startHidden = false;
 	private hiddenWindowMode:
 		| { maximized: boolean; fullscreen: boolean }
 		| undefined;
@@ -179,11 +191,17 @@ export class DesktopApplication {
 		private readonly stopLocalBackend: () => Promise<void>,
 	) {}
 
+	get keepRunningInBackground(): boolean {
+		return (
+			this.preferences.values.keepRunningInBackground &&
+			this.tray?.visible === true
+		);
+	}
+
 	async start(
 		connection: string | { origin: string; deviceToken: string },
-		options: { startHidden?: boolean } = {},
+		options: { launchedAtLogin: boolean },
 	): Promise<void> {
-		this.startHidden = options.startHidden ?? false;
 		const server =
 			typeof connection === "string"
 				? await this.openExternalServer(connection)
@@ -196,7 +214,10 @@ export class DesktopApplication {
 				showWindow: () => this.showWindow(),
 				navigate: (path) =>
 					this.dispatchMenuCommand({ kind: "navigate", path }),
-				quit: () => app.quit(),
+				quit: () => {
+					console.info("desktop.quit_requested", { source: "tray" });
+					app.quit();
+				},
 			},
 			iconPath(),
 			this.desktopLanguage,
@@ -294,12 +315,9 @@ export class DesktopApplication {
 							throw error;
 						}
 					},
-					getCloseToTray: async () => this.tray?.enabled ?? false,
-					setCloseToTray: async (enabled) => {
-						if (this.disposed || !this.tray)
-							throw new Error("Desktop tray unavailable.");
-						this.tray.setEnabled(enabled);
-					},
+					getPreferences: async () => this.preferences.values,
+					setPreference: async (key, enabled) =>
+						this.setPreference(key, enabled),
 					setVideoPlaying: async (sender, playing) => {
 						if (typeof playing !== "boolean")
 							throw new Error("Expected a video playback state.");
@@ -393,7 +411,20 @@ export class DesktopApplication {
 			),
 		);
 		this.listenForPowerEvents();
-		await this.createWindow();
+		const preferences = this.preferences.values;
+		const hiddenLaunchRequested =
+			options.launchedAtLogin && preferences.startHiddenAtLogin;
+		if (shouldShowTray(preferences) || hiddenLaunchRequested) {
+			try {
+				this.tray.show();
+			} catch {
+				// Tray creation logs the failure. Keep the window available as an exit path.
+			}
+		}
+		const startHidden = hiddenLaunchRequested && this.tray.visible;
+		if (options.launchedAtLogin)
+			console.info("desktop.launched_at_login", { hidden: startHidden });
+		await this.createWindow({ startHidden });
 		app.on("activate", this.onActivate);
 		this.cleanup.push(() => app.off("activate", this.onActivate));
 	}
@@ -431,6 +462,33 @@ export class DesktopApplication {
 	private readonly onActivate = () => {
 		this.showWindow();
 	};
+
+	private setPreference(key: unknown, enabled: unknown): void {
+		const tray = this.tray;
+		if (this.disposed || !tray)
+			throw new Error("Desktop application is unavailable.");
+		if (!isDesktopPreference(key) || typeof enabled !== "boolean")
+			throw new Error("Invalid desktop preference.");
+
+		if (key === "startHiddenAtLogin") {
+			this.preferences.set(key, enabled);
+			return;
+		}
+
+		const showTray = shouldShowTray({
+			...this.preferences.values,
+			[key]: enabled,
+		});
+		const wasVisible = tray.visible;
+		if (enabled) tray.show();
+		try {
+			this.preferences.set(key, enabled);
+		} catch (error) {
+			if (!wasVisible) tray.dispose();
+			throw error;
+		}
+		if (!showTray) tray.dispose();
+	}
 
 	private listenForPowerEvents(): void {
 		const suspend = () => this.dispatchPowerEvent("suspend");
@@ -626,15 +684,7 @@ export class DesktopApplication {
 		}
 	}
 
-	private async createWindow() {
-		const startHidden = this.startHidden && this.tray?.enabled === true;
-		if (this.startHidden) {
-			console.info("desktop.window_start_mode", {
-				launchedAtLogin: true,
-				hidden: startHidden,
-			});
-			this.startHidden = false;
-		}
+	private async createWindow({ startHidden = false } = {}) {
 		const windowState = new WindowStateStore(app.getPath("userData"));
 		const savedState = windowState.read();
 		const window = new BrowserWindow({
@@ -666,10 +716,10 @@ export class DesktopApplication {
 				fullscreen: savedState.fullscreen,
 			};
 		window.on("close", (event) => {
-			if (this.disposed || !this.tray?.enabled) return;
+			if (this.disposed || !this.keepRunningInBackground) return;
 			event.preventDefault();
 			window.hide();
-			console.debug("desktop.window_hidden_to_tray");
+			console.debug("desktop.window_hidden_for_background");
 		});
 		if (process.platform !== "darwin") window.removeMenu();
 		const contents = window.webContents;
@@ -678,6 +728,11 @@ export class DesktopApplication {
 		this.playbackPower.set(contents, power);
 		this.taskbarProgress.attach(window);
 		window.on("hide", () => power.setHidden(true));
+		if (startHidden) {
+			window.once("show", () => {
+				if (!shouldShowTray(this.preferences.values)) this.tray?.dispose();
+			});
+		}
 		window.on("show", () => {
 			power.setHidden(false);
 			this.taskbarProgress.refresh(window);

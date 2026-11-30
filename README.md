@@ -52,7 +52,7 @@ connected to the same server share the library and playback history.
 
 Install FFmpeg and FFprobe separately for media probing and transcoding. Desktop
 settings also offer command-based external players, offline video caching,
-optional launch at login and close to tray. See the
+launch at login, background operation, and an optional tray icon. See the
 [desktop guide](apps/desktop/README.md) for configuration, platform details and
 troubleshooting.
 
