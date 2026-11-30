@@ -898,9 +898,9 @@
 	},
 	"desktopSettings": {
 		"title": "窗口与托盘",
+		"description": "开启后台运行后，关闭窗口时本机后端的任务会继续执行。托盘图标会保持显示，可从托盘重新打开窗口或退出 Anishelf。",
 		"showTrayIcon": "显示托盘图标",
 		"keepRunningInBackground": "关闭窗口后继续运行",
-		"keepRunningInBackgroundHelp": "本机后端的任务会继续执行。托盘图标会保持显示，可从托盘打开窗口或退出 Anishelf。",
 		"loadFailed": "无法加载桌面设置。",
 		"saveFailed": "无法保存桌面设置，请重试。"
 	},

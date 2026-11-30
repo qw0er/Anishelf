@@ -48,6 +48,7 @@ export { Button, buttonStyles } from "../shared/components/ui/button.js";
 export {
 	Card,
 	CardContent,
+	CardDescription,
 	CardHeader,
 	CardTitle,
 } from "../shared/components/ui/card.js";
@@ -60,6 +61,7 @@ export {
 	NativeSelectOption,
 } from "../shared/components/ui/native-select.js";
 export { Spinner } from "../shared/components/ui/spinner.js";
+export { Switch } from "../shared/components/ui/switch.js";
 export { Textarea } from "../shared/components/ui/textarea.js";
 export { toast } from "../shared/components/ui/toast.js";
 export { Tooltip } from "../shared/components/ui/tooltip.js";

@@ -1,10 +1,10 @@
-import { Checkbox, FieldError } from "@anishelf/client-ui";
+import { FieldError, Switch } from "@anishelf/client-ui";
 import { useState } from "react";
 
-export function PreferenceCheckbox({
+export function PreferenceSwitch({
 	id,
 	label,
-	description,
+	describedBy,
 	checked,
 	disabled = false,
 	save,
@@ -12,7 +12,7 @@ export function PreferenceCheckbox({
 }: {
 	id: string;
 	label: string;
-	description?: string;
+	describedBy?: string;
 	checked: boolean;
 	disabled?: boolean;
 	save(checked: boolean): Promise<void>;
@@ -33,27 +33,21 @@ export function PreferenceCheckbox({
 		}
 	}
 
-	const descriptionId = description ? `${id}-help` : undefined;
 	return (
-		<div className="space-y-2">
-			<div className="flex items-center gap-2">
-				<Checkbox
+		<div>
+			<div className="flex min-h-11 items-center justify-between gap-4">
+				<label htmlFor={id} className="field-label flex-1 py-2">
+					{label}
+				</label>
+				<Switch
 					id={id}
 					checked={checked}
 					disabled={disabled || pending}
 					aria-busy={pending}
-					aria-describedby={descriptionId}
+					aria-describedby={describedBy}
 					onCheckedChange={(next) => void change(next)}
 				/>
-				<label htmlFor={id} className="field-label">
-					{label}
-				</label>
 			</div>
-			{description && (
-				<p id={descriptionId} className="supporting-text">
-					{description}
-				</p>
-			)}
 			{failed && <FieldError>{saveError}</FieldError>}
 		</div>
 	);

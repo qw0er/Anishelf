@@ -915,9 +915,9 @@
 	},
 	"desktopSettings": {
 		"title": "Window and tray",
+		"description": "With background operation enabled, local backend tasks continue after you close the window. The tray icon stays visible so you can reopen the window or quit Anishelf.",
 		"showTrayIcon": "Show the tray icon",
 		"keepRunningInBackground": "Keep running after closing the window",
-		"keepRunningInBackgroundHelp": "Local backend tasks continue. The tray icon stays visible so you can reopen the window or quit Anishelf.",
 		"loadFailed": "Could not load the desktop settings.",
 		"saveFailed": "Could not save the desktop setting. Try again."
 	},

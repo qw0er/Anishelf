@@ -309,9 +309,15 @@ Organize settings by user intent, with readable explanations and clear relations
 between choices. Keep navigation usable on narrow screens and preserve drafts when
 changing categories. Avoid explanations that merely repeat labels.
 
-Use one task panel per independent configuration task. Keep explanations and fields
-together, and separate internal field groups with spacing or dividers rather than
-additional cards.
+Use one task panel per independent configuration task. Place explanations about
+the section or relationships between options directly below the section title.
+Keep validation and help for an individual field beside that field. Separate
+internal field groups with spacing or dividers.
+
+Use a switch for each independent on/off setting that takes effect when changed.
+Align its label on the left and the switch on the right. Use radio controls or a
+select for one choice among mutually exclusive values, and checkboxes for selecting
+items that can be combined.
 
 Keep primary actions together and secondary commands discoverable. Distinguish saved
 configuration from verified connectivity, and keep unresolved setup failures visible.

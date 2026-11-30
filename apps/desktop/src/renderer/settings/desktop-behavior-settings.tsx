@@ -1,6 +1,7 @@
 import {
 	Card,
 	CardContent,
+	CardDescription,
 	CardHeader,
 	CardTitle,
 	FieldError,
@@ -12,7 +13,7 @@ import type {
 	DesktopLoginItemState,
 	DesktopPreferences,
 } from "../../ipc/desktop.js";
-import { PreferenceCheckbox } from "./preference-checkbox.js";
+import { PreferenceSwitch } from "./preference-switch.js";
 import { StartupSettings } from "./startup-settings.js";
 
 export function DesktopBehaviorSettings({
@@ -102,24 +103,29 @@ function WindowSettings({
 	const { t } = useTranslation();
 	const saveError = t("desktopSettings.saveFailed");
 	const background = preferences.keepRunningInBackground;
+	const descriptionId = "window-and-tray-description";
 
 	return (
 		<Card className="settings-section lg:grid">
 			<CardHeader>
 				<CardTitle>{t("desktopSettings.title")}</CardTitle>
+				<CardDescription id={descriptionId}>
+					{t("desktopSettings.description")}
+				</CardDescription>
 			</CardHeader>
-			<CardContent className="space-y-4">
-				<PreferenceCheckbox
+			<CardContent>
+				<PreferenceSwitch
 					id="keep-running-in-background"
 					label={t("desktopSettings.keepRunningInBackground")}
-					description={t("desktopSettings.keepRunningInBackgroundHelp")}
+					describedBy={descriptionId}
 					checked={background}
 					save={(enabled) => setPreference("keepRunningInBackground", enabled)}
 					saveError={saveError}
 				/>
-				<PreferenceCheckbox
+				<PreferenceSwitch
 					id="show-tray-icon"
 					label={t("desktopSettings.showTrayIcon")}
+					describedBy={background ? descriptionId : undefined}
 					checked={background || preferences.showTrayIcon}
 					disabled={background}
 					save={(enabled) => setPreference("showTrayIcon", enabled)}

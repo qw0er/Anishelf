@@ -36,8 +36,8 @@ async function openDesktopSettings(page: Page) {
 
 function windowPreferences(page: Page) {
 	return {
-		tray: page.getByRole("checkbox", { name: "Show the tray icon" }),
-		background: page.getByRole("checkbox", {
+		tray: page.getByRole("switch", { name: "Show the tray icon" }),
+		background: page.getByRole("switch", {
 			name: "Keep running after closing the window",
 		}),
 	};

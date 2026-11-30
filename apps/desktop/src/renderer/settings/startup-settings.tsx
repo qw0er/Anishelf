@@ -1,7 +1,13 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@anishelf/client-ui";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "@anishelf/client-ui";
 import { useTranslation } from "react-i18next";
 import type { DesktopLoginItemState } from "../../ipc/desktop.js";
-import { PreferenceCheckbox } from "./preference-checkbox.js";
+import { PreferenceSwitch } from "./preference-switch.js";
 
 export function StartupSettings({
 	status,
@@ -16,26 +22,32 @@ export function StartupSettings({
 }) {
 	const { t } = useTranslation();
 	const saveError = t("startupSettings.saveFailed");
+	const unavailableDescriptionId = status.supported
+		? undefined
+		: "startup-unavailable";
 
 	return (
 		<Card className="settings-section lg:grid">
 			<CardHeader>
 				<CardTitle>{t("startupSettings.title")}</CardTitle>
+				{unavailableDescriptionId && (
+					<CardDescription id={unavailableDescriptionId}>
+						{t("startupSettings.unavailable")}
+					</CardDescription>
+				)}
 			</CardHeader>
-			<CardContent className="space-y-4">
-				<PreferenceCheckbox
+			<CardContent>
+				<PreferenceSwitch
 					id="launch-at-login"
 					label={t("startupSettings.launchAtLogin")}
-					description={
-						status.supported ? undefined : t("startupSettings.unavailable")
-					}
+					describedBy={unavailableDescriptionId}
 					checked={status.enabled}
 					disabled={!status.supported}
 					save={setLaunchAtLogin}
 					saveError={saveError}
 				/>
 				{status.supported && (
-					<PreferenceCheckbox
+					<PreferenceSwitch
 						id="start-hidden-at-login"
 						label={t("startupSettings.startHiddenAtLogin")}
 						checked={startHiddenAtLogin}
