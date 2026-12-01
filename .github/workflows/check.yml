@@ -51,6 +51,9 @@ jobs:
         id: browser-e2e
         run: npm run --ignore-scripts test:e2e
 
+      - name: Install Electron for Desktop end-to-end tests
+        run: npx --no-install install-electron
+
       - name: Run Desktop end-to-end tests
         id: desktop-e2e
         run: xvfb-run -a npm run --ignore-scripts test:e2e:desktop
