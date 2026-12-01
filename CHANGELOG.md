@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Upgrade `libmedia-react-player` to `1.7.0` and remember the player’s skip
+  interval across streamed and offline playback on the same client.
+
 ## 2.3.1
 
 ### Changed

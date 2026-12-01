@@ -25,6 +25,7 @@ import {
 	isSupportedLanguage,
 } from "../../../../shared/config/languages.js";
 import type { NextEpisodeAction } from "../../public.js";
+import { usePlaybackSeekStep } from "../../use-playback-seek-step.js";
 import { useSystemPlayback } from "../../use-system-playback.js";
 import {
 	readPlaybackPreferences,
@@ -156,6 +157,7 @@ function VideoAttempt({
 }) {
 	const { t, i18n } = useTranslation();
 	const { authentication, onAuthRequired, platform } = getClientRuntime();
+	const seekStep = usePlaybackSeekStep();
 	const locale = isSupportedLanguage(i18n.resolvedLanguage)
 		? i18n.resolvedLanguage
 		: defaultLanguage;
@@ -314,6 +316,7 @@ function VideoAttempt({
 			<div className="size-full" inert={failure !== undefined}>
 				<LibmediaPlayer
 					{...binding.events}
+					{...seekStep}
 					ref={player}
 					src={src}
 					{...(format === undefined ? {} : { sourceFormat: format })}

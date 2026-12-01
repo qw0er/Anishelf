@@ -102,8 +102,9 @@ Retired generated subtitle/font directories are cleaned on startup.
 
 ## Runtime distribution and validation
 
-The shared lockfile resolves `libmedia-react-player@1.5.0`. The playback route loads
-the package on demand. Vite emits the decoder, renderers and Workers as
+The shared UI loads `libmedia-react-player` on demand. Streamed and offline
+playback share a client-local skip interval, which the player uses for its skip
+buttons and arrow keys. Vite emits the decoder, renderers and Workers as
 same-origin assets and excludes those assets from the Web shell's precache.
 The desktop renderer uses the standard application scheme, CSP and device
 authentication.

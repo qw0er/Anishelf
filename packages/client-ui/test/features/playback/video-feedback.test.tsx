@@ -95,6 +95,18 @@ test("uses the app locale without restarting the player", async () => {
 	}
 });
 
+test("persists the player's skip interval across mounts", async () => {
+	const input = props();
+	const view = render(<VideoPlayer {...input} />);
+	const { onSeekStepChange } = (await mounted()).props();
+	if (!onSeekStepChange) throw new Error("Missing skip interval callback.");
+	onSeekStepChange(10_000);
+	view.unmount();
+
+	render(<VideoPlayer {...input} />);
+	expect((await mounted()).props().seekStepMs).toBe(10_000);
+});
+
 test("restores saved speed and subtitles without replacing the requested audio", async () => {
 	const input = props();
 	const view = render(<VideoPlayer {...input} />);

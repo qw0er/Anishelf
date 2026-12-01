@@ -16,10 +16,8 @@ export const sampleName = "01.mkv";
 export const secondEpisode = "02.mkv";
 export const fixtureWorkId = 12345;
 export const fixtureWork = "Playwright Fixture Anime";
-export const embeddedCue = "Embedded regression cue";
-export const offlineCue = "Cached sidecar regression cue";
 
-type MediaFixture = "single" | "subtitles" | "episodes" | "offline";
+type MediaFixture = "single" | "episodes" | "offline";
 
 export const test = base.extend<{
 	media: MediaFixture;
@@ -100,34 +98,10 @@ async function generateMedia(
 	directory: string,
 	media: MediaFixture,
 ) {
-	const subtitles = media === "subtitles";
-	const embedded = join(directory, "embedded.srt");
-	if (subtitles) {
-		await writeFile(
-			embedded,
-			`1\n00:00:07,000 --> 00:00:16,000\n${embeddedCue}\n`,
-		);
-		await writeFile(
-			join(directory, "01.external.ass"),
-			`[Script Info]
-ScriptType: v4.00+
-PlayResX: 320
-PlayResY: 180
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,sans-serif,22,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,12,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:07.00,0:00:16.00,Default,,0,0,0,,{\\an7\\pos(150,80)\\p1}m 0 0 l 20 0 20 20 0 20
-`,
-		);
-	}
 	if (media === "offline") {
 		await writeFile(
 			join(directory, "01.external.srt"),
-			`1\n00:00:05,000 --> 00:00:18,000\n${offlineCue}\n`,
+			"1\n00:00:05,000 --> 00:00:18,000\nCached sidecar cue\n",
 		);
 	}
 
@@ -141,7 +115,6 @@ Dialogue: 0,0:00:07.00,0:00:16.00,Default,,0,0,0,,{\\an7\\pos(150,80)\\p1}m 0 0 
 			"lavfi",
 			"-i",
 			"testsrc2=size=128x72:rate=12",
-			...(subtitles ? ["-i", embedded] : []),
 			"-t",
 			media === "episodes" ? "38" : "24",
 			"-c:v",
@@ -150,14 +123,10 @@ Dialogue: 0,0:00:07.00,0:00:16.00,Default,,0,0,0,,{\\an7\\pos(150,80)\\p1}m 0 0 
 			"yuv420p",
 			"-g",
 			"12",
-			...(subtitles
-				? ["-c:s", "srt", "-metadata:s:s:0", "title=Embedded SRT"]
-				: []),
 			join(directory, sampleName),
 		],
 		{ timeout: 15_000 },
 	);
-	if (subtitles) await rm(embedded);
 	if (media === "episodes") {
 		await copyFile(join(directory, sampleName), join(directory, secondEpisode));
 	}

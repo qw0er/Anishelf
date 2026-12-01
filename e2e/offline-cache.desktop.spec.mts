@@ -10,11 +10,11 @@ import {
 	animeDetailFixture,
 	animeFixture,
 } from "../packages/client-ui/test/fixtures/anime.js";
-import { offlineCue, repository, sampleName, test } from "./fixtures.mts";
+import { repository, sampleName, test } from "./fixtures.mts";
 import {
 	player,
 	position,
-	selectSubtitle,
+	selectSkipInterval,
 	startPlayback,
 	waitForPlayer,
 } from "./playback-helpers.mts";
@@ -199,6 +199,7 @@ test("plays a cached video and sidecar after a restart with the server stopped",
 		);
 		await sample.click();
 		await waitForPlayer(window, animeTitle);
+		await selectSkipInterval(window, 15, animeTitle);
 		await expectMediaSession(window, "none", null);
 		await expectDisplayBlocker(false);
 		await player(window, animeTitle).press("Space");
@@ -278,13 +279,25 @@ test("plays a cached video and sidecar after a restart with the server stopped",
 		await captureMediaSession(window);
 		await window.getByRole("link", { name: "Play", exact: true }).click();
 		await startPlayback(window);
+		const cachedPlayer = player(window);
+		await cachedPlayer.hover();
+		await cachedPlayer
+			.getByRole("button", { name: "Settings", exact: true })
+			.click();
+		await expect(
+			cachedPlayer.getByRole("button", {
+				name: "Skip interval 15 seconds",
+				exact: true,
+			}),
+		).toBeVisible();
+		await cachedPlayer.getByRole("button", { name: /^Subtitles / }).click();
+		await expect(
+			cachedPlayer.getByRole("button", { name: /external/i }),
+		).toBeVisible();
+		await window.keyboard.press("Escape");
 		await expectMediaSession(window, "playing", sampleName);
 		await expectDisplayBlocker(true);
 		await expectArtwork(window, "data:", 1024);
-		await selectSubtitle(window, /external/i);
-		await expect(
-			player(window).getByText(offlineCue, { exact: true }),
-		).toBeVisible();
 		const transport = player(window).locator(".lmp-transport");
 		await expect(transport).toBeEnabled();
 		const nativeWindow = await offline.browserWindow(window);

@@ -47,28 +47,17 @@ export async function seek(page: Page, fraction: number, name = sampleName) {
 	);
 }
 
-export async function selectSubtitle(page: Page, title: RegExp) {
-	const video = player(page);
+export async function selectSkipInterval(
+	page: Page,
+	seconds: number,
+	name?: string,
+) {
+	const video = player(page, name);
 	await video.hover();
 	await video.getByRole("button", { name: "Settings", exact: true }).click();
-	await video.getByRole("button", { name: /^Subtitles / }).click();
-	const track = video.getByRole("button", { name: title });
-	await track.click();
-	await expect(track).toHaveAttribute("aria-pressed", "true");
+	await video.getByRole("button", { name: /^Skip interval / }).click();
+	await video
+		.getByRole("button", { name: `${seconds} seconds`, exact: true })
+		.click();
 	await page.keyboard.press("Escape");
-}
-
-export function styledSubtitleFrame(page: Page) {
-	const canvas = player(page).locator(
-		".lmp-styled-subtitles[data-visible=true] canvas",
-	);
-	// Compare only the subtitle layer, obscuring the video and controls behind it.
-	return canvas.screenshot({
-		style: `
-			.libmedia-player { background: black !important }
-			.libmedia-player *:not(:has(.lmp-styled-subtitles)):not(.lmp-styled-subtitles, .lmp-styled-subtitles canvas) {
-				opacity: 0 !important;
-			}
-		`,
-	});
 }

@@ -22,6 +22,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import { InlineError } from "../../../shared/components/ui/inline-error.js";
 import { Skeleton } from "../../../shared/components/ui/skeleton.js";
+import { usePlaybackSeekStep } from "../use-playback-seek-step.js";
 import { useSystemPlayback } from "../use-system-playback.js";
 import { useOfflineCache } from "./state.js";
 
@@ -67,6 +68,7 @@ function OfflineVideo({
 	onRetry(): void;
 }) {
 	const { t, i18n } = useTranslation();
+	const seekStep = usePlaybackSeekStep();
 	const player = useRef<LibmediaPlayerHandle>(null);
 	const position = useRef(data.positionMs);
 	const lastWrite = useRef(0);
@@ -117,6 +119,7 @@ function OfflineVideo({
 			style={{ "--player-aspect-ratio": 16 / 9 } as CSSProperties}
 		>
 			<LibmediaPlayer
+				{...seekStep}
 				ref={player}
 				src={data.url}
 				sourceFormat={data.format === "m4v" ? "mp4" : data.format}
