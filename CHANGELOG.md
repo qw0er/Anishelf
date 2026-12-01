@@ -1,11 +1,32 @@
 # Changelog
 
-## Unreleased
+## 2.3.2
+
+### Added
+
+- Show the current video title and artwork in system media controls on
+  supported browsers. Use those controls to play, pause, or seek when the
+  browser and operating system expose those actions.
+- Set how far the built-in player skips with its skip buttons and arrow keys.
+  Anishelf remembers the interval on the current browser or desktop profile.
+  Desktop uses the same setting for streamed and cached videos.
 
 ### Changed
 
-- Upgrade `libmedia-react-player` to `1.7.0` and remember the player’s skip
-  interval across streamed and offline playback on the same client.
+- Provide separate desktop switches for showing the tray icon, keeping Anishelf
+  running after closing its window, and starting with the window hidden at
+  sign-in. Existing close-to-tray preferences are migrated automatically.
+  See the [desktop guide](https://github.com/qw0er/Anishelf/blob/main/apps/desktop/README.md).
+- Upgrade `libmedia-react-player` to `1.7.0`.
+
+### Fixed
+
+- Restore active embedded Matroska subtitles after seeking or resuming inside
+  a cue. Improve recovery from interrupted HTTP reads and WebCodecs failures,
+  and apply the configured volume when Media Source Extensions playback starts.
+  See the [player changelog](https://github.com/qw0er/libmedia-react-player/blob/v1.7.0/CHANGELOG.md).
+- Use a combined sun and moon icon for the **Follow system** theme setting.
+- Enlarge the Anishelf icon in the macOS menu bar.
 
 ## 2.3.1
 

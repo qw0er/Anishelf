@@ -43,6 +43,15 @@ selected Matroska file and embedded PGS, VobSub and DVB bitmap subtitles.
 Matching SRT, WebVTT, ASS and SSA sidecars are also available. If styled
 rendering fails, playback continues with basic subtitles for that track.
 
+Use **Settings → Skip interval** in the player to choose 5, 10, 15, or 30
+seconds for the skip buttons and arrow keys. Anishelf remembers the choice in
+the current browser or desktop profile. Streamed and cached videos use the same
+interval in the desktop app.
+
+In supported browsers, system media controls show the current video title and
+artwork. They can play, pause, or seek when the browser and operating system
+expose those actions.
+
 Playback starts with the original file by default. Use **Playback options** to
 select an existing prepared copy, or [prepare a compatible copy](manual-preparation.md)
 manually. You can also [open the original in an external player](external-players.md).

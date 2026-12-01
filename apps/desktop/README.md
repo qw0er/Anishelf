@@ -46,8 +46,9 @@ You can enable **Show the tray icon** on its own to get shortcuts to **Library**
 **History**, **Offline Cache**, **Review** (with pending review count), and
 **Subscriptions** while the app is open. On Linux, tray visibility depends on the
 desktop environment. You can also reopen the window from your system's app
-launcher. If you previously enabled close-to-tray, the upgrade enables the tray
-icon, background operation, and hidden launch at sign-in.
+launcher. Upgrading to 2.3.2 with close-to-tray enabled turns on the tray icon,
+background operation, and **Hide the window when launching at sign-in**. The
+hidden window setting applies when launch at sign-in is enabled.
 
 On macOS, Anishelf provides a native application menu bar with **About
 Anishelf**, **Check for Updates…**, **Settings…** (`Cmd+,`), **Go** navigation
