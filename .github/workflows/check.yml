@@ -52,7 +52,7 @@ jobs:
         run: npm run --ignore-scripts test:e2e
 
       - name: Install Electron for Desktop end-to-end tests
-        run: npx --no-install install-electron
+        run: npm run install:electron --workspace @anishelf/desktop
 
       - name: Run Desktop end-to-end tests
         id: desktop-e2e

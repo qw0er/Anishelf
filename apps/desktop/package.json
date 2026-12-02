@@ -9,6 +9,7 @@
 		"build": "tsc && vite build",
 		"predev": "npm run build --workspace @anishelf/backend",
 		"dev": "node dev.mjs",
+		"install:electron": "install-electron",
 		"start": "electron .",
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.renderer.json",
 		"test": "vitest run",
