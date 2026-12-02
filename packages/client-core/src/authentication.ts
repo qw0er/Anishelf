@@ -5,7 +5,10 @@ export interface ClientSession {
 
 export interface ClientAuthentication {
 	signIn(password: string): Promise<void>;
-	getSession(): Promise<ClientSession>;
+	getSession(options?: {
+		signal?: AbortSignal;
+		retry?: boolean;
+	}): Promise<ClientSession>;
 	signOut(): Promise<void>;
 	changePassword?(currentPassword: string, password: string): Promise<void>;
 }

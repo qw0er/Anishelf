@@ -5,8 +5,12 @@ import {
 } from "react-router";
 import { getClientRuntime } from "../../shared/api/connection.js";
 
-async function requireAuthentication(request: Request) {
-	const session = await getClientRuntime().authentication.getSession();
+async function requireAuthentication(request: Request, retry = false) {
+	const session = await getClientRuntime().authentication.getSession({
+		signal: request.signal,
+		retry,
+	});
+	request.signal.throwIfAborted();
 	if (!session.authenticated) {
 		const url = new URL(request.url);
 		throw redirect(
@@ -15,7 +19,10 @@ async function requireAuthentication(request: Request) {
 	}
 }
 /** Guard explicit loaders and actions, which may run independently of the parent. */
-export function authenticatedRoute(route: RouteObject): RouteObject {
+export function authenticatedRoute(
+	route: RouteObject,
+	{ retrySessionCheck = false } = {},
+): RouteObject {
 	const loader = route.loader;
 	const action = route.action;
 	return {
@@ -23,7 +30,7 @@ export function authenticatedRoute(route: RouteObject): RouteObject {
 		...(typeof loader === "function"
 			? {
 					loader: async (args: LoaderFunctionArgs) => {
-						await requireAuthentication(args.request);
+						await requireAuthentication(args.request, retrySessionCheck);
 						args.request.signal.throwIfAborted();
 						return loader(args);
 					},
@@ -39,7 +46,7 @@ export function authenticatedRoute(route: RouteObject): RouteObject {
 				}
 			: {}),
 		...(route.children
-			? { children: route.children.map(authenticatedRoute) }
+			? { children: route.children.map((child) => authenticatedRoute(child)) }
 			: {}),
 	} as RouteObject;
 }

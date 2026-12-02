@@ -104,6 +104,7 @@ export function createClientRoutes({
 				desktopSettings,
 				showSecuritySettings,
 			}),
+			{ retrySessionCheck: true },
 		),
 	];
 }

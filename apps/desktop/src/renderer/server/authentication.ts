@@ -1,9 +1,13 @@
-import { ApiClientError } from "@anishelf/client-core";
+import { ApiClientError, throwIfCancelled } from "@anishelf/client-core";
 import type { ClientAuthentication } from "@anishelf/client-core/authentication";
 import type { createServerConnection } from "@anishelf/client-core/connection";
 import type { DesktopBridge } from "../../ipc/desktop.js";
 
 const currentDevicePath = "/api/auth/device-sessions/current";
+const sessionTimeoutMs = 5_000;
+const bootstrapSessionTimeoutMs = 10_000;
+const sessionRetryDelaysMs = [1_000, 2_000];
+const transientSessionStatuses = [408, 500, 502, 503, 504];
 
 function isUnauthorized(error: unknown) {
 	return error instanceof ApiClientError && error.status === 401;
@@ -52,17 +56,52 @@ export class DesktopAuthentication implements ClientAuthentication {
 		return this.run(() => this.desktop.signIn(origin, password));
 	}
 
-	getSession(): ReturnType<ClientAuthentication["getSession"]> {
+	getSession({
+		signal,
+		retry = false,
+	}: Parameters<ClientAuthentication["getSession"]>[0] = {}): ReturnType<
+		ClientAuthentication["getSession"]
+	> {
+		const timeoutMs = retry ? bootstrapSessionTimeoutMs : sessionTimeoutMs;
 		return this.run(async () => {
-			try {
-				await this.api.request(currentDevicePath, "GET", {
-					signal: AbortSignal.timeout(5_000),
-				});
-				return { authenticated: true };
-			} catch (error) {
-				if (!isUnauthorized(error)) throw error;
-				await this.desktop.clearDeviceToken(this.origin);
-				return { authenticated: false };
+			for (let attempt = 0; ; attempt++) {
+				throwIfCancelled(signal);
+				const timeout = AbortSignal.timeout(timeoutMs);
+				try {
+					await this.api.request(currentDevicePath, "GET", {
+						signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+					});
+					return { authenticated: true };
+				} catch (error) {
+					throwIfCancelled(signal);
+					if (isUnauthorized(error)) {
+						await this.desktop.clearDeviceToken(this.origin);
+						return { authenticated: false };
+					}
+					const failure = timeout.aborted
+						? new ApiClientError({
+								kind: "network",
+								message: "The session check timed out.",
+								cause: timeout.reason,
+							})
+						: error;
+					const delayMs = retry ? sessionRetryDelaysMs[attempt] : undefined;
+					if (
+						delayMs === undefined ||
+						!(failure instanceof ApiClientError) ||
+						(failure.kind !== "network" &&
+							!transientSessionStatuses.includes(failure.status ?? 0))
+					) {
+						throw failure;
+					}
+					console.debug("desktop.session_check_retry_scheduled", {
+						attempt: attempt + 2,
+						delayMs,
+						timedOut: timeout.aborted,
+						status: failure.status,
+					});
+					await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+				}
 			}
 		});
 	}
