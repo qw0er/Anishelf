@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.3
+
+### Fixed
+
+- Allow more time for the desktop app to connect at startup and automatically
+  retry temporary connection failures. If the server responds during a retry,
+  the app continues loading without a manual reload.
+
 ## 2.3.2
 
 ### Added

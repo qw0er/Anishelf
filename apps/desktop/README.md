@@ -16,6 +16,11 @@ supported for `localhost`, `127.0.0.1`, and `[::1]`. Enter an origin without a
 path, query, fragment, or credentials. The sign-in screen can also switch back to
 the local backend when an external server is unavailable.
 
+At startup, the app allows up to 10 seconds per attempt to verify your session.
+If the request times out or encounters a temporary connection error, the app
+automatically retries up to twice. If the connection is still unavailable,
+the error screen lets you retry manually or open the offline cache.
+
 When connected to the bundled backend, **Settings → Library → Resource
 directories** offers **Choose directory** to select a folder with the system
 dialog. External servers use the text field because their paths refer to the
