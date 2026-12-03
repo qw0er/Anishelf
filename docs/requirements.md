@@ -351,6 +351,36 @@ Details and acceptance criteria may be refined as decisions are made.
 | --- | --- | --- | --- | --- | --- |
 | WI03 | Optimize resource matching | — | Low priority | Improve the accuracy of matching resource-search results to the intended work and episode. | — |
 | WI16 | Identify media by its actual contents | Not started | Optional | [Media identification during scanning](#media-identification-during-scanning-wi16) | — |
+| WI17 | Improve usability on slow, high-latency or unstable networks | Not started | Optional | [Weak-network support](#weak-network-support-wi17) | — |
+| WI18 | Connect additional storage nodes and providers | Not started | Optional | [Extensible storage nodes](#extensible-storage-nodes-wi18) | — |
+
+#### Weak-Network Support (WI17)
+
+Keep browsing, playback and user actions usable when the connection between a
+client and Anishelf is slow, high-latency, bandwidth-limited or intermittently
+unavailable. Reduce unnecessary round trips and avoid requiring large responses
+before useful results can be shown. Support resumable or retryable operations where
+the operation permits it, and make retry behavior safe against duplicate changes.
+Show clear loading, stale-data, offline and recovery states; retain locally available
+state and avoid losing user intent during temporary disconnection. Playback should
+start and seek progressively where the media source and client support it. Define
+performance targets and validate them under representative latency, bandwidth,
+packet loss and reconnect conditions before implementation.
+
+#### Extensible Storage Nodes (WI18)
+
+Allow an installation to expose media held by additional storage locations, such as
+cloud drives, network-addressable storage and other servers. Treat each location as
+a storage node with explicit connection status and capabilities, and let the library
+discover and access resources across configured nodes without assuming they share a
+local filesystem. Preserve stable resource identity and library associations when a
+node is temporarily unavailable or reconnected. Report node-specific errors and
+continue serving resources from healthy nodes when another node fails. Define
+authentication, supported provider protocols, indexing behavior, playback delivery,
+credential protection and resource operation capabilities for each provider; do not
+assume every node supports writes, seeking or server-side preparation. Validate
+reconnection, partial outages, duplicate paths and node removal without silently
+losing library history or exposing credentials.
 
 #### Matching Improvements from Real Failures (L16)
 
