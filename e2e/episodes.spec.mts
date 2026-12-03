@@ -72,6 +72,37 @@ async function confirmEpisode(page: Page, fileName: string, number: string) {
 	).toBeVisible();
 }
 
+test("resumes the last unfinished episode directly from its Library poster", async ({
+	page,
+	backend,
+}) => {
+	await signIn(page, "/review", backend.password);
+	await confirmEpisode(page, sampleName, "1");
+	await page
+		.getByRole("link", { name: "Play: Episode 1", exact: true })
+		.click();
+	const title = `${fixtureWork} — Episode 1`;
+	await waitForPlayer(page, title);
+	await seek(page, 0.4, title);
+	await expect
+		.poll(async () => Number(await position(page, title).inputValue()))
+		.toBeGreaterThan(12000);
+	await page.getByRole("link", { name: "Library", exact: true }).click();
+	const resume = page.getByRole("link", {
+		name: /^Resume Ep\. 1 at .*Playwright Fixture Anime$/,
+	});
+	await expect(resume).toBeVisible();
+	await resume.click();
+	await waitForPlayer(page, title);
+	await expect
+		.poll(async () => Number(await position(page, title).inputValue()))
+		.toBeGreaterThan(12000);
+	await expect(player(page, title).locator(".lmp-transport")).toHaveAttribute(
+		"aria-label",
+		"Pause",
+	);
+});
+
 test("confirms episode associations, records a natural completion and plays the next episode on request", async ({
 	page,
 	backend,

@@ -4,6 +4,7 @@ import { createAcquisitionModule } from "../../modules/acquisition/create.js";
 import { createAnimeModule } from "../../modules/anime/create.js";
 import { createMediaModule } from "../../modules/media/create.js";
 import { createPlaybackModule } from "../../modules/playback/create.js";
+import type { PlaybackResumeTarget } from "../../modules/playback/public.js";
 import { createResourcesModule } from "../../modules/resources/create.js";
 import { createAuthenticationModule } from "../../modules/system/create.js";
 import { registerSystemHttp } from "../../modules/system/http.js";
@@ -51,6 +52,8 @@ export async function createServer(
 			resources: resources.api,
 			database,
 			logger,
+			latestResume: (): Promise<PlaybackResumeTarget | null> =>
+				playback.api.latestResume(),
 		});
 		owners.anime = anime;
 		const playback = createPlaybackModule({

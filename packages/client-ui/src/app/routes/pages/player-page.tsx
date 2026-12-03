@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useParams, useSearchParams } from "react-router";
-import { useAnimePlaybackMetadata } from "../../../features/anime/public.js";
+import {
+	animeLibraryQueryKey,
+	useAnimePlaybackMetadata,
+} from "../../../features/anime/public.js";
 
 import { FilePlayer, PlayerHeader } from "../../../features/playback/ui.js";
 import {
@@ -71,6 +74,13 @@ export function PlayerPage() {
 
 function LoadedPlayerPage({ data }: { data: FileResponse }) {
 	const location = useLocation();
+	const client = useQueryClient();
+	const refreshResume = useCallback(() => {
+		const libraryQueries = { queryKey: animeLibraryQueryKey };
+		void client
+			.cancelQueries(libraryQueries)
+			.then(() => client.invalidateQueries(libraryQueries));
+	}, [client]);
 	const [playerVersion, setPlayerVersion] = useState(0);
 	const { reload, settings, library } = useAppRuntime();
 	const resources = resourceContext(settings, library);
@@ -87,6 +97,7 @@ function LoadedPlayerPage({ data }: { data: FileResponse }) {
 			data={data}
 			displayMetadata={displayMetadata}
 			autoPlay={location.state?.autoPlay === true}
+			onProgressFlushed={refreshResume}
 			returnDirectoryId={searchParams.get("directory")}
 			returnTo={animeReturnPath(searchParams)}
 			onRetry={async () => {

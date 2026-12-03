@@ -71,6 +71,16 @@ export const AnimeLibrarySchema = Type.Object({
 				}),
 				Type.Null(),
 			]),
+			resumePlayback: Type.Optional(
+				Type.Object({
+					episodeId: Type.String(),
+					episodeLabel: Type.String(),
+					episodeNumber: text,
+					fileId: Type.String(),
+					sourceVersion: Type.String(),
+					positionMs: Type.Integer({ minimum: 1 }),
+				}),
+			),
 		}),
 	),
 	page: Type.Integer(),

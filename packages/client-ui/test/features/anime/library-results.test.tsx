@@ -169,6 +169,50 @@ test("cards expose positive unwatched local availability", () => {
 	expect(screen.getByText("2 unwatched available")).toBeTruthy();
 });
 
+test.each([false, true])(
+	"poster resume pins the saved version with a distinct play action only for another episode (%s)",
+	(differentEpisode) => {
+		show([
+			{
+				...work,
+				resumePlayback: {
+					episodeId: "episode-3",
+					episodeNumber: "3",
+					episodeLabel: "Episode 3",
+					fileId: "saved-file",
+					sourceVersion: "saved-version",
+					positionMs: 754000,
+				},
+				nextPlayback: {
+					episodeId: differentEpisode ? "episode-9" : "episode-3",
+					episodeNumber: differentEpisode ? "9" : "3",
+					versionCount: 2,
+					fileId: null,
+					sourceVersion: null,
+				},
+			},
+		]);
+		const resume = screen.getByRole("link", {
+			name: "Resume Ep. 3 at 12:34: Example",
+		});
+		const href = new URL(resume.getAttribute("href") ?? "", "http://localhost");
+		expect(href.pathname).toBe("/files/saved-file");
+		expect(href.searchParams.get("version")).toBe("saved-version");
+		expect(href.searchParams.get("episode")).toBe("episode-3");
+		expect(screen.getByRole("link", { name: "Example" }).contains(resume)).toBe(
+			false,
+		);
+		expect(
+			screen.queryByRole("link", { name: "Play episode 3: Example" }),
+		).toBeNull();
+		if (differentEpisode)
+			expect(
+				screen.getByRole("link", { name: "Play episode 9: Example" })
+					.textContent,
+			).toBe("Ep. 9");
+	},
+);
+
 test("card updates retain the image element and update its versioned URL", () => {
 	const card = { ...work, coverUrl: "/cover?v=1" };
 	const { rerender } = show([card]);

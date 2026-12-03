@@ -66,6 +66,7 @@ export default function FilePlayer({
 	returnDirectoryId,
 	returnTo,
 	onRetry,
+	onProgressFlushed,
 	slots,
 }: {
 	data: FileResponse;
@@ -76,6 +77,7 @@ export default function FilePlayer({
 	returnDirectoryId: string | null;
 	returnTo?: string | null;
 	onRetry(): void;
+	onProgressFlushed?(): void;
 	slots?: PlaybackUiSlots;
 }) {
 	const { t } = useTranslation();
@@ -93,7 +95,7 @@ export default function FilePlayer({
 		tryOrigin,
 		onAssetsChanged,
 		recheck,
-	} = usePlaybackController(data, autoPlay);
+	} = usePlaybackController(data, { autoPlay, onProgressFlushed });
 	const metadata =
 		displayMetadata &&
 		(!source || displayMetadata.sourceVersion === source.sourceVersion)

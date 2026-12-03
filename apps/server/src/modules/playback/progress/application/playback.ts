@@ -5,8 +5,10 @@ import type { DeepReadonly } from "../../../../shared/policy.js";
 import type { ResourceAccessApi } from "../../../resources/public.js";
 import type { PlaybackCompletionObserver } from "../domain/completion.js";
 import type {
+	HistoryCandidate,
 	HistoryItem,
 	HistoryResult,
+	PlaybackResumeTarget,
 	PlaybackSession,
 	ResolvedSource,
 	SavePlaybackProgress,
@@ -198,6 +200,37 @@ export class PlaybackApplication implements PlaybackApi {
 		return result;
 	}
 
+	async latestResume(): Promise<PlaybackResumeTarget | null> {
+		if (!this.options.sources.hasSnapshot) return null;
+		const epoch = this.options.sources.accessRevision;
+		const scope = await this.options.sources.getScope();
+		this.assertEpoch(epoch);
+		// Check the newest record before checking resumability so finishing a file clears the shortcut.
+		const [latest] = this.persist(() =>
+			this.repository().listHistory(scope.ids, 1),
+		);
+		if (!latest) return null;
+		const { positionMs, durationMs } = latest.progress;
+		if (
+			positionMs <= 0 ||
+			(durationMs !== null &&
+				durationMs - positionMs <=
+					Math.min(
+						this.policy.nearEndMs,
+						durationMs * this.policy.nearEndRatio,
+					))
+		)
+			return null;
+		const source = await this.historySource(latest, epoch);
+		return source
+			? {
+					fileId: source.file.id,
+					sourceVersion: source.identity.sourceVersion,
+					positionMs,
+				}
+			: null;
+	}
+
 	async history(
 		limit = this.policy.historyLimit,
 		view: "continue" | "recent" = "recent",
@@ -229,29 +262,8 @@ export class PlaybackApplication implements PlaybackApi {
 				),
 			);
 			for (const candidate of candidates) {
-				let source: ResolvedSource;
-				try {
-					source = await this.options.sources.revalidateSource({
-						identity: { ...candidate.source, scopeId: candidate.source.rootId },
-						accessRevision: epoch,
-					});
-				} catch (error) {
-					this.assertEpoch(epoch);
-					if (
-						error instanceof DomainError &&
-						[
-							"RESOURCE_NOT_FOUND",
-							"RESOURCE_ROOT_UNAVAILABLE",
-							"RESOURCE_MISSING",
-							"RESOURCE_UNREADABLE",
-							"RESOURCE_ACCESS_DENIED",
-							"PLAYBACK_CONFLICT",
-						].includes(error.code)
-					)
-						continue;
-					throw error;
-				}
-				this.assertEpoch(epoch);
+				const source = await this.historySource(candidate, epoch);
+				if (!source) continue;
 				items.push({ file: source.file, progress: candidate.progress });
 				if (items.length === limit) break;
 			}
@@ -277,6 +289,35 @@ export class PlaybackApplication implements PlaybackApi {
 		this.closed = true;
 		this.sessions.clear();
 		await this.completionsWorker?.close();
+	}
+	private async historySource(
+		candidate: HistoryCandidate,
+		epoch: number,
+	): Promise<ResolvedSource | null> {
+		let source: ResolvedSource;
+		try {
+			source = await this.options.sources.revalidateSource({
+				identity: { ...candidate.source, scopeId: candidate.source.rootId },
+				accessRevision: epoch,
+			});
+		} catch (error) {
+			this.assertEpoch(epoch);
+			if (
+				error instanceof DomainError &&
+				[
+					"RESOURCE_NOT_FOUND",
+					"RESOURCE_ROOT_UNAVAILABLE",
+					"RESOURCE_MISSING",
+					"RESOURCE_UNREADABLE",
+					"RESOURCE_ACCESS_DENIED",
+					"PLAYBACK_CONFLICT",
+				].includes(error.code)
+			)
+				return null;
+			throw error;
+		}
+		this.assertEpoch(epoch);
+		return source;
 	}
 
 	private now(): number {

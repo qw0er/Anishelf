@@ -20,10 +20,19 @@ interface LibraryPlaybackTarget {
 	fileId: string | null;
 	sourceVersion: string | null;
 }
+export interface LibraryResumeTarget {
+	episodeId: string;
+	episodeLabel: string;
+	episodeNumber: string | null;
+	fileId: string;
+	sourceVersion: string;
+	positionMs: number;
+}
 export interface LibraryCard {
 	viewingAvailability: "unknown" | "unsupported" | "tracked" | "untracked";
 	availableUnwatchedEpisodes?: number | null;
 	nextPlayback: LibraryPlaybackTarget | null;
+	resumePlayback?: LibraryResumeTarget;
 	id: string;
 	localWorkId: string | null;
 	reference: import("@anishelf/contracts/references").ExternalWorkReference;

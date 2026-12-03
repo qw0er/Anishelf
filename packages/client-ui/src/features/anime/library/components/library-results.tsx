@@ -13,6 +13,9 @@ import {
 	ViewingBadge,
 } from "../../tracking/public.js";
 
+const posterAction = "rounded-full bg-background/90 shadow-sm backdrop-blur";
+const labeledPosterAction = `${posterAction} gap-1 px-2 text-xs`;
+
 export function LibraryResults({
 	items,
 	librarySearch,
@@ -69,14 +72,6 @@ export function LibraryResults({
 				]
 					.filter(Boolean)
 					.join(" ");
-				const next = work.nextPlayback ?? null;
-				const directPlayback =
-					next !== null &&
-					next.versionCount === 1 &&
-					next.fileId !== null &&
-					next.sourceVersion !== null
-						? { fileId: next.fileId, sourceVersion: next.sourceVersion }
-						: null;
 				const detailParams = new URLSearchParams({
 					library: `/${librarySearch}`,
 				});
@@ -85,24 +80,6 @@ export function LibraryResults({
 						? `/anime/tracked/${encodeURIComponent(workKey(work.reference))}`
 						: `/anime/${encodeURIComponent(work.id)}`
 				}?${detailParams}`;
-				const playHref =
-					next === null
-						? null
-						: directPlayback
-							? animePlayerPath(
-									directPlayback.fileId,
-									work.id,
-									next.episodeId,
-									`/${librarySearch}`,
-									directPlayback.sourceVersion,
-								)
-							: `${detailHref}&play=next`;
-				const playLabel =
-					next === null
-						? null
-						: work.format === "MOVIE"
-							? t("anime.playMovie")
-							: t("anime.playEpisode", { episode: next.episodeNumber });
 				return (
 					<li key={work.id} className="relative min-w-0">
 						<Tooltip content={description}>
@@ -163,21 +140,11 @@ export function LibraryResults({
 								</div>
 							</Link>
 						</Tooltip>
-						{next !== null && playHref !== null && playLabel !== null && (
-							<Tooltip content={playLabel}>
-								<Link
-									to={playHref}
-									aria-label={`${playLabel}: ${work.displayTitle}`}
-									className={buttonStyles(
-										"outline",
-										"absolute top-2 right-2 z-10 rounded-full bg-background/90 shadow-sm backdrop-blur",
-										"icon",
-									)}
-								>
-									<Play className="size-4 fill-current" aria-hidden="true" />
-								</Link>
-							</Tooltip>
-						)}
+						<PosterPlaybackActions
+							work={work}
+							detailHref={detailHref}
+							libraryPath={`/${librarySearch}`}
+						/>
 						<span id={descriptionId} className="sr-only">
 							{description}
 						</span>
@@ -186,4 +153,102 @@ export function LibraryResults({
 			})}
 		</ul>
 	);
+}
+
+function PosterPlaybackActions({
+	work,
+	detailHref,
+	libraryPath,
+}: {
+	work: AnimeLibraryResponse["items"][number];
+	detailHref: string;
+	libraryPath: string;
+}) {
+	const { t } = useTranslation();
+	const resume = work.resumePlayback;
+	const next =
+		work.nextPlayback?.episodeId === resume?.episodeId
+			? null
+			: work.nextPlayback;
+	if (!resume && !next) return null;
+
+	const movie = work.format === "MOVIE";
+	const movieLabel = t("anime.movie");
+	const nextEpisodeLabel =
+		next && t("anime.playEpisodeCompact", { episode: next.episodeNumber });
+	const playLabel =
+		next &&
+		(movie
+			? t("anime.playMovie")
+			: t("anime.playEpisode", { episode: next.episodeNumber }));
+	let playHref = null;
+	if (next) {
+		playHref =
+			next.versionCount === 1 && next.fileId && next.sourceVersion
+				? animePlayerPath(
+						next.fileId,
+						work.id,
+						next.episodeId,
+						libraryPath,
+						next.sourceVersion,
+					)
+				: `${detailHref}&play=next`;
+	}
+	let resumeLabel = null;
+	if (resume) {
+		const episodeLabel = resume.episodeNumber
+			? t("anime.playEpisodeCompact", { episode: resume.episodeNumber })
+			: resume.episodeLabel;
+		resumeLabel = t("anime.resumeFrom", {
+			position: formatPosition(resume.positionMs),
+			episode: movie ? movieLabel : episodeLabel,
+		});
+	}
+	return (
+		<div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap justify-end gap-1 [&>a]:pointer-events-auto">
+			{resume && resumeLabel && (
+				<Tooltip content={resumeLabel}>
+					<Link
+						to={animePlayerPath(
+							resume.fileId,
+							work.id,
+							resume.episodeId,
+							libraryPath,
+							resume.sourceVersion,
+						)}
+						state={{ autoPlay: true }}
+						aria-label={`${resumeLabel}: ${work.displayTitle}`}
+						className={buttonStyles("outline", labeledPosterAction)}
+					>
+						<Play className="size-3 fill-current" aria-hidden="true" />
+						{t("anime.resume")}
+					</Link>
+				</Tooltip>
+			)}
+			{next && playHref && playLabel && (
+				<Tooltip content={playLabel}>
+					<Link
+						to={playHref}
+						aria-label={`${playLabel}: ${work.displayTitle}`}
+						className={buttonStyles(
+							"outline",
+							resume ? labeledPosterAction : posterAction,
+							resume ? "default" : "icon",
+						)}
+					>
+						<Play
+							className={resume ? "size-3 fill-current" : "size-4 fill-current"}
+							aria-hidden="true"
+						/>
+						{resume && (movie ? movieLabel : nextEpisodeLabel)}
+					</Link>
+				</Tooltip>
+			)}
+		</div>
+	);
+}
+
+function formatPosition(positionMs: number) {
+	const seconds = Math.floor(positionMs / 1000);
+	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

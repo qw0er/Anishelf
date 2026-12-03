@@ -28,6 +28,7 @@ export function usePlaybackSession(
 	fileId: string,
 	policy: PlaybackPolicy,
 	autoPlay = false,
+	onProgressFlushed?: () => void,
 ) {
 	const { t } = useTranslation();
 	const client = useQueryClient();
@@ -114,10 +115,11 @@ export function usePlaybackSession(
 					queryKey: ["history"],
 					refetchType: "none",
 				});
+				onProgressFlushed?.();
 				if (departures.get(fileId) === departure) departures.delete(fileId);
 			});
 		};
-	}, [fileId, stablePolicy, t, client]);
+	}, [fileId, stablePolicy, t, client, onProgressFlushed]);
 
 	const startContinuation = useCallback(
 		async (play: () => Promise<void>, signal: AbortSignal) => {

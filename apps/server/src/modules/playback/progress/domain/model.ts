@@ -64,3 +64,9 @@ export interface HistoryResult {
 	availability: "unknown" | "checked";
 	items: HistoryItem[];
 }
+
+export interface PlaybackResumeTarget {
+	fileId: string;
+	sourceVersion: string;
+	positionMs: number;
+}

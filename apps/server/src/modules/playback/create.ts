@@ -46,6 +46,7 @@ export function createPlaybackModule(options: {
 		save: playback.save.bind(playback),
 		release: playback.release.bind(playback),
 		history: playback.history.bind(playback),
+		latestResume: playback.latestResume.bind(playback),
 		inspect: selection.inspect.bind(selection),
 		select: selection.select.bind(selection),
 	};

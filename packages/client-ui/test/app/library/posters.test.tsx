@@ -205,7 +205,7 @@ test("failed poster artwork falls back to the real title without losing the work
 	expect(screen.getByRole("link", { name: "Frieren" })).toBeTruthy();
 });
 
-test("poster sorting defaults to unwatched first and exposes all four choices", async () => {
+test("poster sorting defaults to playback priority and exposes all four choices", async () => {
 	mockAnime(animeFixture());
 	renderApp("/");
 	await screen.findByRole("link", { name: "Frieren" });
@@ -213,15 +213,15 @@ test("poster sorting defaults to unwatched first and exposes all four choices", 
 		updated: "Recently updated",
 		title: "Title",
 		recent: "Recently added",
-		unwatched: "Unwatched first",
+		unwatched: "Playback priority",
 	};
 	for (const sort of ["updated", "title", "recent", "unwatched"] as const) {
 		fireEvent.click(screen.getByRole("button", { name: "Sort by" }));
-		await screen.findByRole("menuitemradio", { name: "Unwatched first" });
+		await screen.findByRole("menuitemradio", { name: "Playback priority" });
 		expect(
 			screen.getAllByRole("menuitemradio").map((item) => item.textContent),
 		).toEqual([
-			"Unwatched first",
+			"Playback priority",
 			"Recently updated",
 			"Title",
 			"Recently added",

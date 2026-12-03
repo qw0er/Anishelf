@@ -1,6 +1,7 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
+import type { PlaybackResumeTarget } from "../../../playback/public.js";
 import type {
 	AnimeCatalogApi,
 	EpisodePlaybackTarget,
@@ -22,6 +23,7 @@ import type {
 	AnimeLibraryQuery,
 	LibraryCard,
 	LibraryResult,
+	LibraryResumeTarget,
 	LocalIndex,
 } from "../domain/model.js";
 import type { AnimeLibraryApi } from "../public.js";
@@ -30,6 +32,10 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 	constructor(
 		private readonly options: {
 			catalog: Pick<AnimeCatalogApi, "index" | "cards"> | undefined;
+			resume?: {
+				latest(): Promise<PlaybackResumeTarget | null>;
+				source: AnimeCatalogApi["source"];
+			};
 			lists: TrackingListsApi;
 			logger: Logger;
 			identities?: MetadataIdentitiesApi;
@@ -178,6 +184,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 							? isActiveViewing(card.viewing?.status)
 							: card.viewing?.status === viewingStatus),
 			);
+		const resume = index ? await this.resumeTarget(filtered) : null;
 		const hydrated =
 			sort === "unwatched"
 				? await this.hydrate(
@@ -195,12 +202,17 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				);
 			if (sort === "updated")
 				return b.updatedAt - a.updatedAt || a.id.localeCompare(b.id);
+			const resumePriority =
+				sort === "unwatched" && resume
+					? Number(b.id === resume.workId) - Number(a.id === resume.workId)
+					: 0;
 			const priority =
 				sort === "unwatched"
 					? Number((b.availableUnwatchedEpisodes ?? 0) > 0) -
 						Number((a.availableUnwatchedEpisodes ?? 0) > 0)
 					: 0;
 			return (
+				resumePriority ||
 				priority ||
 				a.displayTitle.localeCompare(b.displayTitle, "en", {
 					sensitivity: "base",
@@ -221,12 +233,14 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			index,
 		))
 			hydrated.set(id, card);
-		const items = selected.map((card) =>
-			localCard(
+		const items = selected.map((card) => {
+			const item = localCard(
 				card,
 				card.localWorkId ? hydrated.get(card.localWorkId) : undefined,
-			),
-		);
+			);
+			if (resume?.workId === card.id) item.resumePlayback = resume.target;
+			return item;
+		});
 		const titlesRefreshing = this.options.titles?.request(
 			items.map((card) => card.reference),
 			preference,
@@ -250,6 +264,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				trackingState: tracking?.state ?? "omitted",
 				localState: index ? "available" : "unavailable",
 				nextPlaybackCount: items.filter((card) => card.nextPlayback).length,
+				resumePlaybackVisible: items.some((card) => card.resumePlayback),
 			},
 			"Anime library projection read.",
 		);
@@ -262,6 +277,37 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			localState: index ? "available" : "unavailable",
 			tracking,
 		};
+	}
+	private async resumeTarget(
+		cards: readonly LibraryCard[],
+	): Promise<{ workId: string; target: LibraryResumeTarget } | null> {
+		const resume = this.options.resume;
+		if (!resume || !cards.some((card) => card.localWorkId)) return null;
+		try {
+			const latest = await resume.latest();
+			if (!latest) return null;
+			const source = await resume.source(latest.fileId);
+			if (source.sourceVersion !== latest.sourceVersion) return null;
+			const episode = source.associations.find((association) =>
+				cards.some((card) => card.localWorkId === association.workId),
+			);
+			if (!episode) return null;
+			return {
+				workId: episode.workId,
+				target: {
+					...latest,
+					episodeId: episode.episodeId,
+					episodeLabel: episode.label,
+					episodeNumber: episode.kind === "regular" ? episode.number : null,
+				},
+			};
+		} catch (error) {
+			this.options.logger.warn(
+				{ event: "anime.library_resume_read_failed", err: error },
+				"Playback resume target unavailable.",
+			);
+			return null;
+		}
 	}
 	private async hydrate(
 		cards: readonly LibraryCard[],

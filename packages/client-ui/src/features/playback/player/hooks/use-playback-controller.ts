@@ -11,11 +11,25 @@ import { playbackPolicy } from "../policy.js";
 import { usePlaybackSelection } from "./use-playback-selection.js";
 import { usePlaybackSession } from "./use-playback-session.js";
 
-export function usePlaybackController(data: FileResponse, autoPlay = false) {
+export function usePlaybackController(
+	data: FileResponse,
+	{
+		autoPlay,
+		onProgressFlushed,
+	}: {
+		autoPlay: boolean;
+		onProgressFlushed: (() => void) | undefined;
+	},
+) {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const audio = searchParams.get("audio");
 	const parsed = useMemo(() => parseAudioSelection(audio), [audio]);
-	const playback = usePlaybackSession(data.file.id, playbackPolicy, autoPlay);
+	const playback = usePlaybackSession(
+		data.file.id,
+		playbackPolicy,
+		autoPlay,
+		onProgressFlushed,
+	);
 	const scope = JSON.stringify([
 		data.file.id,
 		data.file.sizeBytes,

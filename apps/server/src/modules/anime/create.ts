@@ -1,5 +1,6 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
+import type { PlaybackResumeTarget } from "../playback/public.js";
 import type { ResourcesApi } from "../resources/public.js";
 import type { SystemApi } from "../system/public.js";
 import { AnimeCatalogApplication } from "./anime-catalog/application/catalog.js";
@@ -18,6 +19,7 @@ export async function createAnimeModule(options: {
 	resources: ResourcesApi;
 	database: AnimePersistence;
 	logger: Logger;
+	latestResume?: () => Promise<PlaybackResumeTarget | null>;
 }) {
 	const { system, resources: library, database, logger } = options;
 	const externalWorks = await createExternalWorks({ system, database, logger });
@@ -35,6 +37,9 @@ export async function createAnimeModule(options: {
 		: undefined;
 	const libraryQueries = new AnimeLibraryQueries({
 		catalog,
+		...(catalog && options.latestResume
+			? { resume: { latest: options.latestResume, source: catalog.source } }
+			: {}),
 		lists: tracking,
 		titleDisplayPreference,
 		logger,

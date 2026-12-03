@@ -91,6 +91,11 @@ test("opens direct playback, resumes history, and invalidates superseded tokens"
 	expect(
 		(await playback.history(undefined, "continue")).items[0]?.file.id,
 	).toBe(fileId);
+	expect(await playback.latestResume()).toEqual({
+		fileId,
+		sourceVersion: session.sourceVersion,
+		positionMs: 40000,
+	});
 	playback.release(reopened.token);
 	await expect(playback.save(update(reopened))).rejects.toMatchObject({
 		code: "PLAYBACK_CONFLICT",
@@ -103,6 +108,7 @@ test("replacement content cannot inherit history or accept saves from the old so
 	await writeFile(join(root, "replacement.mp4"), "new-content");
 	await rename(join(root, "replacement.mp4"), join(root, "episode.mp4"));
 	expect((await playback.history(undefined, "continue")).items).toEqual([]);
+	expect(await playback.latestResume()).toBeNull();
 	await expect(playback.save(update(session, 2))).rejects.toMatchObject({
 		code: "PLAYBACK_CONFLICT",
 	});
@@ -112,6 +118,34 @@ test("replacement content cannot inherit history or accept saves from the old so
 	expect(database.playback.get(session.progress.sourceId)?.positionMs).toBe(
 		40000,
 	);
+});
+
+test("a finished or near-end latest file never resurfaces an older resume point", async () => {
+	const first = await playback.open(fileId);
+	await playback.save(update(first));
+	await writeFile(join(root, "another.mp4"), "another source");
+	await library.startScan();
+	await library.waitForCompletion();
+	const another = library
+		.getDirectory("root")
+		.children.find(
+			(entry) => entry.kind === "file" && entry.name === "another.mp4",
+		);
+	if (!another) throw new Error("Missing second file");
+	const latest = await playback.open(another.id);
+	now += 1;
+	await playback.save({ ...update(latest), positionMs: 97000 });
+	expect(await playback.latestResume()).toBeNull();
+	now += 1;
+	await playback.save({
+		...update(latest, 2),
+		positionMs: 0,
+		naturalEnd: true,
+	});
+	expect(await playback.latestResume()).toBeNull();
+	expect(
+		(await playback.history(undefined, "continue")).items[0]?.file.id,
+	).toBe(fileId);
 });
 
 test("invalidates sessions across root switches and reports unknown availability until the automatic scan finishes", async () => {

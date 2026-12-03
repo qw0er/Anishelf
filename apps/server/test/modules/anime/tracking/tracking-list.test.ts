@@ -243,6 +243,9 @@ test("authorization failure retains cached state and requires reconnect", async 
 function projection(
 	titleDisplayPreference: () => import("../../../../src/modules/anime/external-works/metadata/public.js").TitleDisplayPreference = () =>
 		"native",
+	resume?: NonNullable<
+		ConstructorParameters<typeof AnimeLibraryQueries>[0]["resume"]
+	>,
 ) {
 	const f = readerFixture();
 	const snapshot: TrackingListSnapshot = {
@@ -277,6 +280,7 @@ function projection(
 	};
 	const cards = vi.fn<AnimeCatalogApi["cards"]>(async () => []);
 	const app = new AnimeLibraryQueries({
+		...(resume ? { resume } : {}),
 		identities: fixtureIdentities("anilist"),
 		titleDisplayPreference,
 		catalog: { index: async () => index, cards },
@@ -310,6 +314,51 @@ test("library merges only exact IDs, preserves local identity, and paginates aft
 	);
 	snapshot.fetchedAt = null;
 	expect((await app.list({ viewingStatus: "untracked" })).items).toEqual([]);
+});
+test("library prioritizes only the last resumable work before pagination and respects filters and other sorts", async () => {
+	const target = { fileId: "file-2", sourceVersion: "v2", positionMs: 72000 };
+	const source = vi.fn<AnimeCatalogApi["source"]>(async () => ({
+		sourceVersion: "v2",
+		associations: [
+			{
+				workId: "second",
+				episodeId: "ep-2",
+				kind: "regular",
+				number: "2",
+				label: "Episode 2",
+				workTitle: "Second",
+			},
+		],
+	}));
+	const { app, index } = projection(undefined, {
+		latest: async () => target,
+		source,
+	});
+	const first = index.items[0];
+	if (!first) throw new Error("Missing local work");
+	index.items.push({
+		...first,
+		id: "second",
+		providerTitle: "Second",
+		reference: { id: "2" },
+	});
+	const [promoted] = (await app.list({ perPage: 1 })).items;
+	expect(promoted?.id).toBe("second");
+	expect(promoted?.resumePlayback).toEqual({
+		...target,
+		episodeId: "ep-2",
+		episodeLabel: "Episode 2",
+		episodeNumber: "2",
+	});
+	expect((await app.list({ perPage: 1, page: 2 })).items[0]?.id).toBe("local");
+	const sorted = await app.list({ sort: "title" });
+	expect(sorted.items.map((card) => card.id)).toEqual(["local", "second"]);
+	expect(sorted.items[1]?.resumePlayback?.fileId).toBe("file-2");
+	const searched = await app.list({ query: "Local title" });
+	expect(searched.items).toHaveLength(1);
+	expect(searched.items[0]?.resumePlayback).toBeUndefined();
+	source.mockResolvedValueOnce({ sourceVersion: "replaced", associations: [] });
+	expect((await app.list({ perPage: 1 })).items[0]?.id).toBe("local");
 });
 test("remote lists can be browsed without a local catalog", async () => {
 	const { snapshot } = projection();
