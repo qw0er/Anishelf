@@ -378,8 +378,8 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.625rem;
-	font-size: 1rem;
-	font-weight: 700;
+	font-size: 0.9375rem;
+	font-weight: 600;
 	letter-spacing: -0.025em;
 	color: var(--foreground);
 	min-width: 0;
@@ -388,11 +388,12 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 1.875rem;
-	height: 1.875rem;
+	width: 1.75rem;
+	height: 1.75rem;
 	border-radius: 0.5rem;
-	background: var(--ink);
-	color: var(--ink-foreground);
+	border: 1px solid var(--border);
+	background: var(--secondary);
+	color: var(--foreground);
 	flex-shrink: 0;
 }
 
@@ -964,6 +965,27 @@
 @container work-hero (min-width: 58rem) {
 	.work-hero-cover {
 		width: 10rem;
+	}
+}
+
+.work-detail-body {
+	container-type: inline-size;
+	container-name: work-detail;
+}
+.work-detail-grid {
+	display: grid;
+	min-width: 0;
+	align-items: start;
+	gap: 1.25rem;
+}
+@container work-detail (min-width: 45rem) {
+	.work-detail-grid {
+		grid-template-columns: minmax(0, 1fr) 18rem;
+	}
+}
+@container work-detail (min-width: 58rem) {
+	.work-detail-grid {
+		grid-template-columns: minmax(0, 1fr) 19.5rem;
 	}
 }
 

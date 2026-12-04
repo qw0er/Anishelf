@@ -309,52 +309,54 @@ function LocalWorkDetail({
 					</button>
 				))}
 			</div>
-			<div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
-				<div
-					className={
-						mobileTab === "episodes" ? "min-w-0" : "min-w-0 max-md:hidden"
-					}
-				>
-					<EpisodeList
-						trackingProgress={viewing.snapshot?.entry?.progress ?? null}
-						nextEpisodeId={nextEpisode?.id ?? null}
-						data={data}
-						controller={controller}
-						renderResourceActions={renderResourceActions}
-						workKey={workKey(data.detail.reference)}
-						{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-					/>
-				</div>
-				<aside className="min-w-0 space-y-4">
+			<div className="work-detail-body">
+				<div className="work-detail-grid">
 					<div
 						className={
-							mobileTab === "info" ? "space-y-4" : "space-y-4 max-md:hidden"
+							mobileTab === "episodes" ? "min-w-0" : "min-w-0 max-md:hidden"
 						}
 					>
-						<AiringStatus query={airing} metadata={data.metadata} />
-						<WorkSynopsis data={data} />
-						<WorkMetadataExtras data={data} controller={controller} />
-					</div>
-					<div className={mobileTab === "related" ? "" : "max-md:hidden"}>
-						<RelatedWorks
-							key={data.metadata.data.reference.id}
-							workId={data.metadata.data.reference.id}
-							libraryPath={controller.libraryPath}
+						<EpisodeList
+							trackingProgress={viewing.snapshot?.entry?.progress ?? null}
+							nextEpisodeId={nextEpisode?.id ?? null}
+							data={data}
+							controller={controller}
+							renderResourceActions={renderResourceActions}
+							workKey={workKey(data.detail.reference)}
+							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
 						/>
 					</div>
-					<div
-						className={`space-y-1 px-1 text-xs text-muted-foreground ${mobileTab === "info" ? "" : "max-md:hidden"}`}
-					>
-						<p>
-							{t("anime.metadataUpdated", {
-								time: new Date(metadata.fetchedAt).toLocaleString(
-									i18n.language,
-								),
-							})}
-						</p>
-						{metadata.stale && <p role="status">{t("anime.stale")}</p>}
-					</div>
-				</aside>
+					<aside className="min-w-0 space-y-4">
+						<div
+							className={
+								mobileTab === "info" ? "space-y-4" : "space-y-4 max-md:hidden"
+							}
+						>
+							<AiringStatus query={airing} metadata={data.metadata} />
+							<WorkSynopsis data={data} />
+							<WorkMetadataExtras data={data} controller={controller} />
+						</div>
+						<div className={mobileTab === "related" ? "" : "max-md:hidden"}>
+							<RelatedWorks
+								key={data.metadata.data.reference.id}
+								workId={data.metadata.data.reference.id}
+								libraryPath={controller.libraryPath}
+							/>
+						</div>
+						<div
+							className={`space-y-1 px-1 text-xs text-muted-foreground ${mobileTab === "info" ? "" : "max-md:hidden"}`}
+						>
+							<p>
+								{t("anime.metadataUpdated", {
+									time: new Date(metadata.fetchedAt).toLocaleString(
+										i18n.language,
+									),
+								})}
+							</p>
+							{metadata.stale && <p role="status">{t("anime.stale")}</p>}
+						</div>
+					</aside>
+				</div>
 			</div>
 			<VersionSelector
 				controller={controller}

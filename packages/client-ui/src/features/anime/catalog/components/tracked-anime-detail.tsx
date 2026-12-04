@@ -225,25 +225,29 @@ function TrackedDetail({
 					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">
 						{t("trackingList.noLocal")}
 					</p>
-					<div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
-						<EpisodeRows
-							episodes={timeline.episodes}
-							workKey={mediaId}
-							workTitle={title}
-							trackingProgress={summary?.progress ?? null}
-							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-							header={<h2 className="section-title">{t("anime.episodes")}</h2>}
-						/>
-						<aside className="min-w-0 space-y-4">
-							<AiringStatus query={airing} metadata={data.metadata} />
-							<WorkSynopsis data={{ metadata }} />
-							<WorkMetadataExtras data={{ metadata }} />
-							<RelatedWorks
-								key={info.reference.id}
-								workId={info.reference.id}
-								libraryPath={libraryReturnPath(library)}
+					<div className="work-detail-body">
+						<div className="work-detail-grid">
+							<EpisodeRows
+								episodes={timeline.episodes}
+								workKey={mediaId}
+								workTitle={title}
+								trackingProgress={summary?.progress ?? null}
+								{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+								header={
+									<h2 className="section-title">{t("anime.episodes")}</h2>
+								}
 							/>
-						</aside>
+							<aside className="min-w-0 space-y-4">
+								<AiringStatus query={airing} metadata={data.metadata} />
+								<WorkSynopsis data={{ metadata }} />
+								<WorkMetadataExtras data={{ metadata }} />
+								<RelatedWorks
+									key={info.reference.id}
+									workId={info.reference.id}
+									libraryPath={libraryReturnPath(library)}
+								/>
+							</aside>
+						</div>
 					</div>
 				</>
 			) : (
