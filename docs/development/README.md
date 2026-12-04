@@ -20,8 +20,10 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`. The first Backend startup prints the login password.
-Vite proxies `/api` to Backend at `127.0.0.1:3000`.
+Vite opens `http://127.0.0.1:5173` in your browser when the Web server is ready.
+Use `BROWSER=none npm run dev` to skip opening the browser. The first Backend
+startup prints the login password. Vite proxies `/api` to Backend at
+`127.0.0.1:3000`.
 
 Web and standalone backend development store runtime data in `.temp/backend/`
 at the repository root. Set `ANISHELF_DATA_DIR` to use a different absolute path.
@@ -31,7 +33,7 @@ its own data, separate from the installed application and regular start commands
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` / `npm run dev:web` | Start the local backend watcher and Web Vite server |
+| `npm run dev` / `npm run dev:web` | Start the local backend watcher and Web Vite server, then open the Web app in your browser |
 | `npm run dev:desktop` | Build the backend and start Electron with renderer hot updates and main-process restart |
 | `npm run dev:web:lan` | Start the local backend watcher and expose Vite on `0.0.0.0:5173` for trusted LAN development |
 | `npm start` / `npm run start:web` | Build Backend and Web and serve the built Web UI at the backend address |
