@@ -18,7 +18,9 @@ import type {
 	LocalWorkDetail,
 	Page,
 	PreviewRequest,
+	ReviewGroup,
 	ReviewItem,
+	ReviewPage,
 	WorkCard,
 } from "./domain/model.js";
 
@@ -85,7 +87,9 @@ export interface AnimeCatalogApi {
 		decision?: ReviewItem["decision"];
 		page?: number;
 		perPage?: number;
-	}): Promise<Page<ReviewItem>>;
+		grouped?: boolean;
+	}): Promise<ReviewPage>;
+	reviewGroup(id: string, page?: number): Promise<ReviewGroup>;
 	reviewSummary(): Promise<{ pending: number }>;
 	preview(request: PreviewRequest): Promise<CatalogPreview>;
 	confirm(request: Confirmation): Promise<ConfirmationResult>;

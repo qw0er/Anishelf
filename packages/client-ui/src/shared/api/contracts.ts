@@ -11,6 +11,7 @@ export type {
 	CatalogFileReviewsResponse,
 	CatalogPreviewRequest,
 	CatalogPreviewResponse,
+	CatalogReviewGroupResponse,
 	CatalogReviewItem,
 	CatalogReviewResponse,
 	CatalogSourceResponse,

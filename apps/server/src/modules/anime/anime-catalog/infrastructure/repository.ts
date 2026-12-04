@@ -1,3 +1,4 @@
+import { sep } from "node:path";
 import type { IdentificationResult } from "@anishelf/anime-identification";
 import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
@@ -21,6 +22,7 @@ import type {
 	ReviewRecord,
 } from "../domain/model.js";
 import type { CatalogStore } from "../ports.js";
+import { reviewGroupEvidenceColumns } from "./group-evidence.js";
 import {
 	readCatalogAssociations,
 	readCatalogOperations,
@@ -141,6 +143,7 @@ export class CatalogRepository implements CatalogStore {
 		page: number,
 		perPage: number,
 		reference?: MetadataLink["reference"],
+		excludedIds?: readonly string[],
 	): Page<ReviewRecord> {
 		const rows = this.reviewQuery()
 			.where(
@@ -152,6 +155,9 @@ export class CatalogRepository implements CatalogStore {
 						: undefined,
 					reference
 						? sql`exists (select 1 from ${catalogReviewsResultProposals} where ${catalogReviewsResultProposals.parentId} = ${catalogReviews.id} and ${catalogReviewsResultProposals.candidateWorkReferenceId} = ${reference.id})`
+						: undefined,
+					excludedIds?.length
+						? sql`${catalogReviews.id} not in (select value from json_each(${JSON.stringify(excludedIds)}))`
 						: undefined,
 				),
 			)
@@ -181,6 +187,55 @@ export class CatalogRepository implements CatalogStore {
 			)
 			.get();
 		return row?.total ?? 0;
+	}
+	reviewGroupCandidates(
+		...[scopeIds, confirmedDirectory]: Parameters<
+			CatalogStore["reviewGroupCandidates"]
+		>
+	) {
+		const associated = sql`exists (select 1 from ${catalogAssociations} where ${catalogAssociations.sourceId} = ${catalogReviews.id})`;
+		const path =
+			sep === "\\"
+				? sql`replace(${mediaSources.relativePath}, char(92), '/')`
+				: mediaSources.relativePath;
+		const prefix = confirmedDirectory?.directory
+			? `${confirmedDirectory.directory}/`
+			: "";
+		const directory = confirmedDirectory
+			? and(
+					eq(mediaSources.rootId, confirmedDirectory.scopeId),
+					sql`substr(${path}, 1, length(${prefix})) = ${prefix} and instr(substr(${path}, length(${prefix}) + 1), '/') = 0`,
+				)
+			: undefined;
+		return this.store
+			.select({
+				id: catalogReviews.id,
+				revision: catalogReviews.revision,
+				scopeId: mediaSources.rootId,
+				relativePath: mediaSources.relativePath,
+				fileId: mediaSources.fileId,
+				sourceVersion: mediaSources.sourceVersion,
+				available: catalogReviews.available,
+				...reviewGroupEvidenceColumns(),
+			})
+			.from(catalogReviews)
+			.innerJoin(mediaSources, eq(mediaSources.id, catalogReviews.id))
+			.where(
+				and(
+					inArray(mediaSources.rootId, [...scopeIds]),
+					eq(catalogReviews.available, true),
+					eq(
+						catalogReviews.decision,
+						confirmedDirectory ? "confirmed" : "pending",
+					),
+					eq(catalogReviews.resultEvidenceContentKind, "regular"),
+					eq(catalogReviews.resultEvidenceNumbering, "single"),
+					confirmedDirectory ? associated : sql`not ${associated}`,
+					directory,
+				),
+			)
+			.orderBy(catalogReviews.id)
+			.all();
 	}
 	publish(
 		scopeIds: readonly string[],

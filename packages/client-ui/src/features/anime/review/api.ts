@@ -4,6 +4,7 @@ import type {
 	CatalogConfirmationResponse,
 	CatalogPreviewRequest,
 	CatalogPreviewResponse,
+	CatalogReviewGroupResponse,
 	CatalogReviewItem,
 	CatalogReviewResponse,
 	IdentificationStatusResponse,
@@ -15,7 +16,17 @@ export const getReviews = (
 	options?: RequestOptions,
 ): Promise<CatalogReviewResponse> =>
 	request(
-		`/api/catalog/reviews?${new URLSearchParams({ decision, page: String(page), perPage: "20" })}`,
+		`/api/catalog/reviews?${new URLSearchParams({ decision, page: String(page), perPage: "20", ...(decision === "pending" ? { grouped: "1" } : {}) })}`,
+		"GET",
+		options,
+	);
+export const getReviewGroup = (
+	id: string,
+	page: number,
+	options?: RequestOptions,
+): Promise<CatalogReviewGroupResponse> =>
+	request(
+		`/api/catalog/reviews/groups/${encodeURIComponent(id)}?page=${page}`,
 		"GET",
 		options,
 	);

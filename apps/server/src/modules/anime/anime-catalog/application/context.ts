@@ -119,7 +119,13 @@ export class CatalogContext {
 			);
 		return work;
 	}
-	async available(record: ReviewRecord, epoch: number): Promise<boolean> {
+	async available(
+		record: Pick<
+			ReviewRecord,
+			"available" | "scopeId" | "fileId" | "relativePath" | "sourceVersion"
+		>,
+		epoch: number,
+	): Promise<boolean> {
 		if (!record.available || !this.options.sources.hasSnapshot) return false;
 		try {
 			await this.options.sources.revalidateSource({

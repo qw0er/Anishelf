@@ -1,14 +1,43 @@
 import type { IdentificationResult } from "@anishelf/anime-identification";
+import { relativePathParts } from "../../../../platform/paths.js";
 import { DomainError } from "../../../../shared/errors.js";
+import type { ResourceScope } from "../../../resources/public.js";
 import {
 	MetadataError,
 	workTitle,
 } from "../../external-works/metadata/public.js";
 import { catalogDefaults as policy } from "../defaults.js";
 import { conflict, invalid, text } from "../domain/mapping.js";
-import type { ReviewItem } from "../domain/model.js";
+import type {
+	ReviewGroup,
+	ReviewGroupMember,
+	ReviewGroupSummary,
+	ReviewItem,
+	ReviewPage,
+} from "../domain/model.js";
+import {
+	type ReviewGroupCandidate,
+	reviewGroupIdentity,
+} from "../domain/review-groups.js";
 import type { AnimeCatalogApi } from "../public.js";
 import { type CatalogContext, page, safeReview } from "./context.js";
+
+interface PendingGroup {
+	summary: Omit<ReviewGroupSummary, "fileCount">;
+	scopeId: string;
+	members: {
+		candidate: ReviewGroupCandidate;
+		member: Omit<ReviewGroupMember, "id" | "revision" | "duplicate">;
+	}[];
+}
+
+function groupSummary(group: PendingGroup): ReviewGroupSummary {
+	return { ...group.summary, fileCount: group.members.length };
+}
+
+function hasDistinctEpisodes(group: PendingGroup): boolean {
+	return new Set(group.members.map(({ member }) => member.episode)).size > 1;
+}
 
 export class ReviewApplication {
 	constructor(private readonly context: CatalogContext) {}
@@ -195,7 +224,9 @@ export class ReviewApplication {
 			this.associations(id),
 		);
 	}
-	async reviews(options: Parameters<AnimeCatalogApi["reviews"]>[0] = {}) {
+	async reviews(
+		options: Parameters<AnimeCatalogApi["reviews"]>[0] = {},
+	): Promise<ReviewPage> {
 		const scope = await this.context.scope();
 		if (
 			options.decision &&
@@ -211,20 +242,37 @@ export class ReviewApplication {
 				})()
 			: undefined;
 		const pagination = page(options);
+		if (options.grouped && (options.decision !== "pending" || options.workId))
+			invalid("Grouping is available for the unfiltered pending review queue.");
 		if (options.decision === "pending") {
 			// Availability can change after publication. Filter before paging so
 			// missing files cannot leave holes or create an empty next page.
 			const items: ReviewItem[] = [];
 			let offset = (pagination.page - 1) * pagination.perPage;
-			let skippedUnavailable = 0;
-			let hasNextPage = false;
-			batches: for (let batch = 1; ; batch++) {
+			const grouped = options.grouped ? await this.pendingGroups(scope) : null;
+			const groups = grouped?.groups
+				.slice(offset, offset + pagination.perPage)
+				.map(groupSummary);
+			offset = Math.max(0, offset - (grouped?.groups.length ?? 0));
+			const groupCount = groups?.length ?? 0;
+			const groupedIds =
+				grouped?.groups.flatMap((group) =>
+					group.members.map(({ candidate }) => candidate.id),
+				) ?? [];
+			const excludedIds = grouped
+				? [...groupedIds, ...grouped.unavailable]
+				: undefined;
+			let skippedUnavailable = grouped?.unavailable.size ?? 0;
+			let hasNextPage =
+				(grouped?.groups.length ?? 0) > pagination.page * pagination.perPage;
+			batches: for (let batch = 1; !hasNextPage; batch++) {
 				const result = this.context.options.store.reviews(
 					scope.ids,
 					"pending",
 					batch,
 					policy.maximumPageSize,
 					reference,
+					excludedIds,
 				);
 				for (const item of result.items) {
 					if (!(await this.context.available(item, scope.revision))) {
@@ -235,7 +283,7 @@ export class ReviewApplication {
 						offset--;
 						continue;
 					}
-					if (items.length === pagination.perPage) {
+					if (items.length + groupCount === pagination.perPage) {
 						hasNextPage = true;
 						break batches;
 					}
@@ -250,11 +298,19 @@ export class ReviewApplication {
 					...pagination,
 					skippedUnavailable,
 					returned: items.length,
+					...(grouped
+						? { groups: grouped.groups.length, groupedFiles: groupedIds.length }
+						: {}),
 					hasNextPage,
 				},
 				"Pending reviews limited to currently available sources.",
 			);
-			return { ...pagination, items, hasNextPage };
+			return {
+				...pagination,
+				items,
+				hasNextPage,
+				...(groups ? { groups } : {}),
+			};
 		}
 		const result = this.context.options.store.reviews(
 			scope.ids,
@@ -275,6 +331,49 @@ export class ReviewApplication {
 		this.context.options.sources.assertAccessRevision(scope.revision);
 		return { ...result, items };
 	}
+	async group(id: string, pageNumber = 1): Promise<ReviewGroup> {
+		const scope = await this.context.scope();
+		const currentPage = page({ page: pageNumber }).page;
+		const { groups } = await this.pendingGroups(scope, text(id, 200));
+		const group = groups[0];
+		if (!group)
+			throw new DomainError(
+				"CATALOG_NOT_FOUND",
+				"The pending review group is no longer available.",
+			);
+		const counts = new Map<string, number>();
+		for (const { member } of group.members)
+			counts.set(member.episode, (counts.get(member.episode) ?? 0) + 1);
+		const perPage = policy.maximumRows;
+		const offset = (currentPage - 1) * perPage;
+		const items = group.members
+			.sort(
+				(a, b) =>
+					Number(a.member.episode) - Number(b.member.episode) ||
+					a.candidate.relativePath.localeCompare(
+						b.candidate.relativePath,
+						"en",
+					) ||
+					a.candidate.id.localeCompare(b.candidate.id, "en"),
+			)
+			.slice(offset, offset + perPage)
+			.map(({ candidate, member }) => ({
+				...member,
+				id: candidate.id,
+				revision: candidate.revision,
+				duplicate: (counts.get(member.episode) ?? 0) > 1,
+			}));
+		const suggestedWork = await this.suggestedGroupWork(scope, group);
+		this.context.options.sources.assertAccessRevision(scope.revision);
+		return {
+			group: groupSummary(group),
+			items,
+			page: currentPage,
+			perPage,
+			hasNextPage: offset + perPage < group.members.length,
+			...(suggestedWork ? { suggestedWork } : {}),
+		};
+	}
 	async summary(): Promise<{ pending: number }> {
 		const scope = await this.context.scope();
 		// Rely on persisted availability rather than stat-ing every file so periodic badge polling does not wake idle storage.
@@ -284,6 +383,86 @@ export class ReviewApplication {
 				: this.context.options.store.countPendingReviews(scope.ids);
 		this.context.options.sources.assertAccessRevision(scope.revision);
 		return { pending };
+	}
+	reject(id: string, revision: number, reason: string) {
+		return this.decision(id, revision, reason, false);
+	}
+	remove(id: string, revision: number, reason: string) {
+		return this.decision(id, revision, reason, true);
+	}
+	private async pendingGroups(scope: ResourceScope, id?: string) {
+		const buckets = new Map<string, PendingGroup>();
+		for (const candidate of this.context.options.store.reviewGroupCandidates(
+			scope.ids,
+		)) {
+			const match = reviewGroupIdentity(
+				candidate,
+				relativePathParts(candidate.relativePath),
+			);
+			if (!match || (id && id !== match.identity.id)) continue;
+			let bucket = buckets.get(match.identity.id);
+			if (!bucket) {
+				bucket = {
+					summary: match.identity,
+					scopeId: candidate.scopeId,
+					members: [],
+				};
+				buckets.set(match.identity.id, bucket);
+			}
+			bucket.members.push({ candidate, member: match.member });
+		}
+		const groups: PendingGroup[] = [];
+		const unavailable = new Set<string>();
+		for (const group of buckets.values()) {
+			if (!hasDistinctEpisodes(group)) continue;
+			const available: PendingGroup["members"] = [];
+			for (const entry of group.members) {
+				if (await this.context.available(entry.candidate, scope.revision))
+					available.push(entry);
+				else unavailable.add(entry.candidate.id);
+			}
+			group.members = available;
+			if (hasDistinctEpisodes(group)) groups.push(group);
+		}
+		this.context.options.sources.assertAccessRevision(scope.revision);
+		groups.sort(
+			(a, b) =>
+				a.summary.title.localeCompare(b.summary.title, "en", {
+					numeric: true,
+				}) ||
+				a.summary.directory.localeCompare(b.summary.directory, "en", {
+					numeric: true,
+				}) ||
+				a.summary.id.localeCompare(b.summary.id, "en"),
+		);
+		return { groups, unavailable };
+	}
+	private async suggestedGroupWork(scope: ResourceScope, group: PendingGroup) {
+		const store = this.context.options.store;
+		const workIds = new Set<string>();
+		for (const candidate of store.reviewGroupCandidates(scope.ids, {
+			scopeId: group.scopeId,
+			directory: group.summary.directory,
+		})) {
+			if (
+				reviewGroupIdentity(
+					candidate,
+					relativePathParts(candidate.relativePath),
+				)?.identity.id !== group.summary.id ||
+				!(await this.context.available(candidate, scope.revision))
+			)
+				continue;
+			for (const { episode } of store.associations(candidate.id))
+				workIds.add(episode.workId);
+			if (workIds.size > 1) return undefined;
+		}
+		const [workId] = workIds;
+		if (!workId) return undefined;
+		const reference = store.link(workId)?.reference;
+		const work = store.work(workId);
+		return work && reference
+			? { reference, title: this.context.title(work) }
+			: undefined;
 	}
 	private async decision(
 		id: string,
@@ -333,11 +512,5 @@ export class ReviewApplication {
 			this.context.requireReview(id, scope.ids),
 			await this.context.available(record, scope.revision),
 		);
-	}
-	reject(id: string, revision: number, reason: string) {
-		return this.decision(id, revision, reason, false);
-	}
-	remove(id: string, revision: number, reason: string) {
-		return this.decision(id, revision, reason, true);
 	}
 }

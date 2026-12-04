@@ -9,6 +9,8 @@ import {
 	CatalogPreviewSchema,
 	CatalogRefreshSchema,
 	CatalogRejectionRequestSchema,
+	CatalogReviewGroupQuerySchema,
+	CatalogReviewGroupSchema,
 	CatalogReviewListSchema,
 	CatalogReviewQuerySchema,
 	CatalogReviewSchema,
@@ -143,6 +145,18 @@ export function registerCatalogRoutes(
 		async () => catalog.reviewSummary(),
 	);
 	app.get(
+		"/api/catalog/reviews/groups/:id",
+		{
+			schema: {
+				params: CatalogIdParamsSchema,
+				querystring: CatalogReviewGroupQuerySchema,
+				response: { 200: CatalogReviewGroupSchema },
+			},
+		},
+		async (request) =>
+			catalog.reviewGroup(request.params.id, Number(request.query.page ?? 1)),
+	);
+	app.get(
 		"/api/catalog/reviews/:id",
 		{
 			schema: {
@@ -161,12 +175,13 @@ export function registerCatalogRoutes(
 			},
 		},
 		async (request) => {
-			const { page, perPage, decision, workId } = request.query;
+			const { page, perPage, decision, workId, grouped } = request.query;
 			return catalog.reviews({
 				...(workId ? { workId } : {}),
 				...(decision ? { decision } : {}),
 				...(page ? { page: Number(page) } : {}),
 				...(perPage ? { perPage: Number(perPage) } : {}),
+				...(grouped ? { grouped: true } : {}),
 			});
 		},
 	);

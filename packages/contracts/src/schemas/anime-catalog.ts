@@ -279,7 +279,37 @@ const page = <T extends ReturnType<typeof Type.Object>>(item: T) =>
 		perPage: Type.Integer(),
 		hasNextPage: Type.Boolean(),
 	});
-export const CatalogReviewListSchema = page(review);
+const reviewGroupSummary = Type.Object({
+	id,
+	title: Type.String(),
+	directory: Type.String(),
+	season: nullableText,
+	part: nullableText,
+	year: nullableText,
+	fileCount: Type.Integer({ minimum: 2 }),
+});
+const reviewGroupMember = Type.Object({
+	id,
+	revision,
+	filename: Type.String(),
+	episode: Type.String(),
+	duplicate: Type.Boolean(),
+	titleSource: Type.Union([
+		Type.Literal("filename"),
+		Type.Literal("directory"),
+	]),
+});
+export const CatalogReviewListSchema = Type.Object({
+	...page(review).properties,
+	groups: Type.Optional(Type.Array(reviewGroupSummary)),
+});
+export const CatalogReviewGroupSchema = Type.Object({
+	...page(reviewGroupMember).properties,
+	group: reviewGroupSummary,
+	suggestedWork: Type.Optional(
+		Type.Object({ reference, title: Type.String() }),
+	),
+});
 export const CatalogReviewSummarySchema = Type.Object({
 	pending: Type.Integer({ minimum: 0 }),
 });
@@ -375,7 +405,12 @@ export const CatalogReviewQuerySchema = Type.Object(
 		workId: Type.Optional(id),
 		...pagination,
 		decision: Type.Optional(decision),
+		grouped: Type.Optional(Type.Literal("1")),
 	},
+	{ additionalProperties: false },
+);
+export const CatalogReviewGroupQuerySchema = Type.Object(
+	{ page: pagination.page },
 	{ additionalProperties: false },
 );
 

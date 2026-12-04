@@ -85,6 +85,30 @@ export interface ReviewRecord
 	extends Omit<ReviewItem, "associations" | "recognizedWork"> {
 	scopeId: string;
 }
+export interface ReviewGroupSummary {
+	id: string;
+	title: string;
+	directory: string;
+	season: string | null;
+	part: string | null;
+	year: string | null;
+	fileCount: number;
+}
+export interface ReviewGroupMember {
+	id: string;
+	revision: number;
+	filename: string;
+	episode: string;
+	duplicate: boolean;
+	titleSource: "filename" | "directory";
+}
+export interface ReviewGroup extends Page<ReviewGroupMember> {
+	group: ReviewGroupSummary;
+	suggestedWork?: { reference: ProviderReference; title: string };
+}
+export interface ReviewPage extends Page<ReviewItem> {
+	groups?: ReviewGroupSummary[];
+}
 export interface MappingSelection {
 	reviewId: string;
 	revision: number;

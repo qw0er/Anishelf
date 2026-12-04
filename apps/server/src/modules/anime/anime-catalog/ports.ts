@@ -15,6 +15,7 @@ import type {
 	Page,
 	ReviewRecord,
 } from "./domain/model.js";
+import type { ReviewGroupCandidate } from "./domain/review-groups.js";
 
 export interface CatalogMetadata
 	extends Pick<
@@ -50,8 +51,13 @@ export interface CatalogStore extends SourceRegistry {
 		page: number,
 		perPage: number,
 		reference?: MetadataLink["reference"],
+		excludedIds?: readonly string[],
 	): Page<ReviewRecord>;
 	countPendingReviews(scopeIds: readonly string[]): number;
+	reviewGroupCandidates(
+		scopeIds: readonly string[],
+		confirmedDirectory?: { scopeId: string; directory: string },
+	): ReviewGroupCandidate[];
 	work(id: string): LocalWork | null;
 	/** Associated works across saved roots, paged by stable ID for background work. */
 	refreshWorks(afterId: string, limit: number): LocalWork[];

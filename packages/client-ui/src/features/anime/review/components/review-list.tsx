@@ -3,7 +3,13 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { ChevronRight, FileVideo, ShieldCheck, XCircle } from "lucide-react";
+import {
+	ChevronRight,
+	FileStack,
+	FileVideo,
+	ShieldCheck,
+	XCircle,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type {
@@ -24,6 +30,7 @@ import { invalidateAnimeQueries } from "../../shared/query-keys.js";
 import { decideReview } from "../api.js";
 import { reportReviewFailure } from "../feedback.js";
 import { DecisionBadge } from "./decision-badge.js";
+import { ReviewGroupContext } from "./review-group-context.js";
 export function ReviewList({
 	decision,
 	page,
@@ -37,6 +44,9 @@ export function ReviewList({
 }) {
 	const { t } = useTranslation();
 	const client = useQueryClient();
+	const hasRows = Boolean(
+		query.data?.items.length || query.data?.groups?.length,
+	);
 	const quickReject = useMutation({
 		mutationFn: (row: CatalogReviewItem) => {
 			console.info("[Review] Quick rejection from list requested.", {
@@ -83,8 +93,36 @@ export function ReviewList({
 			)}
 			{query.data && (
 				<>
-					{query.data.items.length ? (
+					{hasRows ? (
 						<ul className="divide-y">
+							{query.data.groups?.map((group) => (
+								<li
+									key={group.id}
+									className="list-row flex flex-col sm:flex-row sm:items-center"
+								>
+									<div className="icon-well hidden size-10 sm:flex">
+										<FileStack size={16} aria-hidden="true" />
+									</div>
+									<div className="min-w-0 flex-1 space-y-1.5">
+										<DecisionBadge decision="pending" />
+										<p className="text-sm font-semibold wrap-anywhere">
+											{group.title}
+										</p>
+										<ReviewGroupContext group={group} />
+									</div>
+									<Link
+										className={buttonStyles(
+											"accent-soft",
+											"shrink-0 self-start sm:self-center",
+											"sm",
+										)}
+										to={`/review?${new URLSearchParams({ group: group.id, decision, page: String(page) })}`}
+									>
+										{t("review.group.inspect")}
+										<ChevronRight className="size-4" aria-hidden="true" />
+									</Link>
+								</li>
+							))}
 							{query.data.items.map((row) => {
 								const episodes = row.evidence.selectedEpisodes?.length
 									? row.evidence.selectedEpisodes
@@ -224,18 +262,17 @@ export function ReviewList({
 							}
 						/>
 					) : null}
-					{query.data.items.length > 0 &&
-						(page > 1 || query.data.hasNextPage) && (
-							<div className="border-t pt-4">
-								<PaginationControls
-									page={page}
-									fetching={query.isFetching}
-									hasNextPage={query.data.hasNextPage}
-									onPage={onPage}
-									label={t("anime.pagination")}
-								/>
-							</div>
-						)}
+					{hasRows && (page > 1 || query.data.hasNextPage) && (
+						<div className="border-t pt-4">
+							<PaginationControls
+								page={page}
+								fetching={query.isFetching}
+								hasNextPage={query.data.hasNextPage}
+								onPage={onPage}
+								label={t("anime.pagination")}
+							/>
+						</div>
+					)}
 				</>
 			)}
 		</div>

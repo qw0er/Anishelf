@@ -6,10 +6,12 @@ import { PageHeader } from "../../../../shared/components/page-header.js";
 import { reviewsQuery } from "../queries.js";
 import { ReidentifyAllAction } from "./reidentify-all-action.js";
 import { ReviewEditor } from "./review-editor.js";
+import { ReviewGroupEditor } from "./review-group-editor.js";
 import { ReviewList } from "./review-list.js";
 export function ReviewPage() {
 	const [params, setParams] = useSearchParams();
 	const item = params.get("item");
+	const group = params.get("group");
 	const decision = ["pending", "confirmed", "rejected"].includes(
 		params.get("decision") ?? "",
 	)
@@ -17,16 +19,27 @@ export function ReviewPage() {
 		: "pending";
 	const rawPage = params.get("page") ?? "1";
 	const page = /^[1-9][0-9]{0,4}$/.test(rawPage) ? Number(rawPage) : 1;
+	const rawGroupPage = params.get("groupPage") ?? "1";
+	const groupPage = /^[1-9][0-9]{0,4}$/.test(rawGroupPage)
+		? Number(rawGroupPage)
+		: 1;
 	const scope = useQueryScope();
 	const { t } = useTranslation();
 	const query = useQuery({
 		...reviewsQuery(decision, page, scope),
-		enabled: !item,
+		enabled: !item && !group,
 	});
-	const listUrl = `/review?${new URLSearchParams({ decision, page: String(page) })}`;
+	const listParams = { decision, page: String(page) };
+	const listUrl = `/review?${new URLSearchParams(listParams)}`;
+	const groupParams = group
+		? { ...listParams, group, groupPage: String(groupPage) }
+		: null;
+	const groupUrl = groupParams
+		? `/review?${new URLSearchParams(groupParams)}`
+		: null;
 	return (
 		<section className="stack-page">
-			{!item && (
+			{!item && !group && (
 				<PageHeader
 					title={t("review.title")}
 					description={t("review.hint")}
@@ -34,7 +47,10 @@ export function ReviewPage() {
 						decision === "pending" ? (
 							<ReidentifyAllAction
 								disabled={
-									!query.data || (page === 1 && query.data.items.length === 0)
+									!query.data ||
+									(page === 1 &&
+										query.data.items.length === 0 &&
+										!query.data.groups?.length)
 								}
 							/>
 						) : undefined
@@ -42,7 +58,24 @@ export function ReviewPage() {
 				/>
 			)}
 			{item ? (
-				<ReviewEditor key={`${item}:${scope}`} id={item} backUrl={listUrl} />
+				<ReviewEditor
+					key={`${item}:${scope}`}
+					id={item}
+					backUrl={groupUrl ?? listUrl}
+				/>
+			) : group && groupParams ? (
+				<ReviewGroupEditor
+					key={`${group}:${scope}`}
+					id={group}
+					page={groupPage}
+					backUrl={listUrl}
+					itemUrl={(id) =>
+						`/review?${new URLSearchParams({ ...groupParams, item: id })}`
+					}
+					onPage={(value) =>
+						setParams({ ...groupParams, groupPage: String(value) })
+					}
+				/>
 			) : (
 				<ReviewList
 					decision={decision}

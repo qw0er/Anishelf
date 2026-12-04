@@ -29,6 +29,7 @@ export class AnimeCatalogApplication implements AnimeCatalogApi {
 	readonly review: AnimeCatalogApi["review"];
 	readonly fileReviews: AnimeCatalogApi["fileReviews"];
 	readonly reviews: AnimeCatalogApi["reviews"];
+	readonly reviewGroup: AnimeCatalogApi["reviewGroup"];
 	readonly reviewSummary: AnimeCatalogApi["reviewSummary"];
 	readonly reject: AnimeCatalogApi["reject"];
 	readonly remove: AnimeCatalogApi["remove"];
@@ -89,6 +90,7 @@ export class AnimeCatalogApplication implements AnimeCatalogApi {
 		this.review = review.get.bind(review);
 		this.fileReviews = review.fileReviews.bind(review);
 		this.reviews = review.reviews.bind(review);
+		this.reviewGroup = review.group.bind(review);
 		this.reviewSummary = review.summary.bind(review);
 		this.reject = review.reject.bind(review);
 		this.remove = review.remove.bind(review);
