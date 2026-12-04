@@ -88,7 +88,7 @@ export default function AppHeader({
 								className={`${buttonStyles("ghost")} header-nav-link app-nav-item ${active ? "app-nav-active" : ""}`}
 							>
 								<span className="header-nav-icon-slot" aria-hidden="true">
-									<Icon size={19} className="header-nav-icon" />
+									<Icon size={20} className="header-nav-icon" />
 								</span>
 								<span className="header-nav-label">{label}</span>
 							</Link>
@@ -111,7 +111,7 @@ export default function AppHeader({
 										<IdentificationIndicator enabled={identificationEnabled} />
 									) : (
 										<Icon
-											size={19}
+											size={20}
 											aria-hidden="true"
 											className="header-nav-icon"
 										/>
@@ -130,7 +130,7 @@ export default function AppHeader({
 							className={`${buttonStyles("ghost")} header-nav-link app-nav-item app-nav-settings ${settingsActive ? "app-nav-active" : ""}`}
 						>
 							<span className="header-nav-icon-slot" aria-hidden="true">
-								<Settings size={19} className="header-nav-icon" />
+								<Settings size={20} className="header-nav-icon" />
 							</span>
 							<span className="header-nav-label">{t("app.settings")}</span>
 						</Link>

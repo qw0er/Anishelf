@@ -1,13 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	Copy,
-	Eye,
-	MoreHorizontal,
-	Package,
-	PlugZap,
-	Save,
-	Unplug,
-} from "lucide-react";
+import { MoreHorizontal, Package, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getClientRuntime } from "../../shared/api/connection.js";
@@ -260,8 +252,7 @@ function ConnectionForm({
 				actions={
 					<>
 						<ActionButton
-							icon={Save}
-							variant={changed ? "default" : "outline"}
+							variant={changed ? "default" : "secondary"}
 							label={t("acquisition.api.save")}
 							shortLabel={t("actions.save")}
 							type="submit"
@@ -269,7 +260,6 @@ function ConnectionForm({
 							aria-busy={save.isPending}
 						/>
 						<ActionButton
-							icon={PlugZap}
 							label={t("acquisition.api.test")}
 							shortLabel={t("actions.test")}
 							type="button"
@@ -399,7 +389,6 @@ function ConnectionForm({
 									<strong>{settings.username}</strong>
 								</span>
 								<ActionButton
-									icon={Copy}
 									label={t("acquisition.api.copyUsername")}
 									shortLabel={t("actions.copy")}
 									type="button"
@@ -407,7 +396,6 @@ function ConnectionForm({
 									onClick={() => void copy(settings.username)}
 								/>
 								<ActionButton
-									icon={Eye}
 									label={t(
 										revealed === null
 											? "acquisition.api.showPassword"
@@ -427,7 +415,6 @@ function ConnectionForm({
 								/>
 								{revealed !== null && (
 									<ActionButton
-										icon={Copy}
 										label={t("acquisition.api.copyPassword")}
 										shortLabel={t("actions.copy")}
 										type="button"

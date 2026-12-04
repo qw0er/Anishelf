@@ -1,4 +1,3 @@
-import { KeyRound, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getClientRuntime } from "../../shared/api/connection.js";
@@ -127,14 +126,13 @@ export function SecuritySettings() {
 						</FieldError>
 					</form>
 				)}
-				<div className="action-row">
+				<div className="action-row w-full">
 					{changePassword && (
 						<ActionButton
-							icon={KeyRound}
 							variant={
 								currentPassword.trim() && password.trim() && confirmation.trim()
 									? "default"
-									: "outline"
+									: "secondary"
 							}
 							label={t("auth.security.changePassword")}
 							shortLabel={t("auth.security.changePassword")}
@@ -145,10 +143,10 @@ export function SecuritySettings() {
 						/>
 					)}
 					<ActionButton
-						icon={LogOut}
 						label={t("auth.security.signOut")}
 						shortLabel={t("auth.security.signOut")}
-						variant="outline"
+						variant="ghost"
+						className="text-destructive hover:bg-destructive-soft hover:text-destructive sm:ml-auto"
 						disabled={pending}
 						onClick={async () => {
 							setPending(true);

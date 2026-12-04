@@ -100,14 +100,18 @@ test.each([disconnected, connected])(
 		expect(authorize.getAttribute("href")).toBe(
 			initial.provider.authorization.url,
 		);
-		expect(actions.lastElementChild).toBe(authorize);
 		if (!initial.account) {
+			expect(actions.lastElementChild).toBe(authorize);
 			expect(
 				within(actions).queryByRole("button", { name: "Check connection" }),
 			).toBeNull();
 			expect(
 				within(actions).queryByRole("button", { name: "Disconnect" }),
 			).toBeNull();
+		} else {
+			expect(actions.lastElementChild).toBe(
+				within(actions).getByRole("button", { name: "Disconnect" }),
+			);
 		}
 		const input = screen.getByLabelText("Access token") as HTMLInputElement;
 		fireEvent.change(input, { target: { value: "fixture-token" } });

@@ -158,6 +158,11 @@ export function ServerConnectionSettings({
 					{(kind !== "local" || server.kind !== "local") && (
 						<Button
 							type="submit"
+							variant={
+								kind === "local" || (address.trim() && password.trim())
+									? "default"
+									: "secondary"
+							}
 							aria-busy={pending}
 							disabled={
 								pending ||

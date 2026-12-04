@@ -198,7 +198,7 @@ export default function HistoryPage({
 														<Artwork
 															url={anime?.coverUrl ?? null}
 															title={titleText}
-															fallback={<Film size={18} aria-hidden="true" />}
+															fallback={<Film size={16} aria-hidden="true" />}
 														/>
 													</Link>
 													<div className="min-w-0 flex-1 space-y-1.5">

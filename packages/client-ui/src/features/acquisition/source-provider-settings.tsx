@@ -1,12 +1,4 @@
-import {
-	ArrowDown,
-	ArrowUp,
-	MoreHorizontal,
-	PlugZap,
-	RefreshCw,
-	Save,
-	Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type {
 	SourceConnectorSettings,
@@ -86,14 +78,12 @@ export function SourceProviderSettings({
 				</div>
 				<div className="action-row">
 					<ActionButton
-						icon={PlugZap}
 						label={t("acquisition.sources.test")}
 						variant="outline"
 						disabled={!canTest || !settings.providers.length}
 						onClick={onOpenDiagnostics}
 					/>
 					<ActionButton
-						icon={RefreshCw}
 						label={t("acquisition.sources.testAndLoad")}
 						shortLabel={t("acquisition.sources.loadSites")}
 						variant="outline"
@@ -214,7 +204,6 @@ export function SourceProviderSettings({
 			{sitesChanged && (
 				<div className="action-row">
 					<ActionButton
-						icon={Save}
 						label={t("acquisition.sources.saveSites")}
 						disabled={busy || !settings.url || !settings.hasApiKey}
 						aria-busy={savingSites}

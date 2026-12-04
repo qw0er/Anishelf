@@ -1,12 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	ExternalLink,
-	MoreHorizontal,
-	Package,
-	RefreshCw,
-	Save,
-	Unplug,
-} from "lucide-react";
+import { ExternalLink, MoreHorizontal, Package, Unplug } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -335,8 +328,7 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 					}}
 					actions={
 						<ActionButton
-							icon={Save}
-							variant={connectionChanged ? "default" : "outline"}
+							variant={connectionChanged ? "default" : "secondary"}
 							label={t("acquisition.sources.save")}
 							shortLabel={t("actions.save")}
 							type="submit"
@@ -437,7 +429,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 			{settings.origin === "bundled" && settings.bundledSetup === "manual" && (
 				<div className="action-row">
 					<ActionButton
-						icon={RefreshCw}
 						label={t("acquisition.sources.retrySetup")}
 						shortLabel={t("actions.retry")}
 						type="button"

@@ -108,7 +108,7 @@ export function SettingsPage({
 						to="/settings"
 						className={buttonStyles("outline", "rounded-full", "sm")}
 					>
-						<ArrowLeft size={15} aria-hidden="true" />
+						<ArrowLeft aria-hidden="true" />
 						{t("settingsPage.title")}
 					</Link>
 					<h2 className="truncate text-base font-bold tracking-tight">
@@ -159,7 +159,7 @@ export function SettingsPage({
 												: "text-foreground lg:text-muted-foreground"
 										}`}
 									>
-										<Icon size={17} />
+										<Icon size={16} />
 									</span>
 									<span className="min-w-0 flex-1">
 										<span className="block truncate font-semibold lg:font-medium">

@@ -1,4 +1,3 @@
-import { Save } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
@@ -56,8 +55,7 @@ export default function ResourceSettings({
 						/>
 						<div className="action-row">
 							<ActionButton
-								icon={Save}
-								variant={dirty ? "default" : "outline"}
+								variant={dirty ? "default" : "secondary"}
 								label={t("settingsPage.save")}
 								shortLabel={t("actions.save")}
 								type="submit"

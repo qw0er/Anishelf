@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { boundedSignal } from "../../shared/api/queries.js";
@@ -169,13 +168,21 @@ export function DownloadDestinationSettings() {
 			)}
 			<div className="action-row">
 				<ActionButton
-					icon={Save}
-					variant={changed ? "default" : "outline"}
+					variant={changed ? "default" : "secondary"}
 					label={t("acquisition.destination.save")}
 					shortLabel={t("actions.save")}
 					type="submit"
 					disabled={action.isPending || !query.data?.roots.length}
 					aria-busy={action.isPending && action.variables === "save"}
+				/>
+				<ActionButton
+					label={t("acquisition.destination.validate")}
+					shortLabel={t("actions.validate")}
+					type="button"
+					variant="outline"
+					disabled={action.isPending || !destination || changed}
+					onClick={() => action.mutate("validate")}
+					aria-busy={action.isPending && action.variables === "validate"}
 				/>
 				{changed && (
 					<Button
@@ -190,16 +197,6 @@ export function DownloadDestinationSettings() {
 						{t("actions.cancel")}
 					</Button>
 				)}
-				<ActionButton
-					icon={Check}
-					label={t("acquisition.destination.validate")}
-					shortLabel={t("actions.validate")}
-					type="button"
-					variant="outline"
-					disabled={action.isPending || !destination || changed}
-					onClick={() => action.mutate("validate")}
-					aria-busy={action.isPending && action.variables === "validate"}
-				/>
 			</div>
 		</form>
 	);

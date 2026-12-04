@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { request } from "../../../shared/api/client.js";
@@ -26,6 +25,7 @@ import {
 	NativeSelect,
 	NativeSelectOption,
 } from "../../../shared/components/ui/native-select.js";
+import { Spinner } from "../../../shared/components/ui/spinner.js";
 import { operationsQuery } from "./operations.js";
 import { useTrackingMutation } from "./use-tracking-mutation.js";
 import type { ViewingState } from "./use-viewing-state.js";
@@ -412,16 +412,9 @@ function ViewingForm({
 								!changed
 							}
 						>
-							{mutation.isPending ||
-							operation?.state === "pending" ||
-							operation?.state === "submitting" ? (
-								<Loader2
-									className="size-4 motion-safe:animate-spin"
-									aria-hidden="true"
-								/>
-							) : (
-								<Save className="size-4" aria-hidden="true" />
-							)}
+							{(mutation.isPending ||
+								operation?.state === "pending" ||
+								operation?.state === "submitting") && <Spinner />}
 							{t("trackingUpdate.save")}
 						</Button>
 						{operation?.state === "failed" && (

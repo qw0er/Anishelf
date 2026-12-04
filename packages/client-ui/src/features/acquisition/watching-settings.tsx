@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Pause, Play, Plus, Rss, Save } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isRequestCancelled } from "../../shared/api/client.js";
@@ -239,14 +239,13 @@ function WatchingForm({
 							{t("acquisition.rss.loadProfilesFailed")}
 						</p>
 					) : null}
-					<div className="action-row">
+					<div className="action-row w-full">
 						<ActionButton
-							icon={status.enabled ? Save : Play}
 							variant={
 								!status.enabled ||
 								backlog !== (status.config?.backlog ?? "progress")
 									? "default"
-									: "outline"
+									: "secondary"
 							}
 							aria-busy={preview.isPending}
 							label={activationLabel}
@@ -259,23 +258,22 @@ function WatchingForm({
 							}
 							onClick={() => preview.mutate()}
 						/>
+						<ActionLink
+							label={t("acquisition.subscription.manageAutomatic")}
+							shortLabel={t("acquisition.subscription.manage")}
+							href="/subscriptions"
+						/>
 						{status.enabled && (
 							<ActionButton
-								icon={Pause}
 								label={t("acquisition.watching.disable")}
 								shortLabel={t("actions.disable")}
-								variant="outline"
+								variant="ghost"
+								className="text-destructive hover:bg-destructive-soft hover:text-destructive sm:ml-auto"
 								disabled={busy}
 								aria-busy={disable.isPending}
 								onClick={() => disable.mutate()}
 							/>
 						)}
-						<ActionLink
-							icon={Rss}
-							label={t("acquisition.subscription.manageAutomatic")}
-							shortLabel={t("acquisition.subscription.manage")}
-							href="/subscriptions"
-						/>
 					</div>
 				</>
 			)}
@@ -355,7 +353,6 @@ function WatchingForm({
 								{t("actions.cancel")}
 							</Button>
 							<ActionButton
-								icon={status.enabled ? Save : Play}
 								aria-busy={confirm.isPending}
 								label={t(
 									status.enabled
@@ -414,7 +411,6 @@ function WatchingForm({
 											<p>{watchingReason(work.reason)}</p>
 											<div className="action-row">
 												<ActionButton
-													icon={Plus}
 													label={t(
 														work.excluded
 															? "acquisition.watching.include"

@@ -12,9 +12,9 @@ type Variant =
 
 type Size = "default" | "sm" | "icon";
 const sizes: Record<Size, string> = {
-	default: "h-9 px-4",
-	sm: "h-8 px-3 text-xs",
-	icon: "icon-control",
+	default: "h-9 px-4 [&_svg:not([class*='size-'])]:size-4",
+	sm: "h-8 gap-1.5 px-3 text-xs [&_svg:not([class*='size-'])]:size-3.5",
+	icon: "icon-control [&_svg:not([class*='size-'])]:size-4",
 };
 export function buttonStyles(
 	variant: Variant = "default",

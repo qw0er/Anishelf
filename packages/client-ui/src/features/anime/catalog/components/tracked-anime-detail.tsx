@@ -199,7 +199,7 @@ function TrackedDetail({
 								to={libraryReturnPath(library)}
 								state={{ focusWork: mediaId }}
 							>
-								<ArrowLeft size={15} aria-hidden="true" />
+								<ArrowLeft aria-hidden="true" />
 								{t("anime.back")}
 							</Link>
 						}
@@ -253,7 +253,7 @@ function TrackedDetail({
 							to={libraryReturnPath(library)}
 							state={{ focusWork: mediaId }}
 						>
-							<ArrowLeft size={15} aria-hidden="true" />
+							<ArrowLeft aria-hidden="true" />
 							{t("anime.back")}
 						</Link>
 					</div>

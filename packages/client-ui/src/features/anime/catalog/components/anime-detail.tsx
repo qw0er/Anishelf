@@ -239,7 +239,7 @@ function LocalWorkDetail({
 							)}
 							preventScrollReset
 						>
-							<ArrowLeft size={15} aria-hidden="true" />
+							<ArrowLeft aria-hidden="true" />
 							{t("anime.back")}
 						</Link>
 						<Button
@@ -251,7 +251,6 @@ function LocalWorkDetail({
 							onClick={() => refresh.mutate()}
 						>
 							<RefreshCw
-								size={15}
 								aria-hidden="true"
 								className={
 									refresh.isPending || metadata.refreshing

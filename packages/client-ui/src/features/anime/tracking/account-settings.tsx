@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ExternalLink, PlugZap, RefreshCw, Unplug } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isRequestCancelled, request } from "../../../shared/api/client.js";
@@ -223,12 +223,11 @@ export function TrackingAccountSettings({
 				)}
 				<fieldset
 					aria-label={t("trackingAccount.actions")}
-					className="action-row"
+					className="action-row w-full"
 				>
 					{selected && (
 						<ActionButton
-							icon={Check}
-							variant={credential.trim() ? "default" : "outline"}
+							variant={credential.trim() ? "default" : "secondary"}
 							label={t("trackingAccount.connect", {
 								provider: selected.name,
 							})}
@@ -239,28 +238,14 @@ export function TrackingAccountSettings({
 						/>
 					)}
 					{current?.account && (
-						<>
-							<ActionButton
-								icon={PlugZap}
-								label={t("trackingAccount.check")}
-								shortLabel={t("actions.test")}
-								variant="outline"
-								disabled={busy}
-								onClick={() => command.mutate("check")}
-								aria-busy={command.isPending && command.variables === "check"}
-							/>
-							<ActionButton
-								icon={Unplug}
-								label={t("trackingAccount.disconnect")}
-								shortLabel={t("actions.disconnect")}
-								variant="outline"
-								disabled={busy}
-								onClick={() => command.mutate("disconnect")}
-								aria-busy={
-									command.isPending && command.variables === "disconnect"
-								}
-							/>
-						</>
+						<ActionButton
+							label={t("trackingAccount.check")}
+							shortLabel={t("actions.test")}
+							variant="outline"
+							disabled={busy}
+							onClick={() => command.mutate("check")}
+							aria-busy={command.isPending && command.variables === "check"}
+						/>
 					)}
 					{selected?.authorization.url && (
 						<ActionLink
@@ -277,7 +262,6 @@ export function TrackingAccountSettings({
 					)}
 					{account.error && !current && (
 						<ActionButton
-							icon={RefreshCw}
 							label={t("trackingAccount.refresh")}
 							shortLabel={t("actions.retry")}
 							variant="outline"
@@ -286,6 +270,19 @@ export function TrackingAccountSettings({
 								command.reset();
 								void account.refetch();
 							}}
+						/>
+					)}
+					{current?.account && (
+						<ActionButton
+							label={t("trackingAccount.disconnect")}
+							shortLabel={t("actions.disconnect")}
+							variant="ghost"
+							className="text-destructive hover:bg-destructive-soft hover:text-destructive sm:ml-auto"
+							disabled={busy}
+							onClick={() => command.mutate("disconnect")}
+							aria-busy={
+								command.isPending && command.variables === "disconnect"
+							}
 						/>
 					)}
 				</fieldset>
@@ -315,7 +312,6 @@ export function TrackingAccountSettings({
 								{t("actions.cancel")}
 							</Button>
 							<ActionButton
-								icon={Check}
 								label={t("trackingAccount.confirm")}
 								type="button"
 								disabled={busy || !pendingSwitch}

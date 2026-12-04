@@ -119,7 +119,7 @@ export function OfflineCacheRow({
 				{entry.status === "ready" &&
 					(operation === "remove" ? (
 						<Button variant="accent-soft" className={actionSizing} disabled>
-							<Play size={15} aria-hidden="true" />
+							<Play className="fill-current" aria-hidden="true" />
 							{t("anime.play")}
 						</Button>
 					) : (
@@ -127,7 +127,7 @@ export function OfflineCacheRow({
 							className={buttonStyles("accent-soft", actionSizing)}
 							to={{ pathname: `${offlineCachePath}/${entry.id}`, search }}
 						>
-							<Play size={15} aria-hidden="true" />
+							<Play className="fill-current" aria-hidden="true" />
 							{t("anime.play")}
 						</Link>
 					))}

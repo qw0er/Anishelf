@@ -108,7 +108,7 @@ export function ReviewList({
 										className="list-row flex flex-col sm:flex-row sm:items-center"
 									>
 										<div className="icon-well hidden size-10 sm:flex">
-											<FileVideo className="size-4.5" aria-hidden="true" />
+											<FileVideo size={16} aria-hidden="true" />
 										</div>
 										<div className="min-w-0 flex-1 space-y-1.5">
 											<div className="flex flex-wrap items-center gap-2">

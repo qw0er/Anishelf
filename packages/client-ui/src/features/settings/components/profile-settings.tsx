@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TranscodeProfileCatalog } from "../../../shared/api/contracts.js";
@@ -155,7 +154,6 @@ export function PreparationProfileSettings({
 							)}
 						</p>
 						<ActionButton
-							icon={RefreshCw}
 							label={t("actions.retry")}
 							shortLabel={t("actions.retry")}
 							variant="outline"

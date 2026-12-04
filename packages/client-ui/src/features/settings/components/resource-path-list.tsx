@@ -1,4 +1,4 @@
-import { FolderMinus, FolderOpen, Plus } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../../../shared/components/ui/action-button.js";
@@ -97,12 +97,11 @@ export function ResourcePathList({
 								/>
 							</Tooltip>
 							<ActionButton
-								icon={FolderMinus}
 								shortLabel={t("settingsPage.deletePath")}
 								label={t("settingsPage.removePath", { path })}
 								type="button"
 								variant="ghost"
-								className="w-32 shrink-0 [&>span]:whitespace-nowrap"
+								className="w-32 shrink-0 text-muted-foreground hover:bg-destructive-soft hover:text-destructive [&>span]:whitespace-nowrap"
 								disabled={disabled}
 								onClick={() => {
 									const next = entries.filter((entry) => entry !== path);
@@ -163,7 +162,6 @@ export function ResourcePathList({
 					</Tooltip>
 				)}
 				<ActionButton
-					icon={Plus}
 					label={t("settingsPage.addPath")}
 					shortLabel={t("actions.add")}
 					type="button"

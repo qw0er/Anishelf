@@ -181,7 +181,7 @@ export function PreparationTaskCard({
 							disabled={action.busy || playing}
 							onClick={() => onWatch(task)}
 						>
-							<Play className="size-4" aria-hidden="true" />
+							<Play className="size-4 fill-current" aria-hidden="true" />
 						</Button>
 					</Tooltip>
 				)}

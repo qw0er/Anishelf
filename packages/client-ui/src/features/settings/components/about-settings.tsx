@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import Markdown from "react-markdown";
@@ -158,7 +157,6 @@ export function AboutSettings({
 							)}
 						</div>
 						<ActionButton
-							icon={RefreshCw}
 							label={t("about.checkUpdates")}
 							shortLabel={t("about.check")}
 							variant="outline"

@@ -155,7 +155,7 @@ export default function FilePlayer({
 							{t("actions.retry")}
 						</Button>
 						<Button variant="outline" onClick={tryOrigin}>
-							<Play className="size-4" aria-hidden="true" />
+							<Play className="size-4 fill-current" aria-hidden="true" />
 							{t("player.assets.original")}
 						</Button>
 						{preparationAction}

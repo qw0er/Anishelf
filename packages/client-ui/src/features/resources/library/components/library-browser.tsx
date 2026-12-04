@@ -186,7 +186,7 @@ export default function LibraryBrowser({
 						<div className="flex flex-col gap-2 sm:flex-row">
 							<div className="relative min-w-0 flex-1">
 								<Search
-									size={15}
+									size={16}
 									aria-hidden="true"
 									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
 								/>
@@ -277,9 +277,9 @@ export default function LibraryBrowser({
 											>
 												<span className="icon-well" aria-hidden="true">
 													{entry.kind === "directory" ? (
-														<Folder size={17} />
+														<Folder size={16} />
 													) : (
-														<FileVideo size={17} />
+														<FileVideo size={16} />
 													)}
 												</span>
 												<span className="min-w-0">
@@ -342,11 +342,7 @@ export default function LibraryBrowser({
 													)}
 													to={filePath(entry.id, entry.parentId)}
 												>
-													<Play
-														size={13}
-														className="fill-current"
-														aria-hidden="true"
-													/>
+													<Play className="fill-current" aria-hidden="true" />
 													<span className="sr-only sm:not-sr-only">
 														{t("anime.play")}
 													</span>

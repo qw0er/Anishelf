@@ -97,7 +97,7 @@ export function PreparedMediaRow({
 							aria-label={t("preparedMedia.watch")}
 							to={watchPath(item)}
 						>
-							<Play size={15} aria-hidden="true" />
+							<Play className="fill-current" aria-hidden="true" />
 						</Link>
 					) : (
 						<Button
@@ -106,7 +106,7 @@ export function PreparedMediaRow({
 							disabled
 							aria-label={t("preparedMedia.watch")}
 						>
-							<Play size={15} aria-hidden="true" />
+							<Play className="fill-current" aria-hidden="true" />
 						</Button>
 					)}
 				</Tooltip>
@@ -116,7 +116,7 @@ export function PreparedMediaRow({
 						aria-label={t("preparedMedia.locate")}
 						to={`/files/${encodeURIComponent(item.fileId)}/locate`}
 					>
-						<FolderOpen size={15} aria-hidden="true" />
+						<FolderOpen aria-hidden="true" />
 					</Link>
 				</Tooltip>
 				<Tooltip content={t("preparedMedia.delete")}>
@@ -127,7 +127,7 @@ export function PreparedMediaRow({
 						disabled={busy || !!item.deleteBlockedReason}
 						onClick={() => onDelete()}
 					>
-						<Trash2 size={15} aria-hidden="true" />
+						<Trash2 aria-hidden="true" />
 					</Button>
 				</Tooltip>
 			</div>

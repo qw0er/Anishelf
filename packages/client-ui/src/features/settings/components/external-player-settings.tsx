@@ -1,4 +1,3 @@
-import { Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../../../shared/components/ui/action-button.js";
@@ -134,9 +133,9 @@ export function ExternalPlayerSettings({
 									{renderPlayerDetail?.(player)}
 								</div>
 								<ActionButton
-									icon={Trash2}
 									shortLabel={t("externalPlayers.delete")}
-									variant="outline"
+									variant="ghost"
+									className="text-destructive hover:bg-destructive-soft hover:text-destructive"
 									label={t("externalPlayers.deleteNamed", {
 										name: player.name,
 									})}
@@ -196,8 +195,7 @@ export function ExternalPlayerSettings({
 					</fieldset>
 					<div className="action-row sm:col-span-2">
 						<ActionButton
-							icon={Plus}
-							variant={draftDirty ? "default" : "outline"}
+							variant={draftDirty ? "default" : "secondary"}
 							label={t("externalPlayers.add")}
 							shortLabel={t("actions.add")}
 							type="submit"

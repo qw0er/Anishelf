@@ -13,7 +13,7 @@ export function ActionButton({
 	className,
 	...props
 }: Omit<ComponentProps<typeof Button>, "children"> & {
-	icon: LucideIcon;
+	icon?: LucideIcon | undefined;
 	label: string;
 	shortLabel?: string;
 }) {
@@ -28,14 +28,13 @@ export function ActionButton({
 				}
 			>
 				{busy && Icon !== RefreshCw ? (
-					<Spinner />
-				) : (
+					<Spinner className={props.size === "sm" ? "size-3.5" : undefined} />
+				) : Icon ? (
 					<Icon
-						size={16}
 						className={`shrink-0 ${Icon === RefreshCw && busy ? "motion-safe:animate-spin" : ""}`}
 						aria-hidden="true"
 					/>
-				)}
+				) : null}
 				<span className="responsive-action-label">{shortLabel}</span>
 			</Button>
 		</Tooltip>
@@ -48,14 +47,18 @@ export function ActionLink({
 	shortLabel = label,
 	href,
 	target,
+	variant = "ghost",
+	className,
 	...props
 }: Omit<ComponentProps<"a">, "children"> & {
-	icon: LucideIcon;
+	icon?: LucideIcon | undefined;
 	label: string;
 	shortLabel?: string;
 	href: string;
+	variant?: "outline" | "ghost";
 }) {
 	const Anchor = target === "_blank" ? ExternalLink : "a";
+	const trailingIcon = target === "_blank";
 	return (
 		<Tooltip content={label}>
 			<Anchor
@@ -63,10 +66,18 @@ export function ActionLink({
 				{...props}
 				href={href}
 				aria-label={label}
-				className={buttonStyles("outline", "responsive-action")}
+				className={buttonStyles(
+					variant,
+					`responsive-action ${className ?? ""}`.trim(),
+				)}
 			>
-				<Icon size={16} className="shrink-0" aria-hidden="true" />
+				{Icon && !trailingIcon && (
+					<Icon className="shrink-0" aria-hidden="true" />
+				)}
 				<span className="responsive-action-label">{shortLabel}</span>
+				{Icon && trailingIcon && (
+					<Icon className="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+				)}
 			</Anchor>
 		</Tooltip>
 	);

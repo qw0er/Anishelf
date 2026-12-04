@@ -99,7 +99,7 @@ export function LibraryFiltersForm({
 						{t("anime.search")}
 					</label>
 					<Search
-						size={15}
+						size={16}
 						aria-hidden="true"
 						className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
 					/>
@@ -119,7 +119,7 @@ export function LibraryFiltersForm({
 							className="library-search-submit"
 							aria-label={t("anime.searchSubmit")}
 						>
-							<Search size={15} aria-hidden="true" />
+							<Search aria-hidden="true" />
 						</Button>
 					</Tooltip>
 				</form>
@@ -184,7 +184,7 @@ export function LibraryFiltersForm({
 						aria-expanded={expanded}
 						onClick={() => setExpanded(true)}
 					>
-						<SlidersHorizontal size={15} aria-hidden="true" />
+						<SlidersHorizontal className="size-4" aria-hidden="true" />
 						<span className="hidden sm:inline">{t("anime.filters")}</span>
 						{nonQueryFilterCount > 0 && (
 							<span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums sm:static sm:size-auto sm:bg-secondary sm:px-1.5 sm:text-[11px] sm:text-foreground">
@@ -460,7 +460,7 @@ function SortDropdown({
 						/>
 					}
 				>
-					<ArrowDownWideNarrow size={15} aria-hidden="true" />
+					<ArrowDownWideNarrow className="size-4" aria-hidden="true" />
 					<span className="hidden sm:inline">
 						{t(
 							`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,

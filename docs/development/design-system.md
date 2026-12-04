@@ -97,29 +97,42 @@ consistent without forcing all languages into identical sentence structures.
 ### Icon roles and action presentation
 
 Use the shared Lucide icon family with consistent stroke treatment. Select icons by
-meaning and reuse that mapping across pages. Baseline sizes are 16 px for actions
-and inline states, 20 px for navigation, and 24–32 px for empty-state illustrations.
-Exceptions belong to shared components or distinct contexts such as the player,
-rather than individual page overrides.
+meaning and reuse that mapping across pages. Standardize icon sizing to four explicit
+tiers owned by shared components rather than arbitrary per-page pixel values:
 
-Keep common action mappings stable: RefreshCw for refresh, Search for search, Play
-for playback, Trash2 for deletion, and Ellipsis for additional commands. Related but
-different operations must retain explicit labels when the icon alone is ambiguous.
+| Tier | Size | Use |
+| --- | --- | --- |
+| Compact control | 14 px (`size-3.5`) | Small (`sm`, `h-8`) buttons and compact inline pills |
+| Standard control | 16 px (`size-4`) | Default (`h-9`) and icon (`icon`) buttons, menu items, search fields, and row icon wells |
+| Primary navigation | 20 px (`size-5`) | Sidebar, medium rail, and mobile bottom tab bar destinations |
+| Empty-state illustration | 24 px (`size-6`) | Centered empty-state containers and onboarding anchors |
+
+Exceptions belong strictly to micro inline glyphs (such as 12 px poster overlay badges
+or removable filter chips) or distinct playback chrome, rather than ad-hoc 13 / 15 / 17 / 19 px
+overrides. Shared `Button` and `ActionButton` primitives own default SVG sizing so
+callers do not pass one-off sizes.
+
+Keep common action mappings and glyph treatments stable: `RefreshCw` for refresh,
+`Search` for search, solid filled `Play` (`fill-current`) for all playback triggers,
+`Trash2` for deletion, and `Ellipsis` / `MoreHorizontal` for overflow menus. Related
+but different operations must retain explicit labels when the icon alone is ambiguous.
 
 Add icons when they improve recognition or scanning. Do not decorate every heading,
-metadata value or explanation. Plain state text is sufficient when an additional
-icon or colored badge would not help users understand or act.
+metadata value, form submit button, or explanation. Plain state text is sufficient when
+an additional icon or colored badge would not help users understand or act.
 
 | Presentation | Use when | Examples |
 | --- | --- | --- |
-| Text only | The label is clear and an icon adds little | Save, Cancel, View details |
-| Icon and text | A recognizable icon helps identify a frequent or important action | Play, Add directory, Download |
-| Icon only | The action is familiar, compact and unambiguous in context | Toolbar refresh, Close, More actions |
+| Text only | Form commits, modal footer actions, and clear standalone verbs where a generic icon (such as a floppy disk) adds noise; show a leading spinner only while busy | Save, Cancel, Close, Apply, Confirm, Clear filters, Change password |
+| Icon and text | Frequent media actions, creation/discovery actions, and domain-specific operations where a recognizable icon speeds scanning | Play, Resume, Scan library, Add directory, Download, Retry, Re-identify |
+| Icon only | Familiar, unambiguous utilities in compact toolbars or rows (always paired with `aria-label` and `Tooltip`) | Refresh, Close (`X`), More actions (`…`), Reorder arrows, Compact back circle |
 
 Keep visible labels for primary actions and unfamiliar domain operations such as
-Re-identify and Prepare copy. On narrow screens, reflow controls or move secondary
-commands into a labeled menu before removing meaningful labels. Do not automatically
-convert every action to an icon-only button.
+Re-identify and Prepare copy. Only collapse text labels to icon-only on compact widths
+(`< 640px`) when the icon is universally recognizable in context (such as `Filters`,
+`Sort`, `Play`/`Resume` in list rows, or `Quick reject` beside a labeled primary button).
+Never convert domain-specific `ActionButton` commands or touch navigation bars into
+unlabeled icons.
 
 Icon-only controls need an accessible name and a tooltip available on hover and
 keyboard focus. Touch users must still be able to identify the action through its
@@ -303,7 +316,18 @@ Use a switch for each independent on/off setting that takes effect when changed.
 
 Keep primary actions together and secondary commands discoverable. Distinguish saved configuration from verified connectivity, and keep unresolved setup failures visible.
 
-Persist single-value choices immediately; feedback follows the global feedback rules. Keep failed drafts editable so users can correct and retry without re-entering them. Reserve explicit Save actions for forms whose values must be submitted together, such as connection credentials, download destinations and resource directories whose save starts a library scan; keep `Save` in a calm neutral/disabled state until fields are dirty, promoting it to a Tier-1 solid primary button only when unsaved edits exist.
+Persist single-value choices immediately; feedback follows the global feedback rules. Keep failed drafts editable so users can correct and retry without re-entering them. Reserve explicit Save actions for forms whose values must be submitted together, such as connection credentials, download destinations and resource directories whose save starts a library scan.
+
+Keep every Settings card action row consistent using one four-role left-to-right grammar, with all labeled buttons rendered as clean **text-only** controls (showing a leading spinner only while busy) so icons never compete visually across adjacent actions:
+
+| Slot & Role | Variant | Placement | Icon rule | Examples |
+| --- | --- | --- | --- | --- |
+| Primary form commit | `secondary` (tonal neutral at rest) → `default` (solid `--primary` when dirty/ready) | Leading (left-most) | Text only (+ busy spinner) | `Save`, `Connect AniList`, `Change password`, `Enable`, `Add` |
+| Secondary utility | `outline` | Immediately after primary | Text only (+ busy spinner) | `Test`, `Validate`, `Check`, `Load sites`, `Retry`, row `Add` |
+| Navigation / Cancel | `ghost` | After secondary utilities | Text only, or trailing `14 px` `ExternalLink` on external URLs | `Authorize ↗`, `Open ↗`, `Manage`, `Cancel` |
+| Destructive / Disconnect | `ghost` with danger text (`text-destructive hover:bg-destructive-soft`) or overflow `⋯` menu | Trailing right edge (`sm:ml-auto`) separated from constructive actions | Text only (or icon-only `⋯` trigger) | `Disconnect`, `Sign out`, `Disable`, `Remove` |
+
+Icon-only controls inside Settings are restricted strictly to compact, unambiguous utilities (`FolderOpen` directory/executable pickers, `MoreHorizontal` overflow menus, and `ArrowUp` / `ArrowDown` priority reorder controls).
 
 ## Player layout
 

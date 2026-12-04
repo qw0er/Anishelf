@@ -1,5 +1,4 @@
 import { useMutation } from "@tanstack/react-query";
-import { PlugZap, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "../../shared/components/ui/action-button.js";
@@ -118,7 +117,6 @@ export function SourceDiagnosticsDialog({
 					</Field>
 					<div className="action-row">
 						<ActionButton
-							icon={PlugZap}
 							label={t("acquisition.sources.checkSupport")}
 							shortLabel={t("acquisition.sources.checkSupport")}
 							variant="outline"
@@ -157,7 +155,6 @@ export function SourceDiagnosticsDialog({
 						</Field>
 						<div className="action-row">
 							<ActionButton
-								icon={Search}
 								label={t("acquisition.sources.testSearch")}
 								shortLabel={t("acquisition.sources.testSearch")}
 								type="submit"
