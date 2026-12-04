@@ -4,6 +4,7 @@ import { downloadDefaults as policy } from "../defaults.js";
 import type { DownloadActivity } from "../domain/model.js";
 import type { DownloadApplicationContext } from "./context.js";
 import type { DownloadDestinationSettings } from "./destination.js";
+import { canSupplyManualSource } from "./manual-episode.js";
 import type { OneOffDownloads } from "./one-off.js";
 export class DownloadActivityQueries {
 	constructor(
@@ -56,6 +57,9 @@ export class DownloadActivityQueries {
 				return {
 					id: item.id,
 					origin: item.origin,
+					...(canSupplyManualSource(item)
+						? { canSupplyManualSource: true }
+						: {}),
 					canRetryAcquisition:
 						item.origin === "one-off"
 							? this.oneOff.canRetry(item)

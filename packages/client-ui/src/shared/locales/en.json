@@ -1529,6 +1529,35 @@
 			"external": "External",
 			"unconfigured": "Not configured"
 		},
+		"manual": {
+			"action": "Add source",
+			"actionLabel": "Add source for episode {{episode}}",
+			"title": "Download episode {{episode}}",
+			"magnet": "Magnet link",
+			"torrent": "Choose a .torrent file",
+			"inspect": "Read file list",
+			"inspecting": "Reading file list…",
+			"chooseVideo": "Choose the video for this episode",
+			"suggested": "Matches this episode",
+			"selectedVideo": "Selected video",
+			"targetEpisode": "Target episode",
+			"subtitles": "Subtitles included",
+			"submitting": "Creating download…",
+			"queued": "Download queued",
+			"previewFailed": "Could not read the file list. Check the source and try again.",
+			"previewChanged": "The preview or download task changed. Read the file list again.",
+			"submitFailed": "Could not create the download. Try again.",
+			"errors": {
+				"invalid_manual_source": "Enter a valid magnet link or choose a .torrent file.",
+				"manual_destination_required": "Validate a download directory in Settings before adding a source.",
+				"manual_no_video": "This torrent contains no supported videos.",
+				"metadata_busy": "The downloader is reading other sources. Try again shortly.",
+				"torrent_too_large": "Choose a nonempty .torrent file up to 10 MB.",
+				"torrent_unavailable": "Could not read this magnet link or torrent file.",
+				"invalid_torrent_manifest": "The downloader returned an invalid file list.",
+				"unsupported_torrent": "This torrent format is unsupported."
+			}
+		},
 		"episode": {
 			"actions": "More actions for episode {{episode}}",
 			"download": "Download this episode",

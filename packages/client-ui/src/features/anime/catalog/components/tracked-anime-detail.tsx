@@ -229,6 +229,7 @@ function TrackedDetail({
 						<EpisodeRows
 							episodes={timeline.episodes}
 							workKey={mediaId}
+							workTitle={title}
 							trackingProgress={summary?.progress ?? null}
 							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
 							header={<h2 className="section-title">{t("anime.episodes")}</h2>}

@@ -1,5 +1,6 @@
 import { unlockedCandidate } from "../../coverage-planning.js";
 import type { TorrentClient } from "../../torrent-clients/public.js";
+import { sameManifest } from "../domain/file-selection.js";
 import type { DownloadIntent, EpisodeFilePlan } from "../domain/model.js";
 import { DownloadError } from "../public.js";
 import type {
@@ -74,17 +75,19 @@ export class SubmissionAdmission {
 			});
 			return null;
 		}
-		const assessment = this.context.options.anime.assessReleaseTitle(
-			item.title,
-			target,
-		);
-		const matches = selection
-			? this.matchesPlan(
-					target,
-					[{ item, plan: selection }, ...additional],
-					assessment.inspectionCandidate,
-				)
-			: assessment.eligible && assessment.episode === item.episode;
+		const manual = item.oneOff?.mode === "manual";
+		const assessment = manual
+			? null
+			: this.context.options.anime.assessReleaseTitle(item.title, target);
+		const matches = assessment
+			? selection
+				? this.matchesPlan(
+						target,
+						[{ item, plan: selection }, ...additional],
+						assessment.inspectionCandidate,
+					)
+				: assessment.eligible && assessment.episode === item.episode
+			: !additional.length && this.matchesManualPlan(item, target, selection);
 		if (!matches) {
 			execution.save({
 				...item,
@@ -97,8 +100,8 @@ export class SubmissionAdmission {
 					intentId: item.id,
 					workKey: item.workKey,
 					episode: item.episode,
-					inspectionCandidate: assessment.inspectionCandidate,
-					reasons: assessment.reasons,
+					inspectionCandidate: assessment?.inspectionCandidate,
+					reasons: assessment?.reasons,
 				},
 				"Release evidence no longer matches the reserved episodes.",
 			);
@@ -180,7 +183,8 @@ export class SubmissionAdmission {
 				options.store.intent(item.id)?.revision === item.revision &&
 				options.store.episodeIntent(item.workKey, item.episode)?.id ===
 					item.id &&
-				options.transport.isCurrent(item.source) &&
+				(item.oneOff?.mode === "manual" ||
+					options.transport.isCurrent(item.source)) &&
 				(item.origin === "one-off"
 					? this.oneOff.authorized(item)
 					: this.subscriptionChoice(item, true)),
@@ -219,6 +223,31 @@ export class SubmissionAdmission {
 				choice.snapshotId === item.acceptedTarget?.snapshotId &&
 				selection.release(subscription.feedId, choice.entryId)?.download ===
 					item.source,
+		);
+	}
+
+	private matchesManualPlan(
+		item: DownloadIntent,
+		target: Awaited<
+			ReturnType<DownloadApplicationContext["options"]["anime"]["target"]>
+		>,
+		selection?: EpisodeFilePlan,
+	) {
+		const plan = this.context.options.store.manualEpisodePlan(item.id);
+		const accepted = item.acceptedTarget;
+		return Boolean(
+			plan &&
+				selection &&
+				accepted?.workKey === item.workKey &&
+				accepted.episode === item.episode &&
+				accepted.reference.id === target.work.reference.id &&
+				target.work.format !== "MOVIE" &&
+				(target.work.episodeCount === null ||
+					item.episode <= target.work.episodeCount) &&
+				plan.videoIndex === selection.videoIndex &&
+				JSON.stringify(plan.subtitleIndices) ===
+					JSON.stringify(selection.subtitleIndices) &&
+				sameManifest(plan.manifest, selection.manifest),
 		);
 	}
 

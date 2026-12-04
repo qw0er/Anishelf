@@ -3,6 +3,15 @@ import { Type } from "typebox";
 const revision = Type.String({ minLength: 1, maxLength: 64 });
 const nullableString = Type.Union([Type.String(), Type.Null()]);
 const nullableNumber = Type.Union([Type.Number(), Type.Null()]);
+const workKey = Type.String({ minLength: 1, maxLength: 1024 });
+const episode = Type.Integer({ minimum: 1, maximum: 10000 });
+const commandId = Type.String({
+	pattern:
+		"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+});
+export const maximumAcquisitionTorrentBytes = 10 * 1024 * 1024;
+export const maximumAcquisitionTorrentBase64 =
+	Math.ceil(maximumAcquisitionTorrentBytes / 3) * 4;
 export const DownloadDestinationSchema = Type.Object({
 	revision,
 	scopeId: Type.String(),
@@ -39,12 +48,9 @@ export const DownloadRetrySchema = Type.Object(
 );
 export const EpisodeDownloadRequestSchema = Type.Object(
 	{
-		workKey: Type.String({ minLength: 1, maxLength: 1024 }),
-		episode: Type.Integer({ minimum: 1, maximum: 10000 }),
-		commandId: Type.String({
-			pattern:
-				"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
-		}),
+		workKey,
+		episode,
+		commandId,
 	},
 	{ additionalProperties: false },
 );
@@ -53,6 +59,63 @@ export const EpisodeDownloadResultSchema = Type.Object({
 	intentId: Type.String(),
 	existing: Type.Boolean(),
 });
+export const ManualEpisodePreviewInputSchema = Type.Object(
+	{
+		workKey,
+		episode,
+		task: Type.Optional(
+			Type.Object({ id: revision, revision }, { additionalProperties: false }),
+		),
+		source: Type.Union([
+			Type.Object(
+				{
+					kind: Type.Literal("magnet"),
+					uri: Type.String({ minLength: 1, maxLength: 8192 }),
+				},
+				{ additionalProperties: false },
+			),
+			Type.Object(
+				{
+					kind: Type.Literal("torrent"),
+					base64: Type.String({
+						minLength: 4,
+						maxLength: maximumAcquisitionTorrentBase64,
+					}),
+				},
+				{ additionalProperties: false },
+			),
+		]),
+	},
+	{ additionalProperties: false },
+);
+export const ManualEpisodePreviewResultSchema = Type.Union([
+	Type.Object({
+		code: Type.Null(),
+		previewId: commandId,
+		expiresAt: Type.Number(),
+		workTitle: Type.String(),
+		episode,
+		videos: Type.Array(
+			Type.Object({
+				index: Type.Integer({ minimum: 0, maximum: 4095 }),
+				path: Type.String(),
+				sizeBytes: Type.Number(),
+				suggested: Type.Boolean(),
+				subtitles: Type.Array(Type.String(), { maxItems: 4096 }),
+			}),
+			{ maxItems: 4096 },
+		),
+	}),
+	Type.Object({ code: Type.String() }),
+]);
+export const ManualEpisodeDownloadInputSchema = Type.Object(
+	{
+		previewId: commandId,
+		videoIndex: Type.Integer({ minimum: 0, maximum: 4095 }),
+		commandId,
+	},
+	{ additionalProperties: false },
+);
 export const DownloadActivitySchema = Type.Object({
 	planningError: Type.Optional(nullableString),
 	authorized: Type.Boolean(),
@@ -70,6 +133,7 @@ export const DownloadActivitySchema = Type.Object({
 				Type.Literal("one-off"),
 			]),
 			canRetryAcquisition: Type.Boolean(),
+			canSupplyManualSource: Type.Optional(Type.Boolean()),
 			revision,
 			workKey: Type.String(),
 			candidateId: Type.String(),

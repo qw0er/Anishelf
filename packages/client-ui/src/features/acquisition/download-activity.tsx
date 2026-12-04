@@ -140,11 +140,13 @@ export function DownloadActivityPanel({
 	onCheckUpdates,
 	checking = false,
 	episode,
+	onManualSource,
 	subscriptionOnly = false,
 	showSubscriptionIssue = true,
 }: {
 	workKey: string;
 	episode?: number;
+	onManualSource?: (task: { id: string; revision: string }) => void;
 	subscriptionOnly?: boolean;
 	showSubscriptionIssue?: boolean;
 	view: Pick<SubscriptionView, "subscription">;
@@ -281,6 +283,17 @@ export function DownloadActivityPanel({
 				</ul>
 			) : null}
 			<div className="flex flex-wrap items-center gap-2">
+				{item.canSupplyManualSource && onManualSource && (
+					<Button
+						variant="accent-soft"
+						disabled={retry.isPending}
+						onClick={() =>
+							onManualSource({ id: item.id, revision: item.revision })
+						}
+					>
+						{t("acquisition.manual.action")}
+					</Button>
+				)}
 				{item.ingestion === "review" && (
 					<a
 						className={buttonStyles("outline")}

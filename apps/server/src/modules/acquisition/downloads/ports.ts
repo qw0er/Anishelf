@@ -54,7 +54,19 @@ export interface DownloadStore {
 	reservedEpisode(workKey: string, episode: number): boolean;
 	episodeIntent(workKey: string, episode: number): DownloadIntent | null;
 	episodeCommand(commandId: string): DownloadIntent | null;
-	saveEpisodeCommand(commandId: string, requestId: string): void;
+	episodeCommandFingerprint(commandId: string): string | null;
+	saveEpisodeCommand(
+		commandId: string,
+		requestId: string,
+		fingerprint?: string,
+	): void;
+	manualEpisodeSource(requestId: string): DownloadContent | null;
+	manualEpisodePlan(requestId: string): EpisodeFilePlan | null;
+	saveManualEpisode(
+		requestId: string,
+		source: DownloadContent,
+		plan: EpisodeFilePlan,
+	): void;
 	hashOwner(hash: string, generation: string, exceptId: string): boolean;
 	workBatch(afterId: string, limit: number, now: number): DownloadIntent[];
 	hasActive(): boolean;

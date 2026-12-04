@@ -157,6 +157,24 @@ export class FileSelectionRecords
 						return "incompatible";
 					if (transfer.pendingSelection) return "busy";
 					if (!transfer.observedSelection) return "incompatible";
+					if (
+						value.oneOff?.mode === "manual" &&
+						store
+							.select({ id: files.id })
+							.from(files)
+							.innerJoin(targets, eq(targets.fileId, files.id))
+							.innerJoin(claims, eq(claims.id, targets.claimId))
+							.where(
+								and(
+									eq(files.transferId, transfer.id),
+									eq(files.fileIndex, plan.videoIndex),
+									eq(targets.declined, false),
+									ne(claims.episode, value.episode),
+								),
+							)
+							.get()
+					)
+						return "incompatible";
 				}
 				const keys = new Set(
 					reservations.flatMap(({ plan }) => [

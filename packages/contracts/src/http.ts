@@ -213,6 +213,15 @@ export type EpisodeDownloadRequest = Static<
 export type EpisodeDownloadResult = Static<
 	typeof import("./schemas/downloads.js").EpisodeDownloadResultSchema
 >;
+export type ManualEpisodePreviewInput = Static<
+	typeof import("./schemas/downloads.js").ManualEpisodePreviewInputSchema
+>;
+export type ManualEpisodePreviewResult = Static<
+	typeof import("./schemas/downloads.js").ManualEpisodePreviewResultSchema
+>;
+export type ManualEpisodeDownloadInput = Static<
+	typeof import("./schemas/downloads.js").ManualEpisodeDownloadInputSchema
+>;
 export type DownloadActivity = Static<
 	typeof import("./schemas/downloads.js").DownloadActivitySchema
 >;

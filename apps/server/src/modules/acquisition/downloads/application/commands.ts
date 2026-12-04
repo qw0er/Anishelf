@@ -3,6 +3,7 @@ import { DomainError } from "../../../../shared/errors.js";
 import type { DownloadApplicationContext } from "./context.js";
 import { conflict } from "./context.js";
 import type { DownloadDestinationSettings } from "./destination.js";
+import type { ManualEpisodeDownloads } from "./manual-episode.js";
 import type { OneOffDownloads } from "./one-off.js";
 
 export class DownloadCommands {
@@ -10,6 +11,7 @@ export class DownloadCommands {
 		private readonly context: DownloadApplicationContext,
 		private readonly destination: DownloadDestinationSettings,
 		private readonly oneOff: OneOffDownloads,
+		private readonly manual: ManualEpisodeDownloads,
 	) {}
 	retry(
 		id: string,
@@ -57,6 +59,10 @@ export class DownloadCommands {
 			)
 				conflict();
 			if (item.origin === "one-off") {
+				if (item.oneOff?.mode === "manual") {
+					this.manual.retry(item, commandId);
+					return;
+				}
 				item = this.oneOff.prepareRetry(item);
 			} else {
 				const subscription = this.context.options.selection.subscription(

@@ -7,6 +7,10 @@ import {
 	DownloadValidationSchema,
 	EpisodeDownloadRequestSchema,
 	EpisodeDownloadResultSchema,
+	ManualEpisodeDownloadInputSchema,
+	ManualEpisodePreviewInputSchema,
+	ManualEpisodePreviewResultSchema,
+	maximumAcquisitionTorrentBase64,
 } from "@anishelf/contracts/schemas/downloads";
 import { Type } from "typebox";
 import type { HttpInstance } from "../../../../transport/instance.js";
@@ -16,6 +20,27 @@ export function registerDownloadRoutes(
 	downloads: AcquisitionDownloadsApi,
 ) {
 	const path = "/api/acquisition/downloads";
+	app.post(
+		`${path}/episodes/manual/preview`,
+		{
+			bodyLimit: maximumAcquisitionTorrentBase64 + 16 * 1024,
+			schema: {
+				body: ManualEpisodePreviewInputSchema,
+				response: { 200: ManualEpisodePreviewResultSchema },
+			},
+		},
+		(request) => downloads.previewManualEpisode(request.body, request.signal),
+	);
+	app.post(
+		`${path}/episodes/manual`,
+		{
+			schema: {
+				body: ManualEpisodeDownloadInputSchema,
+				response: { 200: EpisodeDownloadResultSchema },
+			},
+		},
+		(request) => downloads.requestManualEpisode(request.body),
+	);
 	app.post(
 		`${path}/episodes`,
 		{

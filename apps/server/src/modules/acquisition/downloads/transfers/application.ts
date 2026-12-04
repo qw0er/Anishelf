@@ -4,6 +4,7 @@ import type {
 } from "../application/context.js";
 import { sameDownloadPath } from "../application/destination-paths.js";
 import { isTorrentComplete } from "../domain/completion.js";
+import { DownloadError } from "../domain/model.js";
 import { resolveTorrent } from "../infrastructure/torrent.js";
 import type { CompletedDownload, SubmissionAdmission } from "../ports.js";
 import { SelectedFileTransfers } from "./selected-files.js";
@@ -25,6 +26,8 @@ export class DownloadTransfers {
 			item.transferId &&
 			this.context.options.store.fileSelection(item.transferId);
 		if (selection) return this.selected.run(execution, selection);
+		if (item.oneOff?.mode === "manual")
+			throw new DownloadError("selection_changed");
 		let resolvedContent: Awaited<ReturnType<typeof resolveTorrent>> | undefined;
 		if (
 			item.destination.connectionGeneration !==

@@ -1,3 +1,8 @@
+import type {
+	ManualEpisodeDownloadInput,
+	ManualEpisodePreviewInput,
+	ManualEpisodePreviewResult,
+} from "@anishelf/contracts/http";
 import type { SourcesApi } from "./sources/public.js";
 
 export type {
@@ -24,6 +29,13 @@ import type {
 	DownloadDestination,
 } from "./downloads/domain/model.js";
 export interface AcquisitionDownloadsApi {
+	previewManualEpisode(
+		input: ManualEpisodePreviewInput,
+		signal?: AbortSignal,
+	): Promise<ManualEpisodePreviewResult>;
+	requestManualEpisode(
+		input: ManualEpisodeDownloadInput,
+	): ReturnType<AcquisitionDownloadsApi["requestEpisode"]>;
 	requestEpisode(input: {
 		workKey: string;
 		episode: number;

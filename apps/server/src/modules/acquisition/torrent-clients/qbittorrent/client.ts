@@ -1,4 +1,5 @@
 import { QBittorrent, TorrentClientError } from "@ctrl/qbittorrent";
+import parseTorrent, { toMagnetURI } from "parse-torrent";
 import { gte } from "semver";
 import { abortable } from "../../../../shared/abortable.js";
 import {
@@ -160,10 +161,14 @@ export class QbittorrentClient implements TorrentClient {
 		if (selection)
 			return this.run("add_selected", true, signal, async () => {
 				// qBittorrent takes initial priorities with a reference to cached metadata.
-				let magnet =
-					typeof source === "string"
-						? source
-						: `magnet:?xt=urn:btih:${selection.hash}`;
+				let magnet: string;
+				if (typeof source === "string") magnet = source;
+				else {
+					const parsed = await parseTorrent(source);
+					if (parsed.infoHash !== selection.hash)
+						throw new TorrentError("invalid-response", "not-sent");
+					magnet = toMagnetURI(parsed);
+				}
 				if (selection.v2Hash) {
 					const exactTopic = `urn:btmh:1220${selection.v2Hash}`;
 					if (!new URL(magnet).searchParams.getAll("xt").includes(exactTopic))

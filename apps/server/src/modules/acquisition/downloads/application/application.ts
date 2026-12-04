@@ -6,6 +6,7 @@ import { DownloadCommands } from "./commands.js";
 import { type DownloadApplicationOptions, DownloadContext } from "./context.js";
 import { DownloadDestinationSettings } from "./destination.js";
 import { CompletedDownloadIngestion } from "./import.js";
+import { ManualEpisodeDownloads } from "./manual-episode.js";
 import { OneOffDownloads } from "./one-off.js";
 import { DownloadReconciliation } from "./reconciliation.js";
 import { DownloadPlanning } from "./reservations.js";
@@ -19,6 +20,8 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 	readonly summary: AcquisitionDownloadsApi["summary"];
 	readonly activity: AcquisitionDownloadsApi["activity"];
 	readonly requestEpisode: AcquisitionDownloadsApi["requestEpisode"];
+	readonly previewManualEpisode: AcquisitionDownloadsApi["previewManualEpisode"];
+	readonly requestManualEpisode: AcquisitionDownloadsApi["requestManualEpisode"];
 	readonly retry: AcquisitionDownloadsApi["retry"];
 	readonly tick: DownloadWorker["tick"];
 	readonly start: DownloadWorker["start"];
@@ -41,7 +44,8 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 		});
 		const destination = new DownloadDestinationSettings(context);
 		const oneOff = new OneOffDownloads(context);
-		const commands = new DownloadCommands(context, destination, oneOff);
+		const manual = new ManualEpisodeDownloads(context);
+		const commands = new DownloadCommands(context, destination, oneOff, manual);
 		const queries = new DownloadActivityQueries(context, destination, oneOff);
 		const worker = new DownloadWorker(
 			context,
@@ -72,8 +76,17 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 			worker.wake();
 			return result;
 		};
+		this.previewManualEpisode = manual.preview.bind(manual);
+		this.requestManualEpisode = async (input) => {
+			const result = await manual.accept(input);
+			worker.wake();
+			return result;
+		};
 		this.tick = worker.tick.bind(worker);
 		this.start = worker.start.bind(worker);
-		this.close = worker.close.bind(worker);
+		this.close = async () => {
+			await worker.close();
+			manual.close();
+		};
 	}
 }

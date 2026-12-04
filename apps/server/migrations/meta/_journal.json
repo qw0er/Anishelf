@@ -218,6 +218,13 @@
 			"when": 1795623525304,
 			"tag": "0030_identification_fingerprints",
 			"breakpoints": true
+		},
+		{
+			"idx": 31,
+			"version": "6",
+			"when": 1796391926572,
+			"tag": "0031_manual_episode_downloads",
+			"breakpoints": true
 		}
 	]
 }

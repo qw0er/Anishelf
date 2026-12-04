@@ -32,6 +32,7 @@ import {
 	acquisitionRequestCommands as commands,
 	acquisitionDestination as destination,
 	acquisitionDirectories as directories,
+	acquisitionManualEpisodeSources as manualSources,
 	acquisitionRequests as requests,
 	acquisitionTransfers as transfers,
 } from "./schema.js";
@@ -215,8 +216,60 @@ export class DownloadRepository implements DownloadStore {
 			.get();
 		return row ? readDownloadRequest(row) : null;
 	}
-	saveEpisodeCommand(commandId: string, requestId: string) {
-		this.store.insert(commands).values({ id: commandId, requestId }).run();
+	episodeCommandFingerprint(commandId: string) {
+		return (
+			this.store
+				.select({ fingerprint: commands.fingerprint })
+				.from(commands)
+				.where(eq(commands.id, commandId))
+				.get()?.fingerprint ?? null
+		);
+	}
+	saveEpisodeCommand(
+		commandId: string,
+		requestId: string,
+		fingerprint?: string,
+	) {
+		this.store
+			.insert(commands)
+			.values({ id: commandId, requestId, fingerprint: fingerprint ?? null })
+			.run();
+	}
+	manualEpisodeSource(requestId: string) {
+		const row = this.store
+			.select({ kind: manualSources.kind, content: manualSources.content })
+			.from(manualSources)
+			.where(eq(manualSources.requestId, requestId))
+			.get();
+		if (!row) return null;
+		return row.kind === "magnet"
+			? { kind: "magnet" as const, uri: row.content.toString("utf8") }
+			: { kind: "bytes" as const, bytes: row.content };
+	}
+	manualEpisodePlan(requestId: string) {
+		return (
+			this.store
+				.select({ plan: manualSources.plan })
+				.from(manualSources)
+				.where(eq(manualSources.requestId, requestId))
+				.get()?.plan ?? null
+		);
+	}
+	saveManualEpisode(
+		...[requestId, source, plan]: Parameters<DownloadStore["saveManualEpisode"]>
+	) {
+		this.store
+			.insert(manualSources)
+			.values({
+				requestId,
+				plan,
+				kind: source.kind,
+				content:
+					source.kind === "magnet"
+						? Buffer.from(source.uri, "utf8")
+						: Buffer.from(source.bytes),
+			})
+			.run();
 	}
 	hashOwner(hash: string, generation: string, exceptId: string) {
 		return this.hasOtherTransfer(this.store, hash, generation, exceptId);
@@ -303,6 +356,15 @@ export class DownloadRepository implements DownloadStore {
 				);
 				const items = this.project(store).where(expired).all();
 				for (const row of items) onPruned?.(readDownloadRequest(row));
+				store
+					.delete(manualSources)
+					.where(
+						inArray(
+							manualSources.requestId,
+							store.select({ id: requests.id }).from(requests).where(expired),
+						),
+					)
+					.run();
 				store
 					.update(requests)
 					.set({ source: "", title: "", error: null })

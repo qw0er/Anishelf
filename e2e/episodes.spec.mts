@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type {
 	AuthSessionResponse,
+	MetadataAiringResponse,
 	SavePlaybackProgressRequest,
 	TrackingPreviewResponse,
 } from "@anishelf/contracts/http";
@@ -70,6 +71,106 @@ async function confirmEpisode(page: Page, fileName: string, number: string) {
 	await expect(
 		page.getByRole("heading", { name: fixtureWork, exact: true }),
 	).toBeVisible();
+}
+
+for (const viewport of [
+	{ width: 1100, height: 800 },
+	{ width: 375, height: 720 },
+]) {
+	test(`manual episode download fits a ${viewport.width}px viewport`, async ({
+		page,
+		backend,
+	}) => {
+		await page.route("**/api/metadata/*/airing?*", (route) =>
+			route.fulfill({
+				json: {
+					snapshotId: "airing-fixture",
+					fetchedAt: Date.now(),
+					stale: false,
+					refreshing: false,
+					refreshError: null,
+					data: {
+						items: [{ id: "aired-2", episode: 2, airingAt: 1 }],
+						page: 1,
+						perPage: 25,
+						hasNextPage: false,
+					},
+				} satisfies MetadataAiringResponse,
+			}),
+		);
+		await signIn(page, "/review", backend.password);
+		await confirmEpisode(page, sampleName, "1");
+		await page.setViewportSize(viewport);
+		const api = "/api/acquisition/downloads/episodes/manual";
+		const video = `Batch/${"LongReleaseName".repeat(10)}-19.mkv`;
+		const subtitle = video.replace(/\.mkv$/, ".zh.ass");
+		await page.route(`**${api}/preview`, async (route) => {
+			expect(route.request().postDataJSON()).toMatchObject({
+				episode: 2,
+				source: { kind: "magnet" },
+			});
+			await route.fulfill({
+				json: {
+					code: null,
+					previewId: "preview-1",
+					expiresAt: Date.now() + 5000,
+					workTitle: fixtureWork,
+					episode: 2,
+					videos: [
+						{
+							index: 0,
+							path: video,
+							sizeBytes: 100,
+							suggested: false,
+							subtitles: [subtitle],
+						},
+					],
+				},
+			});
+		});
+		await page.route(`**${api}`, async (route) => {
+			expect(route.request().postDataJSON()).toMatchObject({
+				previewId: "preview-1",
+				videoIndex: 0,
+			});
+			await route.fulfill({
+				json: { accepted: true, existing: false, intentId: "task-1" },
+			});
+		});
+		const source = page.getByRole("button", {
+			name: "Add source for episode 2",
+		});
+		await expect(source).toBeVisible();
+		await expect(source).toHaveText("");
+		await expect(
+			page.getByRole("button", { name: "Download episode 2" }),
+		).toHaveText("Download");
+		await source.click();
+		const panel = page.getByRole("dialog", { name: "Download episode 2" });
+		await expect(panel).toBeVisible();
+		await panel
+			.getByLabel("Magnet link")
+			.fill(`magnet:?xt=urn:btih:${"a".repeat(40)}`);
+		await panel.getByRole("button", { name: "Read file list" }).click();
+		await expect(panel.getByText(video, { exact: true })).toBeVisible();
+		await expect(panel.getByText(subtitle, { exact: true })).toBeVisible();
+		await expect(panel.getByText("Episode 2", { exact: true })).toBeVisible();
+		expect(
+			await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
+		).toBeLessThanOrEqual(1);
+		await expect
+			.poll(async () => {
+				const box = await panel.boundingBox();
+				if (!box || box.x < -1 || box.x + box.width > viewport.width + 1)
+					return false;
+				return viewport.width < 640
+					? Math.abs(box.y + box.height - viewport.height) < 2
+					: Math.abs(box.x + box.width / 2 - viewport.width / 2) < 2;
+			})
+			.toBe(true);
+		await panel.getByRole("button", { name: "Download episode 2" }).click();
+		await expect(page.getByText("Download queued")).toBeVisible();
+	});
 }
 
 test("resumes the last unfinished episode directly from its Library poster", async ({

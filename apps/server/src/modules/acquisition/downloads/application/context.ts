@@ -37,6 +37,7 @@ export interface DownloadOptions extends TorrentConnection {
 		| "episodeFileSelection"
 		| "planFileSelection"
 		| "updateFileSelection"
+		| "manualEpisodeSource"
 	>;
 	transport: TorrentReader;
 	logger: Logger;

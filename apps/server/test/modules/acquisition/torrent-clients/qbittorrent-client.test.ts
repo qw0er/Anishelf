@@ -3,6 +3,7 @@ import {
 	type IncomingMessage,
 	type ServerResponse,
 } from "node:http";
+import parseTorrent, { toTorrentFile } from "parse-torrent";
 import pino from "pino";
 import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, expect, test } from "vitest";
@@ -371,24 +372,42 @@ test("selective add references cached metadata and expansion sends only the new 
 	const fileSelection = { hash, priorities: [0, 1, 1, 0, 0] } as const;
 	const magnet = `magnet:?xt=urn:btih:${hash}&tr=https%3A%2F%2Ftracker.example`;
 	await client.add({ ...addInput, source: { magnet }, fileSelection });
+	const tracker = "https://tracker.example/announce";
+	const torrent = new Uint8Array(
+		toTorrentFile({
+			infoHash: "",
+			announce: [tracker],
+			info: {
+				name: Buffer.from("Video.mkv"),
+				length: 100,
+				"piece length": 16384,
+				pieces: Buffer.alloc(20),
+			},
+		}),
+	);
+	const { infoHash: torrentHash } = await parseTorrent(torrent);
 	await client.add({
 		...addInput,
-		source: { torrent: new Uint8Array([1, 2]) },
-		fileSelection,
+		source: { torrent },
+		fileSelection: { ...fileSelection, hash: torrentHash },
 	});
 	const v2Hash = "f".repeat(64);
 	await client.add({
 		...addInput,
-		source: { torrent: new Uint8Array([1, 2]) },
-		fileSelection: { ...fileSelection, v2Hash },
+		source: { torrent },
+		fileSelection: { ...fileSelection, hash: torrentHash, v2Hash },
 	});
 	await client.enableFiles?.(hash, [3, 4]);
 	const writes = requests.filter(({ path }) => path.endsWith("/torrents/add"));
-	expect(writes.map(({ form }) => form?.get("urls"))).toEqual([
-		magnet,
-		addInput.source.magnet,
-		`${addInput.source.magnet}&xt=urn:btmh:1220${v2Hash}`,
-	]);
+	expect(writes[0]?.form?.get("urls")).toBe(magnet);
+	for (const [index, write] of writes.slice(1).entries()) {
+		const params = new URL(String(write.form?.get("urls"))).searchParams;
+		expect(params.get("tr")).toBe(tracker);
+		expect(params.getAll("xt")).toEqual([
+			`urn:btih:${torrentHash}`,
+			...(index ? [`urn:btmh:1220${v2Hash}`] : []),
+		]);
+	}
 	for (const { form } of writes) {
 		expect(form?.get("file")).toBeNull();
 		expect(form?.get("filePriorities")).toBe("0,1,1,0,0");

@@ -229,6 +229,8 @@ export async function createAcquisitionModule(options: {
 			? {
 					downloads: {
 						requestEpisode: downloadApi.requestEpisode,
+						previewManualEpisode: downloadApi.previewManualEpisode,
+						requestManualEpisode: downloadApi.requestManualEpisode,
 						settings: downloadApi.settings,
 						saveDestination: downloadApi.saveDestination,
 						validate: downloadApi.validate,

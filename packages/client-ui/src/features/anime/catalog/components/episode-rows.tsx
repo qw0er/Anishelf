@@ -21,6 +21,7 @@ type EpisodeKind = (typeof episodeKinds)[number];
 export function EpisodeRows({
 	episodes,
 	workKey,
+	workTitle,
 	trackingProgress,
 	nextEpisodeId,
 	controller,
@@ -31,6 +32,7 @@ export function EpisodeRows({
 }: {
 	episodes: readonly Episode[];
 	workKey: string;
+	workTitle?: string;
 	trackingProgress: number | null;
 	nextEpisodeId?: string | null;
 	controller?: Pick<LocalWorkDetailController, "playPath" | "selectEpisode">;
@@ -140,6 +142,7 @@ export function EpisodeRows({
 										/^[1-9][0-9]*$/.test(episode.number) &&
 										renderEpisodeAction?.({
 											workKey,
+											...(workTitle ? { workTitle } : {}),
 											episode: Number(episode.number),
 										})}
 									{usable.length === 0 &&

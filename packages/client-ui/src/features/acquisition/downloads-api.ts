@@ -4,6 +4,9 @@ import type {
 	DownloadSettings,
 	EpisodeDownloadRequest,
 	EpisodeDownloadResult,
+	ManualEpisodeDownloadInput,
+	ManualEpisodePreviewInput,
+	ManualEpisodePreviewResult,
 } from "../../shared/api/contracts.js";
 
 const path = "/api/acquisition/downloads";
@@ -47,6 +50,15 @@ export const requestEpisodeDownload = (
 	input: EpisodeDownloadRequest,
 ): Promise<EpisodeDownloadResult> =>
 	request(`${path}/episodes`, "POST", {}, input);
+export const previewManualEpisode = (
+	input: ManualEpisodePreviewInput,
+	options?: RequestOptions,
+): Promise<ManualEpisodePreviewResult> =>
+	request(`${path}/episodes/manual/preview`, "POST", options, input);
+export const requestManualEpisode = (
+	input: ManualEpisodeDownloadInput,
+): Promise<EpisodeDownloadResult> =>
+	request(`${path}/episodes/manual`, "POST", {}, input);
 
 /** Fetch every page so episodes outside the first activity page retain their state. */
 export async function getWorkDownloadActivity(

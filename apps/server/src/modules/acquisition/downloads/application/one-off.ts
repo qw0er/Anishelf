@@ -12,7 +12,11 @@ import {
 } from "../../subscriptions/public.js";
 import { downloadDefaults } from "../defaults.js";
 import { observeFileSelection } from "../domain/file-selection.js";
-import { DownloadError, type DownloadIntent } from "../domain/model.js";
+import {
+	type AutomaticOneOffAuthorization,
+	DownloadError,
+	type DownloadIntent,
+} from "../domain/model.js";
 import { workDirectory } from "../domain/paths.js";
 import {
 	conflict,
@@ -48,6 +52,16 @@ export class OneOffDownloads {
 		return { destination, sources, profile };
 	}
 	authorized(item: DownloadIntent) {
+		if (item.oneOff?.mode === "manual") {
+			const { options } = this.context;
+			const destination = options.store.destination();
+			return Boolean(
+				item.source &&
+					destination?.validated &&
+					destination.revision === item.destination.revision &&
+					destination.connectionGeneration === options.connectionGeneration(),
+			);
+		}
 		try {
 			const config = this.configuration();
 			return Boolean(
@@ -71,6 +85,7 @@ export class OneOffDownloads {
 			)
 		)
 			return false;
+		if (item.oneOff.mode === "manual") return this.authorized(item);
 		try {
 			this.configuration();
 			return true;
@@ -90,6 +105,8 @@ export class OneOffDownloads {
 				throw new DomainError("INVALID_REQUEST", "Invalid episode request.");
 			const existingRequest = () => {
 				const replay = options.store.episodeCommand(input.commandId);
+				if (replay && options.store.episodeCommandFingerprint(input.commandId))
+					conflict();
 				const existing =
 					replay ?? options.store.episodeIntent(input.workKey, input.episode);
 				if (!existing) return null;
@@ -197,6 +214,8 @@ export class OneOffDownloads {
 	}
 	/** Explicit retry adopts current settings, while uncertain submissions retain their identity. */
 	prepareRetry(item: DownloadIntent): DownloadIntent {
+		const oneOff = item.oneOff;
+		if (oneOff?.mode === "manual") conflict();
 		const config = this.configuration();
 		const selective = item.transferId
 			? this.context.options.store.fileSelection(item.transferId)
@@ -216,14 +235,14 @@ export class OneOffDownloads {
 				associationReview: null,
 			};
 		const uncertain =
-			item.oneOff?.uncertainSubmission ||
+			oneOff?.uncertainSubmission ||
 			item.state === "unknown" ||
 			item.error === "submission_unconfirmed" ||
 			(item.error === "downloader_configuration_changed" &&
 				!item.hash.startsWith("unresolved:"));
 		const reconcileOnly = Boolean(
 			uncertain &&
-				(item.oneOff?.reconcileOnly ||
+				(oneOff?.reconcileOnly ||
 					!this.authorized(item) ||
 					!this.context.options.sources.isContentCurrent(item.source)),
 		);
@@ -231,8 +250,8 @@ export class OneOffDownloads {
 			!uncertain &&
 			(!item.source ||
 				!this.context.options.sources.isContentCurrent(item.source) ||
-				item.oneOff?.profileId !== config.profile.id ||
-				item.oneOff.profileFingerprint !==
+				oneOff?.profileId !== config.profile.id ||
+				oneOff.profileFingerprint !==
 					acquisitionProfileFingerprint(config.profile));
 		return {
 			...item,
@@ -243,7 +262,7 @@ export class OneOffDownloads {
 				sourceGeneration: config.sources.generation,
 				uncertainSubmission: uncertain,
 				reconcileOnly,
-				discovery: item.oneOff?.discovery ?? [],
+				discovery: oneOff?.discovery ?? [],
 			},
 			state: reconcileOnly ? "unknown" : rediscover ? "discovering" : "pending",
 			...(rediscover
@@ -254,7 +273,7 @@ export class OneOffDownloads {
 	async discover(execution: DownloadExecution) {
 		const { options } = this.context;
 		const initial = execution.current;
-		const attempts: NonNullable<DownloadIntent["oneOff"]>["discovery"] = [];
+		const attempts: AutomaticOneOffAuthorization["discovery"] = [];
 		const guard = () => {
 			this.context.open();
 			if (
@@ -614,9 +633,10 @@ export class OneOffDownloads {
 				...execution.current,
 				state: "blocked",
 				error: code,
-				oneOff: initial.oneOff
-					? { ...initial.oneOff, discovery: attempts }
-					: null,
+				oneOff:
+					initial.oneOff && initial.oneOff.mode !== "manual"
+						? { ...initial.oneOff, discovery: attempts }
+						: null,
 			});
 			options.logger.warn(
 				{

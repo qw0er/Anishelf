@@ -39,6 +39,7 @@ export function EpisodeList({
 		<EpisodeRows
 			episodes={episodes}
 			workKey={workKey}
+			workTitle={work.displayTitle}
 			trackingProgress={trackingProgress}
 			nextEpisodeId={nextEpisodeId ?? null}
 			controller={controller}

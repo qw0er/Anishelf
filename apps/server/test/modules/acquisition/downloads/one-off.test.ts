@@ -318,8 +318,11 @@ test("partial site failures still select matching evidence and retain diagnostic
 	await f.worker.requestEpisode(input);
 	await f.worker.tick();
 	expect(f.add).toHaveBeenCalledTimes(1);
+	const authorization = f.db.acquisitionDownloads.intent(
+		input.commandId,
+	)?.oneOff;
 	expect(
-		f.db.acquisitionDownloads.intent(input.commandId)?.oneOff?.discovery,
+		authorization?.mode !== "manual" && authorization?.discovery,
 	).toContainEqual({
 		providerId: "first",
 		code: "upstream_failure",

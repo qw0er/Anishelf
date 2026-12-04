@@ -1505,6 +1505,35 @@
 				"profile_unavailable": "默认配置不可用"
 			}
 		},
+		"manual": {
+			"action": "添加来源",
+			"actionLabel": "为第 {{episode}} 集添加来源",
+			"title": "下载第 {{episode}} 集",
+			"magnet": "磁力链接",
+			"torrent": "选择 .torrent 文件",
+			"inspect": "读取文件清单",
+			"inspecting": "正在读取文件清单…",
+			"chooseVideo": "选择此集对应的视频",
+			"suggested": "与此集匹配",
+			"selectedVideo": "所选视频",
+			"targetEpisode": "目标剧集",
+			"subtitles": "随视频下载的字幕",
+			"submitting": "正在创建下载…",
+			"queued": "已加入下载队列",
+			"previewFailed": "无法读取文件清单，请检查来源后重试。",
+			"previewChanged": "预览或下载任务已变更，请重新读取文件清单。",
+			"submitFailed": "无法创建下载任务，请重试。",
+			"errors": {
+				"invalid_manual_source": "请输入有效的磁力链接，或选择 .torrent 文件。",
+				"manual_destination_required": "添加来源前，请在设置中验证下载目录。",
+				"manual_no_video": "此种子没有受支持的视频文件。",
+				"metadata_busy": "下载器正在读取其他来源，请稍后重试。",
+				"torrent_too_large": "请选择非空且不超过 10 MB 的 .torrent 文件。",
+				"torrent_unavailable": "无法读取此磁力链接或种子文件。",
+				"invalid_torrent_manifest": "下载器返回了无效的文件清单。",
+				"unsupported_torrent": "不支持此种子格式。"
+			}
+		},
 		"episode": {
 			"actions": "第 {{episode}} 集的更多操作",
 			"download": "下载此集",

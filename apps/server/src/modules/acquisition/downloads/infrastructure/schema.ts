@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	type AnySQLiteColumn,
+	blob,
 	check,
 	index,
 	integer,
@@ -14,6 +15,7 @@ import type { FileSourceIdentity } from "../../../resources/public.js";
 import type {
 	DownloadFileObservation,
 	DownloadIntent,
+	EpisodeFilePlan,
 	ManagedFileSelection,
 	OneOffAuthorization,
 	PendingFileSelection,
@@ -228,11 +230,34 @@ export const acquisitionRequestCommands = sqliteTable(
 	"acquisition_request_commands",
 	{
 		id: text("id").primaryKey().notNull(),
+		fingerprint: text("fingerprint"),
 		requestId: text("request_id")
 			.notNull()
 			.references(() => acquisitionRequests.id),
 	},
 	(table) => [index("acquisition_commands_request").on(table.requestId)],
+);
+export const acquisitionManualEpisodeSources = sqliteTable(
+	"acquisition_manual_episode_sources",
+	{
+		requestId: text("request_id")
+			.primaryKey()
+			.notNull()
+			.references(() => acquisitionRequests.id),
+		kind: text("kind", { enum: ["magnet", "bytes"] }).notNull(),
+		content: blob("content", { mode: "buffer" }).notNull(),
+		plan: text("plan", { mode: "json" }).$type<EpisodeFilePlan>().notNull(),
+	},
+	(table) => [
+		check(
+			"acquisition_manual_episode_source_kind",
+			sql`${table.kind} IN ('magnet', 'bytes')`,
+		),
+		check(
+			"acquisition_manual_episode_source_plan",
+			sql`json_valid(${table.plan})`,
+		),
+	],
 );
 
 export const acquisitionTransferFiles = sqliteTable(

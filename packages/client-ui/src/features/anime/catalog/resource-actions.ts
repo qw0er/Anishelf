@@ -12,4 +12,5 @@ export type AnimeResourceActionSlot = (
 export type AnimeEpisodeActionSlot = (target: {
 	workKey: string;
 	episode: number;
+	workTitle?: string;
 }) => ReactNode;

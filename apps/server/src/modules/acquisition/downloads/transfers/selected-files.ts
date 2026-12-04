@@ -26,7 +26,10 @@ import {
 	type DownloadIntent,
 	type ManagedFileSelection,
 } from "../domain/model.js";
-import { resolveTorrent } from "../infrastructure/torrent.js";
+import {
+	inspectTorrentContent,
+	resolveTorrent,
+} from "../infrastructure/torrent.js";
 import type { CompletedDownload, SubmissionAdmission } from "../ports.js";
 
 interface RemoteSelection {
@@ -200,11 +203,17 @@ export class SelectedFileTransfers {
 				this.finish(execution, selection, { code: "external_task_conflict" });
 				return;
 			}
-			source = await resolveTorrent(
-				{ download: item.source, hash: selection.hash },
-				options.transport,
-				this.context.signal,
-			);
+			if (item.oneOff?.mode === "manual") {
+				const content = options.store.manualEpisodeSource(item.id);
+				if (!content) throw new DownloadError("source_changed");
+				source = await inspectTorrentContent(content, selection.hash);
+			} else {
+				source = await resolveTorrent(
+					{ download: item.source, hash: selection.hash },
+					options.transport,
+					this.context.signal,
+				);
+			}
 			const staged = await client.inspectMetadata?.(
 				{ source: source.source, expectedHash: selection.hash },
 				this.context.signal,

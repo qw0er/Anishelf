@@ -140,9 +140,10 @@ export class DownloadSubmission {
 		item = execution.save({
 			...item,
 			state: "bound",
-			oneOff: item.oneOff
-				? { ...item.oneOff, uncertainSubmission: false, reconcileOnly: false }
-				: null,
+			oneOff:
+				item.oneOff && item.oneOff.mode !== "manual"
+					? { ...item.oneOff, uncertainSubmission: false, reconcileOnly: false }
+					: item.oneOff,
 			transfer: task.state,
 			progress: task.progress,
 			observedAt: this.context.now(),

@@ -31,7 +31,7 @@ const cacheLimit = 32;
 const successTtlMs = 5 * 60_000;
 const retryDelayMs = 30_000;
 
-function validateManifest(
+export function validateManifest(
 	manifest: TorrentManifest,
 	hash: string,
 ): TorrentManifest {

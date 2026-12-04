@@ -506,6 +506,164 @@ test("missing episode directly submits one request and opens its own task detail
 	expect(await within(dialog).findByText("No active downloads.")).toBeTruthy();
 });
 
+test.each(["row", "task"] as const)(
+	"manual download from the episode %s preserves the source and confirms the selected file",
+	async (entry) => {
+		mockAnime(animeFixture());
+		const fallback = requiredFetch(fetcher.getMockImplementation());
+		const task = {
+			id: "failed-search",
+			revision: "revision-1",
+			origin: "one-off",
+			state: "blocked",
+			title: "Frieren",
+			episode: 3,
+			workKey: "anilist:anime:154587",
+			error: "no_eligible_release",
+			ingestion: "not-ready",
+			progress: null,
+			canSupplyManualSource: true,
+			canRetryAcquisition: true,
+		};
+		const previews: unknown[] = [];
+		let submitted: unknown;
+		fetcher.mockImplementation(async (input, init) => {
+			const path = String(input);
+			if (path.startsWith("/api/acquisition/downloads?"))
+				return json({
+					authorized: false,
+					destination: null,
+					items: entry === "task" ? [task] : [],
+					total: entry === "task" ? 1 : 0,
+					active: 0,
+					attention: 0,
+					managedCandidateIds: [],
+					page: 1,
+				});
+			if (path === "/api/acquisition/downloads/episodes/manual/preview") {
+				previews.push(JSON.parse(String(init?.body)));
+				if (previews.length === 1) return json({ code: "metadata_timeout" });
+				return json({
+					code: null,
+					workTitle: "Frieren",
+					episode: 3,
+					previewId: "preview-1",
+					expiresAt: Date.now() + 5_000,
+					videos: [
+						{
+							path: "Batch/Other - 19.mkv",
+							index: 0,
+							sizeBytes: 500,
+							subtitles: ["Batch/Other - 19.zh.ass"],
+							suggested: false,
+						},
+						...(entry === "row"
+							? [
+									{
+										path: "Batch/Frieren - 03.mkv",
+										index: 2,
+										sizeBytes: 400,
+										subtitles: [],
+										suggested: true,
+									},
+								]
+							: []),
+					],
+				});
+			}
+			if (path === "/api/acquisition/downloads/episodes/manual") {
+				submitted = JSON.parse(String(init?.body));
+				return json({ accepted: true, existing: false, intentId: task.id });
+			}
+			return fallback(input, init);
+		});
+		renderApp("/anime/work-1");
+		const action = "Add source";
+		if (entry === "row") {
+			fireEvent.click(
+				await screen.findByRole("button", {
+					name: "Add source for episode 3",
+				}),
+			);
+		} else {
+			fireEvent.click(
+				await screen.findByRole("button", { name: /Task for episode 3:/ }),
+			);
+			const details = await screen.findByRole("dialog", {
+				name: "Episode 3 task",
+			});
+			fireEvent.click(
+				await within(details).findByRole("button", { name: action }),
+			);
+		}
+		const dialog = await screen.findByRole("dialog", {
+			name: "Download episode 3",
+		});
+		const magnet =
+			"magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+		const source =
+			entry === "row"
+				? { kind: "magnet", uri: magnet }
+				: { kind: "torrent", base64: "YWJj" };
+		if (entry === "row") {
+			fireEvent.change(within(dialog).getByLabelText("Magnet link"), {
+				target: { value: magnet },
+			});
+		} else {
+			fireEvent.change(
+				within(dialog).getByLabelText("Choose a .torrent file"),
+				{
+					target: {
+						files: [
+							new File(["abc"], "release.torrent", {
+								type: "application/x-bittorrent",
+							}),
+						],
+					},
+				},
+			);
+		}
+		const inspect = within(dialog).getByRole("button", {
+			name: "Read file list",
+		});
+		fireEvent.click(inspect);
+		await within(dialog).findByRole("alert");
+		fireEvent.click(inspect);
+		if (entry === "row") {
+			const video = await within(dialog).findByRole("radio", {
+				name: "Batch/Other - 19.mkv",
+			});
+			expect(video.getAttribute("aria-checked")).toBe("false");
+			fireEvent.click(video);
+		}
+		const mapping = (await within(dialog).findByText("Selected video")).closest(
+			"dl",
+		);
+		if (!mapping) throw new Error("Missing download mapping.");
+		expect(within(mapping).getByText("Batch/Other - 19.mkv")).toBeTruthy();
+		expect(within(mapping).getByText("Episode 3")).toBeTruthy();
+		expect(within(dialog).getByText("Batch/Other - 19.zh.ass")).toBeTruthy();
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Download episode 3" }),
+		);
+		await screen.findByText("Download queued");
+		const payload = {
+			workKey: "anilist:anime:154587",
+			episode: 3,
+			source,
+			...(entry === "task"
+				? { task: { id: task.id, revision: task.revision } }
+				: {}),
+		};
+		expect(previews).toEqual([payload, payload]);
+		expect(submitted).toEqual({
+			previewId: "preview-1",
+			videoIndex: 0,
+			commandId: expect.any(String),
+		});
+	},
+);
+
 test("an index publication preserves detail content, artwork and spoiler state while loading", async () => {
 	const detail = animeFixture();
 	mockAnime(detail);
