@@ -15,12 +15,12 @@
 		"packages/media-tools"
 	],
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.8",
-		"@playwright/test": "^1.65.1",
+		"@biomejs/biome": "^2.6.10",
+		"@playwright/test": "^1.65.2",
 		"@typescript/native": "npm:typescript@~7.0.2",
-		"concurrently": "^10.0.7",
-		"dependency-cruiser": "^18.8.0",
-		"knip": "^6.46.1",
+		"concurrently": "^10.1.0",
+		"dependency-cruiser": "^18.9.0",
+		"knip": "^6.51.1",
 		"npm-check-updates": "^23.1.1",
 		"tsx": "^4.23.15",
 		"typescript": "npm:@typescript/typescript6@^6.0.2"

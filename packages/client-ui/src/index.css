@@ -156,17 +156,6 @@
 	}
 }
 
-.anishelf-player:focus-visible {
-	outline: 2px solid var(--ring);
-	outline-offset: 2px;
-}
-
-.anishelf-player .JASSUB {
-	position: absolute;
-	pointer-events: none;
-	z-index: 1;
-}
-
 @utility page-header {
 	@apply flex min-w-0 flex-col gap-3;
 	@variant sm {
@@ -1045,6 +1034,15 @@
 	aspect-ratio: var(--player-aspect-ratio);
 	max-width: calc(75vh * var(--player-aspect-ratio));
 	max-height: 75vh;
+}
+.anishelf-player:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.anishelf-player .JASSUB {
+	position: absolute;
+	pointer-events: none;
+	z-index: 1;
 }
 .anishelf-player .libmedia-player {
 	display: block;

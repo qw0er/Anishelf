@@ -520,9 +520,11 @@ test("persists all normalized aggregates, preserves ordered children and survive
 	const inspected = new Database(join(directory, "anishelf.sqlite"));
 	try {
 		expect(inspected.pragma("foreign_key_check")).toEqual([]);
+		const expectedTableNames: string[] = [];
 		for (const table of Object.values(schema)) {
 			if (!is(table, SQLiteTable)) continue;
 			const config = getTableConfig(table);
+			expectedTableNames.push(config.name);
 			const actual = inspected.pragma(`table_info(${config.name})`) as {
 				name: string;
 				pk: number;
@@ -541,6 +543,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 				[
 					"acquisition_subscriptions",
 					"acquisition_requests",
+					"acquisition_manual_episode_sources",
 					"acquisition_episode_claims",
 					"acquisition_transfers",
 					"acquisition_transfer_files",
@@ -558,13 +561,13 @@ test("persists all normalized aggregates, preserves ordered children and survive
 				].includes(config.name),
 			);
 		}
-		expect(
-			inspected
-				.prepare(
-					"SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '__drizzle_migrations'",
-				)
-				.get(),
-		).toEqual({ count: 76 });
+		const actualTableNames = inspected
+			.prepare<[], string>(
+				"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '__drizzle_migrations' ORDER BY name",
+			)
+			.pluck()
+			.all();
+		expect(actualTableNames).toEqual(expectedTableNames.sort());
 	} finally {
 		inspected.close();
 	}

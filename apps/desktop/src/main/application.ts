@@ -728,6 +728,8 @@ export class DesktopApplication {
 		this.playbackPower.set(contents, power);
 		this.taskbarProgress.attach(window);
 		window.on("hide", () => power.setHidden(true));
+		// macOS can focus a reopened window without emitting another show event.
+		window.on("focus", () => power.setHidden(false));
 		if (startHidden) {
 			window.once("show", () => {
 				if (!shouldShowTray(this.preferences.values)) this.tray?.dispose();

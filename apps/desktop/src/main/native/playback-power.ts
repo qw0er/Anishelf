@@ -15,6 +15,8 @@ export class PlaybackPower {
 	}
 
 	setHidden(hidden: boolean) {
+		if (hidden !== this.hidden)
+			console.debug("desktop.playback_power_visibility_changed", { hidden });
 		this.hidden = hidden;
 		this.update();
 	}
