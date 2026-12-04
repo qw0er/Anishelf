@@ -114,66 +114,68 @@ function OfflineVideo({
 	}
 
 	return (
-		<div
-			className="anishelf-player relative mx-auto w-full bg-black"
-			style={{ "--player-aspect-ratio": 16 / 9 } as CSSProperties}
-		>
-			<LibmediaPlayer
-				{...seekStep}
-				ref={player}
-				src={data.url}
-				sourceFormat={data.format === "m4v" ? "mp4" : data.format}
-				mediaRequest={{ credentials: "omit" }}
-				externalSubtitles={data.tracks}
-				initialPositionMs={data.positionMs}
-				locale={i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : "en"}
-				labels={{ player: t("player.videoLabel", { name: data.name }) }}
-				onReady={(event) => {
-					ready.current = true;
-					if (event.initialPositionResult?.restored !== false)
-						systemPlayback.ready(event);
-				}}
-				onTimeUpdate={(event) => {
-					if (!ended.current) record(event.positionMs, false);
-					systemPlayback.positionChanged(event);
-				}}
-				onSeeked={(event) => {
-					ended.current = false;
-					record(event.positionMs, true);
-					systemPlayback.positionChanged(event);
-				}}
-				onPlaybackStateChange={(event) => {
-					const { status } = event;
-					if (status === "playing") ended.current = false;
-					if (status === "paused" && !ended.current)
-						record(
-							player.current?.getSnapshot().positionMs ?? position.current,
-							true,
-						);
-					systemPlayback.playbackStateChanged(event);
-				}}
-				onEnded={() => {
-					ended.current = true;
-					record(0, true);
-				}}
-				onError={(failure) => {
-					if (failure.fatal && failure.reason !== "aborted") {
-						systemPlayback.close();
-						console.warn("offline_cache.playback_failed", {
-							reason: failure.reason,
-						});
-						setError(true);
-					}
-				}}
-			/>
-			{error && (
-				<div className="absolute inset-0 z-10 grid place-content-center gap-3 bg-black/90 p-4 text-center text-white">
-					<p role="alert">{t("offlineCache.playFailed")}</p>
-					<Button variant="secondary" onClick={onRetry}>
-						{t("actions.retry")}
-					</Button>
-				</div>
-			)}
+		<div className="cinema-stage">
+			<div
+				className="anishelf-player relative mx-auto w-full bg-black"
+				style={{ "--player-aspect-ratio": 16 / 9 } as CSSProperties}
+			>
+				<LibmediaPlayer
+					{...seekStep}
+					ref={player}
+					src={data.url}
+					sourceFormat={data.format === "m4v" ? "mp4" : data.format}
+					mediaRequest={{ credentials: "omit" }}
+					externalSubtitles={data.tracks}
+					initialPositionMs={data.positionMs}
+					locale={i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : "en"}
+					labels={{ player: t("player.videoLabel", { name: data.name }) }}
+					onReady={(event) => {
+						ready.current = true;
+						if (event.initialPositionResult?.restored !== false)
+							systemPlayback.ready(event);
+					}}
+					onTimeUpdate={(event) => {
+						if (!ended.current) record(event.positionMs, false);
+						systemPlayback.positionChanged(event);
+					}}
+					onSeeked={(event) => {
+						ended.current = false;
+						record(event.positionMs, true);
+						systemPlayback.positionChanged(event);
+					}}
+					onPlaybackStateChange={(event) => {
+						const { status } = event;
+						if (status === "playing") ended.current = false;
+						if (status === "paused" && !ended.current)
+							record(
+								player.current?.getSnapshot().positionMs ?? position.current,
+								true,
+							);
+						systemPlayback.playbackStateChanged(event);
+					}}
+					onEnded={() => {
+						ended.current = true;
+						record(0, true);
+					}}
+					onError={(failure) => {
+						if (failure.fatal && failure.reason !== "aborted") {
+							systemPlayback.close();
+							console.warn("offline_cache.playback_failed", {
+								reason: failure.reason,
+							});
+							setError(true);
+						}
+					}}
+				/>
+				{error && (
+					<div className="absolute inset-0 z-10 grid place-content-center gap-3 bg-black/90 p-4 text-center text-white">
+						<p role="alert">{t("offlineCache.playFailed")}</p>
+						<Button variant="secondary" onClick={onRetry}>
+							{t("actions.retry")}
+						</Button>
+					</div>
+				)}
+			</div>
 		</div>
 	);
 }

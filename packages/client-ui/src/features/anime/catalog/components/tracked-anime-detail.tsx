@@ -1,5 +1,6 @@
 import { workKey } from "@anishelf/contracts/references";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
 import {
 	type ComponentProps,
 	type ReactNode,
@@ -177,21 +178,31 @@ function TrackedDetail({
 	const title = info
 		? data.displayTitle
 		: (summary?.titles[0] ?? data.displayTitle);
+	const bannerUrl = info?.bannerUrl ? artwork("banner") : null;
+	const backOverlayPill = bannerUrl
+		? "rounded-full border-0 bg-black/55 text-white backdrop-blur-md hover:bg-black/70 hover:text-white"
+		: "rounded-full";
 	return (
 		<section className="stack-page">
-			<Link
-				className={buttonStyles("outline")}
-				to={libraryReturnPath(library)}
-				state={{ focusWork: mediaId }}
-			>
-				{t("anime.back")}
-			</Link>
-			<p className="surface-panel">{t("trackingList.noLocal")}</p>
 			{metadata && info ? (
 				<>
 					<WorkMetadataHeader
 						airedCount={timeline.aired}
-						bannerUrl={info.bannerUrl ? artwork("banner") : null}
+						bannerUrl={bannerUrl}
+						topActions={
+							<Link
+								className={buttonStyles(
+									bannerUrl ? "ghost" : "outline",
+									backOverlayPill,
+									"sm",
+								)}
+								to={libraryReturnPath(library)}
+								state={{ focusWork: mediaId }}
+							>
+								<ArrowLeft size={15} aria-hidden="true" />
+								{t("anime.back")}
+							</Link>
+						}
 						subscription={renderSubscription?.(mediaId, status)}
 						viewing={
 							<ViewingSummary
@@ -211,26 +222,46 @@ function TrackedDetail({
 							metadata,
 						}}
 					/>
-					<section className="space-y-3">
-						<h2 className="section-title-prominent">{t("anime.episodes")}</h2>
-						<EpisodeRows
-							episodes={timeline.episodes}
-							workKey={mediaId}
-							trackingProgress={summary?.progress ?? null}
-							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-						/>
-					</section>
-					<AiringStatus query={airing} metadata={data.metadata} />
-					<WorkSynopsis data={{ metadata }} />
-					<WorkMetadataExtras data={{ metadata }} />
-					<RelatedWorks
-						key={info.reference.id}
-						workId={info.reference.id}
-						libraryPath={libraryReturnPath(library)}
-					/>
+					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">
+						{t("trackingList.noLocal")}
+					</p>
+					<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
+						<section className="space-y-3">
+							<h2 className="section-title-prominent">{t("anime.episodes")}</h2>
+							<EpisodeRows
+								episodes={timeline.episodes}
+								workKey={mediaId}
+								trackingProgress={summary?.progress ?? null}
+								{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+							/>
+						</section>
+						<aside className="min-w-0 space-y-4">
+							<AiringStatus query={airing} metadata={data.metadata} />
+							<WorkSynopsis data={{ metadata }} />
+							<WorkMetadataExtras data={{ metadata }} />
+							<RelatedWorks
+								key={info.reference.id}
+								workId={info.reference.id}
+								libraryPath={libraryReturnPath(library)}
+							/>
+						</aside>
+					</div>
 				</>
 			) : (
 				<>
+					<div>
+						<Link
+							className={buttonStyles("outline", "rounded-full", "sm")}
+							to={libraryReturnPath(library)}
+							state={{ focusWork: mediaId }}
+						>
+							<ArrowLeft size={15} aria-hidden="true" />
+							{t("anime.back")}
+						</Link>
+					</div>
+					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">
+						{t("trackingList.noLocal")}
+					</p>
 					<h1 className="page-title">{title}</h1>
 					<ViewingSummary state={viewing} />
 					{summary && (

@@ -102,7 +102,7 @@ export function OfflineCacheRow({
 				)}
 				{busy && entry.status !== "queued" && (
 					<progress
-						className={`h-2 w-full max-w-64 accent-primary ${percent === null ? "motion-reduce:hidden" : ""}`}
+						className={`h-1 w-full max-w-64 accent-primary ${percent === null ? "motion-reduce:hidden" : ""}`}
 						max={100}
 						value={percent ?? undefined}
 						aria-label={t("offlineCache.progress")}
@@ -118,16 +118,16 @@ export function OfflineCacheRow({
 			<div className="action-row sm:justify-self-end">
 				{entry.status === "ready" &&
 					(operation === "remove" ? (
-						<Button variant="outline" className={actionSizing} disabled>
-							<Play size={16} aria-hidden="true" />
+						<Button variant="accent-soft" className={actionSizing} disabled>
+							<Play size={15} aria-hidden="true" />
 							{t("anime.play")}
 						</Button>
 					) : (
 						<Link
-							className={buttonStyles("outline", actionSizing)}
+							className={buttonStyles("accent-soft", actionSizing)}
 							to={{ pathname: `${offlineCachePath}/${entry.id}`, search }}
 						>
-							<Play size={16} aria-hidden="true" />
+							<Play size={15} aria-hidden="true" />
 							{t("anime.play")}
 						</Link>
 					))}
@@ -144,7 +144,7 @@ export function OfflineCacheRow({
 				)}
 				{failed && (
 					<CacheActionButton
-						variant="outline"
+						variant="danger-soft"
 						icon={RotateCcw}
 						busy={operation === "retry"}
 						disabled={!!operation || !canRetryCache(entry, server)}

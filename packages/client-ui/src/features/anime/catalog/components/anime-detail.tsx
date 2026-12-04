@@ -216,54 +216,54 @@ function LocalWorkDetail({
 		t,
 		work.id,
 	]);
+	const overlayPill = data.bannerUrl
+		? "rounded-full border-0 bg-black/55 text-white backdrop-blur-md hover:bg-black/70 hover:text-white"
+		: "rounded-full";
 	return (
 		<section className="stack-page">
-			<div className="action-row justify-between">
-				<Link
-					to={libraryPath}
-					state={{ focusWork: work.id }}
-					className={buttonStyles("outline")}
-					preventScrollReset
-				>
-					<ArrowLeft size={16} aria-hidden="true" />
-					{t("anime.back")}
-				</Link>
-				<Button
-					variant="outline"
-					disabled={refresh.isPending || metadata.refreshing}
-					aria-busy={refresh.isPending || metadata.refreshing}
-					onClick={() => refresh.mutate()}
-				>
-					<RefreshCw
-						size={16}
-						aria-hidden="true"
-						className={
-							refresh.isPending || metadata.refreshing
-								? "motion-safe:animate-spin"
-								: undefined
-						}
-					/>
-					{t(
-						refresh.isPending || metadata.refreshing
-							? "anime.refreshing"
-							: "anime.refresh",
-					)}
-				</Button>
-			</div>
-
-			<p className="text-sm text-muted-foreground">
-				{t("anime.metadataUpdated", {
-					time: new Date(metadata.fetchedAt).toLocaleString(i18n.language),
-				})}
-			</p>
-			{metadata.stale && (
-				<p role="status" className="text-sm text-muted-foreground">
-					{t("anime.stale")}
-				</p>
-			)}
 			<WorkMetadataHeader
 				airedCount={timeline.aired}
 				bannerUrl={data.bannerUrl}
+				topActions={
+					<>
+						<Link
+							to={libraryPath}
+							state={{ focusWork: work.id }}
+							className={buttonStyles(
+								data.bannerUrl ? "ghost" : "outline",
+								overlayPill,
+								"sm",
+							)}
+							preventScrollReset
+						>
+							<ArrowLeft size={15} aria-hidden="true" />
+							{t("anime.back")}
+						</Link>
+						<Button
+							variant={data.bannerUrl ? "ghost" : "outline"}
+							size="sm"
+							className={overlayPill}
+							disabled={refresh.isPending || metadata.refreshing}
+							aria-busy={refresh.isPending || metadata.refreshing}
+							onClick={() => refresh.mutate()}
+						>
+							<RefreshCw
+								size={15}
+								aria-hidden="true"
+								className={
+									refresh.isPending || metadata.refreshing
+										? "motion-safe:animate-spin"
+										: undefined
+								}
+							/>
+							{t(
+								refresh.isPending || metadata.refreshing
+									? "anime.refreshing"
+									: "anime.refresh",
+							)}
+						</Button>
+					</>
+				}
 				subscription={renderSubscription?.(
 					workKey(data.detail.reference),
 					status,
@@ -284,9 +284,10 @@ function LocalWorkDetail({
 					/>
 				}
 			/>
-			<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19rem]">
+			<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
 				<EpisodeList
 					trackingProgress={viewing.snapshot?.entry?.progress ?? null}
+					nextEpisodeId={nextEpisode?.id ?? null}
 					data={data}
 					controller={controller}
 					renderResourceActions={renderResourceActions}
@@ -302,6 +303,16 @@ function LocalWorkDetail({
 						workId={data.metadata.data.reference.id}
 						libraryPath={controller.libraryPath}
 					/>
+					<div className="space-y-1 px-1 text-xs text-muted-foreground">
+						<p>
+							{t("anime.metadataUpdated", {
+								time: new Date(metadata.fetchedAt).toLocaleString(
+									i18n.language,
+								),
+							})}
+						</p>
+						{metadata.stale && <p role="status">{t("anime.stale")}</p>}
+					</div>
 				</aside>
 			</div>
 			<VersionSelector

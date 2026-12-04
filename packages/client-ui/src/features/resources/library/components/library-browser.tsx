@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileVideo, Folder } from "lucide-react";
+import {
+	ArrowLeft,
+	ChevronRight,
+	FileVideo,
+	Folder,
+	Search,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -145,14 +151,22 @@ export default function LibraryBrowser({
 			{!setupRequired && (
 				<div className="surface-panel space-y-4">
 					<div className="flex flex-col gap-2 border-b pb-4 sm:flex-row">
-						<Input
-							type="search"
-							aria-label={t("library.search")}
-							placeholder={t("library.search")}
-							maxLength={200}
-							value={search}
-							onChange={(event) => setSearch(event.target.value)}
-						/>
+						<div className="relative flex-1 min-w-0">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								type="search"
+								className="pl-9"
+								aria-label={t("library.search")}
+								placeholder={t("library.search")}
+								maxLength={200}
+								value={search}
+								onChange={(event) => setSearch(event.target.value)}
+							/>
+						</div>
 						<div className="sm:w-60 sm:shrink-0">
 							<NativeSelect
 								aria-label={t("library.sort")}
@@ -220,40 +234,40 @@ export default function LibraryBrowser({
 										<Tooltip content={entry.name}>
 											<Link
 												aria-label={entry.name}
-												className="grid min-w-0 grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 sm:grid-cols-[1rem_minmax(0,1fr)_auto] hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+												className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 												to={
 													entry.kind === "directory"
 														? directoryPath(entry.id)
 														: filePath(entry.id, entry.parentId)
 												}
 											>
-												{entry.kind === "directory" ? (
-													<Folder
-														className="mt-1 self-start"
-														size={16}
-														aria-hidden="true"
-													/>
-												) : (
-													<FileVideo
-														className="mt-1 self-start"
-														size={16}
-														aria-hidden="true"
-													/>
-												)}
+												<span className="icon-well" aria-hidden="true">
+													{entry.kind === "directory" ? (
+														<Folder size={17} />
+													) : (
+														<FileVideo size={17} />
+													)}
+												</span>
 												<span className="min-w-0">
 													<span className="block truncate list-primary">
 														{entry.name}
 													</span>
 													{Boolean(paths.get(entry.id)?.length) && (
-														<span className="block truncate text-sm text-muted-foreground">
+														<span className="block truncate text-xs text-muted-foreground">
 															{paths.get(entry.id)?.join(" / ")}
 														</span>
 													)}
 												</span>
-												{entry.kind === "file" && (
-													<span className="col-start-2 text-sm tabular-nums sm:col-start-3 text-muted-foreground">
+												{entry.kind === "file" ? (
+													<span className="text-xs tabular-nums text-muted-foreground">
 														{formatFileSize(entry.sizeBytes, i18n.language)}
 													</span>
+												) : (
+													<ChevronRight
+														size={16}
+														aria-hidden="true"
+														className="text-muted-foreground"
+													/>
 												)}
 											</Link>
 										</Tooltip>

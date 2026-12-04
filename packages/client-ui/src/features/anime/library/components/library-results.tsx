@@ -13,8 +13,9 @@ import {
 	ViewingBadge,
 } from "../../tracking/public.js";
 
-const posterAction = "rounded-full bg-background/90 shadow-sm backdrop-blur";
-const labeledPosterAction = `${posterAction} gap-1 px-2 text-xs`;
+const frostedPosterAction =
+	"rounded-full border-0 bg-white/92 text-[#111113] shadow-md backdrop-blur-md hover:bg-white hover:text-[#111113]";
+const labeledPosterAction = `${frostedPosterAction} h-7 gap-1 px-2.5 text-xs font-semibold`;
 
 export function LibraryResults({
 	items,
@@ -80,71 +81,140 @@ export function LibraryResults({
 						? `/anime/tracked/${encodeURIComponent(workKey(work.reference))}`
 						: `/anime/${encodeURIComponent(work.id)}`
 				}?${detailParams}`;
+				const watchedCount = work.viewing?.progress ?? 0;
+				const progressPct =
+					total !== null && total > 0 && watchedCount > 0
+						? Math.min(100, Math.round((watchedCount / total) * 100))
+						: 0;
+				const showPartialProgress = progressPct > 0 && progressPct < 100;
+				const unwatchedLocal = work.availableUnwatchedEpisodes ?? 0;
+				const isCompleted = work.viewing?.status === "completed";
+				const isWatching =
+					work.viewing?.status === "watching" ||
+					work.viewing?.status === "rewatching";
 				return (
-					<li key={work.id} className="relative min-w-0">
-						<Tooltip content={description}>
-							<Link
-								id={`work-${work.id}`}
-								className="poster-card group"
-								to={detailHref}
-								aria-label={work.displayTitle}
-								aria-describedby={descriptionId}
-							>
-								<div className="poster-artwork">
-									<Artwork url={work.coverUrl} title={work.displayTitle} />
-								</div>
-								<div className="poster-caption">
-									<h2
-										className="line-clamp-2 min-h-10 text-sm leading-5 font-semibold wrap-anywhere"
-										title={work.displayTitle}
-									>
-										{work.displayTitle}
-									</h2>
-									<p className="text-xs text-muted-foreground">
-										{work.format?.replaceAll("_", " ") ??
-											t("anime.unknownFormat")}{" "}
-										· {work.year ?? t("anime.unknownYear")}
-									</p>
-									<p className="text-xs text-muted-foreground">
-										{t(
-											total === null
-												? "anime.localAvailable"
-												: "anime.localAvailableTotal",
-											{ count: localCount, total },
-										)}
-									</p>
-									{(work.availableUnwatchedEpisodes ?? 0) > 0 && (
-										<p className="text-xs text-muted-foreground">
-											{t("episodeViewing.availableUnwatched", {
-												count: work.availableUnwatchedEpisodes ?? 0,
-											})}
-										</p>
-									)}
-									{work.viewing && (
-										<ViewingBadge
-											viewing={work.viewing}
-											episodeCount={work.episodeCount}
-											airedEpisodeCount={aired}
+					<li key={work.id} className="group/card relative min-w-0">
+						<div className="relative">
+							<Tooltip content={description}>
+								<Link
+									id={`work-${work.id}`}
+									className="poster-card group"
+									to={detailHref}
+									aria-label={work.displayTitle}
+									aria-describedby={descriptionId}
+								>
+									<div className="poster-artwork">
+										<Artwork url={work.coverUrl} title={work.displayTitle} />
+										<div
+											aria-hidden="true"
+											className="pointer-events-none absolute inset-x-0 bottom-0 h-20"
+											style={{
+												background:
+													"linear-gradient(transparent, rgba(10, 10, 12, 0.78))",
+											}}
 										/>
-									)}
-									{work.viewingAvailability === "unsupported" && (
-										<p className="text-xs text-muted-foreground">
-											{t("metadataSource.unsupported")}
+										{unwatchedLocal > 0 && work.format !== "MOVIE" && (
+											<span
+												aria-hidden="true"
+												className="pointer-events-none absolute top-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white tabular-nums backdrop-blur-md"
+											>
+												+{unwatchedLocal}
+											</span>
+										)}
+										<span
+											aria-hidden="true"
+											className="pointer-events-none absolute bottom-2.5 left-2.5 text-xs font-semibold text-white/95 tabular-nums drop-shadow"
+										>
+											{work.format === "MOVIE"
+												? t("anime.movie")
+												: work.viewing && total !== null
+													? `${watchedCount}/${total}`
+													: total !== null
+														? `${localCount}/${total}`
+														: String(localCount)}
+										</span>
+										{showPartialProgress && (
+											<div
+												aria-hidden="true"
+												className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-white/25"
+											>
+												<div
+													className="h-full bg-primary"
+													style={{ width: `${progressPct}%` }}
+												/>
+											</div>
+										)}
+									</div>
+									<div className="poster-caption">
+										<h2
+											className="line-clamp-2 min-h-10 text-sm leading-5 font-semibold wrap-anywhere"
+											title={work.displayTitle}
+										>
+											{work.displayTitle}
+										</h2>
+										<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+											<p className="truncate tabular-nums">
+												{work.format?.replaceAll("_", " ") ??
+													t("anime.unknownFormat")}{" "}
+												· {work.year ?? t("anime.unknownYear")}
+											</p>
+											{isWatching && (
+												<span
+													aria-hidden="true"
+													className="size-1.5 shrink-0 rounded-full bg-primary"
+												/>
+											)}
+											{isCompleted && (
+												<span
+													aria-hidden="true"
+													className="shrink-0 text-[11px] font-semibold leading-none text-muted-foreground"
+												>
+													✓
+												</span>
+											)}
+										</div>
+										<p className="text-xs text-muted-foreground tabular-nums">
+											{t(
+												total === null
+													? "anime.localAvailable"
+													: "anime.localAvailableTotal",
+												{ count: localCount, total },
+											)}
 										</p>
-									)}
-									{viewingKnown && work.viewingAvailability === "untracked" && (
-										<p className="text-xs text-muted-foreground">
-											{t("trackingList.untracked")}
-										</p>
-									)}
-								</div>
-							</Link>
-						</Tooltip>
-						<PosterPlaybackActions
-							work={work}
-							detailHref={detailHref}
-							libraryPath={`/${librarySearch}`}
-						/>
+										{unwatchedLocal > 0 && (
+											<p className="sr-only">
+												{t("episodeViewing.availableUnwatched", {
+													count: unwatchedLocal,
+												})}
+											</p>
+										)}
+										{work.viewing && (
+											<ViewingBadge
+												viewing={work.viewing}
+												episodeCount={work.episodeCount}
+												airedEpisodeCount={aired}
+											/>
+										)}
+										{work.viewingAvailability === "unsupported" && (
+											<p className="text-xs text-muted-foreground">
+												{t("metadataSource.unsupported")}
+											</p>
+										)}
+										{viewingKnown &&
+											work.viewingAvailability === "untracked" && (
+												<p className="text-xs text-muted-foreground">
+													{t("trackingList.untracked")}
+												</p>
+											)}
+									</div>
+								</Link>
+							</Tooltip>
+							<PosterPlaybackActions
+								work={work}
+								detailHref={detailHref}
+								libraryPath={`/${librarySearch}`}
+							/>
+						</div>
 						<span id={descriptionId} className="sr-only">
 							{description}
 						</span>
@@ -205,7 +275,7 @@ function PosterPlaybackActions({
 		});
 	}
 	return (
-		<div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-wrap justify-end gap-1 [&>a]:pointer-events-auto">
+		<div className="pointer-events-none absolute top-2 right-2 z-10 flex flex-wrap justify-end gap-1 [&>a]:pointer-events-auto">
 			{resume && resumeLabel && (
 				<Tooltip content={resumeLabel}>
 					<Link
@@ -218,7 +288,10 @@ function PosterPlaybackActions({
 						)}
 						state={{ autoPlay: true }}
 						aria-label={`${resumeLabel}: ${work.displayTitle}`}
-						className={buttonStyles("outline", labeledPosterAction)}
+						className={buttonStyles(
+							"outline",
+							`${labeledPosterAction} poster-quick-play`,
+						)}
 					>
 						<Play className="size-3 fill-current" aria-hidden="true" />
 						{t("anime.resume")}
@@ -232,12 +305,16 @@ function PosterPlaybackActions({
 						aria-label={`${playLabel}: ${work.displayTitle}`}
 						className={buttonStyles(
 							"outline",
-							resume ? labeledPosterAction : posterAction,
-							resume ? "default" : "icon",
+							resume
+								? `${labeledPosterAction} poster-quick-play`
+								: `${frostedPosterAction} size-8 p-0`,
+							resume ? "sm" : "icon",
 						)}
 					>
 						<Play
-							className={resume ? "size-3 fill-current" : "size-4 fill-current"}
+							className={
+								resume ? "size-3 fill-current" : "size-3.5 fill-current"
+							}
 							aria-hidden="true"
 						/>
 						{resume && (movie ? movieLabel : nextEpisodeLabel)}

@@ -49,6 +49,9 @@ body {
 		left: var(--desktop-titlebar-left);
 		z-index: 30;
 		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
 		width: var(--desktop-titlebar-width);
 		height: var(--desktop-titlebar-height);
 		gap: 1.5rem;
@@ -65,19 +68,12 @@ body {
 		app-region: no-drag;
 	}
 
+	.app-brand-row .app-brand span:not(.app-brand-mark) {
+		display: inline;
+	}
+
 	.app-brand-row .app-brand svg {
 		flex-shrink: 0;
-	}
-
-	.app-brand-row .app-preferences {
-		position: static;
-		height: 100%;
-		align-items: center;
-	}
-
-	.app-brand-row .app-preferences button {
-		max-height: 100%;
-		app-region: no-drag;
 	}
 
 	.app-shell-header .app-navigation {

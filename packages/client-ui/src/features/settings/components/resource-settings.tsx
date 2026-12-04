@@ -1,4 +1,5 @@
 import { Save } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { getClientRuntime } from "../../../shared/api/connection.js";
@@ -25,10 +26,13 @@ export default function ResourceSettings({
 		error: string | null;
 	}>();
 	const saving = fetcher.state !== "idle";
+	const rootsKey = JSON.stringify(settings.resourceRoots);
+	const [dirtyFor, setDirtyFor] = useState<string | null>(null);
+	const dirty = dirtyFor === rootsKey;
 
 	return (
 		<section className="stack-page" aria-label={t("settingsPage.label")}>
-			<Card className="settings-section lg:grid">
+			<Card className="settings-section">
 				<CardHeader>
 					<CardTitle>{t("settingsPage.resourceDirectory")}</CardTitle>
 				</CardHeader>
@@ -37,9 +41,11 @@ export default function ResourceSettings({
 						method="post"
 						action="/settings"
 						className="flex min-w-0 flex-col gap-4"
+						onChange={() => setDirtyFor(rootsKey)}
+						onInput={() => setDirtyFor(rootsKey)}
 					>
 						<ResourcePathList
-							key={JSON.stringify(settings.resourceRoots)}
+							key={rootsKey}
 							paths={settings.resourceRoots}
 							disabled={disabled || saving}
 							chooseDirectory={platform.chooseDirectory}
@@ -47,6 +53,7 @@ export default function ResourceSettings({
 						<div className="action-row">
 							<ActionButton
 								icon={Save}
+								variant={dirty ? "default" : "outline"}
 								label={t("settingsPage.save")}
 								shortLabel={t("actions.save")}
 								type="submit"
@@ -56,7 +63,9 @@ export default function ResourceSettings({
 						</div>
 					</fetcher.Form>
 					{disabled && (
-						<p className="text-sm">{t("settingsPage.waitForScan")}</p>
+						<p className="text-sm text-muted-foreground">
+							{t("settingsPage.waitForScan")}
+						</p>
 					)}
 					{fetcher.state === "idle" && fetcher.data?.error && (
 						<p className="field-error" role="alert">

@@ -122,38 +122,46 @@ export function DesktopLoginPage({
 						{t(`serverConnection.${error}`)}
 					</FieldError>
 				)}
-				<div className="action-row">
+				<div className="space-y-3">
 					<Button
 						type="submit"
+						className="h-11 w-full"
 						disabled={pending || !password.trim()}
 						aria-busy={pending}
 					>
 						{pending && <Spinner />}
 						{t("auth.login.signIn")}
 					</Button>
-					{switchToLocal && (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={pending}
-							onClick={() => void submit(switchToLocal)}
+					<div className="action-row justify-between border-t pt-3">
+						{switchToLocal && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={pending}
+								onClick={() => void submit(switchToLocal)}
+							>
+								{t("serverConnection.useLocal")}
+							</Button>
+						)}
+						<Link
+							className={buttonStyles("ghost", undefined, "sm")}
+							to={offlineCachePath}
 						>
-							{t("serverConnection.useLocal")}
-						</Button>
-					)}
-					<Link className={buttonStyles("outline")} to={offlineCachePath}>
-						{t("offlineCache.open")}
-					</Link>
-					{state?.canGoBack === true && (
-						<Button
-							type="button"
-							variant="ghost"
-							disabled={pending}
-							onClick={() => void navigate(-1)}
-						>
-							{t("actions.cancel")}
-						</Button>
-					)}
+							{t("offlineCache.open")}
+						</Link>
+						{state?.canGoBack === true && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								disabled={pending}
+								onClick={() => void navigate(-1)}
+							>
+								{t("actions.cancel")}
+							</Button>
+						)}
+					</div>
 				</div>
 			</form>
 		</SignInPanel>

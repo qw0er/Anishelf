@@ -1,4 +1,5 @@
 import {
+	ChevronRight,
 	Download,
 	FolderOpen,
 	Info,
@@ -23,10 +24,9 @@ import {
 	PreparationProfileSettings,
 	ResourceSettings,
 } from "../../../features/settings/ui.js";
+import LanguageToggle from "../../../shared/components/language-toggle.js";
 import { PageHeader } from "../../../shared/components/page-header.js";
-import { buttonStyles } from "../../../shared/components/ui/button.js";
-import { Tooltip } from "../../../shared/components/ui/tooltip.js";
-import { useCompactNavigation } from "../../../shared/hooks/use-compact-navigation.js";
+import ThemeToggle from "../../../shared/components/theme-toggle.js";
 import { SecuritySettings } from "../../auth/security-settings.js";
 import { ServerConnectionLink } from "../../components/server-connection-link.js";
 import { useAppRuntime } from "../../runtime/context.js";
@@ -72,7 +72,6 @@ export function SettingsPage({
 	desktopSettings?: ReactNode;
 	showSecuritySettings?: boolean | undefined;
 }) {
-	const navigationRef = useCompactNavigation();
 	const preparation = usePreparationContext();
 	const { t } = useTranslation();
 	const [params, setParams] = useSearchParams();
@@ -98,38 +97,56 @@ export function SettingsPage({
 	return settings ? (
 		<div className="stack-page">
 			<PageHeader title={t("settingsPage.title")} />
+			{/* Compact mobile Appearance & Language card (replaces cramped top bar controls) */}
+			<section className="divide-y rounded-2xl border bg-card px-4 shadow-surface md:hidden">
+				<div className="flex items-center justify-between gap-3 py-2.5">
+					<span className="text-sm font-medium">{t("app.appearance")}</span>
+					<ThemeToggle />
+				</div>
+				<div className="flex items-center justify-between gap-3 py-2.5">
+					<span className="text-sm font-medium">{t("app.language")}</span>
+					<LanguageToggle />
+				</div>
+			</section>
 			<div className="settings-layout">
 				<nav
-					ref={navigationRef}
 					aria-label={t("settingsPage.sections.label")}
-					className="compact-navigation settings-navigation"
+					className="settings-navigation overflow-hidden rounded-2xl border bg-card shadow-surface lg:p-2"
 				>
-					<div className="settings-navigation-items">
+					<div className="divide-y lg:space-y-0.5 lg:divide-y-0">
 						{settingsSections.map((section) => {
 							if (section === "desktop" && !desktopSettings) return null;
 							const Icon = sectionIcons[section];
+							const active = activeSection === section;
 							return (
-								<Tooltip
+								<Link
 									key={section}
-									content={t(`settingsPage.sections.${section}`)}
+									aria-label={t(`settingsPage.sections.${section}`)}
+									to={sectionPath(params, section)}
+									aria-current={active ? "page" : undefined}
+									className={`touch-control flex w-full items-center gap-3 px-3.5 py-3 text-sm transition-colors lg:rounded-xl lg:px-3 lg:py-2.5 ${
+										active
+											? "bg-nav-active font-semibold text-foreground"
+											: "font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+									}`}
 								>
-									<Link
-										aria-label={t(`settingsPage.sections.${section}`)}
-										to={sectionPath(params, section)}
-										aria-current={
-											activeSection === section ? "page" : undefined
-										}
-										className={buttonStyles(
-											activeSection === section ? "secondary" : "ghost",
-											"header-nav-link settings-nav-item",
-										)}
+									<span
+										aria-hidden="true"
+										className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary lg:size-auto lg:bg-transparent ${
+											active ? "text-primary" : "text-muted-foreground"
+										}`}
 									>
-										<Icon size={20} aria-hidden="true" />
-										<span className="header-nav-label">
-											{t(`settingsPage.sections.${section}`)}
-										</span>
-									</Link>
-								</Tooltip>
+										<Icon size={17} />
+									</span>
+									<span className="min-w-0 flex-1 truncate">
+										{t(`settingsPage.sections.${section}`)}
+									</span>
+									<ChevronRight
+										size={16}
+										aria-hidden="true"
+										className="shrink-0 text-muted-foreground lg:hidden"
+									/>
+								</Link>
 							);
 						})}
 					</div>

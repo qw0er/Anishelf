@@ -31,7 +31,7 @@ function DialogOverlay({
 			data-slot="dialog-overlay"
 			className={(state) =>
 				cn(
-					"fixed inset-0 z-50 bg-black/50 data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0",
+					"fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0",
 					typeof className === "function" ? className(state) : className,
 				)
 			}
@@ -56,17 +56,21 @@ function DialogContent({
 				data-slot="dialog-content"
 				className={(state) =>
 					cn(
-						"fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 sm:max-w-lg",
+						"fixed inset-x-0 bottom-0 z-50 grid max-h-[min(88dvh,calc(100dvh-2rem))] w-full overflow-y-auto gap-4 rounded-t-[22px] border border-b-0 bg-popover p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl shadow-2xl duration-200 outline-none data-closed:animate-out data-closed:fade-out-0 data-open:animate-in data-open:fade-in-0 sm:inset-auto sm:top-[50%] sm:left-[50%] sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl sm:border sm:p-6 sm:data-closed:zoom-out-95 sm:data-open:zoom-in-95",
 						typeof className === "function" ? className(state) : className,
 					)
 				}
 				{...props}
 			>
+				<div
+					aria-hidden="true"
+					className="mx-auto -mt-1 mb-0.5 h-1 w-10 rounded-full bg-border-strong sm:hidden"
+				/>
 				{children}
 				{showCloseButton && (
 					<DialogPrimitive.Close
 						data-slot="dialog-close"
-						className="icon-control touch-control absolute top-2 right-2 rounded-md opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-open:bg-accent data-open:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+						className="icon-control touch-control absolute top-3 right-3 rounded-full opacity-70 ring-offset-background transition-opacity hover:bg-accent hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-open:bg-accent data-open:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 					>
 						<XIcon />
 						<span className="sr-only">{t("actions.close")}</span>

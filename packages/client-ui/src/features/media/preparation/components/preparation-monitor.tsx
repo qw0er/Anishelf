@@ -47,27 +47,35 @@ export function PreparationMonitor() {
 	return (
 		<aside
 			aria-label={t("preparation.monitor")}
-			className={`fixed right-4 bottom-4 z-40 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-card shadow-lg ${collapsed ? "w-fit sm:w-sm" : "w-[calc(100vw-2rem)] sm:w-sm"}`}
+			className={`fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border bg-popover backdrop-blur-xl shadow-lg md:bottom-4 ${collapsed ? "w-fit sm:w-sm" : "w-[calc(100vw-2rem)] sm:w-sm"}`}
 		>
 			<div className="flex items-center justify-between gap-2 px-3 py-1">
 				<Button
 					variant="ghost"
-					className="min-w-0 flex-1 justify-between px-0"
+					className="min-w-0 flex-1 justify-between px-1 text-foreground"
 					aria-expanded={!collapsed}
 					aria-controls="preparation-monitor-tasks"
 					onClick={() => setCollapsed((value) => !value)}
 				>
-					<span className="truncate">
-						{t("preparation.monitor")} ·{" "}
-						{active
-							? t("preparation.activeCount", { count: active })
-							: t("preparation.totalCount", {
-									count: preparation.tasks.length,
-								})}
-						{failed > 0 &&
-							` · ${t("preparation.failedCount", { count: failed })}`}
-						{preparation.error !== null &&
-							` · ${t("preparation.monitorError")}`}
+					<span className="flex min-w-0 items-center gap-2">
+						{active > 0 && (
+							<span
+								aria-hidden="true"
+								className="size-2 shrink-0 rounded-full bg-primary"
+							/>
+						)}
+						<span className="truncate text-xs font-medium">
+							{t("preparation.monitor")} ·{" "}
+							{active
+								? t("preparation.activeCount", { count: active })
+								: t("preparation.totalCount", {
+										count: preparation.tasks.length,
+									})}
+							{failed > 0 &&
+								` · ${t("preparation.failedCount", { count: failed })}`}
+							{preparation.error !== null &&
+								` · ${t("preparation.monitorError")}`}
+						</span>
 					</span>
 					{collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
 				</Button>

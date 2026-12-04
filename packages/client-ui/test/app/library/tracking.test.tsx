@@ -119,7 +119,7 @@ test("AniList library shows status and remote-only details, keeps filters and re
 	expect(toolbar.getByRole("button", { name: "Search" })).toBeTruthy();
 	expect(toolbar.getByRole("button", { name: "Filters" })).toBeTruthy();
 	expect(toolbar.getByRole("button", { name: "Sort by" })).toBeTruthy();
-	const refreshButton = toolbar.getByRole("button", {
+	const refreshButton = screen.getByRole("button", {
 		name: "Refresh the tracking service list",
 	});
 	expect(refreshButton.textContent).toBe("");

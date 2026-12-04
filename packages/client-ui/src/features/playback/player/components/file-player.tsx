@@ -129,7 +129,7 @@ export default function FilePlayer({
 			)}
 			{blocked && (
 				<section
-					className="space-y-3 rounded-md border p-6"
+					className="surface-panel space-y-3"
 					aria-labelledby="playback-unavailable-title"
 				>
 					<h2
@@ -169,7 +169,7 @@ export default function FilePlayer({
 					slots={slots}
 					renderPlayer={(nextEpisode) =>
 						playback.session?.sourceVersion === source.sourceVersion ? (
-							<div className="-mx-4 sm:mx-0">
+							<div className="cinema-stage">
 								<QueryScope value={sourceScope}>
 									<VideoPlayer
 										key={JSON.stringify([
@@ -196,20 +196,44 @@ export default function FilePlayer({
 								</QueryScope>
 							</div>
 						) : playback.session ? (
-							<div className="space-y-3 rounded-md border p-6">
+							<div className="surface-panel space-y-3">
 								<p role="status">{t("errors.api.PLAYBACK_CONFLICT")}</p>
 								<Button variant="outline" onClick={onRetry}>
 									{t("actions.retry")}
 								</Button>
 							</div>
 						) : (
-							<Skeleton className="aspect-video w-full" />
+							<Skeleton className="aspect-video w-full rounded-2xl" />
 						)
 					}
 				/>
 			)}
 
-			<div className="player-action-bar">
+			<div className="player-action-bar pt-1">
+				{active && (
+					<button
+						type="button"
+						onClick={() => setOptionsOpen(true)}
+						className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+					>
+						<span className="truncate">
+							{t(`player.assets.${active.asset.kind}`)}
+							{active.asset.video?.codec
+								? ` · ${active.asset.video.codec.toUpperCase()}`
+								: ""}
+							{active.audio
+								? ` / ${
+										active.asset.audioTracks
+											.find(
+												(track) =>
+													track.stream.index === active.audio?.streamIndex,
+											)
+											?.stream.codec?.toUpperCase() ?? t("audioTracks.none")
+									}`
+								: ""}
+						</span>
+					</button>
+				)}
 				<div className="player-action-group">
 					{playback.session &&
 						slots?.renderViewing?.({

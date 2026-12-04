@@ -161,48 +161,64 @@ export function SubscriptionsPage() {
 					: view.subscription?.management !== "watching")),
 	);
 	return (
-		<main className="stack-page">
+		<section className="stack-page" aria-label={t("acquisition.manager.title")}>
 			<PageHeader
 				title={t("acquisition.manager.title")}
 				description={t("acquisition.manager.description")}
-				actions={
+			/>
+			<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 text-sm shadow-surface">
+				<div className="flex min-w-0 items-center gap-2.5">
+					<span
+						aria-hidden="true"
+						className={`size-2 shrink-0 rounded-full ${
+							watching.isError && !watching.data
+								? "bg-destructive"
+								: watching.data?.enabled
+									? "bg-success"
+									: "bg-muted-foreground/50"
+						}`}
+					/>
+					<p
+						className="text-muted-foreground"
+						role={watching.isError && !watching.data ? "alert" : "status"}
+					>
+						{t("acquisition.manager.automation")}:{" "}
+						{watching.isError && !watching.data
+							? t("acquisition.watching.loadFailed")
+							: watching.data
+								? t(
+										watching.data.enabled
+											? "acquisition.watching.enabled"
+											: "acquisition.watching.disabled",
+									)
+								: t("acquisition.watching.loading")}
+						{!(watching.isError && !watching.data) &&
+							watching.data &&
+							!["ready", "disabled"].includes(watching.data.reason) &&
+							` · ${watchingReason(watching.data.reason)}`}
+					</p>
+				</div>
+				<div className="flex shrink-0 items-center gap-2">
+					{watching.isError && !watching.data && (
+						<Button
+							variant="danger-soft"
+							size="sm"
+							onClick={() => void watching.refetch()}
+						>
+							{t("actions.retry")}
+						</Button>
+					)}
 					<Link
-						className={buttonStyles("outline")}
+						className={buttonStyles("outline", undefined, "sm")}
 						to="/settings?section=downloads"
 					>
-						<Settings className="size-4" aria-hidden="true" />
+						<Settings className="size-3.5" aria-hidden="true" />
 						{t("acquisition.watching.settings")}
 					</Link>
-				}
-			/>
-			<div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-				<p
-					className="text-muted-foreground"
-					role={watching.isError && !watching.data ? "alert" : "status"}
-				>
-					{t("acquisition.manager.automation")}:{" "}
-					{watching.isError && !watching.data
-						? t("acquisition.watching.loadFailed")
-						: watching.data
-							? t(
-									watching.data.enabled
-										? "acquisition.watching.enabled"
-										: "acquisition.watching.disabled",
-								)
-							: t("acquisition.watching.loading")}
-					{!(watching.isError && !watching.data) &&
-						watching.data &&
-						!["ready", "disabled"].includes(watching.data.reason) &&
-						` · ${watchingReason(watching.data.reason)}`}
-				</p>
-				{watching.isError && !watching.data && (
-					<Button variant="ghost" onClick={() => void watching.refetch()}>
-						{t("actions.retry")}
-					</Button>
-				)}
+				</div>
 			</div>
 			<section
-				className="min-w-0 rounded-lg border bg-card text-card-foreground"
+				className="min-w-0 rounded-2xl border bg-card text-card-foreground shadow-surface"
 				aria-label={t("acquisition.manager.inventory")}
 			>
 				<div className="flex flex-wrap items-center gap-3 border-b p-4 sm:p-5">
@@ -396,6 +412,6 @@ export function SubscriptionsPage() {
 					</Collapsible>
 				)}
 			</section>
-		</main>
+		</section>
 	);
 }

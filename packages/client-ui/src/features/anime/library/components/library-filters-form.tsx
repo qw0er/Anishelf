@@ -36,7 +36,7 @@ export function LibraryFiltersForm({
 	active: ReturnType<typeof activeLibraryFilters>;
 	onFilters(value: string): void;
 	viewingEnabled: boolean;
-	actions: ReactNode;
+	actions?: ReactNode;
 }) {
 	const { t } = useTranslation();
 	const [search, setSearch] = useState(filters.query ?? "");
@@ -60,6 +60,11 @@ export function LibraryFiltersForm({
 		next.delete("page");
 		commit(librarySearch(libraryFilters(next)));
 	}
+	const currentScope = filters.scope ?? "all";
+	const currentStatus = viewingEnabled
+		? (filters.viewingStatus ?? "watching")
+		: "all";
+	const quickStatuses = ["all", "watching", "completed", "planned"] as const;
 	return (
 		<div className="space-y-3">
 			<fieldset
@@ -76,6 +81,11 @@ export function LibraryFiltersForm({
 					<label htmlFor="anime-search" className="sr-only">
 						{t("anime.search")}
 					</label>
+					<Search
+						size={15}
+						aria-hidden="true"
+						className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+					/>
 					<Input
 						id="anime-search"
 						name="query"
@@ -92,54 +102,95 @@ export function LibraryFiltersForm({
 							className="library-search-submit"
 							aria-label={t("anime.searchSubmit")}
 						>
-							<Search size={16} aria-hidden="true" />
+							<Search size={15} aria-hidden="true" />
 						</Button>
 					</Tooltip>
 				</form>
-				<ActionButton
-					icon={SlidersHorizontal}
-					label={t("anime.filters")}
-					variant="outline"
-					aria-expanded={expanded}
-					aria-controls="catalog-filters"
-					onClick={() => setExpanded(!expanded)}
-				/>
-				<DropdownMenu>
-					<Tooltip content={t("anime.sort")}>
-						<DropdownMenuTrigger
-							render={
-								<Button
-									variant="outline"
-									aria-label={t("anime.sort")}
-									className="responsive-action"
-								/>
-							}
+				<div className="segmented-control">
+					{(["local", "all"] as const).map((scope) => (
+						<button
+							key={scope}
+							type="button"
+							aria-pressed={currentScope === scope}
+							onClick={() => change("scope", scope)}
+							className={`segmented-item cursor-pointer ${currentScope === scope ? "segmented-item-active" : ""}`}
 						>
-							<ArrowDownWideNarrow size={16} aria-hidden="true" />
-							<span className="responsive-action-label">
-								{t(
-									`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,
+							{t(`trackingList.${scope}`)}
+						</button>
+					))}
+				</div>
+				{viewingEnabled && (
+					<div className="flex max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar">
+						{quickStatuses.map((status) => {
+							const selected = currentStatus === status;
+							return (
+								<button
+									key={status}
+									type="button"
+									aria-pressed={selected}
+									onClick={() => change("viewingStatus", status)}
+									className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+										selected
+											? "bg-ink text-ink-foreground"
+											: "border bg-card text-muted-foreground hover:text-foreground"
+									}`}
+								>
+									{t(
+										status === "all"
+											? "trackingList.allStatuses"
+											: `trackingList.statuses.${status}`,
+									)}
+								</button>
+							);
+						})}
+					</div>
+				)}
+				<div className="flex items-center gap-2 sm:ml-auto">
+					<ActionButton
+						icon={SlidersHorizontal}
+						label={t("anime.filters")}
+						variant="outline"
+						aria-expanded={expanded}
+						aria-controls="catalog-filters"
+						onClick={() => setExpanded(!expanded)}
+					/>
+					<DropdownMenu>
+						<Tooltip content={t("anime.sort")}>
+							<DropdownMenuTrigger
+								render={
+									<Button
+										variant="outline"
+										aria-label={t("anime.sort")}
+										className="responsive-action"
+									/>
+								}
+							>
+								<ArrowDownWideNarrow size={16} aria-hidden="true" />
+								<span className="responsive-action-label">
+									{t(
+										`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,
+									)}
+								</span>
+							</DropdownMenuTrigger>
+						</Tooltip>
+						<DropdownMenuContent>
+							<DropdownMenuRadioGroup
+								value={filters.sort}
+								onValueChange={(value: string) => change("sort", value)}
+								aria-label={t("anime.sort")}
+							>
+								{(["unwatched", "updated", "title", "recent"] as const).map(
+									(value) => (
+										<DropdownMenuRadioItem key={value} value={value}>
+											{t(`anime.${value}Sort`)}
+										</DropdownMenuRadioItem>
+									),
 								)}
-							</span>
-						</DropdownMenuTrigger>
-					</Tooltip>
-					<DropdownMenuContent>
-						<DropdownMenuRadioGroup
-							value={filters.sort}
-							onValueChange={(value: string) => change("sort", value)}
-							aria-label={t("anime.sort")}
-						>
-							{(["unwatched", "updated", "title", "recent"] as const).map(
-								(value) => (
-									<DropdownMenuRadioItem key={value} value={value}>
-										{t(`anime.${value}Sort`)}
-									</DropdownMenuRadioItem>
-								),
-							)}
-						</DropdownMenuRadioGroup>
-					</DropdownMenuContent>
-				</DropdownMenu>
-				{actions}
+							</DropdownMenuRadioGroup>
+						</DropdownMenuContent>
+					</DropdownMenu>
+					{actions}
+				</div>
 			</fieldset>
 			<div id="catalog-filters" hidden={!expanded}>
 				<div className="surface-panel grid gap-4 sm:grid-cols-2">

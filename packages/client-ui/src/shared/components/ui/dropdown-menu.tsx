@@ -51,7 +51,7 @@ export function DropdownMenuContent({
 				className="z-50"
 			>
 				<Menu.Popup
-					className={`min-w-48 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none ${submenu ? "w-72" : ""}`}
+					className={`min-w-48 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground backdrop-blur-xl shadow-lg outline-none ${submenu ? "w-72" : ""}`}
 				>
 					{children}
 				</Menu.Popup>
@@ -68,7 +68,7 @@ export function DropdownMenuItem({
 	return (
 		<Menu.Item
 			className={(state) =>
-				`touch-control flex cursor-default items-center gap-2 rounded-sm px-2 py-2 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 ${variant === "destructive" ? "text-destructive data-highlighted:text-destructive" : ""} ${typeof className === "function" ? className(state) : (className ?? "")}`
+				`touch-control flex cursor-default items-center gap-2 rounded-lg px-2.5 py-2 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 ${variant === "destructive" ? "text-destructive data-highlighted:text-destructive" : ""} ${typeof className === "function" ? className(state) : (className ?? "")}`
 			}
 			{...props}
 		/>

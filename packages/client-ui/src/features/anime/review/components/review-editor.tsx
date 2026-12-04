@@ -28,14 +28,14 @@ function MappingEditor({ item }: { item: CatalogReviewItem }) {
 	const { reference, details, preview } = controller;
 	return (
 		<div className="grid min-w-0 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-			<aside className="min-w-0 space-y-4 lg:sticky lg:top-6">
+			<aside className="order-2 min-w-0 space-y-4 lg:sticky lg:top-6 lg:order-1">
 				<SourceSummary
 					item={item}
 					actions={<ReidentifyAction item={item} controller={controller} />}
 				/>
 				<RejectionPanel item={item} controller={controller} />
 			</aside>
-			<div className="min-w-0 space-y-5">
+			<div className="order-1 min-w-0 space-y-5 lg:order-2">
 				<CandidateSelection item={item} controller={controller} />
 				{details.error && (
 					<ErrorMessage
@@ -47,14 +47,14 @@ function MappingEditor({ item }: { item: CatalogReviewItem }) {
 				{reference && details.isPending && !details.error && (
 					<p
 						role="status"
-						className="rounded-lg border p-5 text-sm text-muted-foreground"
+						className="surface-panel text-sm text-muted-foreground"
 					>
 						{t("anime.loading")}
 					</p>
 				)}
 				{!reference && (
-					<div className="flex items-center gap-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-						<span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold">
+					<div className="flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-5 text-sm text-muted-foreground">
+						<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
 							2
 						</span>
 						<p>{t("review.chooseHint")}</p>

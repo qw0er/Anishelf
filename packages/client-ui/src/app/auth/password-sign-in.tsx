@@ -1,3 +1,4 @@
+import { Library } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -11,8 +12,14 @@ import { loginReturnPath } from "./return-path.js";
 
 export function SignInPanel({ children }: { children: ReactNode }) {
 	return (
-		<main className="min-h-screen grid place-items-center p-6 bg-background">
-			<div className="w-full max-w-sm rounded-lg border p-6 space-y-4">
+		<main className="grid min-h-screen place-items-center bg-background p-6">
+			<div className="w-full max-w-sm space-y-5 rounded-2xl border bg-card p-6 shadow-surface sm:p-7">
+				<div
+					className="app-brand-mark mx-auto size-11 rounded-2xl shadow-xs"
+					aria-hidden="true"
+				>
+					<Library size={20} />
+				</div>
 				{children}
 			</div>
 		</main>
@@ -55,6 +62,7 @@ export function PasswordSignInForm() {
 				<span className="field-label">{t("auth.login.password")}</span>
 				<Input
 					id="login-password"
+					className="h-11"
 					aria-invalid={Boolean(error) || undefined}
 					aria-describedby={error ? "login-password-error" : undefined}
 					type="password"
@@ -71,7 +79,7 @@ export function PasswordSignInForm() {
 				type="submit"
 				disabled={pending}
 				aria-busy={pending}
-				className="w-full"
+				className="h-11 w-full"
 			>
 				<span className="relative">
 					<span className={pending ? "absolute -left-6 top-0.5" : "hidden"}>

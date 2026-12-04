@@ -88,16 +88,16 @@ export function PreparedMediaRow({
 				</p>
 			</div>
 			<div
-				className={`flex items-center justify-end ${selecting ? "col-start-2 sm:col-start-auto" : ""}`}
+				className={`flex items-center justify-end gap-1.5 ${selecting ? "col-start-2 sm:col-start-auto" : ""}`}
 			>
 				<Tooltip content={t("preparedMedia.watch")}>
 					{item.status === "ready" ? (
 						<Link
-							className={buttonStyles("ghost", undefined, "icon")}
+							className={buttonStyles("secondary", undefined, "icon")}
 							aria-label={t("preparedMedia.watch")}
 							to={watchPath(item)}
 						>
-							<Play size={16} aria-hidden="true" />
+							<Play size={15} aria-hidden="true" />
 						</Link>
 					) : (
 						<Button
@@ -106,7 +106,7 @@ export function PreparedMediaRow({
 							disabled
 							aria-label={t("preparedMedia.watch")}
 						>
-							<Play size={16} aria-hidden="true" />
+							<Play size={15} aria-hidden="true" />
 						</Button>
 					)}
 				</Tooltip>
@@ -116,7 +116,7 @@ export function PreparedMediaRow({
 						aria-label={t("preparedMedia.locate")}
 						to={`/files/${encodeURIComponent(item.fileId)}/locate`}
 					>
-						<FolderOpen size={16} aria-hidden="true" />
+						<FolderOpen size={15} aria-hidden="true" />
 					</Link>
 				</Tooltip>
 				<Tooltip content={t("preparedMedia.delete")}>
@@ -127,7 +127,7 @@ export function PreparedMediaRow({
 						disabled={busy || !!item.deleteBlockedReason}
 						onClick={() => onDelete()}
 					>
-						<Trash2 size={16} aria-hidden="true" />
+						<Trash2 size={15} aria-hidden="true" />
 					</Button>
 				</Tooltip>
 			</div>

@@ -319,8 +319,8 @@ function PreparedMediaInventory({
 						) : (
 							<>
 								{selecting && (
-									<div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-										<div className="flex min-h-11 items-center gap-2 text-sm">
+									<div className="surface-low flex flex-wrap items-center justify-between gap-3 px-3.5 py-2">
+										<div className="flex min-h-9 items-center gap-2 text-sm">
 											<Checkbox
 												id={`${controlId}-all`}
 												disabled={mutation.isPending || selectable.length === 0}
@@ -342,8 +342,8 @@ function PreparedMediaInventory({
 											</label>
 										</div>
 										<Button
-											variant="outline"
-											className="text-destructive"
+											variant="destructive"
+											size="sm"
 											disabled={chosen.length === 0 || mutation.isPending}
 											onClick={() => confirm(chosen)}
 										>
@@ -423,8 +423,7 @@ function PreparedMediaInventory({
 							{t("actions.cancel")}
 						</Button>
 						<Button
-							variant="outline"
-							className="text-destructive"
+							variant="destructive"
 							disabled={mutation.isPending || !confirmation?.length}
 							onClick={() => confirmation && mutation.mutate(confirmation)}
 						>

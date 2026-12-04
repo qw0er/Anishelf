@@ -16,11 +16,13 @@ export function EpisodeList({
 	controller,
 	renderResourceActions,
 	trackingProgress,
+	nextEpisodeId,
 	workKey,
 	renderEpisodeAction,
 }: {
 	data: LocalWorkDetailResponse;
 	trackingProgress: number | null;
+	nextEpisodeId?: string | null;
 	renderResourceActions: AnimeResourceActionSlot;
 	controller: Pick<LocalWorkDetailController, "playPath" | "selectEpisode">;
 	workKey: string;
@@ -72,6 +74,7 @@ export function EpisodeList({
 				episodes={episodes}
 				workKey={workKey}
 				trackingProgress={trackingProgress}
+				nextEpisodeId={nextEpisodeId ?? null}
 				controller={controller}
 				renderResourceActions={renderResourceActions}
 				{...(renderEpisodeAction ? { renderEpisodeAction } : {})}

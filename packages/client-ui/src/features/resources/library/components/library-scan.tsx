@@ -36,6 +36,7 @@ export function LibraryScanActions({
 		<>
 			<Button
 				type="button"
+				variant="outline"
 				disabled={scanPending || scanning || !library?.ready}
 				aria-busy={scanPending || scanning}
 				onClick={startScan}

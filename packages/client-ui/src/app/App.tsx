@@ -1,5 +1,11 @@
 import "../shared/i18n.js";
-import { Outlet, ScrollRestoration, useNavigation } from "react-router";
+import { offlineCachePath } from "@anishelf/contracts/offline-cache";
+import {
+	Outlet,
+	ScrollRestoration,
+	useLocation,
+	useNavigation,
+} from "react-router";
 import {
 	IdentificationStatus,
 	TrackingOperationMonitor,
@@ -14,15 +20,28 @@ import { useSessionCheck } from "./auth/use-session-check.js";
 import AppHeader from "./components/app-header.js";
 import { NavigationPending } from "./components/navigation-pending.js";
 import { useAppRuntimeState } from "./runtime/use-app-runtime.js";
+
+function isImmersivePlaybackPath(pathname: string): boolean {
+	if (pathname.startsWith("/files/") && !pathname.endsWith("/locate")) {
+		return true;
+	}
+	return pathname.startsWith(`${offlineCachePath}/`);
+}
+
 export default function App() {
 	const runtime = useAppRuntimeState();
 	const navigation = useNavigation();
+	const { pathname } = useLocation();
 	const resources = resourceContext(runtime.settings, runtime.library);
+	const immersive = isImmersivePlaybackPath(pathname);
 	useSessionCheck();
 	return (
 		<QueryScope value={resources.scope}>
 			<PreparationProvider>
-				<div className="app-shell min-h-screen bg-background">
+				<div
+					className="app-shell min-h-screen bg-background"
+					data-immersive={immersive ? "true" : undefined}
+				>
 					<AppHeader identificationEnabled={resources.ready} />
 					<ScrollRestoration
 						getKey={(location) => `${location.pathname}${location.search}`}

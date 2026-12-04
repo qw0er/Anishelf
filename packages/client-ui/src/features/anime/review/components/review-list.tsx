@@ -27,24 +27,23 @@ export function ReviewList({
 	const { t } = useTranslation();
 	return (
 		<div className="surface-panel space-y-4">
-			<nav
-				aria-label={t("review.decision")}
-				className="flex flex-wrap gap-1 border-b pb-4"
-			>
-				{["pending", "confirmed", "rejected"].map((value) => (
-					<Link
-						key={value}
-						to={`/review?decision=${value}`}
-						aria-current={decision === value ? "page" : undefined}
-						className={buttonStyles(
-							decision === value ? "default" : "ghost",
-							"min-w-0 flex-auto px-3 sm:flex-none",
-						)}
-					>
-						{t(`review.${value}`)}
-					</Link>
-				))}
-			</nav>
+			<div className="border-b pb-4">
+				<nav
+					aria-label={t("review.decision")}
+					className="segmented-control w-full sm:w-auto"
+				>
+					{["pending", "confirmed", "rejected"].map((value) => (
+						<Link
+							key={value}
+							to={`/review?decision=${value}`}
+							aria-current={decision === value ? "page" : undefined}
+							className={`segmented-item touch-control flex-1 sm:flex-none ${decision === value ? "segmented-item-active" : ""}`}
+						>
+							{t(`review.${value}`)}
+						</Link>
+					))}
+				</nav>
+			</div>
 			{query.isPending && !query.error && (
 				<LoadingState label={t("anime.loading")} />
 			)}
@@ -60,8 +59,8 @@ export function ReviewList({
 									key={row.id}
 									className="list-row flex flex-col sm:flex-row sm:items-center"
 								>
-									<div className="hidden size-11 shrink-0 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground sm:flex">
-										<FileVideo className="size-5" aria-hidden="true" />
+									<div className="icon-well hidden size-10 sm:flex">
+										<FileVideo className="size-4.5" aria-hidden="true" />
 									</div>
 									<div className="min-w-0 flex-1 space-y-2">
 										<div className="flex flex-wrap items-center gap-2">
@@ -104,8 +103,9 @@ export function ReviewList({
 									</div>
 									<Link
 										className={buttonStyles(
-											"outline",
+											row.decision === "pending" ? "accent-soft" : "ghost",
 											"shrink-0 sm:self-center",
+											"sm",
 										)}
 										to={`/review?${new URLSearchParams({ item: row.id, decision, page: String(page) })}`}
 									>

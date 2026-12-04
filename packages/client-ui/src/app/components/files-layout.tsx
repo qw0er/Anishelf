@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useOutletContext } from "react-router";
 import { PreparedMediaPage } from "../../features/media/ui.js";
-import { buttonStyles } from "../../shared/components/ui/button.js";
 
 import type { AppRuntime } from "../runtime/context.js";
 
@@ -35,13 +34,16 @@ export function FilesNavigation({
 				pathname.startsWith(`${offlineCachePath}/`),
 		});
 	return (
-		<nav aria-label={t("app.files")} className="flex flex-wrap gap-2">
+		<nav
+			aria-label={t("app.files")}
+			className="segmented-control max-w-full overflow-x-auto no-scrollbar"
+		>
 			{links.map(({ path, label, active }) => (
 				<Link
 					key={path}
 					to={path}
 					aria-current={active ? "page" : undefined}
-					className={`${buttonStyles("ghost")} ${active ? "bg-accent text-accent-foreground" : ""}`}
+					className={`segmented-item touch-control ${active ? "segmented-item-active" : ""}`}
 				>
 					{t(label)}
 				</Link>

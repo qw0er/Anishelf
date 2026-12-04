@@ -107,12 +107,6 @@ export function AnimeLibrary({
 			<PageHeader
 				title={t("anime.library")}
 				description={t("anime.libraryHint")}
-			/>
-			<LibraryFiltersForm
-				filters={filters}
-				active={activeFilters}
-				onFilters={setLibrarySearch}
-				viewingEnabled={viewingEnabled}
 				actions={
 					query.accountError ? (
 						<Button variant="outline" onClick={() => void query.retryAccount()}>
@@ -126,6 +120,12 @@ export function AnimeLibrary({
 						/>
 					)
 				}
+			/>
+			<LibraryFiltersForm
+				filters={filters}
+				active={activeFilters}
+				onFilters={setLibrarySearch}
+				viewingEnabled={viewingEnabled}
 			/>
 			{query.data?.tracking && (
 				<TrackingFeedback snapshot={query.data.tracking} />

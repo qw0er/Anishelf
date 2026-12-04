@@ -5,6 +5,7 @@ import {
 	Outlet,
 	type RouteObject,
 	ScrollRestoration,
+	useLocation,
 	useParams,
 } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -110,14 +111,19 @@ export function createClientRoutes({
 }
 
 function OfflineCacheShell() {
+	const { pathname } = useLocation();
+	const immersive = pathname.startsWith(`${offlineCachePath}/`);
 	return (
-		<div className="app-shell min-h-screen bg-background">
+		<div
+			className="app-shell min-h-screen bg-background"
+			data-immersive={immersive ? "true" : undefined}
+		>
 			<AppHeader />
 			<ScrollRestoration
 				getKey={(location) => `${location.pathname}${location.search}`}
 			/>
 			<main className="page-container page-content space-y-5">
-				<FilesNavigation offlineCache />
+				{!immersive && <FilesNavigation offlineCache />}
 				<Outlet />
 			</main>
 		</div>

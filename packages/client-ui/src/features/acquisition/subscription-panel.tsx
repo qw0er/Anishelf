@@ -152,7 +152,7 @@ export function SubscriptionPanel({
 
 	return (
 		<section
-			className={compact ? "min-w-0" : "min-w-0 border-t pt-3"}
+			className="min-w-0"
 			aria-label={t("acquisition.subscription.aria")}
 			aria-busy={!inventory && query.isFetching}
 		>
@@ -163,48 +163,74 @@ export function SubscriptionPanel({
 						className="min-w-0 gap-1.5 whitespace-normal"
 					>
 						{needsAttention && (
-							<TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+							<TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
 						)}
 						{rowSummary}
 					</StatusBadge>
 				)}
-				<Button
-					ref={detailsTrigger}
-					variant={compact ? "outline" : "ghost"}
+				<div
 					className={
-						compact ? "ml-auto shrink-0" : "min-w-0 justify-start gap-2 px-0"
+						compact
+							? "ml-auto flex shrink-0 items-center gap-1.5"
+							: "flex min-w-0 flex-1 items-center"
 					}
-					disabled={!sub && !needsAttention}
-					onClick={() => {
-						console.debug("[acquisition] Subscription details opened.", {
-							workKey,
-						});
-						setActivityOpen(true);
-					}}
-					aria-label={t("acquisition.subscription.activity")}
 				>
-					{!compact && <Rss className="size-4 shrink-0" aria-hidden="true" />}
-					<span
-						role="status"
-						className={
-							!compact && needsAttention ? "text-destructive" : undefined
-						}
-					>
-						{pending
-							? t("acquisition.subscription.loading")
-							: failed && !view
-								? t("acquisition.subscription.unavailable")
-								: compact
-									? t("acquisition.manager.details")
-									: rowSummary}
-					</span>
-					{!compact && (sub || needsAttention) && (
-						<ChevronRight
-							className="size-4 shrink-0 text-muted-foreground"
-							aria-hidden="true"
-						/>
+					{compact && needsAttention && sub && (
+						<Button
+							variant="danger-soft"
+							size="sm"
+							disabled={action.isPending}
+							aria-busy={action.isPending}
+							onClick={() => action.mutate("refresh")}
+						>
+							<RefreshCw
+								className={`size-3.5 ${action.isPending ? "motion-safe:animate-spin" : ""}`}
+								aria-hidden="true"
+							/>
+							{t("actions.retry")}
+						</Button>
 					)}
-				</Button>
+					<Button
+						ref={detailsTrigger}
+						variant="ghost"
+						size={compact ? "sm" : "default"}
+						className={
+							compact
+								? "shrink-0 text-muted-foreground hover:text-foreground"
+								: "min-w-0 justify-start gap-2 px-0 text-foreground"
+						}
+						disabled={!sub && !needsAttention}
+						onClick={() => {
+							console.debug("[acquisition] Subscription details opened.", {
+								workKey,
+							});
+							setActivityOpen(true);
+						}}
+						aria-label={t("acquisition.subscription.activity")}
+					>
+						{!compact && <Rss className="size-4 shrink-0" aria-hidden="true" />}
+						<span
+							role="status"
+							className={
+								!compact && needsAttention ? "text-destructive" : undefined
+							}
+						>
+							{pending
+								? t("acquisition.subscription.loading")
+								: failed && !view
+									? t("acquisition.subscription.unavailable")
+									: compact
+										? t("acquisition.manager.details")
+										: rowSummary}
+						</span>
+						{!compact && (sub || needsAttention) && (
+							<ChevronRight
+								className="size-4 shrink-0 text-muted-foreground"
+								aria-hidden="true"
+							/>
+						)}
+					</Button>
+				</div>
 				<div className="flex shrink-0 items-center gap-1">
 					{!sub && !pending && !failed && (
 						<Button

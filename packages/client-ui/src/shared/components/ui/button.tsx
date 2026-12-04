@@ -1,12 +1,19 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cn } from "../../lib/utils.js";
 
-type Variant = "default" | "secondary" | "outline" | "ghost";
+type Variant =
+	| "default"
+	| "accent-soft"
+	| "danger-soft"
+	| "destructive"
+	| "secondary"
+	| "outline"
+	| "ghost";
 
 type Size = "default" | "sm" | "icon";
 const sizes: Record<Size, string> = {
 	default: "h-9 px-4",
-	sm: "h-8 px-3",
+	sm: "h-8 px-3 text-xs",
 	icon: "icon-control",
 };
 export function buttonStyles(
@@ -15,15 +22,22 @@ export function buttonStyles(
 	size: Size = "default",
 ) {
 	return cn(
-		"inline-flex touch-control items-center justify-center gap-2 [&>svg]:shrink-0 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+		"inline-flex touch-control items-center justify-center gap-2 [&>svg]:shrink-0 whitespace-nowrap rounded-[10px] text-sm font-medium transition-[background-color,border-color,color,opacity,transform] active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45",
 		sizes[size],
 		variant === "default" &&
-			"bg-primary text-primary-foreground hover:bg-primary/90",
+			"bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary/90",
+		variant === "accent-soft" &&
+			"bg-primary-soft font-semibold text-primary hover:opacity-85",
+		variant === "danger-soft" &&
+			"bg-destructive-soft font-semibold text-destructive hover:opacity-85",
+		variant === "destructive" &&
+			"bg-destructive font-semibold text-white hover:bg-destructive/90",
 		variant === "secondary" &&
-			"bg-secondary text-secondary-foreground hover:bg-secondary/80",
+			"bg-secondary font-medium text-secondary-foreground hover:bg-secondary/80",
 		variant === "outline" &&
-			"border bg-background hover:bg-accent hover:text-accent-foreground",
-		variant === "ghost" && "hover:bg-accent hover:text-accent-foreground",
+			"border border-border-strong bg-card text-foreground hover:bg-secondary",
+		variant === "ghost" &&
+			"text-muted-foreground hover:bg-accent hover:text-foreground",
 		className,
 	);
 }
