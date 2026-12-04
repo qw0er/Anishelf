@@ -48,10 +48,10 @@ export function AssociationPreview({
 	return (
 		<section
 			ref={previewRef}
-			className="scroll-mt-6 space-y-4 rounded-lg border border-primary/30 bg-card p-4 sm:p-5"
+			className="surface-panel scroll-mt-6 space-y-4 border-primary/30"
 		>
-			<div className="flex items-center gap-2">
-				<span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+			<div className="flex items-center gap-2.5">
+				<span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
 					3
 				</span>
 				<h3 className="section-title">{t("review.previewTitle")}</h3>

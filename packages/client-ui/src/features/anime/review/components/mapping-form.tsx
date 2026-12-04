@@ -72,8 +72,8 @@ export function MappingForm({
 			}}
 		>
 			<fieldset disabled={busy} className="space-y-4">
-				<div className="flex items-center gap-2">
-					<span className="flex size-6 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+				<div className="flex items-center gap-2.5">
+					<span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
 						2
 					</span>
 					<h3 className="section-title">{t("review.mapEpisodes")}</h3>
@@ -231,6 +231,7 @@ export function MappingForm({
 					</ul>
 				)}
 				<Button
+					variant="secondary"
 					className="w-full sm:w-auto"
 					type="submit"
 					disabled={busy || !item.available}

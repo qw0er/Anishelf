@@ -225,16 +225,14 @@ function TrackedDetail({
 					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">
 						{t("trackingList.noLocal")}
 					</p>
-					<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
-						<section className="space-y-3">
-							<h2 className="section-title-prominent">{t("anime.episodes")}</h2>
-							<EpisodeRows
-								episodes={timeline.episodes}
-								workKey={mediaId}
-								trackingProgress={summary?.progress ?? null}
-								{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-							/>
-						</section>
+					<div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
+						<EpisodeRows
+							episodes={timeline.episodes}
+							workKey={mediaId}
+							trackingProgress={summary?.progress ?? null}
+							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+							header={<h2 className="section-title">{t("anime.episodes")}</h2>}
+						/>
 						<aside className="min-w-0 space-y-4">
 							<AiringStatus query={airing} metadata={data.metadata} />
 							<WorkSynopsis data={{ metadata }} />

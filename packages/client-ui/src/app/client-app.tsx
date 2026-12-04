@@ -92,7 +92,14 @@ export function createClientRoutes({
 						path: offlineCachePath,
 						element: <OfflineCacheShell />,
 						children: [
-							{ index: true as const, element: <OfflineCachePage /> },
+							{
+								index: true as const,
+								element: (
+									<OfflineCachePage
+										subNavigation={<FilesNavigation offlineCache />}
+									/>
+								),
+							},
 							{ path: ":id", element: <OfflineCachePlayerRoute /> },
 						],
 					},
@@ -122,8 +129,7 @@ function OfflineCacheShell() {
 			<ScrollRestoration
 				getKey={(location) => `${location.pathname}${location.search}`}
 			/>
-			<main className="page-container page-content space-y-5">
-				{!immersive && <FilesNavigation offlineCache />}
+			<main className="page-container page-content">
 				<Outlet />
 			</main>
 		</div>

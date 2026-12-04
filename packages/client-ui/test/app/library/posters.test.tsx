@@ -155,9 +155,15 @@ test("search and immediate filters reset pagination and preserve applied criteri
 		target: { value: "2023" },
 	});
 	fireEvent.blur(screen.getByLabelText("Release year"));
-	fireEvent.change(screen.getByRole("combobox", { name: "Availability" }), {
-		target: { value: "available" },
-	});
+	fireEvent.click(
+		within(screen.getByRole("group", { name: "Availability" })).getByRole(
+			"button",
+			{ name: "Available" },
+		),
+	);
+	fireEvent.click(
+		screen.getAllByRole("button", { name: "Close" })[0] as Element,
+	);
 	fireEvent.click(screen.getByRole("button", { name: "Sort by" }));
 	fireEvent.click(
 		await screen.findByRole("menuitemradio", { name: "Recently added" }),

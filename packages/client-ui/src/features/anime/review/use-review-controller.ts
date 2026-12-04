@@ -204,6 +204,11 @@ export function useReviewController(item: CatalogReviewItem) {
 			remove: item.associations.length > 0,
 		});
 	}
+	function quickReject() {
+		if (item.associations.length > 0) return;
+		console.info("[Review] Quick rejection requested.", { id: item.id });
+		decisionAction.mutate({ reason: "", remove: false });
+	}
 	return {
 		searchProvider,
 		providersQuery,
@@ -226,6 +231,7 @@ export function useReviewController(item: CatalogReviewItem) {
 		previewPending: previewAction.isPending,
 		confirmPending: confirmAction.isPending,
 		reidentifyPending: reidentifyAction.isPending,
+		decisionPending: decisionAction.isPending,
 		reidentify: () => reidentifyAction.mutate(),
 		selectWork,
 		searchWorks,
@@ -233,6 +239,7 @@ export function useReviewController(item: CatalogReviewItem) {
 		changeSearchPage: setSearchPage,
 		requestPreview,
 		requestDecision,
+		quickReject,
 		clearPreview,
 		clearDecisionValidation: () => setDecisionValidation(null),
 		allowReplacement: setReplace,

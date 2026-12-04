@@ -42,6 +42,49 @@ test("history displays saved progress and opens the player with its directory co
 	);
 });
 
+test("history displays enriched anime artwork, title link, and episode details", async () => {
+	const implementation = fetcher.getMockImplementation();
+	fetcher.mockImplementation((input, init) => {
+		if (String(input) === "/api/history")
+			return Promise.resolve(
+				json({
+					availability: "checked",
+					items: [
+						{
+							file: file.file,
+							progress: {
+								positionMs: 600_000,
+								durationMs: 1_440_000,
+								lastViewedAtMs: Date.now(),
+								generation: 1,
+								lastSequence: 1,
+							},
+							anime: {
+								workId: "work-1",
+								workTitle: "Frieren",
+								coverUrl: "/api/catalog/works/work-1/artwork/cover",
+								episodeId: "ep-1",
+								kind: "regular",
+								number: "1",
+								label: "Episode 1",
+							},
+						},
+					],
+				}),
+			);
+		if (!implementation) throw new Error("Missing mock");
+		return implementation(input, init);
+	});
+	renderApp("/history");
+	const workLink = await screen.findByRole("link", { name: "Frieren" });
+	expect(workLink.getAttribute("href")).toBe("/anime/work-1");
+	expect(screen.getByText(/Episode 1/)).toBeTruthy();
+	expect(screen.getByText(/14m left/)).toBeTruthy();
+	const resume = screen.getByRole("link", { name: "Resume: Episode 01.mp4" });
+	expect(resume.getAttribute("href")).toContain("anime=work-1");
+	expect(resume.getAttribute("href")).toContain("episode=ep-1");
+});
+
 test.each(["checked", "unknown"])(
 	"history explains its %s empty state",
 	async (availability) => {

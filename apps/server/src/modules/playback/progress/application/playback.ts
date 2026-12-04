@@ -16,7 +16,7 @@ import type {
 	SourceIdentity,
 } from "../domain/model.js";
 import { type PlaybackPolicy, playbackPolicy } from "../policy.js";
-import type { PlaybackStore } from "../ports.js";
+import type { HistoryContextResolver, PlaybackStore } from "../ports.js";
 import type { PlaybackApi } from "../public.js";
 import { PlaybackCompletions } from "./completions.js";
 
@@ -42,6 +42,7 @@ export class PlaybackApplication implements PlaybackApi {
 		private readonly options: {
 			sources: ResourceAccessApi;
 			completionObserver?: PlaybackCompletionObserver | undefined;
+			historyContext?: HistoryContextResolver | undefined;
 			repository: PlaybackStore;
 			logger: Logger;
 			now?: () => number;
@@ -270,6 +271,22 @@ export class PlaybackApplication implements PlaybackApi {
 			if (candidates.length < this.policy.candidateBatchSize) break;
 		}
 		this.assertEpoch(epoch);
+		if (this.options.historyContext && items.length > 0) {
+			try {
+				const resolved = await this.options.historyContext.resolveAnime(
+					items.map((item) => item.file.id),
+				);
+				for (const item of items) {
+					const anime = resolved.get(item.file.id);
+					if (anime) item.anime = anime;
+				}
+			} catch (error) {
+				this.logger.debug(
+					{ event: "playback.history_context_unavailable", err: error },
+					"Anime context unavailable for playback history.",
+				);
+			}
+		}
 		this.logger.debug(
 			{ event: "playback.history_loaded", view, count: items.length },
 			"Playback history loaded.",

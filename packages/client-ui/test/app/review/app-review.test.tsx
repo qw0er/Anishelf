@@ -419,7 +419,10 @@ test("Files shows associations and opens the selected review while direct playba
 	const review = screen.getByRole("menuitem", { name: "Correct associations" });
 	expect(review.getAttribute("href")).toBe(`/review?item=${item.id}`);
 	fireEvent.click(review);
-	await screen.findByText(item.evidence.originalName);
+	await screen.findByRole("heading", {
+		name: item.evidence.originalName,
+		level: 1,
+	});
 	expect(screen.getByTestId("location").textContent).toContain(
 		`item=${item.id}`,
 	);
@@ -487,16 +490,33 @@ test("Review can reject a pending resource without a reason", async () => {
 		return requiredFetch(fallback)(input, init);
 	});
 	renderApp(`/review?item=${item.id}`);
-	fireEvent.click(
-		await screen.findByText("Reject resource", {
+	expect(
+		await screen.findByText("Reject with reason", {
 			selector: "[data-slot=collapsible-trigger]",
 		}),
-	);
-	expect(
-		screen.getByLabelText("Reason (optional)").hasAttribute("required"),
-	).toBe(false);
+	).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Reject resource" }));
+	await waitFor(() => expect(item.decision).toBe("rejected"));
+});
+
+test("Review queue offers one-click quick ignore on pending unassociated items", async () => {
+	const item = mockReview();
+	const fallback = fetcher.getMockImplementation();
+	fetcher.mockImplementation(async (input, init) => {
+		if (String(input) === `/api/catalog/reviews/${item.id}/reject`) {
+			expect(JSON.parse(String(init?.body)).reason).toBe("");
+			item.decision = "rejected";
+			item.reason = null;
+			item.revision += 1;
+			return json(item);
+		}
+		return requiredFetch(fallback)(input, init);
+	});
+	renderApp("/review");
 	fireEvent.click(
-		screen.getByText("Reject resource", { selector: "button[type=submit]" }),
+		await screen.findByRole("button", {
+			name: `Quick reject: ${item.evidence.originalName}`,
+		}),
 	);
 	await waitFor(() => expect(item.decision).toBe("rejected"));
 });
@@ -575,7 +595,7 @@ test("a failed Review rejection uses a Toast, retains the reason and can be retr
 	});
 	renderApp(`/review?item=${item.id}`);
 	fireEvent.click(
-		await screen.findByText("Reject resource", {
+		await screen.findByText("Reject with reason", {
 			selector: "[data-slot=collapsible-trigger]",
 		}),
 	);

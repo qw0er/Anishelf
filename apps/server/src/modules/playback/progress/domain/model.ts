@@ -55,9 +55,20 @@ export interface SavePlaybackProgress {
 	durationMs: number | null;
 }
 
+export interface HistoryAnimeInfo {
+	workId: string;
+	workTitle: string;
+	coverUrl: string | null;
+	episodeId: string;
+	kind: "regular" | "special" | "movie";
+	number: string;
+	label: string;
+}
+
 export interface HistoryItem {
 	file: FileInfo;
 	progress: PlaybackProgress;
+	anime?: HistoryAnimeInfo | null;
 }
 
 export interface HistoryResult {

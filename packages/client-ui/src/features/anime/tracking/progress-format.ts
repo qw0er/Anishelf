@@ -18,33 +18,18 @@ function totalCount(value: ViewingProgress): number | null {
 		: null;
 }
 
-/** Compact `progress / aired (total)` label used in library cards. */
-export function compactViewingProgress(
-	value: ViewingProgress,
-	t: TFunction,
-): string {
+/** Compact numeric progress used in the anime detail viewing dock. */
+export function compactViewingProgress(value: ViewingProgress): string {
 	const aired = airedCount(value);
 	const total = totalCount(value);
 	if (aired !== null && total !== null && aired < total)
-		return t("trackingList.progressWithAired", {
-			progress: value.progress,
-			aired,
-			total,
-		});
-	if (total !== null)
-		return t("trackingList.progressTotal", {
-			progress: value.progress,
-			total,
-		});
-	if (aired !== null)
-		return t("trackingList.progressAired", {
-			progress: value.progress,
-			aired,
-		});
-	return t("trackingList.watchedCount", { count: value.progress });
+		return `${value.progress} / ${aired} (${total})`;
+	if (total !== null) return `${value.progress} / ${total}`;
+	if (aired !== null) return `${value.progress} / ${aired}`;
+	return String(value.progress);
 }
 
-/** Sentence label used in the anime detail viewing summary. */
+/** Sentence label used in accessible descriptions for viewing progress. */
 export function sentenceViewingProgress(
 	value: ViewingProgress,
 	t: TFunction,

@@ -74,6 +74,9 @@ test("reports the initial library and empty root without automatically scanning"
 	});
 	expect(await directory()).toEqual({
 		directory: { kind: "directory", id: "root", parentId: null, name: "root" },
+		breadcrumbs: [
+			{ kind: "directory", id: "root", parentId: null, name: "root" },
+		],
 		children: [],
 	});
 });
@@ -145,6 +148,7 @@ test("scans, navigates direct children, and reflects repeat/add/remove scans", a
 	expect(folder).toBeDefined();
 	const nested = await directory(folder?.id);
 	expect(nested.directory.parentId).toBe("root");
+	expect(nested.breadcrumbs).toEqual([listing.directory, nested.directory]);
 	expect(nested.children).toEqual([
 		{
 			kind: "file",

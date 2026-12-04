@@ -47,24 +47,20 @@ function viewing(): ViewingState {
 	};
 }
 
-test("the compact summary uses the provider total and moves cumulative explanations into an accessible Tooltip", async () => {
+test("the compact summary uses the provider total without episode suffix or redundant info button", () => {
 	render(<ViewingSummary state={viewing()} episodeCount={28} />, {
 		wrapper: MemoryRouter,
 	});
 	expect(screen.getByText("Watching")).toBeTruthy();
-	expect(screen.getByText("8 / 28 episodes")).toBeTruthy();
+	expect(screen.getByText("8 / 28")).toBeTruthy();
+	expect(screen.queryByText(/episodes/i)).toBeNull();
 	expect(screen.queryByRole("heading")).toBeNull();
 	expect(screen.queryByText(/AniList progress is cumulative/)).toBeNull();
-	fireEvent.click(
-		screen.getByRole("button", { name: "About the tracking service progress" }),
-	);
-	const tooltip = await screen.findByRole("tooltip");
-	expect(tooltip.textContent).toContain("separate from local playback history");
 	expect(
-		screen
-			.getByRole("button", { name: "About the tracking service progress" })
-			.getAttribute("aria-describedby"),
-	).toBe(tooltip.id);
+		screen.queryByRole("button", {
+			name: "About the tracking service progress",
+		}),
+	).toBeNull();
 });
 
 test("episode progress uses aired episodes as the denominator and keeps the total in parentheses", () => {
@@ -78,7 +74,7 @@ test("episode progress uses aired episodes as the denominator and keeps the tota
 			wrapper: MemoryRouter,
 		},
 	);
-	expect(screen.getByText("8 / 10 (12) episodes")).toBeTruthy();
+	expect(screen.getByText("8 / 10 (12)")).toBeTruthy();
 });
 
 test("an unknown total never invents a denominator or hides cumulative progress", () => {
@@ -86,7 +82,7 @@ test("an unknown total never invents a denominator or hides cumulative progress"
 	render(<ViewingSummary state={state} episodeCount={null} />, {
 		wrapper: MemoryRouter,
 	});
-	expect(screen.getByText("8 episodes")).toBeTruthy();
+	expect(screen.getByText("8")).toBeTruthy();
 	expect(screen.queryByText(/8\s*\//)).toBeNull();
 });
 
@@ -131,7 +127,7 @@ test("saved viewing state stays visible during reconnection and cache time is av
 	state.snapshot.stale = true;
 	render(<ViewingSummary state={state} />, { wrapper: MemoryRouter });
 	expect(screen.getByText("Watching")).toBeTruthy();
-	expect(screen.getByText("8 / 12 episodes")).toBeTruthy();
+	expect(screen.getByText("8 / 12")).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: "Reconnect" }).getAttribute("href"),
 	).toBe("/settings");
@@ -210,7 +206,7 @@ test("cached, refreshing and failed background reads retain the same summary con
 			}}
 		/>,
 	);
-	expect(screen.getByText("8 / 12 episodes")).toBeTruthy();
+	expect(screen.getByText("8 / 12")).toBeTruthy();
 	expect(screen.queryByRole("alert")).toBeNull();
 	expect(region.children.length).toBe(childCount);
 	fireEvent.click(refresh);

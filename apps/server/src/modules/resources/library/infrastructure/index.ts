@@ -378,6 +378,20 @@ export class LibraryIndex {
 		return entry;
 	}
 
+	getAncestors(id: ResourceId): DirectoryEntry[] {
+		const chain: DirectoryEntry[] = [];
+		const visited = new Set<ResourceId>();
+		let current: DirectoryEntry | null = this.getDirectory(id);
+		while (current && !visited.has(current.id)) {
+			visited.add(current.id);
+			chain.push(current);
+			if (current.parentId === null) break;
+			const parent = this.current.entriesById.get(current.parentId);
+			current = parent?.kind === "directory" ? { ...parent } : null;
+		}
+		return chain.reverse();
+	}
+
 	getFile(id: ResourceId): FileEntry {
 		const entry = this.getEntry(id);
 		if (entry.kind !== "file")

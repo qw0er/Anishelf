@@ -261,6 +261,7 @@ function ConnectionForm({
 					<>
 						<ActionButton
 							icon={Save}
+							variant={changed ? "default" : "outline"}
 							label={t("acquisition.api.save")}
 							shortLabel={t("actions.save")}
 							type="submit"

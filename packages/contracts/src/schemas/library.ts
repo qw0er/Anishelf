@@ -199,7 +199,11 @@ export function createSettingsSchemas() {
 export const { SettingsResponseSchema, UpdateSettingsRequestSchema } =
 	createSettingsSchemas();
 export const DirectoryResponseSchema = Type.Object(
-	{ directory: DirectoryDtoSchema, children: Type.Array(ResourceDtoSchema) },
+	{
+		directory: DirectoryDtoSchema,
+		breadcrumbs: Type.Optional(Type.Array(DirectoryDtoSchema)),
+		children: Type.Array(ResourceDtoSchema),
+	},
 	{ additionalProperties: false },
 );
 export const FileResponseSchema = Type.Object(

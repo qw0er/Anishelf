@@ -1,5 +1,6 @@
 import type { CompletionRecord } from "./domain/completion.js";
 import type {
+	HistoryAnimeInfo,
 	HistoryCandidate,
 	PlaybackProgress,
 	PlaybackProgressUpdate,
@@ -7,6 +8,13 @@ import type {
 	SavePlaybackProgressResult,
 	SourceIdentity,
 } from "./domain/model.js";
+
+export interface HistoryContextResolver {
+	resolveAnime(
+		fileIds: readonly string[],
+	): Promise<ReadonlyMap<string, HistoryAnimeInfo>>;
+}
+
 export interface PlaybackStore {
 	completions(sourceId?: string, pendingOnly?: boolean): CompletionRecord[];
 	saveCompletion(record: CompletionRecord): void;

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { HistoryResponse } from "../../../../shared/api/contracts.js";
 import { useQueryScope } from "../../../../shared/api/queries.js";
+import { Artwork } from "../../../../shared/components/artwork.js";
 import { EmptyState } from "../../../../shared/components/empty-state.js";
 import {
 	LoadFailure,
@@ -18,7 +19,7 @@ import { RefreshButton } from "../../../../shared/components/ui/refresh-button.j
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
-import { filePath } from "../../../../shared/navigation.js";
+import { animePlayerPath, filePath } from "../../../../shared/navigation.js";
 import { historyQuery } from "../queries.js";
 
 function timestamp(ms: number): string {
@@ -146,7 +147,7 @@ export default function HistoryPage({
 							<Card className="py-0">
 								<CardContent className="px-0">
 									<ul className="divide-y">
-										{group.items.map(({ file, progress }) => {
+										{group.items.map(({ file, progress, anime }) => {
 											const completed = isCompletedPlayback(
 												progress.positionMs,
 												progress.durationMs,
@@ -156,86 +157,142 @@ export default function HistoryPage({
 												progress.durationMs > 0 &&
 												progress.positionMs > 0 &&
 												!completed;
+											const remainingMinutes =
+												!completed &&
+												progress.durationMs !== null &&
+												progress.durationMs > progress.positionMs
+													? Math.max(
+															1,
+															Math.round(
+																(progress.durationMs - progress.positionMs) /
+																	60_000,
+															),
+														)
+													: null;
 											const actionKey = completed
 												? "history.rewatch"
 												: progress.positionMs > 0
 													? "history.resume"
 													: "history.watch";
+											const playHref = anime
+												? animePlayerPath(
+														file.id,
+														anime.workId,
+														anime.episodeId,
+														"/history",
+														file.sourceVersion,
+													)
+												: filePath(file.id, file.parentId);
+											const titleText = anime ? anime.workTitle : file.name;
 											return (
 												<li
 													key={file.id}
-													className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+													className="flex items-center gap-3.5 px-3.5 py-3.5 transition-colors hover:bg-accent/40 sm:px-5"
 												>
-													<div className="flex min-w-0 flex-1 items-center gap-3.5">
-														<span className="icon-well" aria-hidden="true">
-															<Film size={17} />
-														</span>
-														<div className="min-w-0 flex-1 space-y-1.5">
-															<div className="flex items-baseline justify-between gap-2">
-																<Tooltip content={file.name}>
-																	<Link
-																		className="block truncate text-sm font-semibold underline-offset-4 hover:underline"
-																		to={filePath(file.id, file.parentId)}
-																	>
-																		{file.name}
-																	</Link>
-																</Tooltip>
-																{progress.lastViewedAtMs !== null && (
-																	<time
-																		className="shrink-0 text-xs text-muted-foreground tabular-nums"
-																		dateTime={new Date(
-																			progress.lastViewedAtMs,
-																		).toISOString()}
-																	>
-																		{new Date(
-																			progress.lastViewedAtMs,
-																		).toLocaleString(i18n.language)}
-																	</time>
-																)}
-															</div>
-															<div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
-																<span>
-																	{t(
-																		progress.durationMs === null
-																			? "history.position"
-																			: "history.duration",
-																		{
-																			position: timestamp(progress.positionMs),
-																			duration: timestamp(
-																				progress.durationMs ?? 0,
-																			),
-																		},
-																	)}
-																</span>
-																{completed && (
-																	<>
-																		<span aria-hidden="true">·</span>
-																		<span>{t("history.watched")}</span>
-																	</>
-																)}
-															</div>
-															{showPartialProgress && (
-																<Progress
-																	className="block h-1 w-full max-w-md"
-																	aria-label={file.name}
-																	max={progress.durationMs ?? 1}
-																	value={progress.positionMs}
-																/>
+													<Link
+														to={playHref}
+														tabIndex={-1}
+														aria-hidden="true"
+														className="poster-artwork w-12 shrink-0 sm:w-14"
+													>
+														<Artwork
+															url={anime?.coverUrl ?? null}
+															title={titleText}
+															fallback={<Film size={18} aria-hidden="true" />}
+														/>
+													</Link>
+													<div className="min-w-0 flex-1 space-y-1.5">
+														<div className="flex items-baseline justify-between gap-2">
+															<Tooltip content={file.name}>
+																<Link
+																	className="block truncate text-sm font-semibold underline-offset-4 hover:underline"
+																	to={
+																		anime
+																			? `/anime/${encodeURIComponent(anime.workId)}`
+																			: playHref
+																	}
+																>
+																	{titleText}
+																</Link>
+															</Tooltip>
+															{progress.lastViewedAtMs !== null && (
+																<time
+																	className="shrink-0 text-xs text-muted-foreground tabular-nums"
+																	dateTime={new Date(
+																		progress.lastViewedAtMs,
+																	).toISOString()}
+																>
+																	{new Date(
+																		progress.lastViewedAtMs,
+																	).toLocaleString(i18n.language)}
+																</time>
 															)}
 														</div>
+														<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+															{anime && (
+																<>
+																	<span className="font-medium text-foreground/80">
+																		{anime.label}
+																	</span>
+																	<span aria-hidden="true">·</span>
+																</>
+															)}
+															<span>
+																{t(
+																	progress.durationMs === null
+																		? "history.position"
+																		: "history.duration",
+																	{
+																		position: timestamp(progress.positionMs),
+																		duration: timestamp(
+																			progress.durationMs ?? 0,
+																		),
+																	},
+																)}
+															</span>
+															{completed ? (
+																<>
+																	<span aria-hidden="true">·</span>
+																	<span>{t("history.watched")}</span>
+																</>
+															) : remainingMinutes !== null ? (
+																<>
+																	<span aria-hidden="true">·</span>
+																	<span className="font-medium text-primary">
+																		{t("history.remainingMinutes", {
+																			minutes: remainingMinutes,
+																		})}
+																	</span>
+																</>
+															) : null}
+														</div>
+														{showPartialProgress && (
+															<Progress
+																className="block h-1 w-full max-w-md"
+																aria-label={file.name}
+																max={progress.durationMs ?? 1}
+																value={progress.positionMs}
+															/>
+														)}
 													</div>
 													<Tooltip content={file.name}>
 														<Link
 															className={buttonStyles(
 																completed ? "outline" : "accent-soft",
-																"w-28 shrink-0",
+																"shrink-0 px-2.5 sm:px-3.5",
 																"sm",
 															)}
-															to={filePath(file.id, file.parentId)}
+															to={playHref}
 															aria-label={`${t(actionKey)}: ${file.name}`}
 														>
-															<Play size={14} aria-hidden="true" />
-															{t(actionKey)}
+															<Play
+																size={14}
+																className="fill-current"
+																aria-hidden="true"
+															/>
+															<span className="hidden sm:inline">
+																{t(actionKey)}
+															</span>
 														</Link>
 													</Tooltip>
 												</li>

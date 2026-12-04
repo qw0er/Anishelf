@@ -41,6 +41,7 @@ export function ExternalPlayerSettings({
 	const players = useExternalPlayers();
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState(false);
+	const [draftDirty, setDraftDirty] = useState(false);
 	const full =
 		players.custom.length >= externalPlayerPolicy.maximumCustomPlayers;
 
@@ -148,6 +149,14 @@ export function ExternalPlayerSettings({
 				)}
 				<form
 					className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+					onInput={(event) => {
+						const values = new FormData(event.currentTarget);
+						setDraftDirty(
+							Array.from(values.values()).some((value) =>
+								Boolean(String(value).trim()),
+							),
+						);
+					}}
 					onSubmit={(event) => {
 						event.preventDefault();
 						if (pending || full || players.error) return;
@@ -161,7 +170,10 @@ export function ExternalPlayerSettings({
 							return;
 						}
 						void save(draft).then((saved) => {
-							if (saved) form.reset();
+							if (saved) {
+								form.reset();
+								setDraftDirty(false);
+							}
 						});
 					}}
 				>
@@ -185,6 +197,7 @@ export function ExternalPlayerSettings({
 					<div className="action-row sm:col-span-2">
 						<ActionButton
 							icon={Plus}
+							variant={draftDirty ? "default" : "outline"}
 							label={t("externalPlayers.add")}
 							shortLabel={t("actions.add")}
 							type="submit"

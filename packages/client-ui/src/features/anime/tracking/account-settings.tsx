@@ -228,6 +228,7 @@ export function TrackingAccountSettings({
 					{selected && (
 						<ActionButton
 							icon={Check}
+							variant={credential.trim() ? "default" : "outline"}
 							label={t("trackingAccount.connect", {
 								provider: selected.name,
 							})}

@@ -1,11 +1,11 @@
-import { Info, Link2, RefreshCw } from "lucide-react";
+import { Link2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../shared/components/ui/skeleton.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
-import { sentenceViewingProgress } from "./progress-format.js";
+import { compactViewingProgress } from "./progress-format.js";
 import { TrackingRefreshHint } from "./refresh-hint.js";
 import type { ViewingState } from "./use-viewing-state.js";
 import { ViewingEditor } from "./viewing-editor.js";
@@ -43,9 +43,9 @@ export function ViewingSummary({
 	return (
 		<section
 			aria-label={t("trackingList.viewingState")}
-			className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+			className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs"
 		>
-			<span className="text-xs font-medium text-muted-foreground">
+			<span className="font-medium text-muted-foreground">
 				{snapshot?.provider.name ?? t("trackingList.provider")}
 			</span>
 			{entry ? (
@@ -53,26 +53,13 @@ export function ViewingSummary({
 					<StatusBadge tone={viewingTone(entry.status)}>
 						{t(`trackingList.statuses.${entry.status}`)}
 					</StatusBadge>
-					<span className="tabular-nums">
-						{sentenceViewingProgress(
-							{
-								progress: entry.progress,
-								aired: airedEpisodeCount,
-								total,
-							},
-							t,
-						)}
+					<span className="font-semibold tabular-nums">
+						{compactViewingProgress({
+							progress: entry.progress,
+							aired: airedEpisodeCount,
+							total,
+						})}
 					</span>
-					<Tooltip content={t("trackingList.cumulative")} openOnClick>
-						<Button
-							size="icon"
-							variant="ghost"
-							className="text-muted-foreground"
-							aria-label={t("trackingList.progressInfo")}
-						>
-							<Info className="size-4" aria-hidden="true" />
-						</Button>
-					</Tooltip>
 				</>
 			) : pending ? (
 				<span
@@ -116,6 +103,7 @@ export function ViewingSummary({
 				<Button
 					size="icon"
 					variant="ghost"
+					className="size-7 text-muted-foreground"
 					aria-label={t(
 						!hasSnapshot && state.error
 							? "actions.retry"
@@ -132,7 +120,9 @@ export function ViewingSummary({
 				>
 					<RefreshCw
 						className={
-							state.refreshing ? "size-4 motion-safe:animate-spin" : "size-4"
+							state.refreshing
+								? "size-3.5 motion-safe:animate-spin"
+								: "size-3.5"
 						}
 						aria-hidden="true"
 					/>

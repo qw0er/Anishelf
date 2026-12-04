@@ -137,7 +137,7 @@ test("detail removes redundant episode labels and sanitizes provider description
 	expect(screen.queryByRole("button", { name: "Play: Episode 2" })).toBeNull();
 	expect(screen.queryByRole("button", { name: "Play: Episode 3" })).toBeNull();
 	expect(screen.queryByText(/No associated local file/)).toBeNull();
-	expect(screen.queryByText(/2 versions/)).toBeNull();
+	expect(screen.getByText(/2 versions/)).toBeTruthy();
 	expect(screen.queryByText("Hidden spoiler")).toBeNull();
 	fireEvent.click(screen.getByText("More metadata"));
 	fireEvent.click(screen.getByRole("button", { name: "Show spoiler tags" }));

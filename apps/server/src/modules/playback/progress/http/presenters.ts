@@ -39,6 +39,7 @@ export function historyResponse(result: HistoryResult): HistoryResponse {
 		items: result.items.map((item) => ({
 			file: fileDto(item.file),
 			progress: playbackProgressDto(item.progress),
+			...(item.anime ? { anime: { ...item.anime } } : {}),
 		})),
 	};
 }

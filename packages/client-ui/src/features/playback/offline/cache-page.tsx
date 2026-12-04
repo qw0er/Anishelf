@@ -1,6 +1,6 @@
 import type { OfflineCacheEntry } from "@anishelf/contracts/offline-cache";
 import { HardDriveDownload, RotateCcw, Search, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { EmptyState } from "../../../shared/components/empty-state.js";
@@ -77,7 +77,11 @@ function matches(entry: OfflineCacheEntry, search: string, filter: string) {
 	].some((value) => value.normalize("NFKC").toLowerCase().includes(search));
 }
 
-export function OfflineCachePage() {
+export function OfflineCachePage({
+	subNavigation,
+}: {
+	subNavigation?: ReactNode;
+} = {}) {
 	const { t, i18n } = useTranslation();
 	const cache = useOfflineCache();
 	const { search: locationSearch } = useLocation();
@@ -154,6 +158,7 @@ export function OfflineCachePage() {
 					)
 				}
 			/>
+			{subNavigation && <div>{subNavigation}</div>}
 			<div className="surface-panel space-y-4">
 				<div className="flex min-w-0 flex-wrap items-center gap-2 border-b pb-4">
 					<Input

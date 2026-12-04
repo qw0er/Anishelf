@@ -19,9 +19,15 @@ export function animePlayerPath(
 	workId: string,
 	episodeId: string,
 	library: string,
-	sourceVersion: string,
+	sourceVersion?: string,
 ): string {
-	return `/files/${encodeURIComponent(fileId)}?${new URLSearchParams({ anime: workId, episode: episodeId, library: libraryReturnPath(library), version: sourceVersion })}`;
+	const params = new URLSearchParams({
+		anime: workId,
+		episode: episodeId,
+		library: libraryReturnPath(library),
+	});
+	if (sourceVersion) params.set("version", sourceVersion);
+	return `/files/${encodeURIComponent(fileId)}?${params}`;
 }
 export function animeReturnPath(params: URLSearchParams): string | null {
 	const work = params.get("anime");

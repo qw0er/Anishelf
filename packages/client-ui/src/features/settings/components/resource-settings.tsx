@@ -27,12 +27,15 @@ export default function ResourceSettings({
 	}>();
 	const saving = fetcher.state !== "idle";
 	const rootsKey = JSON.stringify(settings.resourceRoots);
-	const [dirtyFor, setDirtyFor] = useState<string | null>(null);
-	const dirty = dirtyFor === rootsKey;
+	const [dirtyState, setDirtyState] = useState<{
+		key: string;
+		dirty: boolean;
+	}>({ key: rootsKey, dirty: false });
+	const dirty = dirtyState.key === rootsKey && dirtyState.dirty;
 
 	return (
 		<section className="stack-page" aria-label={t("settingsPage.label")}>
-			<Card className="settings-section">
+			<Card className="settings-section lg:grid">
 				<CardHeader>
 					<CardTitle>{t("settingsPage.resourceDirectory")}</CardTitle>
 				</CardHeader>
@@ -41,14 +44,15 @@ export default function ResourceSettings({
 						method="post"
 						action="/settings"
 						className="flex min-w-0 flex-col gap-4"
-						onChange={() => setDirtyFor(rootsKey)}
-						onInput={() => setDirtyFor(rootsKey)}
 					>
 						<ResourcePathList
 							key={rootsKey}
 							paths={settings.resourceRoots}
 							disabled={disabled || saving}
 							chooseDirectory={platform.chooseDirectory}
+							onDirtyChange={(nextDirty) =>
+								setDirtyState({ key: rootsKey, dirty: nextDirty })
+							}
 						/>
 						<div className="action-row">
 							<ActionButton

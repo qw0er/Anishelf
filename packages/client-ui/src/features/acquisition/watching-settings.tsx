@@ -242,6 +242,12 @@ function WatchingForm({
 					<div className="action-row">
 						<ActionButton
 							icon={status.enabled ? Save : Play}
+							variant={
+								!status.enabled ||
+								backlog !== (status.config?.backlog ?? "progress")
+									? "default"
+									: "outline"
+							}
 							aria-busy={preview.isPending}
 							label={activationLabel}
 							shortLabel={activationShortLabel}

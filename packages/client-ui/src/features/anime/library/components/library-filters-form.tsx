@@ -6,8 +6,14 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionButton } from "../../../../shared/components/ui/action-button.js";
 import { Button } from "../../../../shared/components/ui/button.js";
+import {
+	Dialog,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "../../../../shared/components/ui/dialog.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -20,7 +26,6 @@ import {
 	NativeSelect,
 	NativeSelectOption,
 } from "../../../../shared/components/ui/native-select.js";
-
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import type { activeLibraryFilters, LibraryFilters } from "../api.js";
 import { libraryFilters, librarySearch } from "../api.js";
@@ -65,6 +70,18 @@ export function LibraryFiltersForm({
 		? (filters.viewingStatus ?? "watching")
 		: "all";
 	const quickStatuses = ["all", "watching", "completed", "planned"] as const;
+	const allStatuses = [
+		"all",
+		"watching",
+		"planned",
+		"completed",
+		"paused",
+		"dropped",
+		"rewatching",
+		"untracked",
+	] as const;
+	const formatId = useId();
+	const nonQueryFilterCount = active.filter((key) => key !== "query").length;
 	return (
 		<div className="space-y-3">
 			<fieldset
@@ -72,7 +89,7 @@ export function LibraryFiltersForm({
 				className="library-toolbar action-row"
 			>
 				<form
-					className="library-search"
+					className="library-search order-1 min-w-0 flex-1 sm:max-w-md"
 					onSubmit={(event) => {
 						event.preventDefault();
 						change("query", search);
@@ -106,7 +123,7 @@ export function LibraryFiltersForm({
 						</Button>
 					</Tooltip>
 				</form>
-				<div className="segmented-control">
+				<div className="segmented-control order-3 hidden sm:order-2 sm:inline-flex">
 					{(["local", "all"] as const).map((scope) => (
 						<button
 							key={scope}
@@ -119,9 +136,9 @@ export function LibraryFiltersForm({
 						</button>
 					))}
 				</div>
-				{viewingEnabled && (
-					<div className="flex max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar">
-						{quickStatuses.map((status) => {
+				<div className="order-4 flex w-full max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar sm:order-3 sm:w-auto">
+					{viewingEnabled &&
+						quickStatuses.map((status) => {
 							const selected = currentStatus === status;
 							return (
 								<button
@@ -137,149 +154,229 @@ export function LibraryFiltersForm({
 								>
 									{t(
 										status === "all"
-											? "trackingList.allStatuses"
+											? "anime.allShort"
 											: `trackingList.statuses.${status}`,
 									)}
 								</button>
 							);
 						})}
-					</div>
-				)}
-				<div className="flex items-center gap-2 sm:ml-auto">
-					<ActionButton
-						icon={SlidersHorizontal}
-						label={t("anime.filters")}
+					<button
+						type="button"
+						onClick={() =>
+							change("scope", currentScope === "local" ? "all" : "local")
+						}
+						className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:hidden ${
+							currentScope === "local"
+								? "bg-ink text-ink-foreground"
+								: "border bg-card text-muted-foreground"
+						}`}
+					>
+						{t(`trackingList.${currentScope}`)}
+					</button>
+				</div>
+				<div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-4 sm:ml-auto sm:gap-2">
+					<Button
+						type="button"
 						variant="outline"
+						size="sm"
+						className="relative size-10 rounded-full p-0 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-[10px] sm:px-3"
+						aria-label={t("anime.filters")}
 						aria-expanded={expanded}
-						aria-controls="catalog-filters"
-						onClick={() => setExpanded(!expanded)}
-					/>
-					<DropdownMenu>
-						<Tooltip content={t("anime.sort")}>
-							<DropdownMenuTrigger
-								render={
-									<Button
-										variant="outline"
-										aria-label={t("anime.sort")}
-										className="responsive-action"
-									/>
-								}
-							>
-								<ArrowDownWideNarrow size={16} aria-hidden="true" />
-								<span className="responsive-action-label">
-									{t(
-										`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,
-									)}
-								</span>
-							</DropdownMenuTrigger>
-						</Tooltip>
-						<DropdownMenuContent>
-							<DropdownMenuRadioGroup
-								value={filters.sort}
-								onValueChange={(value: string) => change("sort", value)}
-								aria-label={t("anime.sort")}
-							>
-								{(["unwatched", "updated", "title", "recent"] as const).map(
-									(value) => (
-										<DropdownMenuRadioItem key={value} value={value}>
-											{t(`anime.${value}Sort`)}
-										</DropdownMenuRadioItem>
-									),
-								)}
-							</DropdownMenuRadioGroup>
-						</DropdownMenuContent>
-					</DropdownMenu>
+						onClick={() => setExpanded(true)}
+					>
+						<SlidersHorizontal size={15} aria-hidden="true" />
+						<span className="hidden sm:inline">{t("anime.filters")}</span>
+						{nonQueryFilterCount > 0 && (
+							<span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums sm:static sm:size-auto sm:bg-secondary sm:px-1.5 sm:text-[11px] sm:text-foreground">
+								{nonQueryFilterCount}
+							</span>
+						)}
+					</Button>
+					<SortDropdown filters={filters} change={change} />
 					{actions}
 				</div>
 			</fieldset>
-			<div id="catalog-filters" hidden={!expanded}>
-				<div className="surface-panel grid gap-4 sm:grid-cols-2">
-					<FilterSelect
-						label={t("trackingList.scope")}
-						value={filters.scope ?? "all"}
-						onChange={(value) => change("scope", value)}
-						options={[
-							{ value: "local", label: t("trackingList.local") },
-							{ value: "all", label: t("trackingList.all") },
-						]}
-					/>
-					<FilterSelect
-						label={t("trackingList.viewingState")}
-						value={
-							viewingEnabled ? (filters.viewingStatus ?? "watching") : "all"
-						}
-						disabled={!viewingEnabled}
-						onChange={(value) => change("viewingStatus", value)}
-						options={[
-							{ value: "all", label: t("trackingList.allStatuses") },
-							...[
-								"watching",
-								"planned",
-								"completed",
-								"paused",
-								"dropped",
-								"rewatching",
-								"untracked",
-							].map((value) => ({
-								value,
-								label: t(
-									value === "untracked"
-										? "trackingList.untracked"
-										: `trackingList.statuses.${value}`,
-								),
-							})),
-						]}
-					/>
-					<FilterSelect
-						label={t("anime.format")}
-						value={filters.format ?? ""}
-						onChange={(value) => change("format", value)}
-						options={[
-							{ value: "", label: t("anime.allFormats") },
-							...[
-								"TV",
-								"TV_SHORT",
-								"MOVIE",
-								"SPECIAL",
-								"OVA",
-								"ONA",
-								"MUSIC",
-							].map((value) => ({ value, label: value.replaceAll("_", " ") })),
-						]}
-					/>
-					<label htmlFor="anime-year" className="space-y-1 text-sm">
-						{t("anime.year")}
-						<Input
-							id="anime-year"
-							type="number"
-							min={1}
-							max={9999}
-							value={year}
-							onChange={(event) => setYear(event.target.value)}
-							onBlur={(event) => {
-								if (event.currentTarget.validity.valid) change("year", year);
-								else event.currentTarget.reportValidity();
+			<Dialog open={expanded} onOpenChange={setExpanded}>
+				<DialogContent className="sm:max-w-md">
+					<DialogHeader className="text-left">
+						<DialogTitle>{t("anime.filters")}</DialogTitle>
+					</DialogHeader>
+					<div className="space-y-5">
+						<fieldset
+							aria-label={t("trackingList.scope")}
+							className="space-y-2"
+						>
+							<legend className="text-xs font-medium text-muted-foreground">
+								{t("trackingList.scope")}
+							</legend>
+							<div className="segmented-control grid w-full grid-cols-2">
+								{(["local", "all"] as const).map((scope) => (
+									<button
+										key={scope}
+										type="button"
+										aria-pressed={currentScope === scope}
+										onClick={() => change("scope", scope)}
+										className={`segmented-item cursor-pointer ${currentScope === scope ? "segmented-item-active" : ""}`}
+									>
+										{t(`trackingList.${scope}`)}
+									</button>
+								))}
+							</div>
+						</fieldset>
+						<fieldset
+							aria-label={t("anime.viewingStatus")}
+							className="space-y-2"
+						>
+							<legend className="text-xs font-medium text-muted-foreground">
+								{t("anime.viewingStatus")}
+							</legend>
+							<div className="flex flex-wrap gap-1.5">
+								{allStatuses.map((status) => {
+									const selected = currentStatus === status;
+									return (
+										<button
+											key={status}
+											type="button"
+											disabled={!viewingEnabled}
+											aria-pressed={selected}
+											onClick={() => change("viewingStatus", status)}
+											className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+												selected
+													? "bg-ink font-semibold text-ink-foreground"
+													: "bg-secondary text-muted-foreground hover:text-foreground"
+											}`}
+										>
+											{t(
+												status === "all"
+													? "anime.allShort"
+													: status === "untracked"
+														? "trackingList.untracked"
+														: `trackingList.statuses.${status}`,
+											)}
+										</button>
+									);
+								})}
+							</div>
+						</fieldset>
+						<fieldset
+							aria-label={t("anime.availability")}
+							className="space-y-2"
+						>
+							<legend className="text-xs font-medium text-muted-foreground">
+								{t("anime.availability")}
+							</legend>
+							<div className="segmented-control grid w-full grid-cols-3">
+								{(
+									[
+										["", "anime.allShort"],
+										["available", "anime.availableShort"],
+										["unavailable", "anime.unavailableShort"],
+									] as const
+								).map(([value, labelKey]) => {
+									const selected = (filters.availability ?? "") === value;
+									return (
+										<button
+											key={value || "all"}
+											type="button"
+											aria-pressed={selected}
+											onClick={() => change("availability", value)}
+											className={`segmented-item cursor-pointer ${selected ? "segmented-item-active" : ""}`}
+										>
+											{t(labelKey)}
+										</button>
+									);
+								})}
+							</div>
+						</fieldset>
+						<div className="grid grid-cols-2 gap-3">
+							<label
+								htmlFor={formatId}
+								className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground"
+							>
+								<span>{t("anime.format")}</span>
+								<NativeSelect
+									id={formatId}
+									className="h-10 rounded-[10px] border-transparent bg-secondary pr-8 pl-3 text-sm font-normal text-foreground focus-visible:border-ring focus-visible:bg-card dark:bg-secondary dark:hover:bg-secondary"
+									value={filters.format ?? ""}
+									onChange={(event) => change("format", event.target.value)}
+								>
+									<NativeSelectOption value="">
+										{t("anime.allFormats")}
+									</NativeSelectOption>
+									{[
+										"TV",
+										"TV_SHORT",
+										"MOVIE",
+										"SPECIAL",
+										"OVA",
+										"ONA",
+										"MUSIC",
+									].map((value) => (
+										<NativeSelectOption key={value} value={value}>
+											{value.replaceAll("_", " ")}
+										</NativeSelectOption>
+									))}
+								</NativeSelect>
+							</label>
+							<label
+								htmlFor="anime-year"
+								className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground"
+							>
+								<span>{t("anime.year")}</span>
+								<Input
+									id="anime-year"
+									type="number"
+									min={1}
+									max={9999}
+									placeholder={t("anime.yearPlaceholder")}
+									className="h-10 rounded-[10px] border-transparent bg-secondary px-3 text-sm font-normal text-foreground focus-visible:border-ring focus-visible:bg-card"
+									value={year}
+									onChange={(event) => setYear(event.target.value)}
+									onBlur={(event) => {
+										if (event.currentTarget.validity.valid)
+											change("year", year);
+										else event.currentTarget.reportValidity();
+									}}
+									onKeyDown={(event) => {
+										if (event.key === "Enter") {
+											event.preventDefault();
+											if (event.currentTarget.validity.valid)
+												change("year", year);
+										}
+									}}
+								/>
+							</label>
+						</div>
+					</div>
+					<DialogFooter className="flex-row gap-2 border-t pt-4 sm:justify-end">
+						<Button
+							type="button"
+							variant="outline"
+							className="flex-1 sm:flex-none"
+							onClick={() => {
+								commit(
+									librarySearch({
+										sort: filters.sort,
+										page: 1,
+										viewingStatus: "all",
+										...(filters.scope ? { scope: filters.scope } : {}),
+									}),
+								);
+								setExpanded(false);
 							}}
-							onKeyDown={(event) => {
-								if (event.key === "Enter") {
-									event.preventDefault();
-									if (event.currentTarget.validity.valid) change("year", year);
-								}
-							}}
-						/>
-					</label>
-					<FilterSelect
-						label={t("anime.availability")}
-						value={filters.availability ?? ""}
-						onChange={(value) => change("availability", value)}
-						options={[
-							{ value: "", label: t("anime.allAvailability") },
-							{ value: "available", label: t("anime.available") },
-							{ value: "unavailable", label: t("anime.unavailable") },
-						]}
-					/>
-				</div>
-			</div>
+						>
+							{t("anime.clear")}
+						</Button>
+						<Button
+							type="button"
+							className="flex-1 sm:flex-none"
+							onClick={() => setExpanded(false)}
+						>
+							{t("actions.close")}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 			{active.length > 0 && (
 				<fieldset
 					className="flex flex-wrap items-center gap-2"
@@ -290,7 +387,7 @@ export function LibraryFiltersForm({
 							size="sm"
 							key={key}
 							variant="secondary"
-							className="max-w-full"
+							className="max-w-full rounded-full"
 							aria-label={t("anime.removeFilter", {
 								filter: t(
 									key === "query"
@@ -342,39 +439,50 @@ export function LibraryFiltersForm({
 	);
 }
 
-function FilterSelect({
-	label,
-	value,
-	options,
-	onChange,
-	disabled,
+function SortDropdown({
+	filters,
+	change,
 }: {
-	label: string;
-	value: string;
-	options: readonly { value: string; label: string }[];
-	onChange(value: string): void;
-	disabled?: boolean;
+	filters: LibraryFilters;
+	change(key: string, value: string): void;
 }) {
-	const id = useId();
+	const { t } = useTranslation();
 	return (
-		<label
-			htmlFor={id}
-			className="flex min-w-0 flex-col gap-2 text-sm font-medium"
-		>
-			{label}
-			<NativeSelect
-				id={id}
-				className="form-select w-full font-normal"
-				value={value}
-				disabled={disabled}
-				onChange={(event) => onChange(event.target.value)}
-			>
-				{options.map((option) => (
-					<NativeSelectOption key={option.value} value={option.value}>
-						{option.label}
-					</NativeSelectOption>
-				))}
-			</NativeSelect>
-		</label>
+		<DropdownMenu>
+			<Tooltip content={t("anime.sort")}>
+				<DropdownMenuTrigger
+					render={
+						<Button
+							variant="outline"
+							size="sm"
+							aria-label={t("anime.sort")}
+							className="size-10 rounded-full p-0 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-[10px] sm:px-3"
+						/>
+					}
+				>
+					<ArrowDownWideNarrow size={15} aria-hidden="true" />
+					<span className="hidden sm:inline">
+						{t(
+							`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,
+						)}
+					</span>
+				</DropdownMenuTrigger>
+			</Tooltip>
+			<DropdownMenuContent>
+				<DropdownMenuRadioGroup
+					value={filters.sort}
+					onValueChange={(value: string) => change("sort", value)}
+					aria-label={t("anime.sort")}
+				>
+					{(["unwatched", "updated", "title", "recent"] as const).map(
+						(value) => (
+							<DropdownMenuRadioItem key={value} value={value}>
+								{t(`anime.${value}Sort`)}
+							</DropdownMenuRadioItem>
+						),
+					)}
+				</DropdownMenuRadioGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }

@@ -31,54 +31,67 @@ export function EpisodeList({
 	const { t } = useTranslation();
 	const { work, episodes } = data;
 	const counts = episodeViewingCounts(episodes, trackingProgress);
+	const localAvailableCount = episodes.filter((episode) =>
+		episode.versions.some((version) => version.available),
+	).length;
+	const totalCount = work.episodeCount ?? episodes.length;
 	return (
-		<section className="space-y-3">
-			<div className="flex flex-wrap items-center gap-1">
-				<h2 className="section-title-prominent">{t("anime.episodes")}</h2>
-				<Tooltip
-					openOnClick
-					content={t(
-						work.format === "MOVIE"
-							? "anime.movieTimeline"
-							: work.episodeCount === null
-								? "anime.unknownTotal"
-								: "anime.countDerived",
+		<EpisodeRows
+			episodes={episodes}
+			workKey={workKey}
+			trackingProgress={trackingProgress}
+			nextEpisodeId={nextEpisodeId ?? null}
+			controller={controller}
+			renderResourceActions={renderResourceActions}
+			{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+			header={
+				<>
+					<h2 className="section-title">{t("anime.episodes")}</h2>
+					{totalCount > 0 && (
+						<span className="text-xs font-medium text-muted-foreground tabular-nums">
+							{localAvailableCount} / {totalCount}
+						</span>
 					)}
-				>
-					<Button
-						size="icon"
-						variant="ghost"
-						className="text-muted-foreground"
-						aria-label={t("anime.episodeNumberingInfo")}
+					<Tooltip
+						openOnClick
+						content={t(
+							work.format === "MOVIE"
+								? "anime.movieTimeline"
+								: work.episodeCount === null
+									? "anime.unknownTotal"
+									: "anime.countDerived",
+						)}
 					>
-						<Info className="size-4" aria-hidden="true" />
-					</Button>
-				</Tooltip>
-				{trackingProgress !== null && counts.availableUnwatched > 0 && (
-					<Tooltip content={t("episodeViewing.availabilityInfo")} openOnClick>
 						<Button
+							size="icon"
 							variant="ghost"
-							className="ml-auto h-auto gap-1 px-1 py-0.5 text-xs text-muted-foreground"
-							aria-label={t("episodeViewing.availabilityInfoLabel")}
+							className="size-7 text-muted-foreground"
+							aria-label={t("anime.episodeNumberingInfo")}
 						>
-							{t("episodeViewing.availableUnwatched", {
-								count: counts.availableUnwatched,
-							})}
-							<Info className="size-4" aria-hidden="true" />
+							<Info className="size-3.5" aria-hidden="true" />
 						</Button>
 					</Tooltip>
-				)}
-			</div>
-			<UnresolvedResources key={work.id} workId={work.id} />
-			<EpisodeRows
-				episodes={episodes}
-				workKey={workKey}
-				trackingProgress={trackingProgress}
-				nextEpisodeId={nextEpisodeId ?? null}
-				controller={controller}
-				renderResourceActions={renderResourceActions}
-				{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-			/>
-		</section>
+					{trackingProgress !== null && counts.availableUnwatched > 0 && (
+						<Tooltip content={t("episodeViewing.availabilityInfo")} openOnClick>
+							<Button
+								variant="ghost"
+								className="h-auto gap-1 px-1.5 py-0.5 text-xs text-muted-foreground"
+								aria-label={t("episodeViewing.availabilityInfoLabel")}
+							>
+								{t("episodeViewing.availableUnwatched", {
+									count: counts.availableUnwatched,
+								})}
+								<Info className="size-3.5" aria-hidden="true" />
+							</Button>
+						</Tooltip>
+					)}
+				</>
+			}
+			banner={
+				<div className="border-b px-4 py-3 empty:hidden sm:px-5">
+					<UnresolvedResources key={work.id} workId={work.id} />
+				</div>
+			}
+		/>
 	);
 }

@@ -131,6 +131,11 @@ export function SecuritySettings() {
 					{changePassword && (
 						<ActionButton
 							icon={KeyRound}
+							variant={
+								currentPassword.trim() && password.trim() && confirmation.trim()
+									? "default"
+									: "outline"
+							}
 							label={t("auth.security.changePassword")}
 							shortLabel={t("auth.security.changePassword")}
 							type="submit"

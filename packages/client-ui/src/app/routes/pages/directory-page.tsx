@@ -24,6 +24,7 @@ import { Button } from "../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../shared/components/ui/skeleton.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import { FileActions } from "../../components/file-actions.js";
+import { useFilesNavigation } from "../../components/files-layout.js";
 import { useAppRuntime } from "../../runtime/context.js";
 import { RouteLoadFailure } from "../errors.js";
 export function DirectoryPage() {
@@ -31,6 +32,7 @@ export function DirectoryPage() {
 	const scope = useQueryScope();
 	const { t } = useTranslation();
 	const scan = useAppRuntime();
+	const subNavigation = useFilesNavigation();
 	const query = useQuery({
 		...directoryQuery(id, scope),
 		placeholderData: (previous, previousQuery) =>
@@ -52,7 +54,13 @@ export function DirectoryPage() {
 		{ scoped: true },
 	);
 	if (listing)
-		return <DirectoryContents key={listing.directory.id} listing={listing} />;
+		return (
+			<DirectoryContents
+				key={listing.directory.id}
+				listing={listing}
+				subNavigation={subNavigation}
+			/>
+		);
 	const failure = queryLoadFailure(query);
 	return (
 		<section className="stack-page" aria-label={t("library.filesLabel")}>
@@ -60,6 +68,7 @@ export function DirectoryPage() {
 				title={t("app.files")}
 				actions={<LibraryScanActions {...scan} />}
 			/>
+			<div>{subNavigation}</div>
 			<div className="surface-panel space-y-4">
 				{failure ? (
 					<RouteLoadFailure kind="directory" {...failure} />
@@ -78,7 +87,13 @@ export function DirectoryPage() {
 	);
 }
 
-function DirectoryContents({ listing }: { listing: DirectoryResponse }) {
+function DirectoryContents({
+	listing,
+	subNavigation,
+}: {
+	listing: DirectoryResponse;
+	subNavigation: React.ReactNode;
+}) {
 	const scan = useAppRuntime();
 	const { t } = useTranslation();
 	const [visibleIds, setVisibleIds] = useState<string[] | null>(null);
@@ -98,6 +113,7 @@ function DirectoryContents({ listing }: { listing: DirectoryResponse }) {
 			onFileIdsChange={setVisibleIds}
 			listing={listing}
 			scan={scan}
+			subNavigation={subNavigation}
 			identificationStatus={
 				reviews.error && (
 					<p role="alert">

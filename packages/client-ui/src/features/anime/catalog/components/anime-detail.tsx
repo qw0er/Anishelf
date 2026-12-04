@@ -1,7 +1,7 @@
 import { workKey } from "@anishelf/contracts/references";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import type {
@@ -216,6 +216,9 @@ function LocalWorkDetail({
 		t,
 		work.id,
 	]);
+	const [mobileTab, setMobileTab] = useState<"episodes" | "info" | "related">(
+		"episodes",
+	);
 	const overlayPill = data.bannerUrl
 		? "rounded-full border-0 bg-black/55 text-white backdrop-blur-md hover:bg-black/70 hover:text-white"
 		: "rounded-full";
@@ -284,26 +287,65 @@ function LocalWorkDetail({
 					/>
 				}
 			/>
-			<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
-				<EpisodeList
-					trackingProgress={viewing.snapshot?.entry?.progress ?? null}
-					nextEpisodeId={nextEpisode?.id ?? null}
-					data={data}
-					controller={controller}
-					renderResourceActions={renderResourceActions}
-					workKey={workKey(data.detail.reference)}
-					{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
-				/>
-				<aside className="min-w-0 space-y-4">
-					<AiringStatus query={airing} metadata={data.metadata} />
-					<WorkSynopsis data={data} />
-					<WorkMetadataExtras data={data} controller={controller} />
-					<RelatedWorks
-						key={data.metadata.data.reference.id}
-						workId={data.metadata.data.reference.id}
-						libraryPath={controller.libraryPath}
+			<div
+				className="segmented-control grid w-full grid-cols-3 md:hidden"
+				role="tablist"
+			>
+				{(
+					[
+						["episodes", t("anime.episodes")],
+						["info", t("anime.scheduleInfo")],
+						["related", t("anime.related")],
+					] as const
+				).map(([key, label]) => (
+					<button
+						key={key}
+						type="button"
+						role="tab"
+						aria-selected={mobileTab === key}
+						onClick={() => setMobileTab(key)}
+						className={`segmented-item cursor-pointer ${mobileTab === key ? "segmented-item-active" : ""}`}
+					>
+						<span className="truncate">{label}</span>
+					</button>
+				))}
+			</div>
+			<div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19.5rem]">
+				<div
+					className={
+						mobileTab === "episodes" ? "min-w-0" : "min-w-0 max-md:hidden"
+					}
+				>
+					<EpisodeList
+						trackingProgress={viewing.snapshot?.entry?.progress ?? null}
+						nextEpisodeId={nextEpisode?.id ?? null}
+						data={data}
+						controller={controller}
+						renderResourceActions={renderResourceActions}
+						workKey={workKey(data.detail.reference)}
+						{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
 					/>
-					<div className="space-y-1 px-1 text-xs text-muted-foreground">
+				</div>
+				<aside className="min-w-0 space-y-4">
+					<div
+						className={
+							mobileTab === "info" ? "space-y-4" : "space-y-4 max-md:hidden"
+						}
+					>
+						<AiringStatus query={airing} metadata={data.metadata} />
+						<WorkSynopsis data={data} />
+						<WorkMetadataExtras data={data} controller={controller} />
+					</div>
+					<div className={mobileTab === "related" ? "" : "max-md:hidden"}>
+						<RelatedWorks
+							key={data.metadata.data.reference.id}
+							workId={data.metadata.data.reference.id}
+							libraryPath={controller.libraryPath}
+						/>
+					</div>
+					<div
+						className={`space-y-1 px-1 text-xs text-muted-foreground ${mobileTab === "info" ? "" : "max-md:hidden"}`}
+					>
 						<p>
 							{t("anime.metadataUpdated", {
 								time: new Date(metadata.fetchedAt).toLocaleString(

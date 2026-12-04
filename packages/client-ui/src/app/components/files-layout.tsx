@@ -1,10 +1,18 @@
 import { offlineCachePath } from "@anishelf/contracts/offline-cache";
 import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useOutletContext } from "react-router";
 import { PreparedMediaPage } from "../../features/media/ui.js";
 
 import type { AppRuntime } from "../runtime/context.js";
+
+const FilesOfflineCacheContext = createContext(false);
+
+export function useFilesNavigation() {
+	const offlineCache = useContext(FilesOfflineCacheContext);
+	return <FilesNavigation offlineCache={offlineCache} />;
+}
 
 export function FilesNavigation({
 	offlineCache = false,
@@ -59,17 +67,18 @@ export function FilesLayout({
 }) {
 	const runtime = useOutletContext<AppRuntime>();
 	return (
-		<div className="space-y-5">
-			<FilesNavigation offlineCache={offlineCache} />
+		<FilesOfflineCacheContext.Provider value={offlineCache}>
 			<Outlet context={runtime} />
-		</div>
+		</FilesOfflineCacheContext.Provider>
 	);
 }
 
 export function PreparedMediaRoute() {
 	const client = useQueryClient();
+	const subNavigation = useFilesNavigation();
 	return (
 		<PreparedMediaPage
+			subNavigation={subNavigation}
 			onDeleted={() => {
 				void client.invalidateQueries({ queryKey: ["playback-assets"] });
 				void client.invalidateQueries({ queryKey: ["compatibility"] });

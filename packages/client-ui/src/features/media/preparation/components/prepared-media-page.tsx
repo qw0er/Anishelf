@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderOpen } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import type {
@@ -35,19 +35,32 @@ import { preparationKeys, preparedMediaQuery } from "../queries.js";
 
 import { PreparedMediaRow } from "./prepared-media-row.js";
 
-export function PreparedMediaPage({ onDeleted }: { onDeleted(): void }) {
+export function PreparedMediaPage({
+	onDeleted,
+	subNavigation,
+}: {
+	onDeleted(): void;
+	subNavigation?: ReactNode;
+}) {
 	const scope = useQueryScope();
 	return (
-		<PreparedMediaInventory key={scope} scope={scope} onDeleted={onDeleted} />
+		<PreparedMediaInventory
+			key={scope}
+			scope={scope}
+			onDeleted={onDeleted}
+			subNavigation={subNavigation}
+		/>
 	);
 }
 
 function PreparedMediaInventory({
 	scope,
 	onDeleted,
+	subNavigation,
 }: {
 	scope: string;
 	onDeleted(): void;
+	subNavigation?: ReactNode;
 }) {
 	const { t, i18n } = useTranslation();
 	const controlId = useId();
@@ -208,6 +221,7 @@ function PreparedMediaInventory({
 					)
 				}
 			/>
+			{subNavigation && <div>{subNavigation}</div>}
 			<div className="surface-panel space-y-4">
 				<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b pb-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(12rem,1fr)_11rem_10rem_auto]">
 					<Input

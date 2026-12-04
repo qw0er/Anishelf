@@ -54,44 +54,22 @@ test("inventory filters by title, management and actionable errors", async () =>
 		</MemoryRouter>,
 	);
 	await screen.findByRole("link", { name: "Frieren" });
-	fireEvent.change(
-		screen.getByRole("combobox", { name: "Subscription type" }),
-		{
-			target: { value: "manual" },
-		},
-	);
+	fireEvent.click(screen.getByRole("button", { name: "Manual" }));
 	expect(screen.queryByRole("link", { name: "Frieren" })).toBeNull();
 	expect(screen.getByRole("link", { name: "Dungeon Meshi" })).toBeTruthy();
-	fireEvent.change(
-		screen.getByRole("combobox", { name: "Subscription type" }),
-		{
-			target: { value: "all" },
-		},
-	);
-	fireEvent.click(
-		screen.getByRole("checkbox", { name: "Needs attention only" }),
-	);
+	fireEvent.click(screen.getByRole("button", { name: "All" }));
+	fireEvent.click(screen.getByRole("button", { name: /Needs attention only/ }));
 	await waitFor(() =>
 		expect(screen.queryByRole("link", { name: "Frieren" })).toBeNull(),
 	);
-	fireEvent.change(
-		screen.getByRole("combobox", { name: "Subscription type" }),
-		{
-			target: { value: "automatic" },
-		},
-	);
+	fireEvent.click(screen.getByRole("button", { name: "Automatic" }));
 	expect(
 		screen
-			.getByRole("checkbox", { name: "Needs attention only" })
-			.getAttribute("aria-checked"),
+			.getByRole("button", { name: /Needs attention only/ })
+			.getAttribute("aria-pressed"),
 	).toBe("true");
 	expect(screen.queryByRole("link", { name: "Dungeon Meshi" })).toBeNull();
-	fireEvent.change(
-		screen.getByRole("combobox", { name: "Subscription type" }),
-		{
-			target: { value: "all" },
-		},
-	);
+	fireEvent.click(screen.getByRole("button", { name: "All" }));
 	fireEvent.change(
 		screen.getByRole("textbox", { name: "Search subscriptions" }),
 		{ target: { value: "absent" } },

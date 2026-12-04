@@ -170,6 +170,7 @@ export function DownloadDestinationSettings() {
 			<div className="action-row">
 				<ActionButton
 					icon={Save}
+					variant={changed ? "default" : "outline"}
 					label={t("acquisition.destination.save")}
 					shortLabel={t("actions.save")}
 					type="submit"

@@ -76,12 +76,14 @@ body {
 		flex-shrink: 0;
 	}
 
-	.app-shell-header .app-navigation {
-		padding-top: 0;
-	}
+	@media (min-width: 768px) {
+		.app-shell-header .app-navigation {
+			padding-top: 0;
+		}
 
-	.app-shell-header .app-nav-settings {
-		margin-bottom: 0;
+		.app-shell-header .app-nav-settings {
+			margin-bottom: 0;
+		}
 	}
 }
 

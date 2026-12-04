@@ -4,7 +4,10 @@ import { createAcquisitionModule } from "../../modules/acquisition/create.js";
 import { createAnimeModule } from "../../modules/anime/create.js";
 import { createMediaModule } from "../../modules/media/create.js";
 import { createPlaybackModule } from "../../modules/playback/create.js";
-import type { PlaybackResumeTarget } from "../../modules/playback/public.js";
+import type {
+	HistoryAnimeInfo,
+	PlaybackResumeTarget,
+} from "../../modules/playback/public.js";
 import { createResourcesModule } from "../../modules/resources/create.js";
 import { createAuthenticationModule } from "../../modules/system/create.js";
 import { registerSystemHttp } from "../../modules/system/http.js";
@@ -58,6 +61,32 @@ export async function createServer(
 		owners.anime = anime;
 		const playback = createPlaybackModule({
 			completionObserver: anime.completionObserver,
+			historyContext: {
+				async resolveAnime(fileIds) {
+					const result = new Map<string, HistoryAnimeInfo>();
+					if (!anime.api.catalog) return result;
+					const unique = [...new Set(fileIds)];
+					for (let i = 0; i < unique.length; i += 100) {
+						const reviews = await anime.api.catalog.fileReviews(
+							unique.slice(i, i + 100),
+						);
+						for (const review of reviews) {
+							const association = review.associations[0];
+							if (!association) continue;
+							result.set(review.fileId, {
+								workId: association.workId,
+								workTitle: association.workTitle,
+								coverUrl: `/api/catalog/works/${encodeURIComponent(association.workId)}/artwork/cover`,
+								episodeId: association.episodeId,
+								kind: association.kind,
+								number: association.number,
+								label: association.label,
+							});
+						}
+					}
+					return result;
+				},
+			},
 			resources: resources.api,
 			media: media.api,
 			database,

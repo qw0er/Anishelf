@@ -106,6 +106,7 @@
 		"showInFiles": "在文件中显示",
 		"filesLabel": "媒体库文件",
 		"directoryTitle": "目录：{{name}}",
+		"breadcrumbs": "目录路径",
 		"emptyDirectory": "此目录为空。扫描媒体库以发现视频文件。",
 		"search": "搜索当前目录及子文件夹中的名称",
 		"sort": "文件排序",
@@ -181,6 +182,14 @@
 			"desktop": "桌面",
 			"about": "关于"
 		},
+		"sectionDescriptions": {
+			"library": "元数据源、标题语言与媒体目录",
+			"playback": "转码配置与外部播放器",
+			"downloads": "自动追番、RSS 源与 qBittorrent",
+			"account": "追番账号同步与安全",
+			"desktop": "本地服务、开机启动与托盘行为",
+			"about": "版本信息与检查更新"
+		},
 		"pathHelpLabel": "目录规则"
 	},
 	"actions": {
@@ -218,6 +227,7 @@
 		"earlier": "更早",
 		"position": "已播放 {{position}}",
 		"duration": "{{position}} / {{duration}}",
+		"remainingMinutes": "剩余 {{minutes}} 分钟",
 		"refresh": "刷新播放记录"
 	},
 	"player": {
@@ -302,8 +312,13 @@
 		"format": "类型",
 		"allFormats": "所有类型",
 		"year": "发行年份",
+		"yearPlaceholder": "例如 2025",
+		"viewingStatus": "观看状态",
+		"allShort": "全部",
 		"availability": "可用性",
 		"allAvailability": "所有可用状态",
+		"availableShort": "本地可用",
+		"unavailableShort": "无本地文件",
 		"available": "本地可用",
 		"unavailable": "本地文件不可用",
 		"missing": "没有关联的本地文件",
@@ -453,7 +468,9 @@
 		"airingNext": "下一集",
 		"airingAwaitingConfirmation": "待确认",
 		"airingNoPlans": "当前信息暂无后续播出日期。",
-		"airingTimeZone": "以下时间使用本地时区（{{timeZone}}）。"
+		"airingTimeZone": "以下时间使用本地时区（{{timeZone}}）。",
+		"nextUp": "下一话",
+		"scheduleInfo": "放送与简介"
 	},
 	"review": {
 		"title": "审核",
@@ -517,7 +534,11 @@
 		"openWork": "打开动画",
 		"rejectionReason": "拒绝或移除原因",
 		"removeAction": "移除关联",
-		"reject": "拒绝资源",
+		"reject": "忽略文件",
+		"quickReject": "快速忽略",
+		"rejectWithReason": "填写理由忽略",
+		"showEvidence": "查看解析依据",
+		"hideEvidence": "收起解析依据",
 		"identifying": "正在识别资源并添加明确匹配…",
 		"identificationFailed": "识别未完成。请重新扫描文件以重试；已保存的关联仍可使用。",
 		"optionalRejectionReason": "原因（可选）",

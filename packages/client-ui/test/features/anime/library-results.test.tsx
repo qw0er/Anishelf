@@ -42,10 +42,12 @@ function show(items: Card[]) {
 test("cards retain compact counts and accessible meaning without zero-count boilerplate or nested controls", () => {
 	show([work]);
 	const card = screen.getByRole("link", { name: "Example" });
-	expect(within(card).getByText("Watching")).toBeTruthy();
-	expect(within(card).getByText("1 / 8 (12)")).toBeTruthy();
-	expect(within(card).queryByText(/Aired/)).toBeNull();
-	expect(within(card).queryByText(/unwatched available/)).toBeNull();
+	const item = card.closest("li") as HTMLElement;
+	expect(within(item).getByTitle("Watching")).toBeTruthy();
+	expect(within(card).getByText("1/12")).toBeTruthy();
+	expect(within(item).getByText("TV · 2026 · 0/12")).toBeTruthy();
+	expect(within(item).queryByText(/Aired/)).toBeNull();
+	expect(within(item).queryByText(/unwatched available/)).toBeNull();
 	expect(within(card).queryByRole("button")).toBeNull();
 	expect(screen.queryByRole("link", { name: /Play episode/ })).toBeNull();
 	expect(card.getAttribute("href")).toContain("library=");
@@ -53,6 +55,7 @@ test("cards retain compact counts and accessible meaning without zero-count boil
 	const description = document.getElementById(
 		card.getAttribute("aria-describedby") ?? "",
 	);
+	expect(description?.textContent).toContain("Watching");
 	expect(description?.textContent).toContain(
 		"0 / 8 (12) regular episodes available",
 	);
@@ -78,16 +81,17 @@ test("unknown totals and movies show compact local availability without invented
 		},
 	]);
 	const unknown = screen.getByRole("link", { name: "Unknown" });
-	expect(within(unknown).getByText("1 / 8")).toBeTruthy();
-	expect(within(unknown).getByText("Local 2")).toBeTruthy();
-	expect(
-		within(screen.getByRole("link", { name: "Movie" })).getByText(
-			"Local 1 / 1",
-		),
-	).toBeTruthy();
-	expect(
-		within(screen.getByRole("link", { name: "Movie" })).queryByText(/Aired/),
-	).toBeNull();
+	const unknownItem = unknown.closest("li") as HTMLElement;
+	const unknownDesc = document.getElementById(
+		unknown.getAttribute("aria-describedby") ?? "",
+	);
+	expect(unknownDesc?.textContent).toContain("1 / 8 episodes");
+	expect(within(unknownItem).getByText("TV · 2026 · 2")).toBeTruthy();
+	expect(within(unknownItem).getByText("+2")).toBeTruthy();
+	const movie = screen.getByRole("link", { name: "Movie" });
+	const movieItem = movie.closest("li") as HTMLElement;
+	expect(within(movieItem).getByText("MOVIE · 2026 · 1/1")).toBeTruthy();
+	expect(within(movieItem).queryByText(/Aired/)).toBeNull();
 });
 test("remote-only cards keep their remote route and show local availability once", () => {
 	show([
@@ -99,20 +103,27 @@ test("remote-only cards keep their remote route and show local availability once
 		},
 	]);
 	const card = screen.getByRole("link", { name: "Example" });
+	const item = card.closest("li") as HTMLElement;
 	expect(card.getAttribute("href")).toContain(
 		"/anime/tracked/anilist%3Aanime%3A9?",
 	);
-	expect(within(card).getByText("Not on the tracking service")).toBeTruthy();
-	expect(within(card).queryByText("No local resources")).toBeNull();
+	const description = document.getElementById(
+		card.getAttribute("aria-describedby") ?? "",
+	);
+	expect(description?.textContent).toContain("Not on the tracking service");
+	expect(within(item).queryByText("No local resources")).toBeNull();
 });
 
 test("a missing cross-provider mapping is visible and is never presented as untracked", () => {
 	show([{ ...work, viewing: null, viewingAvailability: "unsupported" }]);
 	const card = screen.getByRole("link", { name: "Example" });
-	expect(
-		within(card).getByText("This source does not support Tracking yet."),
-	).toBeTruthy();
-	expect(within(card).queryByText("Not on the tracking service")).toBeNull();
+	const description = document.getElementById(
+		card.getAttribute("aria-describedby") ?? "",
+	);
+	expect(description?.textContent).toContain(
+		"This source does not support Tracking yet.",
+	);
+	expect(description?.textContent).not.toContain("Not on the tracking service");
 });
 
 test("a unique next playback links from the card directly to the player and remains outside the card link", () => {
@@ -166,11 +177,16 @@ test("a multi-version next playback sends the card to the detail version chooser
 
 test("cards expose positive unwatched local availability", () => {
 	show([{ ...work, availableUnwatchedEpisodes: 2 }]);
-	expect(screen.getByText("2 unwatched available")).toBeTruthy();
+	const card = screen.getByRole("link", { name: "Example" });
+	expect(screen.getByText("+2")).toBeTruthy();
+	const description = document.getElementById(
+		card.getAttribute("aria-describedby") ?? "",
+	);
+	expect(description?.textContent).toContain("2 unwatched available");
 });
 
 test.each([false, true])(
-	"poster resume pins the saved version with a distinct play action only for another episode (%s)",
+	"poster resume pins the saved version as the single direct-play action (%s)",
 	(differentEpisode) => {
 		show([
 			{
@@ -202,14 +218,7 @@ test.each([false, true])(
 		expect(screen.getByRole("link", { name: "Example" }).contains(resume)).toBe(
 			false,
 		);
-		expect(
-			screen.queryByRole("link", { name: "Play episode 3: Example" }),
-		).toBeNull();
-		if (differentEpisode)
-			expect(
-				screen.getByRole("link", { name: "Play episode 9: Example" })
-					.textContent,
-			).toBe("Ep. 9");
+		expect(screen.queryByRole("link", { name: /Play episode/ })).toBeNull();
 	},
 );
 

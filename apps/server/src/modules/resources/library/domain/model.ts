@@ -32,6 +32,7 @@ export type LibraryEntry = DirectoryEntry | FileEntry;
 
 export interface DirectoryListing {
 	directory: DirectoryInfo;
+	breadcrumbs: readonly DirectoryInfo[];
 	children: readonly ResourceInfo[];
 }
 

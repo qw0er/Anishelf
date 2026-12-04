@@ -57,12 +57,12 @@ test.each([0, 2])(
 			name: "Frieren",
 			level: 1,
 		});
-		const header = title.parentElement;
-		if (!header) throw new Error("Missing title header");
+		const header = title.closest(".work-hero") as HTMLElement | null;
+		if (!header) throw new Error("Missing work hero header");
 		const summary = await within(header).findByRole("region", {
 			name: "the tracking service viewing state",
 		});
-		await within(summary).findByText(`${progress} / 3 episodes`);
+		await within(summary).findByText(`${progress} / 3`);
 		expect(screen.queryByText(/AniList progress: 2 watched/)).toBeNull();
 		expect(screen.queryByText(/0 unwatched available/)).toBeNull();
 		if (progress === 2) {

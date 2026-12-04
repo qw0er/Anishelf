@@ -111,8 +111,14 @@ test("AniList library shows status and remote-only details, keeps filters and re
 	});
 	renderApp("/");
 	const localCard = await screen.findByRole("link", { name: "Frieren" });
-	expect(within(localCard).getByText("Watching")).toBeTruthy();
-	expect(within(localCard).getByText("3 / 3")).toBeTruthy();
+	const localItem = localCard.closest("li") as HTMLElement;
+	expect(within(localItem).getByTitle("Watching")).toBeTruthy();
+	expect(within(localCard).getByText("3/3")).toBeTruthy();
+	const localDescription = document.getElementById(
+		localCard.getAttribute("aria-describedby") ?? "",
+	);
+	expect(localDescription?.textContent).toContain("Watching");
+	expect(localDescription?.textContent).toContain("3 / 3 episodes");
 	const toolbar = within(
 		screen.getByRole("group", { name: "Library controls" }),
 	);
@@ -122,46 +128,49 @@ test("AniList library shows status and remote-only details, keeps filters and re
 	const refreshButton = screen.getByRole("button", {
 		name: "Refresh the tracking service list",
 	});
-	expect(refreshButton.textContent).toBe("");
+	expect(refreshButton.textContent).toBe("AniList");
 	expect(refreshButton.hasAttribute("data-base-ui-tooltip-trigger")).toBe(true);
 	expect(
 		screen.queryByText("Showing cached the tracking service viewing state."),
 	).toBeNull();
-	expect(screen.queryByRole("combobox", { name: "Library scope" })).toBeNull();
-	expect(
-		screen.queryByRole("combobox", {
-			name: "the tracking service viewing state",
-		}),
-	).toBeNull();
-	fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-	expect(
-		(
-			screen.getByRole("combobox", {
-				name: "Library scope",
-			}) as HTMLSelectElement
-		).value,
-	).toBe("all");
+	expect(screen.queryByRole("group", { name: "Library scope" })).toBeNull();
+	expect(screen.queryByRole("group", { name: "Viewing status" })).toBeNull();
 	expect(screen.getByRole("link", { name: "Remote work" })).toBeTruthy();
-	fireEvent.change(screen.getByRole("combobox", { name: "Library scope" }), {
-		target: { value: "local" },
-	});
+	fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+	const scopeGroup = screen.getByRole("group", { name: "Library scope" });
+	expect(
+		within(scopeGroup)
+			.getByRole("button", { name: "All works" })
+			.getAttribute("aria-pressed"),
+	).toBe("true");
+	fireEvent.click(
+		within(scopeGroup).getByRole("button", { name: "Local library" }),
+	);
+	fireEvent.click(
+		screen.getAllByRole("button", { name: "Close" })[0] as Element,
+	);
 	await waitFor(() =>
 		expect(screen.queryByRole("link", { name: "Remote work" })).toBeNull(),
 	);
-	fireEvent.change(screen.getByRole("combobox", { name: "Library scope" }), {
-		target: { value: "all" },
-	});
+	fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+	fireEvent.click(
+		within(screen.getByRole("group", { name: "Library scope" })).getByRole(
+			"button",
+			{ name: "All works" },
+		),
+	);
+	fireEvent.click(
+		within(screen.getByRole("group", { name: "Viewing status" })).getByRole(
+			"button",
+			{ name: "Planning" },
+		),
+	);
+	fireEvent.click(
+		screen.getAllByRole("button", { name: "Close" })[0] as Element,
+	);
 	const remoteLink = await screen.findByRole("link", { name: "Remote work" });
 	expect(remoteLink.getAttribute("href")).toContain(
 		"/anime/tracked/anilist%3Aanime%3A2?",
-	);
-	fireEvent.change(
-		screen.getByRole("combobox", {
-			name: "the tracking service viewing state",
-		}),
-		{
-			target: { value: "planned" },
-		},
 	);
 	await waitFor(() =>
 		expect(screen.getByTestId("location").textContent).toContain(
@@ -193,7 +202,7 @@ test("AniList library shows status and remote-only details, keeps filters and re
 		screen.getByRole("region", { name: "the tracking service viewing state" }),
 	);
 	expect(remoteState.getByText("Planning")).toBeTruthy();
-	expect(remoteState.getByText("0 / 12 episodes")).toBeTruthy();
+	expect(remoteState.getByText("0 / 12")).toBeTruthy();
 	expect(remoteState.queryByRole("heading")).toBeNull();
 	expect(
 		screen.getByText("No local resources are associated with this work."),
@@ -281,20 +290,17 @@ test("Library filters allow All works before local setup and disable viewing sta
 	appFixture.settings = { resourceRoots: [] };
 	renderApp("/");
 	const filters = await screen.findByRole("button", { name: "Filters" });
-	expect(screen.queryByRole("combobox", { name: "Library scope" })).toBeNull();
+	expect(screen.queryByRole("group", { name: "Library scope" })).toBeNull();
 	fireEvent.click(filters);
-	const viewing = screen.getByRole("combobox", {
-		name: "the tracking service viewing state",
-	});
-	expect(viewing.hasAttribute("disabled")).toBe(true);
-	expect((viewing as HTMLSelectElement).value).toBe("all");
+	const viewingGroup = screen.getByRole("group", { name: "Viewing status" });
+	const allStatus = within(viewingGroup).getByRole("button", { name: "All" });
+	expect(allStatus.hasAttribute("disabled")).toBe(true);
+	expect(allStatus.getAttribute("aria-pressed")).toBe("true");
 	expect(
-		(
-			screen.getByRole("combobox", {
-				name: "Library scope",
-			}) as HTMLSelectElement
-		).value,
-	).toBe("all");
+		within(screen.getByRole("group", { name: "Library scope" }))
+			.getByRole("button", { name: "All works" })
+			.getAttribute("aria-pressed"),
+	).toBe("true");
 	await waitFor(() =>
 		expect(
 			fetcher.mock.calls.some(([path]) => {

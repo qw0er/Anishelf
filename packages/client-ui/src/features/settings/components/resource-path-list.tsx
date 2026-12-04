@@ -13,16 +13,23 @@ export function ResourcePathList({
 	paths,
 	disabled,
 	chooseDirectory,
+	onDirtyChange,
 }: {
 	paths: readonly string[];
 	disabled: boolean;
 	chooseDirectory?: (() => Promise<string | null>) | undefined;
+	onDirtyChange?: (dirty: boolean) => void;
 }) {
 	const { t } = useTranslation();
 	const [entries, setEntries] = useState(() => [...paths]);
 	const [draft, setDraft] = useState("");
 	const [choosing, setChoosing] = useState(false);
 	const [error, setError] = useState<PathError | null>(null);
+
+	function updateEntries(next: string[]) {
+		setEntries(next);
+		onDirtyChange?.(JSON.stringify(next) !== JSON.stringify(paths));
+	}
 
 	function appendPath(path: string, source: "manual" | "picker") {
 		if (disabled || choosing || !path || entries.length >= 64) return false;
@@ -31,7 +38,7 @@ export function ResourcePathList({
 			return false;
 		}
 		const next = [...entries, path];
-		setEntries(next);
+		updateEntries(next);
 		setDraft("");
 		setError(null);
 		console.debug("[ResourceSettings] Resource path added to draft.", {
@@ -99,7 +106,7 @@ export function ResourcePathList({
 								disabled={disabled}
 								onClick={() => {
 									const next = entries.filter((entry) => entry !== path);
-									setEntries(next);
+									updateEntries(next);
 									setError(null);
 									console.debug(
 										"[ResourceSettings] Resource path removed from draft.",

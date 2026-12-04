@@ -80,6 +80,7 @@ export function directoryResponse(
 ): DirectoryResponse {
 	return {
 		directory: directoryDto(listing.directory),
+		breadcrumbs: listing.breadcrumbs.map(directoryDto),
 		children: listing.children.map(resourceDto),
 	};
 }

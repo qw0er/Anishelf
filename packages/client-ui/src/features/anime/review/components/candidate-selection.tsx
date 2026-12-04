@@ -54,8 +54,8 @@ export function CandidateSelection({
 	} = controller;
 	return (
 		<section className="min-w-0 space-y-5 surface-panel">
-			<div className="flex items-center gap-2">
-				<span className="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+			<div className="flex items-center gap-2.5">
+				<span className="flex size-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-ink-foreground">
 					1
 				</span>
 				<h2 className="section-title">{t("review.chooseWork")}</h2>
@@ -78,7 +78,7 @@ export function CandidateSelection({
 						return (
 							<li
 								key={candidate.work.reference.id}
-								className={`flex min-w-0 flex-col gap-3 rounded-lg border p-4 ${selected ? "border-primary bg-primary/5" : "bg-background"}`}
+								className={`flex min-w-0 flex-col gap-3 rounded-xl border p-4 transition-colors ${selected ? "border-primary bg-nav-active" : "bg-surface-low"}`}
 							>
 								<div className="flex items-start justify-between gap-2">
 									<div className="min-w-0 space-y-1">

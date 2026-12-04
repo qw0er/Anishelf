@@ -212,6 +212,7 @@ export class LibraryApplication<
 	getDirectory(id: string): DirectoryListing {
 		return {
 			directory: directoryInfo(this.options.index.getDirectory(id)),
+			breadcrumbs: this.options.index.getAncestors(id).map(directoryInfo),
 			children: this.options.index.listChildren(id).map(resourceInfo),
 		};
 	}

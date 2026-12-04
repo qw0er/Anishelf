@@ -1,4 +1,5 @@
 import {
+	ArrowLeft,
 	ChevronRight,
 	Download,
 	FolderOpen,
@@ -27,6 +28,7 @@ import {
 import LanguageToggle from "../../../shared/components/language-toggle.js";
 import { PageHeader } from "../../../shared/components/page-header.js";
 import ThemeToggle from "../../../shared/components/theme-toggle.js";
+import { buttonStyles } from "../../../shared/components/ui/button.js";
 import { SecuritySettings } from "../../auth/security-settings.js";
 import { ServerConnectionLink } from "../../components/server-connection-link.js";
 import { useAppRuntime } from "../../runtime/context.js";
@@ -87,31 +89,50 @@ export function SettingsPage({
 		);
 	}, [setParams]);
 	const requestedSection = params.get("section");
-	const activeSection: SettingsSection =
+	const hasExplicitSection =
 		isSettingsSection(requestedSection) &&
-		(requestedSection !== "desktop" || desktopSettings)
-			? requestedSection
-			: "library";
+		(requestedSection !== "desktop" || Boolean(desktopSettings));
+	const activeSection: SettingsSection = hasExplicitSection
+		? (requestedSection as SettingsSection)
+		: "library";
 	const { settings, scanning, scanPending } = useAppRuntime();
 	const metadataProvider = settings?.defaultMetadataProvider ?? "anilist";
 	return settings ? (
 		<div className="stack-page">
-			<PageHeader title={t("settingsPage.title")} />
+			<div className={hasExplicitSection ? "max-lg:hidden" : undefined}>
+				<PageHeader title={t("settingsPage.title")} />
+			</div>
+			{hasExplicitSection && (
+				<div className="flex items-center gap-2.5 lg:hidden">
+					<Link
+						to="/settings"
+						className={buttonStyles("outline", "rounded-full", "sm")}
+					>
+						<ArrowLeft size={15} aria-hidden="true" />
+						{t("settingsPage.title")}
+					</Link>
+					<h2 className="truncate text-base font-bold tracking-tight">
+						{t(`settingsPage.sections.${activeSection}`)}
+					</h2>
+				</div>
+			)}
 			{/* Compact mobile Appearance & Language card (replaces cramped top bar controls) */}
-			<section className="divide-y rounded-2xl border bg-card px-4 shadow-surface md:hidden">
-				<div className="flex items-center justify-between gap-3 py-2.5">
-					<span className="text-sm font-medium">{t("app.appearance")}</span>
-					<ThemeToggle />
-				</div>
-				<div className="flex items-center justify-between gap-3 py-2.5">
-					<span className="text-sm font-medium">{t("app.language")}</span>
-					<LanguageToggle />
-				</div>
-			</section>
+			{!hasExplicitSection && (
+				<section className="divide-y rounded-2xl border bg-card px-4 shadow-surface md:hidden">
+					<div className="flex items-center justify-between gap-3 py-2.5">
+						<span className="text-sm font-medium">{t("app.appearance")}</span>
+						<ThemeToggle />
+					</div>
+					<div className="flex items-center justify-between gap-3 py-2.5">
+						<span className="text-sm font-medium">{t("app.language")}</span>
+						<LanguageToggle />
+					</div>
+				</section>
+			)}
 			<div className="settings-layout">
 				<nav
 					aria-label={t("settingsPage.sections.label")}
-					className="settings-navigation overflow-hidden rounded-2xl border bg-card shadow-surface lg:p-2"
+					className={`settings-navigation overflow-hidden rounded-2xl border bg-card shadow-surface lg:p-2 ${hasExplicitSection ? "max-lg:hidden" : ""}`}
 				>
 					<div className="divide-y lg:space-y-0.5 lg:divide-y-0">
 						{settingsSections.map((section) => {
@@ -124,22 +145,29 @@ export function SettingsPage({
 									aria-label={t(`settingsPage.sections.${section}`)}
 									to={sectionPath(params, section)}
 									aria-current={active ? "page" : undefined}
-									className={`touch-control flex w-full items-center gap-3 px-3.5 py-3 text-sm transition-colors lg:rounded-xl lg:px-3 lg:py-2.5 ${
+									className={`touch-control flex w-full items-center gap-3 px-4 py-3.5 text-sm transition-colors lg:rounded-xl lg:px-3 lg:py-2.5 ${
 										active
-											? "bg-nav-active font-semibold text-foreground"
-											: "font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+											? "lg:bg-nav-active font-semibold text-foreground"
+											: "font-medium text-foreground lg:text-muted-foreground hover:bg-accent hover:text-foreground"
 									}`}
 								>
 									<span
 										aria-hidden="true"
-										className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary lg:size-auto lg:bg-transparent ${
-											active ? "text-primary" : "text-muted-foreground"
+										className={`flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary lg:size-auto lg:bg-transparent ${
+											active
+												? "text-foreground lg:text-primary"
+												: "text-foreground lg:text-muted-foreground"
 										}`}
 									>
 										<Icon size={17} />
 									</span>
-									<span className="min-w-0 flex-1 truncate">
-										{t(`settingsPage.sections.${section}`)}
+									<span className="min-w-0 flex-1">
+										<span className="block truncate font-semibold lg:font-medium">
+											{t(`settingsPage.sections.${section}`)}
+										</span>
+										<span className="block truncate text-xs font-normal text-muted-foreground lg:hidden">
+											{t(`settingsPage.sectionDescriptions.${section}`)}
+										</span>
 									</span>
 									<ChevronRight
 										size={16}
@@ -151,7 +179,9 @@ export function SettingsPage({
 						})}
 					</div>
 				</nav>
-				<div className="min-w-0 settings-content">
+				<div
+					className={`settings-content min-w-0 ${hasExplicitSection ? "" : "max-lg:hidden"}`}
+				>
 					{desktopSettings && (
 						<div
 							className={activeSection === "desktop" ? "stack-page" : "hidden"}

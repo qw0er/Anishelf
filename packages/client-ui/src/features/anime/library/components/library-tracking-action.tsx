@@ -35,6 +35,7 @@ export function LibraryTrackingAction({
 			</Tooltip>
 		);
 	const refreshing = refresh.isPending || Boolean(snapshot?.refreshing);
+	const connected = account.state === "connected";
 	return (
 		<Tooltip
 			content={
@@ -42,15 +43,21 @@ export function LibraryTrackingAction({
 			}
 		>
 			<Button
-				variant="ghost"
-				className="size-9 shrink-0 p-0 text-muted-foreground"
-				disabled={refreshing || account.state !== "connected"}
+				variant="outline"
+				size="sm"
+				className="shrink-0 gap-2 rounded-[10px]"
+				disabled={refreshing || !connected}
 				onClick={() => refresh.mutate()}
 				aria-label={t("trackingList.refresh")}
 				aria-busy={refreshing}
 			>
+				<span
+					aria-hidden="true"
+					className={`size-2 shrink-0 rounded-full ${connected ? "bg-success" : "bg-warning"}`}
+				/>
+				<span className="truncate">{account.provider.name}</span>
 				<RefreshCw
-					className={refreshing ? "size-4 motion-safe:animate-spin" : "size-4"}
+					className={`size-3.5 text-muted-foreground ${refreshing ? "motion-safe:animate-spin" : ""}`}
 					aria-hidden="true"
 				/>
 			</Button>

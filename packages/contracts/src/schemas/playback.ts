@@ -89,6 +89,22 @@ export const HistoryQuerySchema = Type.Object(
 	{ limit: Type.Optional(Type.String({ pattern: "^[1-9][0-9]*$" })) },
 	{ additionalProperties: false },
 );
+export const HistoryAnimeDtoSchema = Type.Object(
+	{
+		workId: Type.String({ minLength: 1 }),
+		workTitle: Type.String({ minLength: 1 }),
+		coverUrl: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+		episodeId: Type.String({ minLength: 1 }),
+		kind: Type.Union([
+			Type.Literal("regular"),
+			Type.Literal("special"),
+			Type.Literal("movie"),
+		]),
+		number: Type.String({ minLength: 1 }),
+		label: Type.String({ minLength: 1 }),
+	},
+	{ additionalProperties: false },
+);
 export const HistoryResponseSchema = Type.Object(
 	{
 		availability: Type.Union([
@@ -97,7 +113,13 @@ export const HistoryResponseSchema = Type.Object(
 		]),
 		items: Type.Array(
 			Type.Object(
-				{ file: FileDtoSchema, progress: PlaybackProgressDtoSchema },
+				{
+					file: FileDtoSchema,
+					progress: PlaybackProgressDtoSchema,
+					anime: Type.Optional(
+						Type.Union([HistoryAnimeDtoSchema, Type.Null()]),
+					),
+				},
 				{ additionalProperties: false },
 			),
 		),

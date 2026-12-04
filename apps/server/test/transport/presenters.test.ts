@@ -37,6 +37,7 @@ test("resource projections omit internal paths even when given full index entrie
 	};
 	const response = directoryResponse({
 		directory,
+		breadcrumbs: [directory],
 		children: [directory, file],
 	});
 	expect(response.directory).toEqual({
@@ -45,6 +46,7 @@ test("resource projections omit internal paths even when given full index entrie
 		parentId: null,
 		name: "Library",
 	});
+	expect(response.breadcrumbs).toEqual([response.directory]);
 	expect(response.children[1]).toEqual(fileDto(file));
 	expect(fileDto(file)).not.toHaveProperty("relativePath");
 	expect(JSON.stringify(response)).not.toContain("private-directory");

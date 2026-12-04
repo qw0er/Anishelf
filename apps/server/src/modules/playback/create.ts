@@ -17,6 +17,9 @@ export function createPlaybackModule(options: {
 	completionObserver?:
 		| import("./progress/domain/completion.js").PlaybackCompletionObserver
 		| undefined;
+	historyContext?:
+		| import("./progress/ports.js").HistoryContextResolver
+		| undefined;
 	policy?: import("../../shared/policy.js").DeepReadonly<
 		import("./progress/policy.js").PlaybackPolicy
 	>;
@@ -32,6 +35,7 @@ export function createPlaybackModule(options: {
 	const { resources: library, media, database, logger } = options;
 	const playback = new PlaybackApplication({
 		completionObserver: options.completionObserver,
+		historyContext: options.historyContext,
 		sources: library.sources,
 		repository: database.playback,
 		logger,

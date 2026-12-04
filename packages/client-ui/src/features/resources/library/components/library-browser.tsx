@@ -1,12 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import {
-	ArrowLeft,
-	ChevronRight,
-	FileVideo,
-	Folder,
-	Search,
-} from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ChevronRight, FileVideo, Folder, Play, Search } from "lucide-react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import type {
@@ -45,12 +39,14 @@ import {
 export default function LibraryBrowser({
 	listing,
 	scan,
+	subNavigation,
 	renderFileActions,
 	identificationStatus,
 	onFileIdsChange,
 }: {
 	listing: DirectoryResponse;
 	scan: LibraryScanState;
+	subNavigation?: ReactNode;
 	renderFileActions?: FileActionSlot;
 	identificationStatus?: ReactNode;
 	onFileIdsChange?: (ids: string[]) => void;
@@ -117,6 +113,19 @@ export default function LibraryBrowser({
 	});
 	const setupRequired = scan.settings?.resourceRoots.length === 0;
 	const children = sortDirectoryEntries(visibleListing.children, sort);
+	const crumbs = listing.breadcrumbs?.length
+		? listing.breadcrumbs
+		: parentId !== null
+			? [
+					{
+						kind: "directory" as const,
+						id: parentId,
+						parentId: null,
+						name: t("navigation.parentDirectory"),
+					},
+					listing.directory,
+				]
+			: [listing.directory];
 	return (
 		<section className="stack-page" aria-label={t("library.filesLabel")}>
 			<PageHeader
@@ -124,21 +133,9 @@ export default function LibraryBrowser({
 				description={t("library.directoryTitle", {
 					name: listing.directory.name,
 				})}
-				actions={
-					<>
-						<LibraryScanActions {...scan} />
-						{parentId !== null && (
-							<Link
-								className={buttonStyles("outline")}
-								to={directoryPath(parentId)}
-							>
-								<ArrowLeft size={16} aria-hidden="true" />
-								{t("navigation.parentDirectory")}
-							</Link>
-						)}
-					</>
-				}
+				actions={<LibraryScanActions {...scan} />}
 			/>
+			{subNavigation && <div>{subNavigation}</div>}
 			<LibraryScan {...scan} />
 			{operation && (
 				<ResourceOperationDialog
@@ -150,42 +147,79 @@ export default function LibraryBrowser({
 			{identificationStatus}
 			{!setupRequired && (
 				<div className="surface-panel space-y-4">
-					<div className="flex flex-col gap-2 border-b pb-4 sm:flex-row">
-						<div className="relative flex-1 min-w-0">
-							<Search
-								size={15}
-								aria-hidden="true"
-								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-							/>
-							<Input
-								type="search"
-								className="pl-9"
-								aria-label={t("library.search")}
-								placeholder={t("library.search")}
-								maxLength={200}
-								value={search}
-								onChange={(event) => setSearch(event.target.value)}
-							/>
-						</div>
-						<div className="sm:w-60 sm:shrink-0">
-							<NativeSelect
-								aria-label={t("library.sort")}
-								value={sort}
-								onChange={(event) => setSort(event.target.value)}
-							>
-								{[
-									"default",
-									"name-desc",
-									"size-asc",
-									"size-desc",
-									"modified-asc",
-									"modified-desc",
-								].map((option) => (
-									<NativeSelectOption key={option} value={option}>
-										{t(`library.sortOptions.${option}`)}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
+					<div className="space-y-3 border-b pb-4">
+						<nav
+							aria-label={t("library.breadcrumbs")}
+							className="flex items-center gap-1 overflow-x-auto text-xs font-medium no-scrollbar"
+						>
+							{crumbs.map((crumb, index) => {
+								const isCurrent = index === crumbs.length - 1;
+								return (
+									<Fragment key={crumb.id}>
+										{index > 0 && (
+											<span
+												aria-hidden="true"
+												className="px-0.5 text-muted-foreground/60"
+											>
+												/
+											</span>
+										)}
+										{isCurrent ? (
+											<span
+												aria-current="page"
+												className="rounded-md bg-nav-active px-2 py-1 font-semibold whitespace-nowrap text-foreground"
+											>
+												{crumb.name}
+											</span>
+										) : (
+											<Link
+												to={directoryPath(crumb.id)}
+												className="rounded-md px-2 py-1 whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+											>
+												{crumb.name}
+											</Link>
+										)}
+									</Fragment>
+								);
+							})}
+						</nav>
+						<div className="flex flex-col gap-2 sm:flex-row">
+							<div className="relative min-w-0 flex-1">
+								<Search
+									size={15}
+									aria-hidden="true"
+									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									type="search"
+									className="pl-9"
+									aria-label={t("library.search")}
+									placeholder={t("library.search")}
+									maxLength={200}
+									value={search}
+									onChange={(event) => setSearch(event.target.value)}
+								/>
+							</div>
+							<div className="sm:w-60 sm:shrink-0">
+								<NativeSelect
+									aria-label={t("library.sort")}
+									value={sort}
+									onChange={(event) => setSort(event.target.value)}
+								>
+									{[
+										"default",
+										"name-desc",
+										"size-asc",
+										"size-desc",
+										"modified-asc",
+										"modified-desc",
+									].map((option) => (
+										<NativeSelectOption key={option} value={option}>
+											{t(`library.sortOptions.${option}`)}
+										</NativeSelectOption>
+									))}
+								</NativeSelect>
+							</div>
 						</div>
 					</div>
 					<div>
@@ -282,7 +316,7 @@ export default function LibraryBrowser({
 												/>
 											)}
 										{entry.kind === "file" && (
-											<div className="flex items-center justify-end gap-1 pl-2">
+											<div className="flex items-center justify-end gap-1.5 pl-2">
 												{renderFileActions?.({
 													fileId: entry.id,
 													fileName: entry.name,
@@ -300,6 +334,23 @@ export default function LibraryBrowser({
 														(file) => file.fileId === entry.id,
 													),
 												})}
+												<Link
+													className={buttonStyles(
+														"secondary",
+														"h-8 shrink-0 px-2.5 sm:px-3",
+														"sm",
+													)}
+													to={filePath(entry.id, entry.parentId)}
+												>
+													<Play
+														size={13}
+														className="fill-current"
+														aria-hidden="true"
+													/>
+													<span className="sr-only sm:not-sr-only">
+														{t("anime.play")}
+													</span>
+												</Link>
 											</div>
 										)}
 									</li>

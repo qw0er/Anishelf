@@ -10,7 +10,10 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import AppHeader from "../../../src/app/components/app-header.js";
-import { FilesLayout } from "../../../src/app/components/files-layout.js";
+import {
+	FilesLayout,
+	useFilesNavigation,
+} from "../../../src/app/components/files-layout.js";
 import * as api from "../../../src/features/media/preparation/api.js";
 import { PreparedMediaPage } from "../../../src/features/media/preparation/components/prepared-media-page.js";
 import type {
@@ -321,6 +324,15 @@ test("resource scope changes clear cached content and selection", async () => {
 	).toBeNull();
 });
 
+function FilesNavChild() {
+	return (
+		<>
+			{useFilesNavigation()}
+			<p>Content</p>
+		</>
+	);
+}
+
 test.each(["/directories/nested", "/prepared-media"])(
 	"Files navigation stays active at %s",
 	async (path) => {
@@ -329,7 +341,7 @@ test.each(["/directories/nested", "/prepared-media"])(
 				<AppHeader />
 				<Routes>
 					<Route element={<FilesLayout />}>
-						<Route path="*" element={<p>Content</p>} />
+						<Route path="*" element={<FilesNavChild />} />
 					</Route>
 				</Routes>
 			</MemoryRouter>,

@@ -60,8 +60,8 @@ export function ViewingEditor({
 		<>
 			<Button
 				size="sm"
-				variant="ghost"
-				className="text-muted-foreground"
+				variant="secondary"
+				className="h-7 px-2.5 text-xs"
 				onClick={() => setOpen(true)}
 			>
 				{t("trackingUpdate.edit")}

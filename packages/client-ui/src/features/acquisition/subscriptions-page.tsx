@@ -1,23 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Rss, Search, Settings } from "lucide-react";
-import { useId } from "react";
+import {
+	ChevronDown,
+	Rss,
+	Search,
+	Settings,
+	TriangleAlert,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import type { WatchingAutomationStatus } from "../../shared/api/contracts.js";
 import { EmptyState } from "../../shared/components/empty-state.js";
 import { PageHeader } from "../../shared/components/page-header.js";
 import { Button, buttonStyles } from "../../shared/components/ui/button.js";
-import { Checkbox } from "../../shared/components/ui/checkbox.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../shared/components/ui/collapsible.js";
 import { Input } from "../../shared/components/ui/input.js";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "../../shared/components/ui/native-select.js";
 import { toast } from "../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../anime/public.js";
@@ -84,8 +84,6 @@ export function SubscriptionsPage() {
 			});
 		},
 	});
-	const attentionId = useId();
-	const managementId = useId();
 	const [params, setParams] = useSearchParams();
 	const search = params.get("search") ?? "";
 	const requestedType = params.get("type");
@@ -151,6 +149,10 @@ export function SubscriptionsPage() {
 			)}
 		</Button>
 	);
+	const attentionCount =
+		query.data?.filter(
+			({ view }) => subscriptionStatus(view.subscription).needsAttention,
+		).length ?? 0;
 	const rows = query.data?.filter(
 		({ title, view }) =>
 			title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) &&
@@ -235,53 +237,43 @@ export function SubscriptionsPage() {
 							onChange={(e) => changeFilter("search", e.target.value)}
 						/>
 					</div>
-					<div className="flex items-center gap-2">
-						<label
-							htmlFor={managementId}
-							className="shrink-0 text-sm font-medium"
-							title={t("acquisition.manager.management")}
-						>
-							{t("acquisition.manager.management")}
-						</label>
-						<div className="w-36">
-							<NativeSelect
-								id={managementId}
-								value={filter}
-								onChange={(event) =>
-									changeFilter(
-										"type",
-										event.target.value === "all" ? "" : event.target.value,
-									)
+					<fieldset
+						className="segmented-control"
+						aria-label={t("acquisition.manager.management")}
+					>
+						{(["all", "automatic", "manual"] as const).map((value) => (
+							<button
+								key={value}
+								type="button"
+								aria-pressed={filter === value}
+								onClick={() =>
+									changeFilter("type", value === "all" ? "" : value)
 								}
+								className={`segmented-item cursor-pointer ${filter === value ? "segmented-item-active" : ""}`}
 							>
-								{["all", "automatic", "manual"].map((value) => (
-									<NativeSelectOption key={value} value={value}>
-										{t(`acquisition.manager.${value}`)}
-									</NativeSelectOption>
-								))}
-							</NativeSelect>
-						</div>
-					</div>
-					<fieldset className="min-w-0">
-						<legend className="sr-only">
-							{t("acquisition.manager.status")}
-						</legend>
-						<div className="flex items-center gap-2">
-							<Checkbox
-								id={attentionId}
-								checked={attention}
-								onCheckedChange={(checked) =>
-									changeFilter("attention", checked ? "true" : "")
-								}
-							/>
-							<label
-								htmlFor={attentionId}
-								className="touch-control flex cursor-pointer items-center text-sm"
-							>
-								{t("acquisition.manager.onlyAttention")}
-							</label>
-						</div>
+								{t(`acquisition.manager.${value}`)}
+							</button>
+						))}
 					</fieldset>
+					<button
+						type="button"
+						aria-pressed={attention}
+						onClick={() => changeFilter("attention", attention ? "" : "true")}
+						className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+							attention
+								? "bg-destructive text-white"
+								: "bg-secondary text-muted-foreground hover:text-foreground"
+						}`}
+					>
+						<TriangleAlert
+							className={`size-3.5 ${attention ? "text-white" : "text-destructive"}`}
+							aria-hidden="true"
+						/>
+						<span>
+							{t("acquisition.manager.onlyAttention")}
+							{attentionCount > 0 ? ` (${attentionCount})` : ""}
+						</span>
+					</button>
 					{filtered && (
 						<Button variant="ghost" onClick={clearFilters}>
 							{t("acquisition.manager.clearFilters")}
@@ -344,27 +336,32 @@ export function SubscriptionsPage() {
 								aria-label={title}
 								className="grid min-w-0 items-center gap-x-8 gap-y-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"
 							>
-								<div className="min-w-0 space-y-2">
-									<Link
-										className="block w-fit max-w-full rounded-sm list-primary wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-										to={`/anime/tracked/${encodeURIComponent(sub.workKey)}`}
-									>
-										{title}
-									</Link>
-									<p className="flex flex-wrap gap-x-3 gap-y-1 compact-metadata">
-										<span>
-											{t(
-												sub.management === "watching"
-													? "acquisition.manager.automatic"
-													: "acquisition.manager.manual",
-											)}
-										</span>
-										<span>
-											{t("acquisition.subscription.fromEpisode", {
-												episode: sub.startEpisode,
-											})}
-										</span>
-									</p>
+								<div className="flex min-w-0 items-center gap-3">
+									<span className="icon-well" aria-hidden="true">
+										<Rss size={16} />
+									</span>
+									<div className="min-w-0 space-y-1">
+										<Link
+											className="block w-fit max-w-full rounded-sm list-primary wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+											to={`/anime/tracked/${encodeURIComponent(sub.workKey)}`}
+										>
+											{title}
+										</Link>
+										<p className="flex flex-wrap gap-x-3 gap-y-1 compact-metadata">
+											<span>
+												{t(
+													sub.management === "watching"
+														? "acquisition.manager.automatic"
+														: "acquisition.manager.manual",
+												)}
+											</span>
+											<span>
+												{t("acquisition.subscription.fromEpisode", {
+													episode: sub.startEpisode,
+												})}
+											</span>
+										</p>
+									</div>
 								</div>
 								<SubscriptionPanel
 									workKey={sub.workKey}

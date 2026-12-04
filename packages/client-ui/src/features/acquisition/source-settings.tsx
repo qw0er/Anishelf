@@ -336,6 +336,7 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 					actions={
 						<ActionButton
 							icon={Save}
+							variant={connectionChanged ? "default" : "outline"}
 							label={t("acquisition.sources.save")}
 							shortLabel={t("actions.save")}
 							type="submit"
