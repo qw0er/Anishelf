@@ -184,42 +184,9 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| S09 | Unify resource search and release selection across download and subscription workflows | Complete | — | [Resource search and release selection](#resource-search-and-release-selection-s09) | 1.0.0 |
 | S15 | Upgrade an existing episode to a preferred release | Not started | Optional | — | — |
 
-#### Resource Search and Release Selection (S09)
-
-Search operates on one work and the episodes in the request or subscription
-scope. Each workflow determines which sources to query. Candidate matching,
-deduplication, filtering and ranking follow the same rules across sources.
-
-| Entry point | Search behavior |
-| --- | --- |
-| Direct episode download, single or batch | Query the configured Jackett sites, merge their candidates and select from the combined results using the global release profile. Explicit download requests bypass profile preference waiting periods. A batch shares one discovery pass for its requested episodes. |
-| Initial automatic subscription discovery | Compare verified episode coverage and release preferences across configured Jackett sites, then bind one selected source for subsequent checks. |
-| Scheduled or manual check of a bound subscription | Check the bound Jackett site or RSS feed first. If the bound check completes, search the other configured Jackett sites for the requested episodes without an eligible release. Combine and rank fallback candidates with the subscription's applicable profile. Keep the source binding for the next check. |
-| Manual magnet or torrent file | Inspect the supplied torrent and let the user confirm its episode mapping. |
-
-Use the available work titles as search terms and merge keyword results before
-assessing releases. Confirm the work and episode match, apply the release
-profile, deduplicate candidates, and exclude episodes that are already available
-or have an active download. Select at most one release per episode, including
-episodes covered by a verified season pack. Apply the same ranking to candidates
-from every site queried for that episode. A candidate held by a subscription's
-profile waiting period still counts as eligible. See [matching and release profiles](implemented-requirements.md#delivery-notes-s),
-[keyword collection](implemented-requirements.md#merged-keyword-search-results-wi13),
-and [search title selection](implemented-requirements.md#chinese-search-titles-and-merged-names-wi14).
-
-Distinguish a successful search with no eligible release from a source error or
-an incomplete search. Preserve source-specific diagnostics and the reasons for
-skipping releases. A failed or incomplete source check does not by itself
-trigger the no-candidate fallback. Scheduled checks and **Check now** use the
-same source-selection policy.
-
-When the aired range is uncertain, use the first missing episode and any
-later episodes established by local availability or matched releases. Run one
-search pass per fallback site with the available work titles and assess only
-the uncovered episodes.
+See [resource search and release selection (S09)](implemented-requirements.md#resource-search-and-release-selection-s09).
 
 ### 2.6 Downloads and Automatic Ingestion
 
@@ -237,11 +204,11 @@ the uncovered episodes.
 | C03 | Read external-player state when the selected integration exposes it, including playing/paused state, position, and playback end | Not started | Optional | Browser invocation reads no native state | — |
 | C04 | Control desktop playback, pause, and seeking from the Web | Not started | Optional | — | — |
 | C06 | Manage multiple devices and transfer playback sessions | Partial | Optional | [Device sessions; playback transfer remains](#desktop-delivery-notes) | 2.0.0 |
-| C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media with the shared Web player | Not started | Planned | — | — |
+| C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media with the shared Web player | Not started | Deferred | — | — |
 | C11 | Mobile picture-in-picture playback | Not started | Optional | — | — |
 | C12 | Casting | Not started | Optional | — | — |
 | C13 | Mobile background playback | Not started | Optional | — | — |
-| C14 | Mobile offline viewing | Not started | Planned | — | — |
+| C14 | Mobile offline viewing | Not started | Deferred | — | — |
 
 #### Desktop Delivery Notes
 

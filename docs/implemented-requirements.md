@@ -417,6 +417,7 @@ AniList cumulative progress does not provide an independent watched/unwatched fl
 | S06 | Deduplicate and exclude existing files, active downloads, and unwanted episodes | Complete | — | [Exclude duplicate releases, local files and active downloads](#delivery-notes-s) | 1.0.0 |
 | S07 | Explain decisions and automatically choose one release per episode | Complete | — | [Automatic release selection with decision explanations](#delivery-notes-s) | 1.0.0 |
 | S08 | Coordinate tracking-status changes with subscriptions and explain their effect on existing tasks | Complete | — | [Group-managed automation; manual work stays independent](#delivery-notes-s) | 1.0.0 |
+| S09 | Unify resource search and release selection across download and subscription workflows | Complete | — | [Resource search and release selection](#resource-search-and-release-selection-s09) | 1.0.0 |
 | S10 | Automatically subscribe to anime in AniList Watching | Complete | — | [Opt-in Watching automation with explicit activation scope](#delivery-notes-s) | 1.0.0 |
 | S12 | Keep manual and automatic subscription management independent | Complete | — | [Independent manual controls and automatic lifecycle](#delivery-notes-s) | 1.0.6 |
 | S14 | Download and ingest season packs | Complete | — | [Verified coverage and selective file acquisition](#selective-season-pack-acquisition-s14) | 2.2.0 |
@@ -434,13 +435,47 @@ AniList cumulative progress does not provide an independent watched/unwatched fl
 - **S06:** Exclude duplicate releases, available local episodes and already active acquisitions, including across restart.
 - **S07:** Profile levels, persisted waiting, seed-count tie-breaking and skipped reasons; manual selection/dismissal outside the simplified scope.
 - **S08:** Watching controls automatic subscriptions by current list membership; manual subscriptions and submitted transfers/imports remain independent. **Release record:** 1.0.0; 1.0.6 (independent subscriptions).
-- Initial subscription source discovery (formerly S11, released in 1.0.0) is covered by [S09](requirements.md#resource-search-and-release-selection-s09).
+- Initial subscription source discovery (formerly S11, released in 1.0.0) is covered by [S09](#resource-search-and-release-selection-s09).
 - **S10:** Default-off Watching creation with explicit activation preview, fixed starting scope and recreation exclusions; automatic subscriptions remain group-managed; manual subscriptions take precedence.
 - **S12:** Tracking status changes and automation disable stop automatic acquisition; manual controls remain independent and completed ranges stop source polling.
 
 The completed subscription scope is [archived](history.md#automatic-acquisition-requirements).
 RSS selects candidates automatically without per-release approval; accepted scopes
 enable the download worker.
+
+#### Resource Search and Release Selection (S09)
+
+Search operates on one work and the episodes in the request or subscription
+scope. Each workflow determines which sources to query. Candidate matching,
+deduplication, filtering and ranking follow the same rules across sources.
+
+| Entry point | Search behavior |
+| --- | --- |
+| Direct episode download, single or batch | Query the configured Jackett sites, merge their candidates and select from the combined results using the global release profile. Explicit download requests bypass profile preference waiting periods. A batch shares one discovery pass for its requested episodes. |
+| Initial automatic subscription discovery | Compare verified episode coverage and release preferences across configured Jackett sites, then bind one selected source for subsequent checks. |
+| Scheduled or manual check of a bound subscription | Check the bound Jackett site or RSS feed first. If the bound check completes, search the other configured Jackett sites for the requested episodes without an eligible release. Combine and rank fallback candidates with the subscription's applicable profile. Keep the source binding for the next check. |
+| Manual magnet or torrent file | Inspect the supplied torrent and let the user confirm its episode mapping. |
+
+Use the available work titles as search terms and merge keyword results before
+assessing releases. Confirm the work and episode match, apply the release
+profile, deduplicate candidates, and exclude episodes that are already available
+or have an active download. Select at most one release per episode, including
+episodes covered by a verified season pack. Apply the same ranking to candidates
+from every site queried for that episode. A candidate held by a subscription's
+profile waiting period still counts as eligible. See [matching and release profiles](#delivery-notes-s),
+[keyword collection](#merged-keyword-search-results-wi13),
+and [search title selection](#chinese-search-titles-and-merged-names-wi14).
+
+Distinguish a successful search with no eligible release from a source error or
+an incomplete search. Preserve source-specific diagnostics and the reasons for
+skipping releases. A failed or incomplete source check does not by itself
+trigger the no-candidate fallback. Scheduled checks and **Check now** use the
+same source-selection policy.
+
+When the aired range is uncertain, use the first missing episode and any
+later episodes established by local availability or matched releases. Run one
+search pass per fallback site with the available work titles and assess only
+the uncovered episodes.
 
 #### Selective Season Pack Acquisition (S14)
 
@@ -631,7 +666,7 @@ details. A global download-management page is outside the delivered scope.
 #### Individual episode downloads and progress (D09–D10)
 
 Missing regular episodes expose a direct **Download** action. Accept and persist
-the request before background [resource discovery](requirements.md#resource-search-and-release-selection-s09).
+the request before background [resource discovery](#resource-search-and-release-selection-s09).
 The download request is independent of subscriptions. If discovery ends without
 a usable release, show an actionable reason and offer an explicit episode-task
 retry. Downloads use the existing submission reconciliation and verified-ingestion
