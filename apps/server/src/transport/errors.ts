@@ -148,6 +148,16 @@ const domainErrors: Record<ErrorCode, { status: number; message: string }> = {
 		message:
 			"Use an absolute resource directory separate from the application data directory.",
 	},
+	PROFILE_FILE_CHANGED: {
+		status: 409,
+		message:
+			"The YAML file changed on disk. Open the current file before applying your edits.",
+	},
+	PROFILE_FILE_UNREADABLE: {
+		status: 422,
+		message:
+			"The YAML file could not be read. Check that it is a regular UTF-8 file up to 1 MiB and that the server can read it.",
+	},
 	CONFIG_WRITE_FAILED: { status: 500, message: "Settings could not be saved." },
 	SETTINGS_BUSY: {
 		status: 409,

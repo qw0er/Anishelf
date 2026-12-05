@@ -780,6 +780,7 @@ AniList is the viewing-state authority. The delivered scope includes account con
 | O15 | Keep displayed server data responsive and consistent | Complete | — | — | 0.2.0 |
 | O17 | Unified configuration | Complete | — | Consistent defaults and validated user overrides | 0.2.0 |
 | O18 | User-editable prepared-media cache budget | Removed | — | Preparation uses available disk space with a system reserve | 0.2.6 |
+| O19 | In-app YAML editor for custom profiles | Complete | — | [Configuration file editor](#configuration-file-editor-o19) | Unreleased |
 | O21 | Remote deployment without a repository checkout | Complete | — | [Flag-driven Docker/Podman deployment without checkout](#delivery-notes-o) | 1.0.0 |
 | O22 | View the changelog within the application | Complete | — | [Offline bundled release notes](#in-app-changelog-o22) | 1.4.2 |
 | WI06 | Show qBittorrent and Jackett connection status below section titles | Complete | — | [Connection status placement](#connection-status-placement-wi06) | 1.4.2 |
@@ -846,6 +847,22 @@ Provide in-app feedback for scan completion/failure, successful actions and fail
 requests. Preparation work exposes progress and completion/failure results. Feedback
 must remain discoverable without requiring duplicate notifications for one result.
 Presentation follows the [design system](development/design-system.md).
+
+#### Configuration File Editor (O19)
+
+In the acquisition and playback settings, **Edit custom profiles** opens the
+current YAML for that catalog. The CodeMirror editor provides syntax highlighting,
+line numbers, schema-based completion and inline diagnostics. It also provides an
+example, field guidance, draft validation and explicit discard. **Save and apply** validates the draft,
+checks its disk revision, writes the YAML atomically and publishes the catalog
+to the running Backend. Saving preserves comments and formatting. Validation
+errors include field paths and line/column locations when available. A conflict
+preserves the draft and lets users inspect the disk version before replacing it.
+
+Built-in profiles are read-only. The updated definitions apply to new decisions.
+Reserved downloads and queued or running transcodes keep their execution
+snapshots. A removed selected profile remains unavailable until the user selects
+an available one. See [Configuration File Loading](requirements.md#configuration-file-loading).
 
 #### Logging Maintenance (O11–O13)
 

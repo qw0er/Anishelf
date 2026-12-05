@@ -408,7 +408,7 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		this.timer.unref();
 		tick();
 	}
-	defaultProfileChanged() {
+	defaultProfileChanged(reason = "global_default_changed") {
 		for (const sub of this.options.store.subscriptions()) {
 			if (sub.createdBy !== "watching") continue;
 			if (sub.automatic)
@@ -421,7 +421,7 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 					event: "acquisition.subscription_profile_invalidated",
 					workKey: sub.workKey,
 					profileId: this.profiles().selectedProfileId,
-					reason: "global_default_changed",
+					reason,
 					policyRevision: this.context.profileScope(sub),
 				},
 				"Unreserved choices will be re-evaluated against the global default.",

@@ -32,6 +32,9 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 	constructor(options: DownloadApplicationOptions) {
 		const context = new DownloadContext({
 			...options,
+			get profiles() {
+				return options.profiles;
+			},
 			onAcceptedTarget: (
 				item: import("../domain/model.js").DownloadIntent,
 				previous: import("../domain/model.js").DownloadIntent,

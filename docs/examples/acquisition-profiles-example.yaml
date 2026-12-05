@@ -1,6 +1,6 @@
 # Copy this file to <application-data-directory>/acquisition-profiles.yaml.
 # Optional file: without it, only the three built-in profiles are loaded.
-# Restart after editing. The application never rewrites this file.
+# Open the Settings editor and choose Save and apply, or restart Backend.
 # This example adds one profile; select it in Settings > RSS, or on a subscription.
 version: 1
 

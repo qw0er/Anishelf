@@ -1,5 +1,9 @@
+import { join } from "node:path";
 import type { Logger } from "pino";
+import { ProfileYamlEditor } from "../../platform/profile-yaml.js";
 import { DomainError } from "../../shared/errors.js";
+import { freeze } from "../../shared/policy.js";
+import { registerProfileYamlRoutes } from "../../transport/profile-yaml.js";
 import type { AnimeApi, ReleaseAssessmentApi } from "../anime/public.js";
 import type { AcquisitionResources } from "../resources/public.js";
 import { DownloadsApplication } from "./downloads/application/application.js";
@@ -13,8 +17,16 @@ import {
 	type SourcesModuleOptions,
 } from "./sources/create.js";
 import { SubscriptionsApplication } from "./subscriptions/application/application.js";
-import { defaultAcquisitionProfileId } from "./subscriptions/domain/profiles.js";
-import { loadAcquisitionProfiles } from "./subscriptions/infrastructure/profiles.js";
+import {
+	acquisitionProfileFingerprint,
+	builtinAcquisitionProfiles,
+	defaultAcquisitionProfileId,
+} from "./subscriptions/domain/profiles.js";
+import {
+	acquisitionProfilesFilename,
+	loadAcquisitionProfiles,
+	parseAcquisitionProfiles,
+} from "./subscriptions/infrastructure/profiles.js";
 import {
 	createTorrentClientsModule,
 	type TorrentClientsModuleOptions,
@@ -42,8 +54,7 @@ export async function createAcquisitionModule(options: {
 	defaultAcquisitionProfileId?: () => string | undefined;
 	onSettingsChanged?: (listener: () => void) => () => void;
 }) {
-	const profileCatalog = await loadAcquisitionProfiles(options.dataDir);
-	const profiles = profileCatalog.profiles;
+	let profileCatalog = await loadAcquisitionProfiles(options.dataDir);
 	if (profileCatalog.issue)
 		options.logger.warn(
 			{
@@ -53,7 +64,10 @@ export async function createAcquisitionModule(options: {
 			"Custom acquisition profiles could not be loaded; using built-in profiles.",
 		);
 	options.logger.info(
-		{ event: "acquisition.profiles_loaded", count: profiles.length },
+		{
+			event: "acquisition.profiles_loaded",
+			count: profileCatalog.profiles.length,
+		},
 		"Acquisition profiles loaded.",
 	);
 
@@ -99,8 +113,12 @@ export async function createAcquisitionModule(options: {
 		managedStopReason: (subscription) =>
 			watching ? watching.stopReason(subscription) : "authorization_required",
 		store: subscriptionStore,
-		profiles,
-		...(profileCatalog.issue ? { profileIssue: profileCatalog.issue } : {}),
+		get profiles() {
+			return profileCatalog.profiles;
+		},
+		get profileIssue() {
+			return profileCatalog.issue;
+		},
 		defaultProfileId: () => options.defaultAcquisitionProfileId?.(),
 		defaultProfileRevision: () => String(profileRevision),
 		lockedCandidates: options.downloadStore.lockedCandidates.bind(
@@ -186,13 +204,45 @@ export async function createAcquisitionModule(options: {
 		profileRevision++;
 		subscriptions.defaultProfileChanged();
 	});
+	const profileYaml = new ProfileYamlEditor({
+		path: join(options.dataDir, acquisitionProfilesFilename),
+		filename: acquisitionProfilesFilename,
+		initialContent: "version: 1\nprofiles: []\n",
+		parse: (source) =>
+			freeze([
+				...builtinAcquisitionProfiles,
+				...parseAcquisitionProfiles(source),
+			]),
+		prepareApply: (profiles) => () => {
+			const selectedRevision = (catalog: typeof profileCatalog) => {
+				const selected = catalog.profiles.find(
+					(profile) => profile.id === defaultProfile,
+				);
+				return selected ? acquisitionProfileFingerprint(selected) : null;
+			};
+			const previous = selectedRevision(profileCatalog);
+			profileCatalog = { profiles };
+			if (previous === selectedRevision(profileCatalog)) return;
+			profileRevision++;
+			try {
+				subscriptions.defaultProfileChanged("profile_file_applied");
+			} catch (error) {
+				options.logger.warn(
+					{ event: "acquisition.profile_retry_reset_failed", err: error },
+					"Could not reset Watching retry schedules after applying profiles.",
+				);
+			}
+		},
+	});
 	const downloads =
 		options.resources && options.anime && options.ingestion
 			? new DownloadsApplication({
 					store: options.downloadStore,
 					selection: subscriptions.selection(),
 					sources: sources.api,
-					profiles,
+					get profiles() {
+						return profileCatalog.profiles;
+					},
 					defaultProfileId: () => options.defaultAcquisitionProfileId?.(),
 					resources: options.resources,
 					anime: options.anime,
@@ -261,13 +311,19 @@ export async function createAcquisitionModule(options: {
 	let closing: Promise<void> | undefined;
 	return {
 		api,
-		registerHttp: (app: Parameters<typeof registerAcquisitionHttp>[0]) =>
+		registerHttp: (app: Parameters<typeof registerAcquisitionHttp>[0]) => {
+			registerProfileYamlRoutes(
+				app,
+				"/api/acquisition/profiles/yaml",
+				profileYaml,
+			);
 			registerAcquisitionHttp(
 				app,
 				api,
 				sources.registerHttp,
 				torrentClients.registerHttp,
-			),
+			);
+		},
 		close: () => {
 			closing ??= (async () => {
 				unsubscribe?.();

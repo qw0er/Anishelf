@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TranscodeProfileCatalog } from "../../../shared/api/contracts.js";
 import { ProfileIssueNotice } from "../../../shared/components/profile-issue-notice.js";
+import { ProfileYamlEditor } from "../../../shared/components/profile-yaml-editor.js";
 import { ActionButton } from "../../../shared/components/ui/action-button.js";
 import {
 	Card,
@@ -85,6 +86,11 @@ export function PreparationProfileSettings({
 				<CardDescription>{t("preparation.profileDescription")}</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
+				<ProfileYamlEditor
+					kind="transcode"
+					disabled={save.isPending}
+					onApplied={preparation.refreshCatalog}
+				/>
 				{preparation.catalog?.issue && (
 					<ProfileIssueNotice
 						kind="transcode"

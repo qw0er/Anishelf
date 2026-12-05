@@ -6,10 +6,13 @@ planner and FFmpeg compiler.
 
 ## Configuration and activation
 
-Copy the [example](../examples/transcode-profiles-example.yaml) to
-`<dataDir>/transcode-profiles.yaml`. Only `version: 2` is accepted. The application
-never rewrites this file. Restart Backend after editing it. The file is read at
-startup; there is no automatic file watcher or manual reload command.
+Open **Edit custom profiles** under Settings → Playback. Edit the YAML and
+choose **Save and apply** to update the available profiles immediately.
+
+To edit externally, copy the [example](../examples/transcode-profiles-example.yaml)
+to `<dataDir>/transcode-profiles.yaml`. Reopen the editor and choose **Save and
+apply**, or restart Backend. The editor validates the v2 file format. The profile
+list shows encoder and option support on the running FFmpeg installation.
 
 Missing files use built-ins. Invalid files at startup report an issue and retain
 built-ins. A saved
@@ -194,5 +197,6 @@ Replace `channels: stereo` with `channels: 2`; omit `channels: preserve` and rep
 Remove the retired `copyCompatibleStreams` field from existing v2 files as well;
 unknown fields are rejected. Matching target streams copy automatically. Use
 `encoder: copy` when the source codec must be preserved instead of converted to a
-target codec. Restart Backend after updating the profile file and its references.
+target codec. Apply the updated file in Settings or restart Backend, then update
+any profile references that changed.
 No automatic v1 file migration is performed.

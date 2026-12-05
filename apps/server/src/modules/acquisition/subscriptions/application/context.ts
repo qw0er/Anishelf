@@ -18,7 +18,7 @@ export type SubscriptionsOptions = {
 	onRemoved?(workKey: string): void;
 	managedStopReason?(subscription: Subscription): string | null;
 	profiles?: readonly AcquisitionProfile[];
-	profileIssue?: ProfileCatalogIssue;
+	profileIssue?: ProfileCatalogIssue | undefined;
 	defaultProfileId?: () => string | undefined;
 	defaultProfileRevision?: () => string;
 	lockedCandidates?: (workKey: string) => string[];

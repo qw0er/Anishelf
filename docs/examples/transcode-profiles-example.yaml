@@ -1,4 +1,5 @@
-# Copy to <dataDir>/transcode-profiles.yaml, then restart Backend.
+# Open the Settings editor and choose Save and apply, or copy to
+# <dataDir>/transcode-profiles.yaml and restart Backend.
 # Only v2 is accepted. Invalid custom files fall back to built-ins at startup.
 # See ../guide/transcode-profiles.md for scopes, validation and v1 migration.
 version: 2

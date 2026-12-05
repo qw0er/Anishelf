@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ProfileIssueNotice } from "../../shared/components/profile-issue-notice.js";
+import { ProfileYamlEditor } from "../../shared/components/profile-yaml-editor.js";
 import { Button } from "../../shared/components/ui/button.js";
 import {
 	Card,
@@ -64,6 +65,13 @@ export function RssSettings() {
 				<CardDescription>{t("acquisition.rss.description")}</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4 lg:max-w-2xl">
+				<ProfileYamlEditor
+					kind="acquisition"
+					disabled={profileSave.isPending}
+					onApplied={() =>
+						void client.invalidateQueries({ queryKey: ["acquisition"] })
+					}
+				/>
 				{profiles.data?.issue && (
 					<ProfileIssueNotice kind="acquisition" issue={profiles.data.issue} />
 				)}

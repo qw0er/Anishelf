@@ -5,6 +5,7 @@
 	"type": "module",
 	"license": "AGPL-3.0-only",
 	"exports": {
+		"./acquisition-profiles": "./src/acquisition-profiles.ts",
 		"./auto-preparation": "./src/auto-preparation.ts",
 		"./defaults": "./src/defaults.ts",
 		"./errors": "./src/errors.ts",

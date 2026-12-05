@@ -8,13 +8,16 @@ export type {
 import type { RuntimeEnvironment } from "../../platform/environment.js";
 import type { DeepReadonly } from "../../shared/policy.js";
 import type { ProfileCatalogIssue } from "../../shared/profile-issue.js";
+import type { ProfileYamlOperations } from "../../transport/profile-yaml.js";
 import type {
 	DeploymentConfig,
 	PersistentSettings,
 	SettingsStore,
 	TranscodeProfile,
 } from "./configuration/public.js";
+
 export interface SystemApi extends SettingsStore {
+	readonly transcodeYaml?: ProfileYamlOperations;
 	readonly transcodeRevision?: string;
 	readonly transcodeValidation?: Readonly<
 		Record<string, import("@anishelf/media-tools").EncodingValidation>

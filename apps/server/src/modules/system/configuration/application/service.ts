@@ -1,21 +1,28 @@
+import { join } from "node:path";
 import type { EncodingValidation } from "@anishelf/media-tools";
 import type { Logger } from "pino";
 import {
 	captureRuntimeEnvironment,
 	type RuntimeEnvironment,
 } from "../../../../platform/environment.js";
+import { ProfileYamlEditor } from "../../../../platform/profile-yaml.js";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
 import { type DeepReadonly, freeze } from "../../../../shared/policy.js";
 import type { ProfileCatalogIssue } from "../../../../shared/profile-issue.js";
 import type { DeploymentConfig, PersistentSettings } from "../domain/model.js";
 import {
+	builtinTranscodeProfiles,
 	defaultTranscodeProfileId,
 	type TranscodeProfile,
 } from "../domain/transcode-profiles.js";
 import { loadDeploymentConfig } from "../infrastructure/deployment.js";
 import { PersistentConfiguration } from "../infrastructure/persistent.js";
-import { loadTranscodeProfiles } from "../infrastructure/transcode-profiles.js";
+import {
+	loadTranscodeProfiles,
+	parseTranscodeProfiles,
+	transcodeProfilesFilename,
+} from "../infrastructure/transcode-profiles.js";
 import type { TranscodeProfileValidator } from "../profile.js";
 
 export interface EffectiveConfiguration {
@@ -26,6 +33,7 @@ export interface EffectiveConfiguration {
 }
 /** The composition root owns one service; consumers receive immutable snapshots. */
 export class ConfigurationService {
+	readonly transcodeYaml: ProfileYamlEditor<DeepReadonly<TranscodeProfile[]>>;
 	private readonly listeners = new Set<() => void>();
 	onSettingsChanged(listener: () => void): () => void {
 		this.listeners.add(listener);
@@ -50,7 +58,7 @@ export class ConfigurationService {
 				event: "configuration.transcode_profiles_loaded",
 				revision: this.transcodeRevision,
 				count: this.transcodeProfiles.length,
-				restartRequiredForFileChanges: true,
+				fileChangesRequireExplicitApply: true,
 			},
 			"Transcode profiles loaded.",
 		);
@@ -72,6 +80,25 @@ export class ConfigurationService {
 		public transcodeProfiles: DeepReadonly<TranscodeProfile[]>,
 		public transcodeProfileIssue: ProfileCatalogIssue | undefined,
 	) {
+		this.transcodeYaml = new ProfileYamlEditor({
+			path: join(this.deployment.dataDir, transcodeProfilesFilename),
+			filename: transcodeProfilesFilename,
+			initialContent: "version: 2\nprofiles: []\n",
+			parse: (source) =>
+				freeze([
+					...builtinTranscodeProfiles,
+					...parseTranscodeProfiles(source),
+				]),
+			prepareApply: async (profiles) => {
+				const checked = await this.validator?.(profiles);
+				const nextProfiles = checked ? freeze(checked.profiles) : profiles;
+				return () => {
+					this.transcodeProfiles = nextProfiles;
+					this.transcodeValidation = checked?.validation ?? {};
+					this.transcodeProfileIssue = undefined;
+				};
+			},
+		});
 		this.current = this.resolve();
 	}
 	static async load(

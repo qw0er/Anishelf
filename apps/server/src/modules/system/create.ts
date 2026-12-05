@@ -54,6 +54,7 @@ export async function createSystemModule(
 		},
 		update: service.update.bind(service),
 		patchSettings: service.patchSettings.bind(service),
+		transcodeYaml: service.transcodeYaml,
 		selectTranscodeProfile: service.selectTranscodeProfile.bind(service),
 	};
 	return {

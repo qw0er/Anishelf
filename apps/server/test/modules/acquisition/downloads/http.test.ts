@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
 import { createAcquisitionModule } from "../../../../src/modules/acquisition/create.js";
@@ -205,4 +207,55 @@ test("download endpoints enforce authentication, CSRF, revision checks and safe 
 			})
 		).statusCode,
 	).toBe(404);
+});
+
+test("applying acquisition YAML adds and removes profiles on the running module", async () => {
+	const f = await fixture();
+	const module = await createAcquisitionModule({
+		dataDir: f.dir,
+		logger,
+		store: f.db.acquisition,
+		downloadStore: f.db.acquisitionDownloads,
+		autoStart: false,
+	});
+	cleanup.push(() => module.close());
+	const app = createHttpApp({
+		config: { host: "127.0.0.1", port: 3000 },
+		logger,
+		registrations: [module.registerHttp],
+		closeDependencies: async () => {},
+	});
+	cleanup.push(() => app.close());
+	const headers = { host: "127.0.0.1:3000" };
+	const url = "/api/acquisition/profiles/yaml";
+	const initial = (await app.inject({ url, headers })).json();
+	const content = [
+		"# Custom selection",
+		"version: 1",
+		"profiles:",
+		"  - id: custom:hd",
+		"    name: HD",
+		"    levels:",
+		"      - name: 1080p",
+		"        match: { resolutions: [1080] }",
+		"        acceptAfterMinutes: 0",
+		"",
+	].join("\n");
+	const apply = (content: string, revision: string) =>
+		app.inject({ method: "PUT", url, headers, payload: { content, revision } });
+	const added = await apply(content, initial.revision);
+	expect(added.json()).toMatchObject({ status: "applied" });
+	expect(await readFile(join(f.dir, "acquisition-profiles.yaml"), "utf8")).toBe(
+		content,
+	);
+	expect(module.api.subscriptions.profiles().profiles).toContainEqual(
+		expect.objectContaining({ id: "custom:hd", source: "custom" }),
+	);
+	const removed = await apply(initial.content, added.json().revision);
+	expect(removed.json()).toMatchObject({ status: "applied" });
+	expect(
+		module.api.subscriptions
+			.profiles()
+			.profiles.every(({ source }) => source === "builtin"),
+	).toBe(true);
 });

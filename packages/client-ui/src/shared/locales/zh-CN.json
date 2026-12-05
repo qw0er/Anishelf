@@ -71,6 +71,8 @@
 			"CATALOG_NOT_FOUND": "当前资源目录中没有此动画或审核项目。",
 			"CATALOG_CONFLICT": "目录或文件已更改，请重新打开审核并创建预览。",
 			"CONFIG_INVALID": "请使用与应用数据目录分开的资源目录绝对路径。",
+			"PROFILE_FILE_CHANGED": "磁盘上的 YAML 文件已更改。用当前文件替换草稿前，请先复制需要保留的修改。",
+			"PROFILE_FILE_UNREADABLE": "无法打开 YAML 文件。请确认文件是可读取的 UTF-8 文件，且大小不超过 1 MiB。",
 			"CONFIG_WRITE_FAILED": "无法保存设置。",
 			"SETTINGS_BUSY": "请等待当前扫描或设置保存完成后重试。",
 			"RESOURCE_ROOT_NOT_CONFIGURED": "扫描媒体库前请先设置资源目录。",
@@ -1620,13 +1622,31 @@
 			"verificationPending": "等待重新验证播出信息"
 		}
 	},
+	"profileYaml": {
+		"edit": "编辑自定义方案",
+		"description": "保存并应用后，可用方案会立即更新。需要更换默认方案时，可在应用后选择。",
+		"loading": "正在加载 YAML…",
+		"newFile": "还没有自定义文件。保存并应用后会创建文件。",
+		"content": "YAML 内容",
+		"example": "示例和字段说明",
+		"acquisitionHelp": "使用版本 1 和唯一的 custom: ID。全局要求适用于每个级别。按匹配优先级排列各级别，后面的等待时间不能更短。",
+		"transcodeHelp": "使用版本 2 和唯一的 custom: ID，并指定封装格式、视频编码器和音频编码器。方案列表会显示当前 FFmpeg 对编码器和选项的支持情况。",
+		"validate": "校验",
+		"valid": "YAML 校验通过。",
+		"apply": "保存并应用",
+		"applied": "已应用自定义方案。",
+		"discard": "放弃草稿",
+		"readDisk": "读取磁盘版本",
+		"diskVersion": "磁盘上的当前 YAML",
+		"useDisk": "用磁盘版本替换草稿"
+	},
 	"profileIssue": {
 		"transcodeTitle": "无法加载自定义转码配置",
 		"transcodeDescription": "现有可用配置仍可使用，本次文件未激活。",
 		"acquisitionTitle": "无法加载自定义获取配置",
 		"acquisitionDescription": "内置获取配置仍可使用，您的自定义配置已被忽略。",
 		"details": "详情",
-		"fixAndRestart": "修复文件并重启 Anishelf。"
+		"fixAndApply": "在设置中修复 YAML 后，点击「保存并应用」。"
 	},
 	"pagination": {
 		"first": "返回首页",

@@ -268,7 +268,6 @@ the planned scope.
 | --- | --- | --- | --- | --- | --- |
 | O03 | Dashboard for continued viewing, new episodes, downloads, and exceptions | Not started | Optional | — | — |
 | O09 | Support multiple users and permissions | Not started | Optional | — | — |
-| O19 | In-app editor for custom configuration files | Not started | Planned | [Configuration file editor](#configuration-file-editor-o19) | — |
 | O24 | Separate disposable cache from persistent application data | Not started | Deferred | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | — |
 | O25 | Configure a storage limit for prepared copies | Removed | Archived | [Removed in 1.6.3](#prepared-copy-storage-limit-o25) | 0.2.6 |
 | O26 | Configure the regular source refresh interval in Web Settings | Removed | Archived | [Removed in 1.6.3](#source-refresh-interval-o26) | 1.0.0 |
@@ -303,31 +302,22 @@ regular RSS and Jackett refresh interval in Web Settings, with a default of
 30 minutes. Manual checks, retries and backoff, historical pagination and
 airing-based scheduling would retain their own behavior.
 
-#### Configuration File Editor (O19)
-
-Provide an in-app editing panel for supported configuration files that currently
-require manual file editing, initially custom acquisition and transcode profile
-YAML files. Show the current content, documented examples and field guidance;
-allow users to edit a draft, validate it, explicitly
-save it or discard changes. Preserve comments and formatting when saving. Display
-syntax and validation errors with field paths and line/column locations where
-available, and explain the [configuration file loading rules](#configuration-file-loading).
-Detect concurrent file changes before saving and keep the previous valid file on
-validation or write failure. Built-in profiles remain read-only.
+See [Configuration File Editor (O19)](implemented-requirements.md#configuration-file-editor-o19)
+for the in-app YAML workflow.
 
 #### Configuration File Loading
 
-Read `settings.json`, `acquisition-profiles.yaml` and `transcode-profiles.yaml`
-from the application data directory at Backend startup. External file edits, including atomic file replacement, take effect only
-after restarting Backend. There is no automatic file watching or manual reload
-command. Configuration-file hot reload is outside the current scope.
+Backend reads `settings.json`, `acquisition-profiles.yaml` and
+`transcode-profiles.yaml` from the application data directory at startup.
+Settings saved in the app update disk and memory. The YAML editor's
+**Save and apply** action validates, saves and publishes the profile catalog in
+the running Backend. To apply an external edit, reopen the editor and choose
+**Save and apply**, or restart Backend.
 
-Settings saved through the application continue to update disk and memory on save.
-Edits saved through the proposed YAML editor follow the same startup loading
-rule as external file edits. Deployment environment variables and container
-configuration also remain restart-bound. Startup validation reports invalid
-custom files and uses the documented built-in fallbacks. Malformed persistent
-settings block startup.
+External edits to `settings.json`, deployment environment variables and container
+configuration take effect at startup. Startup validation reports invalid custom
+profile files and uses the built-in fallbacks. Malformed persistent settings block
+startup.
 
 #### Logging Maintenance (O11–O13)
 

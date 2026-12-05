@@ -21,7 +21,10 @@ async function lockStateFile(path: string) {
 export async function writeStateFile(
 	path: string,
 	content: string,
-	{ createOnly = false }: { createOnly?: boolean } = {},
+	{
+		createOnly = false,
+		beforeReplace,
+	}: { createOnly?: boolean; beforeReplace?: () => Promise<void> } = {},
 ): Promise<boolean> {
 	const release = await lockStateFile(path);
 	const temporary = `${path}.${randomUUID()}.pending`;
@@ -39,6 +42,7 @@ export async function writeStateFile(
 			mode: storageRules.fileMode,
 			flush: true,
 		});
+		await beforeReplace?.();
 		await renameFile(temporary, path);
 		return true;
 	} finally {

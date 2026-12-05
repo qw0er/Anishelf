@@ -3,6 +3,7 @@ import {
 	TranscodeProfileCatalogSchema,
 } from "@anishelf/contracts/schemas";
 import type { HttpInstance } from "../../../../transport/instance.js";
+import { registerProfileYamlRoutes } from "../../../../transport/profile-yaml.js";
 import type { SystemApi } from "../../public.js";
 import { transcodeProfileCatalog } from "./profile-presenter.js";
 
@@ -10,6 +11,12 @@ export function registerTranscodeProfileRoutes(
 	app: HttpInstance,
 	configuration: SystemApi,
 ): void {
+	if (configuration.transcodeYaml)
+		registerProfileYamlRoutes(
+			app,
+			"/api/transcode-profiles/yaml",
+			configuration.transcodeYaml,
+		);
 	app.get(
 		"/api/transcode-profiles",
 		{

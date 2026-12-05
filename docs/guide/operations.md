@@ -9,8 +9,7 @@
 | Container images, ports, mounts | Compose `.env`/YAML or installed Quadlet units | Recreate containers / reload and restart Quadlet |
 | Backend startup options | Environment variables below | Backend restart |
 | Media roots, preparation mode/cache, subscription defaults | Anishelf Settings | On save; active tasks retain their initial limits |
-| Custom acquisition profiles | YAML in the app data directory | Backend restart |
-| Transcode profiles | YAML in the app data directory | Backend restart |
+| Custom acquisition and transcode profiles | Settings YAML editor or YAML in the app data directory | Save and apply in Settings, or restart Backend after an external edit |
 
 Containers use `/var/lib/anishelf` for state and `/data/media` for initial media. Source
 installations default to the OS user data directory. On Linux, a systemd service
@@ -21,7 +20,7 @@ an existing system service. Paths must be absolute. Existing `settings.json` tak
 precedence over initializers; malformed settings block startup without replacement.
 External edits to `settings.json` also require a Backend restart; Settings saves
 continue to update disk and memory immediately. There is no configuration file
-watcher or manual reload command.
+watcher.
 
 When upgrading a container deployment that mounted `anishelf-app` at `/data/app`,
 update the mount to `/var/lib/anishelf` and any explicit `ANISHELF_DATA_DIR` to the
@@ -104,7 +103,7 @@ filters; there is no global compatibility/fast mode. Streams matching the target
 codec and explicitly configured output constraints can be copied independently of
 container and profile constraints. Built-ins disable browser-based copying, but still reuse
 matching streams. Encoding parameters apply only to streams that need encoding.
-Restart Backend after editing transcode profile YAML files.
+Choose **Save and apply** in the YAML editor to activate changes immediately.
 Invalid custom files report a startup issue and fall back to built-ins.
 
 Playable originals use direct playback. New requests use the active profile;

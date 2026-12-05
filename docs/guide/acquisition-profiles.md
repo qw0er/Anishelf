@@ -24,12 +24,15 @@ equal preferences: 2160p does not outrank 1080p. Unknown resolution fails these
 built-ins; General/Efficient accept unknown subtitle language. Codec labels do not
 certify quality, size or device compatibility.
 
-## External configuration and selection
+## Custom configuration and selection
 
-1. Create `<dataDir>/acquisition-profiles.yaml` using the
-   [commented example](../examples/acquisition-profiles-example.yaml).
-2. Restart Backend to load it.
-3. Choose a global default in Settings or override it in a subscription's More options.
+Open **Edit custom profiles** in the acquisition profile settings. Edit the YAML
+and choose **Save and apply** to update the available profiles immediately.
+
+To edit externally, create `<dataDir>/acquisition-profiles.yaml` using the
+[commented example](../examples/acquisition-profiles-example.yaml). Reopen the
+editor and choose **Save and apply**, or restart Backend to load it. Choose a
+global default in Settings or override it in a subscription's More options.
 
 | Situation | Behavior |
 | --- | --- |
@@ -39,8 +42,6 @@ certify quality, size or device compatibility.
 | Profile/default changed | Re-evaluate unreserved choices; accepted scope/fingerprint checks still apply |
 | Download already reserved | Retain its selection |
 
-The app reads an immutable startup snapshot and never rewrites the YAML. Restart
-Backend after editing the file; automatic watching and manual reload are not supported.
 YAML aliases, custom tags, duplicate keys, unknown fields and multiple documents
 are rejected. Built-ins cannot be overwritten.
 

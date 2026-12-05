@@ -3781,7 +3781,7 @@ per-anime destination selection and automatic file renaming remain outside this
 iteration. See [current architecture](development/architecture.md#acquisition) for implementation.
 
 The in-app editor for hand-written configuration files (including custom acquisition
-and transcode profile YAML) is deferred under [O19](requirements.md#configuration-file-editor-o19).
+and transcode profile YAML) is deferred under [O19](implemented-requirements.md#configuration-file-editor-o19).
 Current profile loading and selection do not include file editing in the UI.
 
 

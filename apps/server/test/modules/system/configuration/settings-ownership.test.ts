@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
@@ -144,4 +144,89 @@ test("a media settings patch does not restore a stale root or overwrite concurre
 		defaultTranscodeProfileId: "builtin:fast",
 		qbittorrentWebUiUrl: "https://downloads.example.com/",
 	});
+});
+
+test("transcode YAML applies live after validation and preserves disk edits on conflict", async () => {
+	const { system, resources } = await fixture();
+	const app = createHttpApp({
+		config: system.api.deployment,
+		logger,
+		registrations: [(app) => system.registerHttp(app, resources.api)],
+		closeDependencies: async () => {},
+	});
+	cleanup.push(() => app.close());
+	const headers = { host: "127.0.0.1:3000" };
+	const path = "/api/transcode-profiles";
+	const url = `${path}/yaml`;
+	const filename = join(
+		system.api.deployment.dataDir,
+		"transcode-profiles.yaml",
+	);
+	const initial = (await app.inject({ url, headers })).json();
+	expect(initial).toMatchObject({
+		exists: false,
+		content: "version: 2\nprofiles: []\n",
+	});
+	const content = [
+		"# Keep this comment",
+		"version: 2",
+		"profiles:",
+		"  - id: custom:copy",
+		"    name: Copy",
+		"    description: Copy both streams.",
+		"    container: matroska",
+		"    video: { encoder: copy }",
+		"    audio: { encoder: copy }",
+		"",
+	].join("\r\n");
+	const apply = (content: string, revision: string) =>
+		app.inject({ method: "PUT", url, headers, payload: { content, revision } });
+	const invalid = await app.inject({
+		method: "POST",
+		url: `${url}/validate`,
+		headers,
+		payload: { content: content.replace("matroska", "invalid") },
+	});
+	expect(invalid.json()).toMatchObject({
+		status: "invalid",
+		detail: expect.stringContaining("/profiles/0/container at line 7"),
+	});
+	await expect(readFile(filename)).rejects.toMatchObject({ code: "ENOENT" });
+
+	const saved = await apply(content, initial.revision);
+	expect(saved.statusCode).toBe(200);
+	expect(saved.json()).toMatchObject({ status: "applied" });
+	expect(await readFile(filename, "utf8")).toBe(content);
+	const catalog = (await app.inject({ url: path, headers })).json();
+	expect(catalog.profiles).toContainEqual(
+		expect.objectContaining({ id: "custom:copy", name: "Copy" }),
+	);
+
+	const rejected = await apply(
+		"version: 2\nprofiles: [",
+		saved.json().revision,
+	);
+	expect(rejected.json()).toMatchObject({ status: "invalid" });
+	expect(await readFile(filename, "utf8")).toBe(content);
+
+	const external = content.replace("name: Copy", "name: External");
+	await writeFile(filename, external);
+	const stale = await apply(content, saved.json().revision);
+	expect(stale.statusCode).toBe(409);
+	expect(stale.json()).toMatchObject({
+		error: { code: "PROFILE_FILE_CHANGED" },
+	});
+	expect(await readFile(filename, "utf8")).toBe(external);
+	expect(
+		system.api.transcodeProfiles.find(({ id }) => id === "custom:copy")?.name,
+	).toBe("Copy");
+
+	const opened = (await app.inject({ url, headers })).json();
+	expect(opened.content).toBe(external);
+	expect((await apply(opened.content, opened.revision)).json()).toMatchObject({
+		status: "applied",
+	});
+	expect(
+		system.api.transcodeProfiles.find(({ id }) => id === "custom:copy")?.name,
+	).toBe("External");
 });

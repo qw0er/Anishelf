@@ -69,6 +69,8 @@
 			"CATALOG_NOT_FOUND": "This anime or review item is unavailable in the current resource directory.",
 			"CATALOG_CONFLICT": "The catalog or file changed. Reopen review and create a new preview.",
 			"CONFIG_INVALID": "Use an absolute resource directory separate from the application data directory.",
+			"PROFILE_FILE_CHANGED": "The YAML file changed on disk. Copy your edits before replacing the draft with the current file.",
+			"PROFILE_FILE_UNREADABLE": "Could not open the YAML file. Check that it is a readable UTF-8 file up to 1 MiB.",
 			"CONFIG_WRITE_FAILED": "Settings could not be saved.",
 			"SETTINGS_BUSY": "Wait for the current scan or settings save to finish and try again.",
 			"RESOURCE_ROOT_NOT_CONFIGURED": "Set a resource directory before scanning the library.",
@@ -1646,13 +1648,31 @@
 			"verificationPending": "Waiting for updated airing information"
 		}
 	},
+	"profileYaml": {
+		"edit": "Edit custom profiles",
+		"description": "Save and apply updates the available profiles immediately. Select a new default in Settings after applying.",
+		"loading": "Loading YAML…",
+		"newFile": "No custom file yet. Save and apply to create one.",
+		"content": "YAML content",
+		"example": "Example and fields",
+		"acquisitionHelp": "Use version 1 and unique custom: IDs. Requirements apply to every level. List matching levels in priority order, with each level waiting at least as long as the previous one.",
+		"transcodeHelp": "Use version 2 and unique custom: IDs. Specify the container and video and audio encoders. The profile list shows whether your FFmpeg supports the encoders and options.",
+		"validate": "Validate",
+		"valid": "YAML is valid.",
+		"apply": "Save and apply",
+		"applied": "Custom profiles applied.",
+		"discard": "Discard draft",
+		"readDisk": "Read disk version",
+		"diskVersion": "Current YAML on disk",
+		"useDisk": "Replace draft with disk version"
+	},
 	"profileIssue": {
 		"transcodeTitle": "Custom transcode profiles could not be loaded",
 		"transcodeDescription": "The active profiles remain available. This file was not activated.",
 		"acquisitionTitle": "Custom acquisition profiles could not be loaded",
 		"acquisitionDescription": "Built-in acquisition profiles are still available. Your custom profiles were ignored.",
 		"details": "Details",
-		"fixAndRestart": "Fix the file and restart Anishelf."
+		"fixAndApply": "Fix the YAML in Settings and choose Save and apply."
 	},
 	"pagination": {
 		"first": "First page",

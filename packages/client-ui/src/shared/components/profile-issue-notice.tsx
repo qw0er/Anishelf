@@ -39,7 +39,7 @@ export function ProfileIssueNotice({
 				</Collapsible>
 			)}
 			<p className="mt-2 text-sm text-muted-foreground">
-				{t("profileIssue.fixAndRestart")}
+				{t("profileIssue.fixAndApply")}
 			</p>
 		</div>
 	);

@@ -61,7 +61,7 @@ export interface DownloadApplicationOptions extends DownloadOptions {
 	store: DownloadStore;
 	selection: DownloadSelection;
 	sources: SourcesApi;
-	profiles?: readonly AcquisitionProfile[];
+	profiles?: readonly AcquisitionProfile[] | undefined;
 	defaultProfileId?: () => string | undefined;
 	resources: AcquisitionResources;
 	anime: ReleaseAssessmentApi;
