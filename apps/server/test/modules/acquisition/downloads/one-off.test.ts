@@ -533,3 +533,63 @@ test("one-off downloads use all four prepared multilingual queries", async () =>
 	expect(search.mock.calls.length).toBeGreaterThan(0);
 	for (const [plan] of search.mock.calls) expect(plan.titles).toEqual(selected);
 });
+
+test("batch retry refreshes source evidence and requests only the uncovered episode", async () => {
+	const { f, search } = await setup();
+	search.mockResolvedValue({
+		entries: [release()],
+		coverage,
+		outcome: "matches",
+	});
+	await f.worker.requestBatch({
+		workKey: key,
+		episodes: [3, 4],
+		commandId: randomUUID(),
+	});
+	await f.worker.tick();
+	expect(f.worker.activity(key).items).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ episode: 3, state: "bound" }),
+			expect.objectContaining({
+				episode: 4,
+				state: "blocked",
+				error: "no_eligible_release",
+			}),
+		]),
+	);
+	const newHash = "c".repeat(40);
+	const add = f.add.getMockImplementation();
+	if (!add) throw new Error("Missing downloader fixture.");
+	vi.mocked(f.client.task).mockImplementation(async (requested) =>
+		f.state.task?.hash === requested ? f.state.task : null,
+	);
+	f.add.mockImplementationOnce(async (input, signal) => {
+		await add(input, signal);
+		if (f.state.task) {
+			f.state.task.hash = newHash;
+			f.state.task.v1Hash = newHash;
+			f.state.task.name = "Frieren - 04";
+		}
+	});
+	search.mockResolvedValue({
+		entries: [release("new", "Frieren - 04 [1080p]", newHash)],
+		coverage,
+		outcome: "matches",
+	});
+	await f.worker.requestBatch({
+		workKey: key,
+		episodes: [4],
+		commandId: randomUUID(),
+		retry: true,
+	});
+	await f.worker.tick();
+	expect(search).toHaveBeenCalledTimes(4);
+	expect(f.worker.activity(key).items).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ episode: 4, state: "bound" }),
+		]),
+	);
+	expect(
+		f.worker.activity(key).items.filter(({ episode }) => episode === 3),
+	).toHaveLength(1);
+});

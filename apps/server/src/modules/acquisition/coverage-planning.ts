@@ -199,6 +199,7 @@ export function selectWithCoverage(
 		| undefined
 	)[],
 	reusable: (hash: string) => boolean,
+	requested?: ReadonlySet<number>,
 ) {
 	const versions = new Map<
 		string,
@@ -222,6 +223,7 @@ export function selectWithCoverage(
 			!video.episodes.every(
 				(episode) =>
 					episode >= input.subscription.startEpisode &&
+					(!requested || requested.has(episode)) &&
 					!local.has(episode) &&
 					!input.reservedEpisodes?.has(episode),
 			)

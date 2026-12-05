@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ChevronRight,
 	CircleMinus,
@@ -15,7 +15,10 @@ import {
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getClientRuntime } from "../../shared/api/connection.js";
-import type { SubscriptionView } from "../../shared/api/contracts.js";
+import type {
+	EpisodeBatchResult,
+	SubscriptionView,
+} from "../../shared/api/contracts.js";
 import { useQueryScope } from "../../shared/api/queries.js";
 import { Button } from "../../shared/components/ui/button.js";
 import {
@@ -31,11 +34,17 @@ import {
 	DropdownMenuTrigger,
 } from "../../shared/components/ui/dropdown-menu.js";
 import { StatusBadge } from "../../shared/components/ui/status-badge.js";
-import { type AnimeStatusState, animeStatusQuery } from "../anime/public.js";
+import {
+	type AnimeStatusState,
+	animeStatusQuery,
+	invalidateAnimeQueries,
+} from "../anime/public.js";
 import {
 	DownloadActivityPanel,
 	SubscriptionIssue,
 } from "./download-activity.js";
+import { downloadKeys } from "./downloads-api.js";
+import { ManualEpisodeDialog } from "./manual-episode-dialog.js";
 import { SubscriptionForm } from "./subscription-form.js";
 import {
 	airingWaitLabel,
@@ -45,6 +54,11 @@ import { subscriptionStatus } from "./subscription-status.js";
 import { acquisitionProfilesQuery } from "./subscriptions-api.js";
 import { useSubscriptionActions } from "./use-subscription-actions.js";
 import { watchingReason } from "./watching-reason.js";
+import {
+	currentEpisodeActivity,
+	hasActiveDownload,
+	useWorkDownloadActivity,
+} from "./work-download-activity.js";
 
 export function SubscriptionPanel({
 	workKey,
@@ -52,6 +66,7 @@ export function SubscriptionPanel({
 	activityRequested = false,
 	compact = false,
 	onActivityClose,
+	missingEpisodes,
 	inventory,
 }: {
 	workKey: string;
@@ -65,8 +80,11 @@ export function SubscriptionPanel({
 		excludePending?: boolean;
 	};
 	onActivityClose?: () => void;
+	missingEpisodes?: number[];
 }) {
 	const { t, i18n } = useTranslation();
+	const client = useQueryClient();
+	const [manual, setManual] = useState<number[] | null>(null);
 	const detailsTrigger = useRef<HTMLButtonElement>(null);
 	const actionsTrigger = useRef<HTMLButtonElement>(null);
 	const editorReturnFocus = useRef<HTMLButtonElement | null>(null);
@@ -82,6 +100,28 @@ export function SubscriptionPanel({
 	const query = status ?? fallback;
 	const view = inventory?.view ?? query.data?.subscription,
 		sub = view?.subscription;
+	const activeSubscription =
+		sub?.enabled && (!sub.runState || sub.runState === "active");
+	const subscriptionChecked = sub?.checkedAt != null || !!sub?.error;
+	const activity = useWorkDownloadActivity(
+		workKey,
+		Boolean(
+			(activityOpen || activityRequested) &&
+				activeSubscription &&
+				subscriptionChecked &&
+				missingEpisodes?.length,
+		),
+	);
+	const activityByEpisode = currentEpisodeActivity(activity.data?.items ?? []);
+	const remaining =
+		activeSubscription && subscriptionChecked && activity.data && sub
+			? (missingEpisodes ?? []).filter((episode) => {
+					const item = activityByEpisode.get(episode);
+					return (
+						episode >= sub.startEpisode && (!item || !hasActiveDownload(item))
+					);
+				})
+			: [];
 	const pending = !inventory && query.isPending;
 	const failed = !inventory && query.isError;
 	const state = subscriptionStatus(sub ?? null);
@@ -389,7 +429,7 @@ export function SubscriptionPanel({
 				</DialogContent>
 			</Dialog>
 			<Dialog
-				open={activityOpen || activityRequested}
+				open={(activityOpen || activityRequested) && !manual}
 				onOpenChange={(open) => {
 					setActivityOpen(open);
 					if (!open) onActivityClose?.();
@@ -418,6 +458,25 @@ export function SubscriptionPanel({
 								</p>
 							)}
 							<SubscriptionIssue {...feedback} />
+							{remaining.length > 0 && (
+								<div className="space-y-2 text-sm">
+									<p className="wrap-anywhere">
+										{t(
+											sub.error === "no_eligible_source"
+												? "acquisition.batch.subscriptionNoMatch"
+												: "acquisition.batch.subscriptionRemaining",
+											{ episodes: remaining.join(", ") },
+										)}
+									</p>
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => setManual(remaining)}
+									>
+										{t("acquisition.batch.provide")}
+									</Button>
+								</div>
+							)}
 							<SubscriptionSchedule
 								schedule={
 									sub.enabled && (!sub.runState || sub.runState === "active")
@@ -486,6 +545,24 @@ export function SubscriptionPanel({
 					/>
 				</DialogContent>
 			</Dialog>
+			{manual && (
+				<ManualEpisodeDialog
+					workKey={workKey}
+					episodes={manual}
+					onClose={() => setManual(null)}
+					onAccepted={(result: EpisodeBatchResult) => {
+						console.info("[acquisition] Manual subscription gaps accepted.", {
+							workKey,
+							count: result.items.length,
+						});
+						setManual(null);
+						void client.invalidateQueries({
+							queryKey: [...downloadKeys, workKey],
+						});
+						void invalidateAnimeQueries(client, "acquisition", workKey);
+					}}
+				/>
+			)}
 		</section>
 	);
 }

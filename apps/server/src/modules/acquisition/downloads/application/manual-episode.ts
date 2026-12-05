@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { posix } from "node:path";
 import type {
+	EpisodeBatchResult,
+	ManualBatchDownloadInput,
+	ManualBatchPreviewInput,
+	ManualBatchPreviewResult,
 	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
@@ -17,7 +21,11 @@ import {
 	type TorrentManifest,
 } from "../../torrent-clients/public.js";
 import { downloadDefaults } from "../defaults.js";
-import { DownloadError, type DownloadIntent } from "../domain/model.js";
+import {
+	DownloadError,
+	type DownloadIntent,
+	type FileSelectionReservation,
+} from "../domain/model.js";
 import { workDirectory } from "../domain/paths.js";
 import { inspectTorrentContent } from "../infrastructure/torrent.js";
 import { conflict, type DownloadApplicationContext } from "./context.js";
@@ -25,12 +33,13 @@ import { conflict, type DownloadApplicationContext } from "./context.js";
 const previewTtlMs = 5 * 60_000;
 const maximumPreviews = 32;
 const maximumPreviewBytes = 32 * 1024 * 1024;
-type ManualTarget = Pick<
-	ManualEpisodePreviewInput,
-	"workKey" | "episode" | "task"
->;
+type ManualTarget = {
+	workKey: string;
+	episodes: number[];
+	task?: ManualEpisodePreviewInput["task"];
+};
 type ManualVideo = Extract<
-	ManualEpisodePreviewResult,
+	ManualBatchPreviewResult,
 	{ code: null }
 >["videos"][number];
 
@@ -80,7 +89,17 @@ export function canSupplyManualSource(item: DownloadIntent) {
 		!item.transferId &&
 		!item.source &&
 		!item.attempts &&
-		["no_eligible_release", "discovery_unavailable"].includes(item.error ?? "")
+		[
+			"no_eligible_release",
+			"discovery_unavailable",
+			"metadata_timeout",
+			"metadata_unsupported",
+			"torrent_unavailable",
+			"source_changed",
+			"torrent_identity_conflict",
+			"invalid_file_path",
+			"external_task_conflict",
+		].includes(item.error ?? "")
 	);
 }
 
@@ -89,10 +108,63 @@ export class ManualEpisodeDownloads {
 	private inspecting = 0;
 	constructor(private readonly context: DownloadApplicationContext) {}
 
-	preview(
+	async preview(
 		input: ManualEpisodePreviewInput,
 		signal?: AbortSignal,
 	): Promise<ManualEpisodePreviewResult> {
+		const result = await this.previewScope(
+			{
+				workKey: input.workKey,
+				episodes: [input.episode],
+				...(input.task ? { task: input.task } : {}),
+			},
+			input.source,
+			signal,
+		);
+		if (result.code !== null) return result;
+		return {
+			code: null,
+			previewId: result.previewId,
+			expiresAt: result.expiresAt,
+			workTitle: result.workTitle,
+			episode: input.episode,
+			videos: result.videos,
+		};
+	}
+
+	async previewBatch(
+		input: ManualBatchPreviewInput,
+		signal?: AbortSignal,
+	): Promise<ManualBatchPreviewResult> {
+		const result = await this.previewScope(
+			{ workKey: input.workKey, episodes: input.episodes },
+			input.source,
+			signal,
+		);
+		if (result.code !== null) return result;
+		return {
+			code: null,
+			previewId: result.previewId,
+			episodes: result.episodes,
+			videos: result.videos,
+		};
+	}
+
+	private previewScope(
+		scope: ManualTarget,
+		inputSource: ManualEpisodePreviewInput["source"],
+		signal?: AbortSignal,
+	): Promise<
+		| { code: string }
+		| {
+				code: null;
+				previewId: string;
+				expiresAt: number;
+				workTitle: string;
+				episodes: number[];
+				videos: ManualVideo[];
+		  }
+	> {
 		return this.context.tracked(async () => {
 			if (this.inspecting >= downloadDefaults.maximumConcurrent)
 				return { code: "metadata_busy" };
@@ -104,12 +176,11 @@ export class ManualEpisodeDownloads {
 				...(signal ? [signal] : []),
 			]);
 			try {
-				const source = sourceContent(input.source);
+				const source = sourceContent(inputSource);
 				const destination = this.destination();
 				if (!destination)
 					throw new DownloadError("manual_destination_required");
-				const { workKey, episode, task } = input;
-				const scope = { workKey, episode, ...(task ? { task } : {}) };
+				const { workKey } = scope;
 				this.failedTask(scope);
 				const target = await abortable(this.target(scope, bounded), bounded);
 				const torrent = await inspectTorrentContent(source, null);
@@ -144,16 +215,50 @@ export class ManualEpisodeDownloads {
 				);
 				if (!available.length) throw new DownloadError("manual_no_video");
 				const subtitles = matchVideoSidecars(manifest.files, available);
+				const episodes = scope.episodes.filter(
+					(episode) =>
+						!target.availableEpisodes.includes(episode) &&
+						!this.context.options.store.reservedEpisode(workKey, episode),
+				);
+				if (!episodes.length) conflict();
+				const requested = new Set(episodes);
+				const roots = new Set(
+					manifest.files.map(({ path }) => path.split("/")[0]),
+				);
+				const [root] = roots;
+				const mapped =
+					root && roots.size === 1
+						? this.context.options.anime.mapReleaseFiles?.(
+								root,
+								target,
+								manifest.files,
+							)
+						: undefined;
+				const mappedEpisodes = new Map(
+					mapped?.videos.flatMap((video) =>
+						video.episodes.length === 1
+							? [[video.index, video.episodes[0]] as const]
+							: [],
+					),
+				);
 				const videos = available.map(({ index, path, sizeBytes }) => {
 					const assessment = this.context.options.anime.assessReleaseTitle(
 						posix.basename(path),
 						target,
 					);
+					const mappedEpisode =
+						mappedEpisodes.get(index) ??
+						(assessment.eligible ? assessment.episode : null);
+					const suggestedEpisode =
+						mappedEpisode && requested.has(mappedEpisode)
+							? mappedEpisode
+							: null;
 					return {
 						index,
 						path,
 						sizeBytes,
-						suggested: assessment.eligible && assessment.episode === episode,
+						suggested: suggestedEpisode !== null,
+						suggestedEpisode,
 						subtitles: (subtitles.get(index) ?? []).map(
 							(sidecar) => manifest.files[sidecar]?.path ?? "",
 						),
@@ -167,7 +272,7 @@ export class ManualEpisodeDownloads {
 					manifest,
 					videos,
 					subtitles,
-					target: scope,
+					target: { ...scope, episodes },
 					referenceId: target.work.reference.id,
 					destinationRevision: destination.revision,
 				});
@@ -175,7 +280,7 @@ export class ManualEpisodeDownloads {
 				this.context.options.logger.info(
 					{
 						event: "acquisition.manual_episode_previewed",
-						episode,
+						episodes,
 						videoCount: videos.length,
 						sourceKind: source.kind,
 					},
@@ -187,7 +292,7 @@ export class ManualEpisodeDownloads {
 					expiresAt,
 					workTitle:
 						target.work.displayTitle ?? target.work.titles[0] ?? workKey,
-					episode,
+					episodes,
 					videos,
 				};
 			} catch (error) {
@@ -208,7 +313,7 @@ export class ManualEpisodeDownloads {
 				this.context.options.logger.warn(
 					{
 						event: "acquisition.manual_episode_preview_failed",
-						episode: input.episode,
+						episodes: scope.episodes,
 						code,
 					},
 					"Could not prepare a manual episode download preview.",
@@ -220,42 +325,95 @@ export class ManualEpisodeDownloads {
 		});
 	}
 
-	accept(input: ManualEpisodeDownloadInput) {
+	async accept(input: ManualEpisodeDownloadInput) {
+		const result = await this.acceptSelection(input);
+		const first = result.items[0];
+		if (!first?.intentId) conflict();
+		return {
+			accepted: true as const,
+			intentId: first.intentId,
+			existing: first.existing,
+		};
+	}
+
+	acceptBatch(input: ManualBatchDownloadInput) {
+		return this.acceptSelection(input);
+	}
+
+	private acceptSelection(
+		input: ManualEpisodeDownloadInput | ManualBatchDownloadInput,
+	): Promise<EpisodeBatchResult> {
 		return this.context.tracked(async () => {
 			const { options } = this.context;
 			const { store } = options;
+			const batch = "selections" in input;
 			const commandFingerprint = fingerprint([
 				input.previewId,
-				input.videoIndex,
+				batch ? input.selections : input.videoIndex,
 			]);
 			const replay = () => {
-				const previous = store.episodeCommand(input.commandId);
-				if (!previous) return null;
-				if (
-					store.episodeCommandFingerprint(input.commandId) !==
-					commandFingerprint
-				)
-					conflict();
-				return {
-					accepted: true as const,
-					intentId: previous.id,
-					existing: true,
-				};
+				const keys = batch
+					? input.selections.map(
+							({ episode }) => `manual:${input.commandId}:${episode}`,
+						)
+					: [input.commandId];
+				const replays = keys.map((key) => {
+					const prior = store.episodeCommand(key);
+					if (
+						prior &&
+						store.episodeCommandFingerprint(key) !== commandFingerprint
+					)
+						conflict();
+					return prior;
+				});
+				const first = replays[0];
+				if (batch && replays.some(Boolean))
+					return {
+						items: input.selections.map(({ episode }, index) => ({
+							episode,
+							intentId: replays[index]?.id ?? null,
+							existing: true,
+						})),
+					};
+				return first
+					? {
+							items: [
+								{ episode: first.episode, intentId: first.id, existing: true },
+							],
+						}
+					: null;
 			};
 			const previous = replay();
 			if (previous) return previous;
 			this.prune();
 			const preview = this.previews.get(input.previewId);
 			if (!preview) conflict();
-			const video = preview.videos.find(
-				({ index }) => index === input.videoIndex,
+			const singleEpisode = preview.target.episodes[0];
+			if (!singleEpisode || (!batch && preview.target.episodes.length !== 1))
+				conflict();
+			const selected = batch
+				? input.selections
+				: [{ episode: singleEpisode, videoIndex: input.videoIndex }];
+			const videos = new Map(
+				preview.videos.map((video) => [video.index, video]),
 			);
-			if (!video)
+			const allowed = new Set(preview.target.episodes);
+			if (
+				!selected.length ||
+				new Set(selected.map(({ episode }) => episode)).size !==
+					selected.length ||
+				new Set(selected.map(({ videoIndex }) => videoIndex)).size !==
+					selected.length ||
+				selected.some(
+					({ episode, videoIndex }) =>
+						!allowed.has(episode) || !videos.has(videoIndex),
+				)
+			)
 				throw new DomainError(
 					"INVALID_REQUEST",
-					"Choose a video from this torrent preview.",
+					"Choose a different video for each requested episode.",
 				);
-			const { workKey, episode } = preview.target;
+			const { workKey } = preview.target;
 			const target = await this.target(preview.target, this.context.signal);
 			const destination = this.destination();
 			if (
@@ -264,88 +422,125 @@ export class ManualEpisodeDownloads {
 				target.work.reference.id !== preview.referenceId
 			)
 				conflict();
-			return store.transaction(() => {
+			const result = store.transaction(() => {
 				const repeated = replay();
 				if (repeated) return repeated;
 				if (this.previews.get(input.previewId) !== preview) conflict();
-				const active = store.episodeIntent(workKey, episode);
-				if (active) {
-					store.saveEpisodeCommand(
-						input.commandId,
-						active.id,
-						commandFingerprint,
-					);
-					this.previews.delete(input.previewId);
-					return {
-						accepted: true as const,
-						intentId: active.id,
-						existing: true,
-					};
-				}
-				const failed = this.failedTask(preview.target);
-				const now = this.context.now();
-				const id = failed?.id ?? input.commandId;
 				const directory =
 					store.directory(workKey) ??
 					workDirectory(workKey, target.work.titles[0] ?? "Anime");
-				const item: DownloadIntent = {
-					id,
-					revision: randomUUID(),
-					workKey,
-					candidateId: input.commandId,
-					episode,
-					directory,
-					title: posix.basename(video.path).slice(0, 1024),
-					hash: `unresolved:${randomUUID()}`,
-					expectedHash: preview.manifest.hash,
-					source: `manual:${id}`,
-					destination,
-					origin: "one-off",
-					subscriptionRevision: null,
-					oneOff: { mode: "manual" },
-					acceptedTarget: {
+				const now = this.context.now();
+				const reservations: FileSelectionReservation[] = [];
+				const commands = new Map<string, string>();
+				const available = new Set(target.availableEpisodes);
+				const items = selected.map(({ episode, videoIndex }) => {
+					const key = batch
+						? `manual:${input.commandId}:${episode}`
+						: input.commandId;
+					const active = store.episodeIntent(workKey, episode);
+					if (active) {
+						store.saveEpisodeCommand(key, active.id, commandFingerprint);
+						return { episode, intentId: active.id, existing: true };
+					}
+					if (available.has(episode))
+						return { episode, intentId: null, existing: true };
+					const video = videos.get(videoIndex);
+					if (!video) conflict();
+					const failed = this.failedTask(preview.target);
+					const id = failed?.id ?? (batch ? randomUUID() : input.commandId);
+					const batchId = batch ? input.commandId : failed?.oneOff?.batchId;
+					const item: DownloadIntent = {
+						id,
+						revision: randomUUID(),
 						workKey,
-						reference: target.work.reference,
+						candidateId: input.commandId,
 						episode,
-						snapshotId: target.work.snapshotId,
-					},
-					state: "pending",
-					transfer: null,
-					progress: null,
-					ingestion: "not-ready",
-					error: null,
-					attempts: 0,
-					nextAttemptAt: 0,
-					observedAt: null,
-					createdAt: failed?.createdAt ?? now,
-					updatedAt: now,
-					sourceIdentity: null,
-					lastCommand: null,
-				};
-				const plan = {
-					manifest: preview.manifest,
-					videoIndex: video.index,
-					subtitleIndices: preview.subtitles.get(video.index) ?? [],
-				};
-				if (!(failed ? store.saveIntent(item) : store.reserve(item)))
-					conflict();
-				if (!this.context.planSelection(item, plan).saved) conflict();
-				store.saveManualEpisode(id, preview.source, plan);
-				store.saveEpisodeCommand(input.commandId, id, commandFingerprint);
-				store.saveDirectory(workKey, directory);
-				this.previews.delete(input.previewId);
-				options.logger.info(
-					{
-						event: "acquisition.manual_episode_accepted",
-						intentId: id,
-						episode,
-						videoIndex: video.index,
-						reused: Boolean(failed),
-					},
-					"Accepted a manual episode download.",
-				);
-				return { accepted: true as const, intentId: id, existing: false };
+						directory,
+						title: posix.basename(video.path).slice(0, 1024),
+						hash: `unresolved:${randomUUID()}`,
+						expectedHash: preview.manifest.hash,
+						source: `manual:${id}`,
+						destination,
+						origin: "one-off",
+						subscriptionRevision: null,
+						oneOff: {
+							mode: "manual",
+							...(batchId ? { batchId } : {}),
+						},
+						acceptedTarget: {
+							workKey,
+							reference: target.work.reference,
+							episode,
+							snapshotId: target.work.snapshotId,
+						},
+						state: "pending",
+						transfer: null,
+						progress: null,
+						ingestion: "not-ready",
+						error: null,
+						attempts: 0,
+						nextAttemptAt: 0,
+						observedAt: null,
+						createdAt: failed?.createdAt ?? now,
+						updatedAt: now,
+						sourceIdentity: null,
+						lastCommand: null,
+					};
+					if (!(failed ? store.saveIntent(item) : store.reserve(item)))
+						conflict();
+					reservations.push({
+						item: { ...item, revision: randomUUID() },
+						expectedRevision: item.revision,
+						plan: {
+							manifest: preview.manifest,
+							videoIndex,
+							subtitleIndices: preview.subtitles.get(videoIndex) ?? [],
+						},
+					});
+					commands.set(id, key);
+					return { episode, intentId: id, existing: false };
+				});
+				const [leader, ...additional] = reservations;
+				if (leader) {
+					if (
+						store.planFileSelection(
+							leader.item,
+							leader.plan,
+							leader.expectedRevision,
+							additional,
+						) !== "planned"
+					)
+						conflict();
+					for (const { item, plan } of reservations) {
+						const key = commands.get(item.id);
+						if (!key) conflict();
+						store.saveManualEpisode(
+							item.id,
+							preview.source,
+							plan,
+							leader.item.id,
+						);
+						store.saveEpisodeCommand(key, item.id, commandFingerprint);
+						if (item.acceptedTarget)
+							options.ingestion.retainTarget?.(item.acceptedTarget, item.id);
+					}
+					store.saveDirectory(workKey, directory);
+				}
+				return { items };
 			});
+			if (result.items.some(({ intentId }) => intentId !== null))
+				this.previews.delete(input.previewId);
+			options.logger.info(
+				{
+					event: "acquisition.manual_download_accepted",
+					commandId: input.commandId,
+					workKey,
+					episodes: result.items.map(({ episode }) => episode),
+					accepted: result.items.filter(({ existing }) => !existing).length,
+				},
+				"Accepted the selected torrent files.",
+			);
+			return result;
 		});
 	}
 
@@ -419,21 +614,18 @@ export class ManualEpisodeDownloads {
 			signal,
 		);
 		if (
-			!Number.isSafeInteger(scope.episode) ||
-			scope.episode < 1 ||
-			scope.episode > 10000 ||
+			!scope.episodes.length ||
 			target.work.format === "MOVIE" ||
-			(target.work.episodeCount !== null &&
-				scope.episode > target.work.episodeCount)
+			scope.episodes.some(
+				(episode) =>
+					!Number.isSafeInteger(episode) ||
+					episode < 1 ||
+					episode > (target.work.episodeCount ?? 10000),
+			)
 		)
 			throw new DomainError(
 				"INVALID_REQUEST",
 				"Choose a valid regular episode.",
-			);
-		if (target.availableEpisodes.includes(scope.episode))
-			throw new DomainError(
-				"ACQUISITION_CONFLICT",
-				"This episode is already available locally.",
 			);
 		return target;
 	}
@@ -444,7 +636,8 @@ export class ManualEpisodeDownloads {
 			!task ||
 			task.revision !== scope.task.revision ||
 			task.workKey !== scope.workKey ||
-			task.episode !== scope.episode ||
+			scope.episodes.length !== 1 ||
+			task.episode !== scope.episodes[0] ||
 			!canSupplyManualSource(task)
 		)
 			conflict();

@@ -22,10 +22,18 @@ export class DownloadReconciliation {
 		);
 	}
 	async run(item: DownloadIntent) {
-		const execution = new DownloadExecution(this.context, item);
+		let execution = new DownloadExecution(this.context, item);
 		if (item.state === "discovering") {
-			await this.oneOff.discover(execution);
-			item = execution.current;
+			if (item.oneOff?.mode !== "manual" && item.oneOff?.batchId) {
+				await this.oneOff.discoverBatch(item, item.oneOff.batchId);
+				const current = this.context.options.store.intent(item.id);
+				if (current?.state !== "pending") return;
+				item = current;
+				execution = new DownloadExecution(this.context, item);
+			} else {
+				await this.oneOff.discover(execution);
+				item = execution.current;
+			}
 		}
 		if (
 			item.state === "pending" &&

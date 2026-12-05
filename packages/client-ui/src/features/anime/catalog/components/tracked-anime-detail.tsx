@@ -24,7 +24,11 @@ import { airingQuery } from "../../metadata/public.js";
 import { Artwork } from "../../shared/components/artwork.js";
 import { useDetailViewing, ViewingSummary } from "../../tracking/public.js";
 import { animeDetailQuery } from "../detail-query.js";
-import type { AnimeEpisodeActionSlot } from "../resource-actions.js";
+import type {
+	AnimeEpisodeActionSlot,
+	AnimeWorkDownloadSlot,
+} from "../resource-actions.js";
+import { missingRegularEpisodes } from "../resource-actions.js";
 import { type AnimeStatusState, animeStatusQuery } from "../status-query.js";
 import { useEpisodeTimeline } from "../use-episode-timeline.js";
 import { AiringStatus } from "./airing-status.js";
@@ -36,9 +40,15 @@ import { WorkSynopsis } from "./work-synopsis.js";
 export function TrackedAnimeDetail({
 	renderSubscription,
 	renderEpisodeAction,
+	renderWorkDownload,
 }: {
-	renderSubscription?: (workKey: string, detail: AnimeStatusState) => ReactNode;
+	renderSubscription?: (
+		workKey: string,
+		detail: AnimeStatusState,
+		missing: number[],
+	) => ReactNode;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 } = {}) {
 	const { mediaId = "", metadataId } = useParams();
 	const [params] = useSearchParams();
@@ -93,6 +103,7 @@ export function TrackedAnimeDetail({
 			library={library}
 			{...(renderSubscription ? { renderSubscription } : {})}
 			{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+			{...(renderWorkDownload ? { renderWorkDownload } : {})}
 		/>
 	);
 }
@@ -103,13 +114,19 @@ function TrackedDetail({
 	library,
 	renderSubscription,
 	renderEpisodeAction,
+	renderWorkDownload,
 }: {
 	data: AnimeDetailResponse;
 	retry: () => Promise<unknown>;
 	fetchStatus: "idle" | "fetching" | "paused";
 	library: string | null;
-	renderSubscription?: (workKey: string, detail: AnimeStatusState) => ReactNode;
+	renderSubscription?: (
+		workKey: string,
+		detail: AnimeStatusState,
+		missing: number[],
+	) => ReactNode;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 }) {
 	const { t } = useTranslation();
 	const mediaId = workKey(data.reference);
@@ -203,7 +220,11 @@ function TrackedDetail({
 								{t("anime.back")}
 							</Link>
 						}
-						subscription={renderSubscription?.(mediaId, status)}
+						subscription={renderSubscription?.(
+							mediaId,
+							status,
+							missingRegularEpisodes(timeline.episodes),
+						)}
 						viewing={
 							<ViewingSummary
 								state={viewing}
@@ -233,6 +254,7 @@ function TrackedDetail({
 								workTitle={title}
 								trackingProgress={summary?.progress ?? null}
 								{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+								{...(renderWorkDownload ? { renderWorkDownload } : {})}
 								header={
 									<h2 className="section-title">{t("anime.episodes")}</h2>
 								}
@@ -287,7 +309,12 @@ function TrackedDetail({
 					)}
 				</>
 			)}
-			{!metadata && renderSubscription?.(mediaId, status)}
+			{!metadata &&
+				renderSubscription?.(
+					mediaId,
+					status,
+					missingRegularEpisodes(timeline.episodes),
+				)}
 		</section>
 	);
 }

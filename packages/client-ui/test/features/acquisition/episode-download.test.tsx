@@ -106,3 +106,104 @@ test("retains reported progress and marks it stale when a background read fails"
 	expect(await screen.findByText("↓ 42% · Stale")).toBeTruthy();
 	expect(screen.queryByText("Needs attention")).toBeNull();
 });
+
+test("batch results show coverage, retry only the remaining episodes, and prefill the manual scope", async () => {
+	const { WorkDownloadAction } = await import(
+		"../../../src/features/acquisition/work-download-action.js"
+	);
+	const statuses = [
+		{ ...item, id: "found", episode: 1 },
+		{
+			...item,
+			id: "no-match",
+			episode: 2,
+			state: "blocked",
+			error: "no_eligible_release",
+			canSupplyManualSource: true,
+		},
+		{
+			...item,
+			id: "incomplete",
+			episode: 3,
+			state: "blocked",
+			error: "discovery_unavailable",
+			canSupplyManualSource: true,
+		},
+	] satisfies DownloadActivity["items"];
+	const searches: number[][] = [];
+	let preview: unknown;
+	const request = vi
+		.spyOn(api, "request")
+		.mockImplementation(async (path, method, _options, body) => {
+			if (method === "POST" && path.endsWith("/batch")) {
+				const { episodes } = body as { episodes: number[] };
+				searches.push(episodes);
+				return {
+					items: statuses
+						.filter(({ episode }) => episodes.includes(episode))
+						.map(({ episode, id }) => ({
+							episode,
+							intentId: id,
+							existing: false,
+						})),
+				};
+			}
+			if (path.endsWith("/batch/manual/preview")) {
+				preview = body;
+				return {
+					code: null,
+					previewId: "preview",
+					episodes: [2, 3],
+					videos: [
+						{
+							index: 0,
+							path: "Pack/E02.mkv",
+							sizeBytes: 1,
+							suggested: true,
+							suggestedEpisode: 2,
+							subtitles: [],
+						},
+					],
+				};
+			}
+			return activity(searches.length ? statuses : []);
+		});
+	render(<WorkDownloadAction workKey={item.workKey} missing={[1, 2, 3]} />);
+	fireEvent.click(screen.getByRole("button", { name: "Download…" }));
+	fireEvent.click(
+		await screen.findByRole("button", {
+			name: "Select all aired missing episodes",
+		}),
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Find and download" }));
+	await screen.findByText("Downloads started or queued for episodes 1.");
+	await screen.findByText("No matching release for episodes 2.");
+	await screen.findByText("Search incomplete for episodes 3.");
+	fireEvent.click(
+		screen.getByRole("button", { name: "Retry remaining episodes" }),
+	);
+	await waitFor(() =>
+		expect(searches).toEqual([
+			[1, 2, 3],
+			[2, 3],
+		]),
+	);
+	const [recovery] = screen.getAllByRole("button", {
+		name: "Provide torrent…",
+	});
+	if (!recovery) throw new Error("Missing recovery action.");
+	fireEvent.click(recovery);
+	const uri = "magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+	fireEvent.change(await screen.findByLabelText("Magnet link"), {
+		target: { value: uri },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Read file list" }));
+	await screen.findByRole("button", { name: "Download 1 episode" });
+	expect(preview).toMatchObject({
+		episodes: [2, 3],
+		source: { kind: "magnet", uri },
+	});
+	expect(
+		request.mock.calls.filter(([path]) => path.endsWith("/batch")),
+	).toHaveLength(2);
+});

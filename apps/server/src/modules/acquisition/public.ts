@@ -1,4 +1,9 @@
 import type {
+	EpisodeBatchRequest,
+	EpisodeBatchResult,
+	ManualBatchDownloadInput,
+	ManualBatchPreviewInput,
+	ManualBatchPreviewResult,
 	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
@@ -29,6 +34,14 @@ import type {
 	DownloadDestination,
 } from "./downloads/domain/model.js";
 export interface AcquisitionDownloadsApi {
+	requestBatch(input: EpisodeBatchRequest): Promise<EpisodeBatchResult>;
+	previewManualBatch(
+		input: ManualBatchPreviewInput,
+		signal?: AbortSignal,
+	): Promise<ManualBatchPreviewResult>;
+	requestManualBatch(
+		input: ManualBatchDownloadInput,
+	): Promise<EpisodeBatchResult>;
 	previewManualEpisode(
 		input: ManualEpisodePreviewInput,
 		signal?: AbortSignal,

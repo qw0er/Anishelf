@@ -6,15 +6,18 @@ import type { AnimeStatusState } from "../../features/anime/public.js";
 export function WorkAcquisitionPanel({
 	workKey,
 	status,
+	missing,
 }: {
 	workKey: string;
 	status: AnimeStatusState;
+	missing: number[];
 }) {
 	const [params, setParams] = useSearchParams();
 	return (
 		<SubscriptionPanel
 			workKey={workKey}
 			status={status}
+			missingEpisodes={missing}
 			activityRequested={params.get("activity") === "downloads"}
 			onActivityClose={() =>
 				setParams(

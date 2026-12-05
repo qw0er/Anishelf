@@ -1,9 +1,33 @@
 import type { TFunction } from "i18next";
 import type { DownloadActivity } from "../../shared/api/contracts.js";
+export function isDiscoveryIncomplete(code: string | null) {
+	return (
+		code !== null &&
+		[
+			"discovery_unavailable",
+			"metadata_timeout",
+			"metadata_unsupported",
+			"torrent_unavailable",
+			"source_changed",
+			"torrent_identity_conflict",
+			"invalid_file_path",
+			"external_task_conflict",
+		].includes(code)
+	);
+}
+
 export function activityStatus(
 	item: DownloadActivity["items"][number],
 	t: TFunction,
 ): string {
+	if (item.state === "blocked" && item.error === "no_eligible_release")
+		return t("acquisition.batch.notFound");
+	if (
+		item.state === "blocked" &&
+		!item.attempts &&
+		isDiscoveryIncomplete(item.error)
+	)
+		return t("acquisition.batch.incomplete");
 	if (item.error && item.state !== "missing")
 		return item.ingestion === "failed"
 			? t("acquisition.activity.importFailed")
@@ -54,6 +78,12 @@ export function episodeActivityStatus(
 	item: DownloadActivity["items"][number],
 	t: TFunction,
 ): string {
+	if (
+		item.state === "blocked" &&
+		(item.error === "no_eligible_release" ||
+			(!item.attempts && isDiscoveryIncomplete(item.error)))
+	)
+		return activityStatus(item, t);
 	if (episodeNeedsAttention(item))
 		return t("acquisition.episode.compactAttention");
 	if (item.state === "available") return t("acquisition.episode.viewTask");

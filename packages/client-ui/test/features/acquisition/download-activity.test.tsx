@@ -234,7 +234,7 @@ test("one-off discovery errors expose recovery without subscription permission",
 		},
 		false,
 	);
-	await screen.findByText(/No single-episode release matches/);
+	await screen.findByText(/No release matches/);
 	const retry = screen.getByRole("button", { name: "Retry acquisition" });
 	expect(retry.hasAttribute("disabled")).toBe(false);
 	fireEvent.click(retry);

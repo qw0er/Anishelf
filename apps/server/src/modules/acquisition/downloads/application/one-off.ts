@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type {
+	EpisodeBatchRequest,
+	EpisodeBatchResult,
+} from "@anishelf/contracts/http";
 import { abortable } from "../../../../shared/abortable.js";
 import { DomainError } from "../../../../shared/errors.js";
+import { fingerprint } from "../../../../shared/fingerprint.js";
+import type { AcquisitionTarget } from "../../../anime/public.js";
 import type { ManifestPreviewCandidate } from "../../manifest-preview.js";
 import { selectCandidates } from "../../release-selection.js";
 import { type ReleaseEvidence, SourceError } from "../../sources/public.js";
@@ -18,6 +24,7 @@ import {
 	type DownloadIntent,
 } from "../domain/model.js";
 import { workDirectory } from "../domain/paths.js";
+import { BatchDiscovery } from "./batch-discovery.js";
 import {
 	conflict,
 	type DownloadApplicationContext,
@@ -28,7 +35,10 @@ import { episodeFileOptions } from "./episode-file-options.js";
 
 /** One explicit episode request owns its discovery and permission; no subscription writes. */
 export class OneOffDownloads {
-	constructor(private readonly context: DownloadApplicationContext) {}
+	private readonly batches: BatchDiscovery;
+	constructor(private readonly context: DownloadApplicationContext) {
+		this.batches = new BatchDiscovery(context, (item) => this.authorized(item));
+	}
 	private configuration() {
 		const { options } = this.context;
 		const destination = options.store.destination();
@@ -155,42 +165,7 @@ export class OneOffDownloads {
 					"ACQUISITION_CONFLICT",
 					"This episode is already available locally.",
 				);
-			const now = this.context.now();
-			const item: DownloadIntent = {
-				id: input.commandId,
-				revision: randomUUID(),
-				workKey: input.workKey,
-				candidateId: input.commandId,
-				episode: input.episode,
-				title: (target.work.titles[0] ?? "Anime").slice(0, 1024),
-				hash: `unresolved:${randomUUID()}`,
-				expectedHash: null,
-				source: "",
-				destination: config.destination,
-				directory:
-					options.store.directory(input.workKey) ??
-					workDirectory(input.workKey, target.work.titles[0] ?? "Anime"),
-				origin: "one-off",
-				subscriptionRevision: null,
-				oneOff: {
-					profileId: config.profile.id,
-					profileFingerprint: acquisitionProfileFingerprint(config.profile),
-					sourceGeneration: config.sources.generation,
-					discovery: [],
-				},
-				state: "discovering",
-				transfer: null,
-				progress: null,
-				ingestion: "not-ready",
-				error: null,
-				attempts: 0,
-				nextAttemptAt: 0,
-				observedAt: null,
-				createdAt: now,
-				updatedAt: now,
-				sourceIdentity: null,
-				lastCommand: null,
-			};
+			const item = this.createIntent(input, config, target);
 			const accepted = options.store.transaction(() => {
 				const prior = existingRequest();
 				if (prior) return prior;
@@ -212,6 +187,130 @@ export class OneOffDownloads {
 			return accepted;
 		});
 	}
+	acceptBatch(input: EpisodeBatchRequest): Promise<EpisodeBatchResult> {
+		return this.context.tracked(async () => {
+			const { store, anime, logger } = this.context.options;
+			const { workKey, episodes, commandId, retry = false } = input;
+			const unique = [...new Set(episodes)].sort((a, b) => a - b);
+			const target = await anime.target(workKey, this.context.signal);
+			if (
+				!unique.length ||
+				target.work.format === "MOVIE" ||
+				unique.some(
+					(episode) =>
+						!Number.isSafeInteger(episode) ||
+						episode < 1 ||
+						episode > (target.work.episodeCount ?? 10000),
+				)
+			)
+				throw new DomainError(
+					"INVALID_REQUEST",
+					"Choose valid regular episodes.",
+				);
+
+			const items = store.transaction(() => {
+				this.context.open();
+				const batchKey = `batch:${commandId}`;
+				const scope = fingerprint([workKey, unique, retry]);
+				const previous = store.episodeCommandFingerprint(batchKey);
+				if (previous && previous !== scope) conflict();
+				let config: ReturnType<OneOffDownloads["configuration"]> | undefined;
+				const items = unique.map((episode) => {
+					const key = `batch:${commandId}:${episode}`;
+					const replay = store.episodeCommand(key);
+					if (
+						replay &&
+						(replay.workKey !== workKey || replay.episode !== episode)
+					)
+						conflict();
+					if (target.availableEpisodes.includes(episode))
+						return { episode, intentId: null, existing: true };
+					const existing = replay ?? store.episodeIntent(workKey, episode);
+					if (existing) {
+						if (!replay) store.saveEpisodeCommand(key, existing.id);
+						return { episode, intentId: existing.id, existing: true };
+					}
+					config ??= this.configuration();
+					const item = this.createIntent(
+						{ workKey, episode, commandId: randomUUID() },
+						config,
+						target,
+						{ id: commandId, retry },
+					);
+					if (!store.reserve(item)) conflict();
+					store.saveDirectory(workKey, item.directory);
+					store.saveEpisodeCommand(key, item.id);
+					return { episode, intentId: item.id, existing: false };
+				});
+				const persisted = items.find(
+					({ intentId }) => intentId !== null,
+				)?.intentId;
+				if (persisted && !previous)
+					store.saveEpisodeCommand(batchKey, persisted, scope);
+				return items;
+			});
+			logger.info(
+				{
+					event: "acquisition.batch_requested",
+					workKey,
+					commandId,
+					requested: unique.length,
+					accepted: items.filter(({ existing }) => !existing).length,
+				},
+				"Accepted an explicit episode download request.",
+			);
+			return { items };
+		});
+	}
+
+	private createIntent(
+		input: { workKey: string; episode: number; commandId: string },
+		config: ReturnType<OneOffDownloads["configuration"]>,
+		target: AcquisitionTarget,
+		batch?: { id: string; retry: boolean },
+	): DownloadIntent {
+		const now = this.context.now();
+		const { options } = this.context;
+		return {
+			id: input.commandId,
+			revision: randomUUID(),
+			workKey: input.workKey,
+			candidateId: input.commandId,
+			episode: input.episode,
+			title: (target.work.titles[0] ?? "Anime").slice(0, 1024),
+			hash: `unresolved:${randomUUID()}`,
+			expectedHash: null,
+			source: "",
+			destination: config.destination,
+			directory:
+				options.store.directory(input.workKey) ??
+				workDirectory(input.workKey, target.work.titles[0] ?? "Anime"),
+			origin: "one-off",
+			subscriptionRevision: null,
+			oneOff: {
+				...configToAuthorization(config),
+				...(batch ? { batchId: batch.id, refreshDiscovery: batch.retry } : {}),
+				discovery: [],
+			},
+			state: "discovering",
+			transfer: null,
+			progress: null,
+			ingestion: "not-ready",
+			error: null,
+			attempts: 0,
+			nextAttemptAt: 0,
+			observedAt: null,
+			createdAt: now,
+			updatedAt: now,
+			sourceIdentity: null,
+			lastCommand: null,
+		};
+	}
+
+	discoverBatch(item: DownloadIntent, batchId: string) {
+		return this.batches.run(item, batchId);
+	}
+
 	/** Explicit retry adopts current settings, while uncertain submissions retain their identity. */
 	prepareRetry(item: DownloadIntent): DownloadIntent {
 		const oneOff = item.oneOff;
@@ -262,6 +361,7 @@ export class OneOffDownloads {
 				sourceGeneration: config.sources.generation,
 				uncertainSubmission: uncertain,
 				reconcileOnly,
+				...(oneOff?.batchId ? { batchId: oneOff.batchId } : {}),
 				discovery: oneOff?.discovery ?? [],
 			},
 			state: reconcileOnly ? "unknown" : rediscover ? "discovering" : "pending",
@@ -327,12 +427,17 @@ export class OneOffDownloads {
 			for (const providerId of config.sources.providers) {
 				try {
 					const publication = await abortable(
-						options.sources.fetch({
-							kind: "search",
-							connectionRevision: config.sources.generation,
-							providerId,
-							titles,
-						}),
+						options.sources.fetch(
+							{
+								kind: "search",
+								connectionRevision: config.sources.generation,
+								providerId,
+								titles,
+							},
+							initial.lastCommand?.kind === "acquisition"
+								? { refresh: true, history: "continue" }
+								: undefined,
+						),
 						this.context.signal,
 					);
 					guard();
@@ -429,6 +534,7 @@ export class OneOffDownloads {
 			const entry =
 				chosen && entries.find((entry) => entry.id === chosen.entryId);
 			const singleLevel = chosen?.selection?.levelIndex ?? Infinity;
+			let incompleteInspection = false;
 			if (singleLevel > 0 && inspection.length && options.manifestPreview) {
 				const previews = await options.manifestPreview.preview({
 					candidates: inspection,
@@ -438,6 +544,12 @@ export class OneOffDownloads {
 					signal: this.context.signal,
 				});
 				guard();
+				incompleteInspection =
+					previews.length < inspection.length ||
+					previews.some(
+						({ code, manifest }) =>
+							code !== null || manifest?.indexSource !== "client",
+					);
 				const choices = episodeFileOptions({
 					inspection,
 					previews,
@@ -594,7 +706,8 @@ export class OneOffDownloads {
 			}
 			if (!chosen || !entry?.download)
 				throw new DownloadError(
-					attempts.some((attempt) => attempt.code)
+					incompleteInspection ||
+						attempts.some((attempt) => attempt.code || attempt.limited)
 						? "discovery_unavailable"
 						: "no_eligible_release",
 				);

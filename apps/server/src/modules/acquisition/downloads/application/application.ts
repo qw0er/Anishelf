@@ -19,6 +19,9 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 	readonly validate: AcquisitionDownloadsApi["validate"];
 	readonly summary: AcquisitionDownloadsApi["summary"];
 	readonly activity: AcquisitionDownloadsApi["activity"];
+	readonly requestBatch: AcquisitionDownloadsApi["requestBatch"];
+	readonly previewManualBatch: AcquisitionDownloadsApi["previewManualBatch"];
+	readonly requestManualBatch: AcquisitionDownloadsApi["requestManualBatch"];
 	readonly requestEpisode: AcquisitionDownloadsApi["requestEpisode"];
 	readonly previewManualEpisode: AcquisitionDownloadsApi["previewManualEpisode"];
 	readonly requestManualEpisode: AcquisitionDownloadsApi["requestManualEpisode"];
@@ -73,6 +76,17 @@ export class DownloadsApplication implements AcquisitionDownloadsApi {
 		};
 		this.requestEpisode = async (input) => {
 			const result = await oneOff.accept(input);
+			worker.wake();
+			return result;
+		};
+		this.requestBatch = async (input) => {
+			const result = await oneOff.acceptBatch(input);
+			worker.wake();
+			return result;
+		};
+		this.previewManualBatch = manual.previewBatch.bind(manual);
+		this.requestManualBatch = async (input) => {
+			const result = await manual.acceptBatch(input);
 			worker.wake();
 			return result;
 		};

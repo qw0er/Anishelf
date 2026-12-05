@@ -59,6 +59,29 @@ export const EpisodeDownloadResultSchema = Type.Object({
 	intentId: Type.String(),
 	existing: Type.Boolean(),
 });
+const selectedEpisodes = Type.Array(episode, {
+	minItems: 1,
+	maxItems: 10000,
+	uniqueItems: true,
+});
+export const EpisodeBatchRequestSchema = Type.Object(
+	{
+		workKey,
+		episodes: selectedEpisodes,
+		commandId,
+		retry: Type.Optional(Type.Boolean()),
+	},
+	{ additionalProperties: false },
+);
+export const EpisodeBatchResultSchema = Type.Object({
+	items: Type.Array(
+		Type.Object({
+			episode,
+			intentId: nullableString,
+			existing: Type.Boolean(),
+		}),
+	),
+});
 export const ManualEpisodePreviewInputSchema = Type.Object(
 	{
 		workKey,
@@ -116,6 +139,47 @@ export const ManualEpisodeDownloadInputSchema = Type.Object(
 	},
 	{ additionalProperties: false },
 );
+export const ManualBatchPreviewInputSchema = Type.Object(
+	{
+		workKey,
+		episodes: selectedEpisodes,
+		source: ManualEpisodePreviewInputSchema.properties.source,
+	},
+	{ additionalProperties: false },
+);
+export const ManualBatchPreviewResultSchema = Type.Union([
+	Type.Object({
+		code: Type.Null(),
+		previewId: commandId,
+		episodes: selectedEpisodes,
+		videos: Type.Array(
+			Type.Object({
+				...ManualEpisodePreviewResultSchema.anyOf[0].properties.videos.items
+					.properties,
+				suggestedEpisode: nullableNumber,
+			}),
+			{ maxItems: 4096 },
+		),
+	}),
+	Type.Object({ code: Type.String() }),
+]);
+export const ManualBatchDownloadInputSchema = Type.Object(
+	{
+		previewId: commandId,
+		commandId,
+		selections: Type.Array(
+			Type.Object(
+				{
+					episode,
+					videoIndex: ManualEpisodeDownloadInputSchema.properties.videoIndex,
+				},
+				{ additionalProperties: false },
+			),
+			{ minItems: 1, maxItems: 4096 },
+		),
+	},
+	{ additionalProperties: false },
+);
 export const DownloadActivitySchema = Type.Object({
 	planningError: Type.Optional(nullableString),
 	authorized: Type.Boolean(),
@@ -134,6 +198,7 @@ export const DownloadActivitySchema = Type.Object({
 			]),
 			canRetryAcquisition: Type.Boolean(),
 			canSupplyManualSource: Type.Optional(Type.Boolean()),
+			batchId: Type.Optional(commandId),
 			revision,
 			workKey: Type.String(),
 			candidateId: Type.String(),

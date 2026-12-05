@@ -246,7 +246,12 @@ export const acquisitionManualEpisodeSources = sqliteTable(
 			.references(() => acquisitionRequests.id),
 		kind: text("kind", { enum: ["magnet", "bytes"] }).notNull(),
 		content: blob("content", { mode: "buffer" }).notNull(),
-		plan: text("plan", { mode: "json" }).$type<EpisodeFilePlan>().notNull(),
+		plan: text("plan", { mode: "json" })
+			.$type<
+				| EpisodeFilePlan
+				| (Omit<EpisodeFilePlan, "manifest"> & { sourceRequestId: string })
+			>()
+			.notNull(),
 	},
 	(table) => [
 		check(

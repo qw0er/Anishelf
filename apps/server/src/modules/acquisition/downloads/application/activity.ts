@@ -57,6 +57,7 @@ export class DownloadActivityQueries {
 				return {
 					id: item.id,
 					origin: item.origin,
+					...(item.oneOff?.batchId ? { batchId: item.oneOff.batchId } : {}),
 					...(canSupplyManualSource(item)
 						? { canSupplyManualSource: true }
 						: {}),

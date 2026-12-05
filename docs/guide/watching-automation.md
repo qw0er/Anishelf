@@ -70,6 +70,25 @@ Pending discovery saves progress for each site it checks, and a restart resumes
 from the last saved position. Ordinary refresh resumes when the scan ends or
 the aired gaps are covered. Source cooldowns still apply.
 
+## One-time downloads
+
+Select **Download** on an episode to search for that episode. Use **Download…**
+above the episode list to select several aired missing episodes and search once.
+Anishelf can combine single releases and files from packs to cover the selection.
+Episodes with local files or active tasks are skipped.
+
+When a search covers part of the selection, downloads for matching episodes start
+and the panel lists the remaining episodes. An incomplete search is reported
+separately from a completed search with no match. Retry the remaining episodes
+or choose **Provide torrent…** to paste a magnet link or upload a torrent file.
+You can also provide a torrent before searching. Review the suggested file
+mappings, enter or correct episode numbers, and leave unwanted files blank.
+
+One-time searches finish after the discovery pass. A subscription keeps checking
+its configured range. Its details offer **Provide torrent…** for episodes still
+missing after a check. **Check now** in the subscription menu checks the same
+configured range immediately, subject to source limits.
+
 ## Selective season packs
 
 For initial automatic discovery, Anishelf compares the requested episodes that

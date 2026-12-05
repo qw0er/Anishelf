@@ -236,10 +236,14 @@ export class DownloadRepository implements DownloadStore {
 			.run();
 	}
 	manualEpisodeSource(requestId: string) {
+		const plan = this.savedManualPlan(requestId);
+		if (!plan) return null;
+		const sourceId =
+			"sourceRequestId" in plan ? plan.sourceRequestId : requestId;
 		const row = this.store
 			.select({ kind: manualSources.kind, content: manualSources.content })
 			.from(manualSources)
-			.where(eq(manualSources.requestId, requestId))
+			.where(eq(manualSources.requestId, sourceId))
 			.get();
 		if (!row) return null;
 		return row.kind === "magnet"
@@ -247,6 +251,17 @@ export class DownloadRepository implements DownloadStore {
 			: { kind: "bytes" as const, bytes: row.content };
 	}
 	manualEpisodePlan(requestId: string) {
+		const plan = this.savedManualPlan(requestId);
+		if (!plan || !("sourceRequestId" in plan)) return plan;
+		const source = this.savedManualPlan(plan.sourceRequestId);
+		if (!source || !("manifest" in source)) return null;
+		return {
+			manifest: source.manifest,
+			videoIndex: plan.videoIndex,
+			subtitleIndices: plan.subtitleIndices,
+		};
+	}
+	private savedManualPlan(requestId: string) {
 		return (
 			this.store
 				.select({ plan: manualSources.plan })
@@ -256,23 +271,41 @@ export class DownloadRepository implements DownloadStore {
 		);
 	}
 	saveManualEpisode(
-		...[requestId, source, plan]: Parameters<DownloadStore["saveManualEpisode"]>
+		...[requestId, source, plan, sourceRequestId]: Parameters<
+			DownloadStore["saveManualEpisode"]
+		>
 	) {
+		const shared = sourceRequestId && sourceRequestId !== requestId;
+		const content =
+			source.kind === "magnet"
+				? Buffer.from(source.uri, "utf8")
+				: Buffer.from(source.bytes);
 		this.store
 			.insert(manualSources)
 			.values({
 				requestId,
-				plan,
 				kind: source.kind,
-				content:
-					source.kind === "magnet"
-						? Buffer.from(source.uri, "utf8")
-						: Buffer.from(source.bytes),
+				content: shared ? Buffer.alloc(0) : content,
+				plan: shared
+					? {
+							sourceRequestId,
+							videoIndex: plan.videoIndex,
+							subtitleIndices: plan.subtitleIndices,
+						}
+					: plan,
 			})
 			.run();
 	}
 	hashOwner(hash: string, generation: string, exceptId: string) {
 		return this.hasOtherTransfer(this.store, hash, generation, exceptId);
+	}
+	discoveringEpisodes(workKey: string) {
+		return this.project(this.store)
+			.where(
+				and(eq(claims.workKey, workKey), eq(requests.state, "discovering")),
+			)
+			.all()
+			.map(readDownloadRequest);
 	}
 	workBatch(afterId: string, limit: number, now: number) {
 		return this.project(this.store)
@@ -357,18 +390,29 @@ export class DownloadRepository implements DownloadStore {
 				const items = this.project(store).where(expired).all();
 				for (const row of items) onPruned?.(readDownloadRequest(row));
 				store
-					.delete(manualSources)
-					.where(
-						inArray(
-							manualSources.requestId,
-							store.select({ id: requests.id }).from(requests).where(expired),
-						),
-					)
-					.run();
-				store
 					.update(requests)
 					.set({ source: "", title: "", error: null })
 					.where(expired)
+					.run();
+				// A completed leader still holds the shared payload until the last member expires.
+				store
+					.delete(manualSources)
+					.where(
+						and(
+							inArray(
+								manualSources.requestId,
+								store
+									.select({ id: requests.id })
+									.from(requests)
+									.where(eq(requests.source, "")),
+							),
+							sql`NOT EXISTS (
+      SELECT 1 FROM acquisition_manual_episode_sources AS member
+      JOIN acquisition_requests AS owner ON owner.id = member.request_id
+      WHERE owner.source <> '' AND json_extract(member.plan, '$.sourceRequestId') = ${manualSources.requestId}
+     )`,
+						),
+					)
 					.run();
 			},
 			{ behavior: "immediate" },

@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useParams } from "react-router";
-import { EpisodeDownloadAction } from "../../../features/acquisition/ui.js";
+import {
+	EpisodeDownloadAction,
+	WorkDownloadAction,
+} from "../../../features/acquisition/ui.js";
 import type {
 	AnimeEpisodeActionSlot,
 	AnimeResourceActionSlot,
@@ -63,8 +66,16 @@ export function AnimeDetailPage() {
 		<AnimeDetail
 			renderEpisodeAction={renderEpisodeAction}
 			renderResourceActions={renderResourceActions}
-			renderSubscription={(workKey, status) => (
-				<WorkAcquisitionPanel key={workKey} workKey={workKey} status={status} />
+			renderWorkDownload={(target) => (
+				<WorkDownloadAction key={target.workKey} {...target} />
+			)}
+			renderSubscription={(workKey, status, missing) => (
+				<WorkAcquisitionPanel
+					key={workKey}
+					workKey={workKey}
+					status={status}
+					missing={missing}
+				/>
 			)}
 		/>
 	);

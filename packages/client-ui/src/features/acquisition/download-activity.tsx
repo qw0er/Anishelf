@@ -291,7 +291,7 @@ export function DownloadActivityPanel({
 							onManualSource({ id: item.id, revision: item.revision })
 						}
 					>
-						{t("acquisition.manual.action")}
+						{t("acquisition.batch.provide")}
 					</Button>
 				)}
 				{item.ingestion === "review" && (

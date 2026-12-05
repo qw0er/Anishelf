@@ -5,8 +5,13 @@ import {
 	DownloadSettingsInputSchema,
 	DownloadSettingsSchema,
 	DownloadValidationSchema,
+	EpisodeBatchRequestSchema,
+	EpisodeBatchResultSchema,
 	EpisodeDownloadRequestSchema,
 	EpisodeDownloadResultSchema,
+	ManualBatchDownloadInputSchema,
+	ManualBatchPreviewInputSchema,
+	ManualBatchPreviewResultSchema,
 	ManualEpisodeDownloadInputSchema,
 	ManualEpisodePreviewInputSchema,
 	ManualEpisodePreviewResultSchema,
@@ -20,6 +25,38 @@ export function registerDownloadRoutes(
 	downloads: AcquisitionDownloadsApi,
 ) {
 	const path = "/api/acquisition/downloads";
+	app.post(
+		`${path}/batch`,
+		{
+			schema: {
+				body: EpisodeBatchRequestSchema,
+				response: { 200: EpisodeBatchResultSchema },
+			},
+		},
+		(request) => downloads.requestBatch(request.body),
+	);
+	app.post(
+		`${path}/batch/manual/preview`,
+		{
+			bodyLimit: maximumAcquisitionTorrentBase64 + 128 * 1024,
+			schema: {
+				body: ManualBatchPreviewInputSchema,
+				response: { 200: ManualBatchPreviewResultSchema },
+			},
+		},
+		(request) => downloads.previewManualBatch(request.body, request.signal),
+	);
+	app.post(
+		`${path}/batch/manual`,
+		{
+			bodyLimit: 512 * 1024,
+			schema: {
+				body: ManualBatchDownloadInputSchema,
+				response: { 200: EpisodeBatchResultSchema },
+			},
+		},
+		(request) => downloads.requestManualBatch(request.body),
+	);
 	app.post(
 		`${path}/episodes/manual/preview`,
 		{

@@ -911,3 +911,31 @@ test("one pack imports independently and survives receipt replay, a broken sidec
 		raw.close();
 	}
 });
+
+test("one explicit search selects two requested files from a pack and reports uncovered episodes", async () => {
+	const { f, item, priorities } = await setup();
+	const search = vi.mocked(JackettConnection.prototype.search);
+	const input = { workKey: key, episodes: [3, 4, 5], commandId: randomUUID() };
+	const result = await f.worker.requestBatch(input);
+	await f.restart();
+	await f.worker.tick();
+	await f.worker.tick();
+	expect(search).toHaveBeenCalledTimes(1);
+	expect(f.add).toHaveBeenCalledTimes(1);
+	expect(priorities).toEqual([0, 1, 1, 1, 1, 0]);
+	expect(item(3)).toMatchObject({ state: "bound", sharedTransfer: true });
+	expect(item(4)).toMatchObject({ state: "bound", sharedTransfer: true });
+	expect(item(5)).toMatchObject({
+		state: "blocked",
+		error: "no_eligible_release",
+		canSupplyManualSource: true,
+	});
+	expect(item(1)).toBeUndefined();
+	expect(f.db.acquisition.subscription(key)).toBeNull();
+	expect(
+		(await f.worker.requestBatch(input)).items.map(({ intentId }) => intentId),
+	).toEqual(result.items.map(({ intentId }) => intentId));
+	await expect(
+		f.worker.requestBatch({ ...input, episodes: [3] }),
+	).rejects.toMatchObject({ code: "ACQUISITION_CONFLICT" });
+});

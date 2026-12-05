@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Link2, TriangleAlert } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Download, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -14,21 +14,25 @@ import {
 	DialogTitle,
 } from "../../shared/components/ui/dialog.js";
 import { toast } from "../../shared/components/ui/toast.js";
-import { Tooltip } from "../../shared/components/ui/tooltip.js";
 import { getErrorTranslationKey } from "../../shared/lib/error-translation.js";
 import { invalidateAnimeQueries } from "../anime/public.js";
 import {
 	activityStatus,
 	episodeActivityStatus,
 	episodeNeedsAttention,
+	isDiscoveryIncomplete,
 } from "./activity-status.js";
 import { DownloadActivityPanel } from "./download-activity.js";
 import {
 	downloadKeys,
-	getWorkDownloadActivity,
 	requestEpisodeDownload,
+	retryDownload,
 } from "./downloads-api.js";
 import { ManualEpisodeDialog } from "./manual-episode-dialog.js";
+import {
+	currentEpisodeActivity,
+	useWorkDownloadActivity,
+} from "./work-download-activity.js";
 
 export function EpisodeDownloadAction({
 	workKey,
@@ -46,32 +50,10 @@ export function EpisodeDownloadAction({
 		task?: ManualEpisodePreviewInput["task"];
 	} | null>(null);
 	const [commandId] = useState(() => crypto.randomUUID());
-	const query = useQuery({
-		queryKey: [...downloadKeys, workKey, "episodes"],
-		queryFn: async ({ signal }) => {
-			const previous = client.getQueryData<
-				Awaited<ReturnType<typeof getWorkDownloadActivity>>
-			>([...downloadKeys, workKey, "episodes"]);
-			const result = await getWorkDownloadActivity(workKey, { signal });
-			if (
-				result.items.some(
-					(item) =>
-						item.state === "available" &&
-						!previous?.items.some(
-							(old) => old.id === item.id && old.state === "available",
-						),
-				)
-			) {
-				void invalidateAnimeQueries(client, "acquisition", workKey);
-			}
-			return result;
-		},
-		staleTime: 5000,
-		refetchInterval: (query) => (query.state.data?.active ? 5000 : 60000),
-	});
-	const item = query.data?.items
-		.filter((item) => item.episode === episode)
-		.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+	const query = useWorkDownloadActivity(workKey);
+	const item = currentEpisodeActivity(query.data?.items ?? []).get(episode);
+	const canProvide = item?.canSupplyManualSource;
+	const incomplete = item && isDiscoveryIncomplete(item.error);
 	const attention = !!item && episodeNeedsAttention(item);
 	const status = item ? episodeActivityStatus(item, t) : null;
 	function accepted(result: EpisodeDownloadResult, manualSource: boolean) {
@@ -119,25 +101,40 @@ export function EpisodeDownloadAction({
 			});
 		},
 	});
+	const retry = useMutation({
+		mutationFn: (task: { id: string; revision: string }) =>
+			retryDownload(task.id, task.revision, "acquisition"),
+		onSuccess: () =>
+			void client.invalidateQueries({ queryKey: [...downloadKeys, workKey] }),
+		onError: () =>
+			toast.add({
+				type: "error",
+				title: t("acquisition.activity.retryFailed"),
+			}),
+	});
 	return (
 		<>
-			<Tooltip content={t("acquisition.manual.action")}>
+			{item && canProvide && !incomplete && (
 				<Button
+					size="sm"
 					variant="ghost"
-					size="icon"
-					className="shrink-0 text-muted-foreground"
-					aria-label={t("acquisition.manual.actionLabel", { episode })}
 					onClick={() =>
-						setManual(
-							item?.canSupplyManualSource
-								? { task: { id: item.id, revision: item.revision } }
-								: {},
-						)
+						setManual({ task: { id: item.id, revision: item.revision } })
 					}
 				>
-					<Link2 className="size-4" aria-hidden="true" />
+					{t("acquisition.batch.provide")}
 				</Button>
-			</Tooltip>
+			)}
+			{item && incomplete && item.canRetryAcquisition && (
+				<Button
+					size="sm"
+					variant="ghost"
+					disabled={retry.isPending}
+					onClick={() => retry.mutate(item)}
+				>
+					{t("actions.retry")}
+				</Button>
+			)}
 			<Button
 				variant="ghost"
 				className="episode-primary-action min-w-0 justify-center px-3 tabular-nums max-sm:w-auto max-sm:max-w-32 max-sm:px-2"
@@ -188,7 +185,11 @@ export function EpisodeDownloadAction({
 						workKey={workKey}
 						episode={episode}
 						view={{ subscription: null }}
-						reason={(code) => code}
+						reason={(code) =>
+							t(`acquisition.activity.errors.${code}`, {
+								defaultValue: t("acquisition.activity.errorFallback"),
+							})
+						}
 						onConfigure={() => {}}
 						onManualSource={(task) => {
 							setOpen(false);
@@ -204,7 +205,7 @@ export function EpisodeDownloadAction({
 					{...(workTitle ? { workTitle } : {})}
 					task={manual.task}
 					onClose={() => setManual(null)}
-					onAccepted={(result) => {
+					onAccepted={(result: EpisodeDownloadResult) => {
 						setManual(null);
 						accepted(result, true);
 					}}

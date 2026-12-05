@@ -66,8 +66,10 @@ export interface DownloadStore {
 		requestId: string,
 		source: DownloadContent,
 		plan: EpisodeFilePlan,
+		sourceRequestId?: string,
 	): void;
 	hashOwner(hash: string, generation: string, exceptId: string): boolean;
+	discoveringEpisodes(workKey: string): DownloadIntent[];
 	workBatch(afterId: string, limit: number, now: number): DownloadIntent[];
 	hasActive(): boolean;
 	intent(id: string): DownloadIntent | null;

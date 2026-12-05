@@ -15,6 +15,8 @@ export interface DownloadDestination {
 }
 export interface AutomaticOneOffAuthorization {
 	mode?: never;
+	batchId?: string;
+	refreshDiscovery?: boolean;
 	/** Retain the publication across explicit retries until its remote binding is confirmed. */
 	uncertainSubmission?: boolean;
 	/** Changed settings cannot authorize a new add while an older submission is uncertain. */
@@ -26,7 +28,7 @@ export interface AutomaticOneOffAuthorization {
 }
 export type OneOffAuthorization =
 	| AutomaticOneOffAuthorization
-	| { mode: "manual" };
+	| { mode: "manual"; batchId?: string };
 export interface DownloadIntent {
 	acceptedTarget?:
 		| import("../../../anime/public.js").AcceptedAcquisitionTarget
@@ -167,6 +169,7 @@ export interface DownloadActivity {
 	> & {
 		canRetryAcquisition: boolean;
 		canSupplyManualSource?: boolean;
+		batchId?: string;
 		sharedTransfer?: boolean;
 		selectedFiles?: Omit<PlannedDownloadFile, "index">[];
 		reviewId?: string;

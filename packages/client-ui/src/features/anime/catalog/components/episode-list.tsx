@@ -7,6 +7,7 @@ import { episodeViewingCounts } from "../../tracking/public.js";
 import type {
 	AnimeEpisodeActionSlot,
 	AnimeResourceActionSlot,
+	AnimeWorkDownloadSlot,
 } from "../resource-actions.js";
 import type { LocalWorkDetailController } from "../use-local-work-detail.js";
 import { EpisodeRows } from "./episode-rows.js";
@@ -19,6 +20,7 @@ export function EpisodeList({
 	nextEpisodeId,
 	workKey,
 	renderEpisodeAction,
+	renderWorkDownload,
 }: {
 	data: LocalWorkDetailResponse;
 	trackingProgress: number | null;
@@ -27,6 +29,7 @@ export function EpisodeList({
 	controller: Pick<LocalWorkDetailController, "playPath" | "selectEpisode">;
 	workKey: string;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 }) {
 	const { t } = useTranslation();
 	const { work, episodes } = data;
@@ -45,6 +48,7 @@ export function EpisodeList({
 			controller={controller}
 			renderResourceActions={renderResourceActions}
 			{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+			{...(renderWorkDownload ? { renderWorkDownload } : {})}
 			header={
 				<>
 					<h2 className="section-title">{t("anime.episodes")}</h2>

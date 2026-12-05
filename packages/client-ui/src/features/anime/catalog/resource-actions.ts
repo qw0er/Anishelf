@@ -14,3 +14,22 @@ export type AnimeEpisodeActionSlot = (target: {
 	episode: number;
 	workTitle?: string;
 }) => ReactNode;
+
+export type AnimeWorkDownloadSlot = (target: {
+	workKey: string;
+	workTitle?: string;
+	missing: number[];
+}) => ReactNode;
+
+export function missingRegularEpisodes(
+	episodes: readonly import("./detail-format.js").Episode[],
+) {
+	return episodes.flatMap(({ kind, number, versions }) =>
+		kind === "regular" &&
+		/^[1-9][0-9]*$/.test(number) &&
+		Number(number) <= 10000 &&
+		!versions.some(({ available }) => available)
+			? [Number(number)]
+			: [],
+	);
+}

@@ -77,7 +77,7 @@ for (const viewport of [
 	{ width: 1100, height: 800 },
 	{ width: 375, height: 720 },
 ]) {
-	test(`manual episode download fits a ${viewport.width}px viewport`, async ({
+	test(`manual episode mapping fits a ${viewport.width}px viewport`, async ({
 		page,
 		backend,
 	}) => {
@@ -101,27 +101,26 @@ for (const viewport of [
 		await signIn(page, "/review", backend.password);
 		await confirmEpisode(page, sampleName, "1");
 		await page.setViewportSize(viewport);
-		const api = "/api/acquisition/downloads/episodes/manual";
+		const api = "/api/acquisition/downloads/batch/manual";
 		const video = `Batch/${"LongReleaseName".repeat(10)}-19.mkv`;
 		const subtitle = video.replace(/\.mkv$/, ".zh.ass");
 		await page.route(`**${api}/preview`, async (route) => {
 			expect(route.request().postDataJSON()).toMatchObject({
-				episode: 2,
+				episodes: [2],
 				source: { kind: "magnet" },
 			});
 			await route.fulfill({
 				json: {
 					code: null,
 					previewId: "preview-1",
-					expiresAt: Date.now() + 5000,
-					workTitle: fixtureWork,
-					episode: 2,
+					episodes: [2],
 					videos: [
 						{
 							index: 0,
 							path: video,
 							sizeBytes: 100,
 							suggested: false,
+							suggestedEpisode: null,
 							subtitles: [subtitle],
 						},
 					],
@@ -131,30 +130,49 @@ for (const viewport of [
 		await page.route(`**${api}`, async (route) => {
 			expect(route.request().postDataJSON()).toMatchObject({
 				previewId: "preview-1",
-				videoIndex: 0,
+				selections: [{ episode: 2, videoIndex: 0 }],
 			});
 			await route.fulfill({
-				json: { accepted: true, existing: false, intentId: "task-1" },
+				json: { items: [{ episode: 2, existing: false, intentId: "task-1" }] },
 			});
 		});
-		const source = page.getByRole("button", {
-			name: "Add source for episode 2",
-		});
-		await expect(source).toBeVisible();
-		await expect(source).toHaveText("");
 		await expect(
 			page.getByRole("button", { name: "Download episode 2" }),
 		).toHaveText("Download");
-		await source.click();
-		const panel = page.getByRole("dialog", { name: "Download episode 2" });
+		await page.getByRole("button", { name: "Download…", exact: true }).click();
+		const scope = page.getByRole("dialog", { name: "Download episodes" });
+		const episode = scope.getByRole("button", {
+			name: "Episode 2",
+			exact: true,
+		});
+		await expect(scope.getByText("0 selected", { exact: true })).toBeVisible();
+		await expect(
+			scope.getByRole("button", { name: "Find and download" }),
+		).toBeDisabled();
+		await episode.press("Space");
+		await expect(episode).toHaveAttribute("aria-pressed", "true");
+		await expect(scope.getByText("1 selected", { exact: true })).toBeVisible();
+		await scope.getByRole("button", { name: "Clear selection" }).click();
+		await expect(episode).toHaveAttribute("aria-pressed", "false");
+		await scope
+			.getByRole("button", { name: "Select all aired missing episodes" })
+			.click();
+		await expect(episode).toHaveAttribute("aria-pressed", "true");
+		expect(
+			await scope.evaluate((node) => node.scrollWidth - node.clientWidth),
+		).toBeLessThanOrEqual(1);
+		await scope.getByRole("button", { name: "Provide torrent…" }).click();
+		const panel = page.getByRole("dialog", { name: "Provide torrent…" });
 		await expect(panel).toBeVisible();
 		await panel
 			.getByLabel("Magnet link")
 			.fill(`magnet:?xt=urn:btih:${"a".repeat(40)}`);
 		await panel.getByRole("button", { name: "Read file list" }).click();
 		await expect(panel.getByText(video, { exact: true })).toBeVisible();
+		await panel
+			.getByRole("spinbutton", { name: `Episode number for ${video}` })
+			.fill("2");
 		await expect(panel.getByText(subtitle, { exact: true })).toBeVisible();
-		await expect(panel.getByText("Episode 2", { exact: true })).toBeVisible();
 		expect(
 			await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
 		).toBeLessThanOrEqual(1);
@@ -168,8 +186,14 @@ for (const viewport of [
 					: Math.abs(box.x + box.width / 2 - viewport.width / 2) < 2;
 			})
 			.toBe(true);
-		await panel.getByRole("button", { name: "Download episode 2" }).click();
-		await expect(page.getByText("Download queued")).toBeVisible();
+		const submit = page.waitForResponse(
+			(response) => response.url().endsWith(api) && response.ok(),
+		);
+		await panel
+			.getByRole("button", { name: "Download 1 episode", exact: true })
+			.click();
+		await submit;
+		await expect(scope).toBeVisible();
 	});
 }
 

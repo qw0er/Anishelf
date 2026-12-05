@@ -222,6 +222,21 @@ export type ManualEpisodePreviewResult = Static<
 export type ManualEpisodeDownloadInput = Static<
 	typeof import("./schemas/downloads.js").ManualEpisodeDownloadInputSchema
 >;
+export type EpisodeBatchRequest = Static<
+	typeof import("./schemas/downloads.js").EpisodeBatchRequestSchema
+>;
+export type EpisodeBatchResult = Static<
+	typeof import("./schemas/downloads.js").EpisodeBatchResultSchema
+>;
+export type ManualBatchPreviewInput = Static<
+	typeof import("./schemas/downloads.js").ManualBatchPreviewInputSchema
+>;
+export type ManualBatchPreviewResult = Static<
+	typeof import("./schemas/downloads.js").ManualBatchPreviewResultSchema
+>;
+export type ManualBatchDownloadInput = Static<
+	typeof import("./schemas/downloads.js").ManualBatchDownloadInputSchema
+>;
 export type DownloadActivity = Static<
 	typeof import("./schemas/downloads.js").DownloadActivitySchema
 >;

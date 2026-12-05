@@ -11,7 +11,9 @@ import type { Episode } from "../detail-format.js";
 import type {
 	AnimeEpisodeActionSlot,
 	AnimeResourceActionSlot,
+	AnimeWorkDownloadSlot,
 } from "../resource-actions.js";
+import { missingRegularEpisodes } from "../resource-actions.js";
 import type { LocalWorkDetailController } from "../use-local-work-detail.js";
 import { AssociationCorrectionMenuItem } from "./association-correction-menu-item.js";
 
@@ -27,6 +29,7 @@ export function EpisodeRows({
 	controller,
 	renderResourceActions,
 	renderEpisodeAction,
+	renderWorkDownload,
 	header,
 	banner,
 }: {
@@ -38,6 +41,7 @@ export function EpisodeRows({
 	controller?: Pick<LocalWorkDetailController, "playPath" | "selectEpisode">;
 	renderResourceActions?: AnimeResourceActionSlot;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 	header?: ReactNode;
 	banner?: ReactNode;
 }) {
@@ -53,33 +57,41 @@ export function EpisodeRows({
 	const activeGroup =
 		groups.find((group) => group.kind === selectedKind) ?? groups[0];
 	const visibleEpisodes = activeGroup?.items ?? [];
+	const workDownload = renderWorkDownload?.({
+		workKey,
+		...(workTitle ? { workTitle } : {}),
+		missing: missingRegularEpisodes(episodes),
+	});
 
 	return (
 		<section className="overflow-hidden rounded-2xl border bg-card shadow-surface">
-			{(header || groups.length > 1) && (
+			{(header || workDownload || groups.length > 1) && (
 				<div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
 					<div className="flex min-w-0 flex-wrap items-center gap-1.5">
 						{header}
 					</div>
-					{groups.length > 1 && (
-						<div className="segmented-control" role="tablist">
-							{groups.map(({ kind, items }) => {
-								const active = activeGroup?.kind === kind;
-								return (
-									<button
-										key={kind}
-										type="button"
-										role="tab"
-										aria-selected={active}
-										onClick={() => setSelectedKind(kind)}
-										className={`segmented-item cursor-pointer ${active ? "segmented-item-active" : ""}`}
-									>
-										{t(`anime.${kind}`)} ({items.length})
-									</button>
-								);
-							})}
-						</div>
-					)}
+					<div className="ml-auto flex flex-wrap items-center gap-2">
+						{groups.length > 1 && (
+							<div className="segmented-control" role="tablist">
+								{groups.map(({ kind, items }) => {
+									const active = activeGroup?.kind === kind;
+									return (
+										<button
+											key={kind}
+											type="button"
+											role="tab"
+											aria-selected={active}
+											onClick={() => setSelectedKind(kind)}
+											className={`segmented-item cursor-pointer ${active ? "segmented-item-active" : ""}`}
+										>
+											{t(`anime.${kind}`)} ({items.length})
+										</button>
+									);
+								})}
+							</div>
+						)}
+						{workDownload}
+					</div>
 				</div>
 			)}
 			{banner}

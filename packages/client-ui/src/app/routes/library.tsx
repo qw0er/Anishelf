@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import {
 	EpisodeDownloadAction,
 	SubscriptionsPage,
+	WorkDownloadAction,
 } from "../../features/acquisition/ui.js";
 import { ReviewPage, TrackedAnimeDetail } from "../../features/anime/ui.js";
 import { HistoryPage } from "../../features/playback/ui.js";
@@ -39,8 +40,16 @@ export function createLibraryRoute({
 					{...target}
 				/>
 			)}
-			renderSubscription={(workKey, status) => (
-				<WorkAcquisitionPanel key={workKey} workKey={workKey} status={status} />
+			renderWorkDownload={(target) => (
+				<WorkDownloadAction key={target.workKey} {...target} />
+			)}
+			renderSubscription={(workKey, status, missing) => (
+				<WorkAcquisitionPanel
+					key={workKey}
+					workKey={workKey}
+					status={status}
+					missing={missing}
+				/>
 			)}
 		/>
 	);

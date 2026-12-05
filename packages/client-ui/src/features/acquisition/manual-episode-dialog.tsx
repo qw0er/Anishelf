@@ -4,7 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiClientError, isRequestCancelled } from "../../shared/api/client.js";
 import type {
+	EpisodeBatchResult,
 	EpisodeDownloadResult,
+	ManualBatchDownloadInput,
+	ManualBatchPreviewResult,
+	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
 } from "../../shared/api/contracts.js";
@@ -22,7 +26,16 @@ import {
 	RadioGroupItem,
 } from "../../shared/components/ui/radio-group.js";
 import { getErrorTranslationKey } from "../../shared/lib/error-translation.js";
-import { previewManualEpisode, requestManualEpisode } from "./downloads-api.js";
+import {
+	previewManualBatch,
+	previewManualEpisode,
+	requestManualBatch,
+	requestManualEpisode,
+} from "./downloads-api.js";
+import {
+	EpisodeFileMapping,
+	suggestedEpisodeMapping,
+} from "./episode-file-mapping.js";
 
 function readTorrent(file: File) {
 	return new Promise<string>((resolve, reject) => {
@@ -36,30 +49,34 @@ function readTorrent(file: File) {
 	});
 }
 
-export function ManualEpisodeDialog({
-	workKey,
-	workTitle,
-	episode,
-	task,
-	onClose,
-	onAccepted,
-}: {
-	workKey: string;
-	workTitle?: string;
-	episode: number;
-	task?: ManualEpisodePreviewInput["task"];
-	onClose(): void;
-	onAccepted(result: EpisodeDownloadResult): void;
-}) {
+type ManualDialogScope =
+	| {
+			episode: number;
+			task?: ManualEpisodePreviewInput["task"];
+			onAccepted(result: EpisodeDownloadResult): void;
+	  }
+	| { episodes: number[]; onAccepted(result: EpisodeBatchResult): void };
+
+export function ManualEpisodeDialog(
+	props: {
+		workKey: string;
+		workTitle?: string;
+		onClose(): void;
+	} & ManualDialogScope,
+) {
+	const { workKey, workTitle, onClose } = props;
+	const episode = "episode" in props ? props.episode : null;
 	const { t } = useTranslation();
 	const inputId = useId();
 	const [magnet, setMagnet] = useState("");
 	const [file, setFile] = useState<File | null>(null);
 	const [preview, setPreview] = useState<Extract<
-		ManualEpisodePreviewResult,
+		ManualEpisodePreviewResult | ManualBatchPreviewResult,
 		{ code: null }
 	> | null>(null);
 	const [videoIndex, setVideoIndex] = useState("");
+	const [mapping, setMapping] = useState<Record<number, string>>({});
+	const batchCommand = useRef<{ key: string; id: string } | null>(null);
 	const [message, setMessage] = useState<string | null>(null);
 	const command = useRef<{
 		previewId: string;
@@ -78,9 +95,16 @@ export function ManualEpisodeDialog({
 				? { kind: "torrent", base64: await readTorrent(file) }
 				: { kind: "magnet", uri: magnet.trim() };
 			controller.signal.throwIfAborted();
+			const options = { signal: controller.signal };
+			if ("episodes" in props)
+				return previewManualBatch(
+					{ workKey, episodes: props.episodes, source },
+					options,
+				);
+			const { episode, task } = props;
 			return previewManualEpisode(
 				{ workKey, episode, source, ...(task ? { task } : {}) },
-				{ signal: controller.signal },
+				options,
 			);
 		},
 		onSuccess: (result) => {
@@ -95,8 +119,13 @@ export function ManualEpisodeDialog({
 				return;
 			}
 			setPreview(result);
-			const [only] = result.videos;
-			if (result.videos.length === 1 && only) setVideoIndex(String(only.index));
+			if ("episodes" in result) {
+				setMapping(suggestedEpisodeMapping(result.videos));
+				return;
+			}
+			const suggested = result.videos.filter((video) => video.suggested);
+			const [choice] = suggested;
+			if (suggested.length === 1 && choice) setVideoIndex(String(choice.index));
 		},
 		onError: (error) => {
 			if (!isRequestCancelled(error))
@@ -107,8 +136,17 @@ export function ManualEpisodeDialog({
 				);
 		},
 	});
-	const submit = useMutation({
-		mutationFn: requestManualEpisode,
+	const submit = useMutation<
+		EpisodeDownloadResult | EpisodeBatchResult,
+		Error,
+		ManualEpisodeDownloadInput | ManualBatchDownloadInput
+	>({
+		mutationFn: (
+			input: ManualEpisodeDownloadInput | ManualBatchDownloadInput,
+		) =>
+			"selections" in input
+				? requestManualBatch(input)
+				: requestManualEpisode(input),
 		onError: (error) => {
 			const conflict =
 				error instanceof ApiClientError &&
@@ -128,10 +166,13 @@ export function ManualEpisodeDialog({
 	const selected = preview?.videos.find(
 		(video) => String(video.index) === videoIndex,
 	);
-	const title = preview?.workTitle ?? workTitle;
+	const title =
+		(preview && "workTitle" in preview ? preview.workTitle : undefined) ??
+		workTitle;
 	function resetPreview() {
 		setPreview(null);
 		setVideoIndex("");
+		setMapping({});
 		setMessage(null);
 	}
 	return (
@@ -141,10 +182,12 @@ export function ManualEpisodeDialog({
 				if (!open && !submit.isPending) onClose();
 			}}
 		>
-			<DialogContent>
+			<DialogContent className="max-h-[85dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>
-						{t("acquisition.manual.title", { episode })}
+						{episode === null
+							? t("acquisition.batch.provide")
+							: t("acquisition.manual.title", { episode })}
 					</DialogTitle>
 					{title && (
 						<DialogDescription className="wrap-anywhere">
@@ -217,9 +260,35 @@ export function ManualEpisodeDialog({
 						)}
 					</Button>
 				</form>
-				{preview && (
+				{preview && "episodes" in preview && "episodes" in props && (
+					<EpisodeFileMapping
+						preview={preview}
+						mapping={mapping}
+						onChange={setMapping}
+						busy={submit.isPending}
+						onSubmit={(selections) => {
+							setMessage(null);
+							const key = JSON.stringify([preview.previewId, selections]);
+							if (batchCommand.current?.key !== key)
+								batchCommand.current = { key, id: crypto.randomUUID() };
+							submit.mutate(
+								{
+									previewId: preview.previewId,
+									selections,
+									commandId: batchCommand.current.id,
+								},
+								{
+									onSuccess: (result) => {
+										if ("items" in result) props.onAccepted(result);
+									},
+								},
+							);
+						}}
+					/>
+				)}
+				{preview && "episode" in preview && "episode" in props && (
 					<div className="min-w-0 space-y-4">
-						{preview.videos.length > 1 && (
+						{(preview.videos.length > 1 || !preview.videos[0]?.suggested) && (
 							<RadioGroup
 								aria-label={t("acquisition.manual.chooseVideo")}
 								value={videoIndex}
@@ -302,7 +371,11 @@ export function ManualEpisodeDialog({
 										videoIndex: index,
 										commandId: command.current.id,
 									},
-									{ onSuccess: onAccepted },
+									{
+										onSuccess: (result) => {
+											if ("intentId" in result) props.onAccepted(result);
+										},
+									},
 								);
 							}}
 						>

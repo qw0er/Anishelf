@@ -87,7 +87,12 @@ export class SubmissionAdmission {
 						assessment.inspectionCandidate,
 					)
 				: assessment.eligible && assessment.episode === item.episode
-			: !additional.length && this.matchesManualPlan(item, target, selection);
+			: this.matchesManualPlan(item, target, selection) &&
+				additional.every(
+					({ item, plan }) =>
+						item.oneOff?.mode === "manual" &&
+						this.matchesManualPlan(item, target, plan),
+				);
 		if (!matches) {
 			execution.save({
 				...item,

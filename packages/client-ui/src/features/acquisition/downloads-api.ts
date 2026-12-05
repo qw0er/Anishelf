@@ -2,8 +2,13 @@ import { type RequestOptions, request } from "../../shared/api/client.js";
 import type {
 	DownloadActivity,
 	DownloadSettings,
+	EpisodeBatchRequest,
+	EpisodeBatchResult,
 	EpisodeDownloadRequest,
 	EpisodeDownloadResult,
+	ManualBatchDownloadInput,
+	ManualBatchPreviewInput,
+	ManualBatchPreviewResult,
 	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
@@ -45,6 +50,19 @@ export const retryDownload = (
 		{},
 		{ revision, kind, commandId: crypto.randomUUID() },
 	);
+
+export const requestEpisodeBatch = (
+	input: EpisodeBatchRequest,
+): Promise<EpisodeBatchResult> => request(`${path}/batch`, "POST", {}, input);
+export const previewManualBatch = (
+	input: ManualBatchPreviewInput,
+	options?: RequestOptions,
+): Promise<ManualBatchPreviewResult> =>
+	request(`${path}/batch/manual/preview`, "POST", options, input);
+export const requestManualBatch = (
+	input: ManualBatchDownloadInput,
+): Promise<EpisodeBatchResult> =>
+	request(`${path}/batch/manual`, "POST", {}, input);
 
 export const requestEpisodeDownload = (
 	input: EpisodeDownloadRequest,

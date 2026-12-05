@@ -378,3 +378,62 @@ test("retrying a submission with an unknown outcome retains the original writer"
 		state: "unknown",
 	});
 });
+
+test("manual pack mapping uses one transfer and retains the shared source for each member across restart", async () => {
+	const { f, priorities } = await setup();
+	const preview = await f.worker.previewManualBatch({
+		workKey: key,
+		episodes: [3, 4],
+		source: magnet,
+	});
+	if (preview.code !== null) throw new Error(preview.code);
+	expect(preview.videos).toMatchObject([
+		{ index: 0, suggestedEpisode: null },
+		{ index: 2, suggestedEpisode: 3 },
+	]);
+	const command = {
+		previewId: preview.previewId,
+		commandId: randomUUID(),
+		selections: [
+			{ episode: 3, videoIndex: 2 },
+			{ episode: 4, videoIndex: 0 },
+		],
+	};
+	await expect(
+		f.worker.requestManualBatch({
+			...command,
+			selections: [
+				{ episode: 3, videoIndex: 2 },
+				{ episode: 4, videoIndex: 2 },
+			],
+		}),
+	).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+	const result = await f.worker.requestManualBatch(command);
+	await f.restart();
+	for (const { intentId } of result.items) {
+		if (!intentId) throw new Error("Missing manual claim.");
+		expect(f.db.acquisitionDownloads.manualEpisodeSource(intentId)).toEqual(
+			magnet,
+		);
+	}
+	expect((await f.worker.requestManualBatch(command)).items).toEqual(
+		result.items.map((item) => ({ ...item, existing: true })),
+	);
+	await f.worker.tick();
+	expect(f.add).toHaveBeenCalledTimes(1);
+	expect(priorities).toEqual([1, 1, 1]);
+	expect(f.worker.activity(key).items).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({
+				episode: 3,
+				state: "bound",
+				sharedTransfer: true,
+			}),
+			expect.objectContaining({
+				episode: 4,
+				state: "bound",
+				sharedTransfer: true,
+			}),
+		]),
+	);
+});

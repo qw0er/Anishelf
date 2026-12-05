@@ -34,10 +34,11 @@ import { localWorkDetailQuery } from "../queries.js";
 import type {
 	AnimeEpisodeActionSlot,
 	AnimeResourceActionSlot,
+	AnimeWorkDownloadSlot,
 } from "../resource-actions.js";
+import { missingRegularEpisodes } from "../resource-actions.js";
 import { type AnimeStatusState, animeStatusQuery } from "../status-query.js";
 import { useEpisodeTimeline } from "../use-episode-timeline.js";
-
 import { useLocalWorkDetail } from "../use-local-work-detail.js";
 import { AiringStatus } from "./airing-status.js";
 import { EpisodeList } from "./episode-list.js";
@@ -51,10 +52,16 @@ export function AnimeDetail({
 	renderResourceActions,
 	renderSubscription,
 	renderEpisodeAction,
+	renderWorkDownload,
 }: {
 	renderResourceActions: AnimeResourceActionSlot;
-	renderSubscription?: (workKey: string, detail: AnimeStatusState) => ReactNode;
+	renderSubscription?: (
+		workKey: string,
+		detail: AnimeStatusState,
+		missing: number[],
+	) => ReactNode;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 }) {
 	const { id = "" } = useParams();
 	const scope = useQueryScope();
@@ -97,6 +104,7 @@ export function AnimeDetail({
 			renderResourceActions={renderResourceActions}
 			{...(renderSubscription ? { renderSubscription } : {})}
 			{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+			{...(renderWorkDownload ? { renderWorkDownload } : {})}
 		/>
 	);
 }
@@ -105,11 +113,17 @@ function LocalWorkDetail({
 	renderResourceActions,
 	renderSubscription,
 	renderEpisodeAction,
+	renderWorkDownload,
 }: {
 	data: LocalWorkDetailResponse & { detail: AnimeDetailResponse };
 	renderResourceActions: AnimeResourceActionSlot;
-	renderSubscription?: (workKey: string, detail: AnimeStatusState) => ReactNode;
+	renderSubscription?: (
+		workKey: string,
+		detail: AnimeStatusState,
+		missing: number[],
+	) => ReactNode;
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
+	renderWorkDownload?: AnimeWorkDownloadSlot;
 }) {
 	const { t, i18n } = useTranslation();
 	const airing = useInfiniteQuery(airingQuery(data.metadata.data.reference.id));
@@ -269,6 +283,7 @@ function LocalWorkDetail({
 				subscription={renderSubscription?.(
 					workKey(data.detail.reference),
 					status,
+					missingRegularEpisodes(data.episodes),
 				)}
 				action={
 					<PlayNextButton
@@ -324,6 +339,7 @@ function LocalWorkDetail({
 							renderResourceActions={renderResourceActions}
 							workKey={workKey(data.detail.reference)}
 							{...(renderEpisodeAction ? { renderEpisodeAction } : {})}
+							{...(renderWorkDownload ? { renderWorkDownload } : {})}
 						/>
 					</div>
 					<aside className="min-w-0 space-y-4">

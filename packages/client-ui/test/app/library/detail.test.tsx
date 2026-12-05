@@ -533,8 +533,8 @@ test.each(["row", "task"] as const)(
 				return json({
 					authorized: false,
 					destination: null,
-					items: entry === "task" ? [task] : [],
-					total: entry === "task" ? 1 : 0,
+					items: [task],
+					total: 1,
 					active: 0,
 					attention: 0,
 					managedCandidateIds: [],
@@ -578,11 +578,11 @@ test.each(["row", "task"] as const)(
 			return fallback(input, init);
 		});
 		renderApp("/anime/work-1");
-		const action = "Add source";
+		const action = "Provide torrent…";
 		if (entry === "row") {
 			fireEvent.click(
 				await screen.findByRole("button", {
-					name: "Add source for episode 3",
+					name: action,
 				}),
 			);
 		} else {
@@ -629,13 +629,11 @@ test.each(["row", "task"] as const)(
 		fireEvent.click(inspect);
 		await within(dialog).findByRole("alert");
 		fireEvent.click(inspect);
-		if (entry === "row") {
-			const video = await within(dialog).findByRole("radio", {
-				name: "Batch/Other - 19.mkv",
-			});
-			expect(video.getAttribute("aria-checked")).toBe("false");
-			fireEvent.click(video);
-		}
+		const video = await within(dialog).findByRole("radio", {
+			name: "Batch/Other - 19.mkv",
+		});
+		expect(video.getAttribute("aria-checked")).toBe("false");
+		fireEvent.click(video);
 		const mapping = (await within(dialog).findByText("Selected video")).closest(
 			"dl",
 		);
@@ -651,9 +649,7 @@ test.each(["row", "task"] as const)(
 			workKey: "anilist:anime:154587",
 			episode: 3,
 			source,
-			...(entry === "task"
-				? { task: { id: task.id, revision: task.revision } }
-				: {}),
+			task: { id: task.id, revision: task.revision },
 		};
 		expect(previews).toEqual([payload, payload]);
 		expect(submitted).toEqual({
