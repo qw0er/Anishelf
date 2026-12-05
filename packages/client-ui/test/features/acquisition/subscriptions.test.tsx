@@ -461,6 +461,37 @@ test("source attempts appear only in lazy diagnostics with outcomes and coverage
 	expect(screen.getByText("Covers episodes 3, 4")).toBeTruthy();
 });
 
+test("a failed status refresh shows one inline recovery action and leaves the timestamp in details", async () => {
+	const request = fixture();
+	const normal = request.getMockImplementation();
+	if (!normal) throw new Error("Missing subscription fixture");
+	let unavailable = false;
+	request.mockImplementation(async (...args) => {
+		if (unavailable && args[0].startsWith("/api/anime/status/"))
+			throw new Error("Offline");
+		return normal(...args);
+	});
+
+	render(<SubscriptionPanel workKey={workKey} />);
+	await screen.findByText("Not subscribed");
+	unavailable = true;
+	await act(async () => {
+		await queryClient.invalidateQueries({ queryKey: ["anime-status"] });
+	});
+	await screen.findByText("Subscription status unavailable");
+	expect(screen.queryByText("Not subscribed")).toBeNull();
+	expect(screen.queryByText(/Last successful update/)).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Subscription details" }));
+	await screen.findByRole("dialog", { name: "Subscription details" });
+	await screen.findByText(/Last successful update/);
+	fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+	unavailable = false;
+	fireEvent.click(await screen.findByRole("button", { name: /^Retry$/ }));
+	await screen.findByText("Not subscribed");
+	expect(screen.queryByText("Subscription status unavailable")).toBeNull();
+});
+
 test("a discovery outage offers a direct check instead of generic configuration guidance", async () => {
 	if (!saved.subscription) throw new Error("Missing subscription fixture");
 	const request = fixture({

@@ -34,6 +34,7 @@ import {
 	DropdownMenuTrigger,
 } from "../../shared/components/ui/dropdown-menu.js";
 import { StatusBadge } from "../../shared/components/ui/status-badge.js";
+import { cn } from "../../shared/lib/utils.js";
 import {
 	type AnimeStatusState,
 	animeStatusQuery,
@@ -139,7 +140,7 @@ export function SubscriptionPanel({
 		summary = t("acquisition.subscription.cooldownUntil", {
 			time: new Date(sub.nextAttemptAt).toLocaleString(i18n.language),
 		});
-	else if (needsAttention) summary = state.label;
+	else if (state.needsAttention) summary = state.label;
 	else if (sub && !sub.enabled) summary = t("acquisition.subscription.paused");
 	else if (
 		sub &&
@@ -165,6 +166,9 @@ export function SubscriptionPanel({
 				? watchingReason(sub.runState)
 				: t("acquisition.subscription.automaticManaged");
 	const rowSummary = compact ? state.label : summary;
+	const statusLabel = failed
+		? t("acquisition.subscription.statusUnavailable")
+		: rowSummary;
 
 	const { action, updated } = useSubscriptionActions({
 		workKey,
@@ -237,7 +241,7 @@ export function SubscriptionPanel({
 						className={
 							compact
 								? "shrink-0 text-muted-foreground hover:text-foreground"
-								: "min-w-0 justify-start gap-2 px-0 text-foreground"
+								: "h-auto min-h-9 min-w-0 justify-start gap-2 px-0 py-1 text-left text-foreground"
 						}
 						disabled={!sub && !needsAttention}
 						onClick={() => {
@@ -251,17 +255,21 @@ export function SubscriptionPanel({
 						{!compact && <Rss className="size-4 shrink-0" aria-hidden="true" />}
 						<span
 							role="status"
-							className={
-								!compact && needsAttention ? "text-destructive" : undefined
-							}
+							className={cn(
+								"min-w-0 whitespace-normal",
+								(failed || (!compact && state.tone === "warning")) &&
+									"text-muted-foreground",
+								!failed &&
+									!compact &&
+									state.tone === "error" &&
+									"text-destructive",
+							)}
 						>
 							{pending
 								? t("acquisition.subscription.loading")
-								: failed && !view
-									? t("acquisition.subscription.unavailable")
-									: compact
-										? t("acquisition.manager.details")
-										: rowSummary}
+								: compact
+									? t("acquisition.manager.details")
+									: statusLabel}
 						</span>
 						{!compact && (sub || needsAttention) && (
 							<ChevronRight
@@ -370,25 +378,25 @@ export function SubscriptionPanel({
 							</DropdownMenuContent>
 						</DropdownMenu>
 					)}
-					{failed && !view && (
-						<Button variant="ghost" onClick={() => void query.refetch()}>
-							{t("acquisition.subscription.retry")}
+					{failed && (
+						<Button
+							variant="ghost"
+							size="sm"
+							aria-busy={query.isFetching}
+							disabled={query.isFetching}
+							onClick={() => {
+								console.debug(
+									"[acquisition] Subscription status retry requested.",
+									{ workKey },
+								);
+								void query.refetch();
+							}}
+						>
+							{t("actions.retry")}
 						</Button>
 					)}
 				</div>
 			</div>
-			{failed && view && (
-				<p role="status" className="text-sm text-muted-foreground">
-					{t("acquisition.activity.statusUnavailable")}{" "}
-					{query.dataUpdatedAt > 0 &&
-						t("acquisition.activity.lastUpdated", {
-							time: new Date(query.dataUpdatedAt).toLocaleString(i18n.language),
-						})}
-					<Button variant="ghost" onClick={() => void query.refetch()}>
-						{t("actions.retry")}
-					</Button>
-				</p>
-			)}
 
 			<Dialog
 				open={editor !== null}
@@ -447,6 +455,23 @@ export function SubscriptionPanel({
 							</p>
 						)}
 					</DialogHeader>
+					{failed && (
+						<div
+							className="space-y-1 text-sm text-muted-foreground"
+							role="status"
+						>
+							<p>{statusLabel}</p>
+							{view && query.dataUpdatedAt > 0 && (
+								<p>
+									{t("acquisition.activity.lastUpdated", {
+										time: new Date(query.dataUpdatedAt).toLocaleString(
+											i18n.language,
+										),
+									})}
+								</p>
+							)}
+						</div>
+					)}
 					{sub && (
 						<div className="space-y-4">
 							<p className="font-medium" role="status">

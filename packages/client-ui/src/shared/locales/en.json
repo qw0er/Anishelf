@@ -1284,6 +1284,7 @@
 			"subscribeTitle": "Subscribe to releases",
 			"dialogDescription": "Choose a source and starting episode. Saving enables automatic acquisition to the configured destination.",
 			"loading": "Loading subscription…",
+			"statusUnavailable": "Subscription status unavailable",
 			"unavailable": "Subscription unavailable.",
 			"retry": "Retry subscription",
 			"sourceChanged": "Source connection changed. Open Manage and choose a source again before saving.",

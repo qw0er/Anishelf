@@ -1271,6 +1271,7 @@
 			"subscribeTitle": "订阅发布",
 			"dialogDescription": "选择来源和起始集数。保存后将启用自动获取并下载到配置的目标。",
 			"loading": "正在加载订阅…",
+			"statusUnavailable": "订阅状态暂不可用",
 			"unavailable": "订阅不可用。",
 			"retry": "重试加载订阅",
 			"sourceChanged": "来源连接已更改。请打开管理并重新选择来源后保存。",
