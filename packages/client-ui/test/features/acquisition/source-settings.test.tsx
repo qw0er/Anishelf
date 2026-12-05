@@ -303,39 +303,3 @@ test("unconfigured Jackett hides the empty service menu", async () => {
 	).toBeNull();
 	expect(screen.queryByRole("dialog")).toBeNull();
 });
-
-test("WebUI settings save independently of API connection drafts", async () => {
-	const { request } = fixture({
-		url: "http://jackett:9117/",
-		origin: "external",
-		hasApiKey: true,
-		providers: ["nyaasi"],
-	});
-	fireEvent.click(await screen.findByLabelText("Edit connection"));
-	fireEvent.change(screen.getByLabelText("API URL"), {
-		target: { value: "http://draft:9117/" },
-	});
-	const webUiSettings = screen.getByRole("button", { name: "WebUI settings" });
-	const resourceSites = screen.getByRole("region", { name: "Resource sites" });
-	expect(resourceSites.compareDocumentPosition(webUiSettings)).toBe(
-		Node.DOCUMENT_POSITION_FOLLOWING,
-	);
-	fireEvent.click(webUiSettings);
-	const managementUrl = screen.getByLabelText("Browser URL (optional)");
-	fireEvent.change(managementUrl, {
-		target: { value: "https://jackett.example.com/" },
-	});
-	fireEvent.blur(managementUrl);
-	await waitFor(() =>
-		expect(request.mock.calls.find((call) => call[1] === "PUT")?.[3]).toEqual({
-			generation: "one",
-			url: "http://jackett:9117/",
-			managementUrl: "https://jackett.example.com/",
-			origin: "external",
-			providers: ["nyaasi"],
-		}),
-	);
-	expect(screen.getByLabelText<HTMLInputElement>("API URL").value).toBe(
-		"http://draft:9117/",
-	);
-});

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
 import { QbittorrentApiSettings } from "../../../src/features/acquisition/api-settings.js";
-import { QbittorrentSettings } from "../../../src/features/acquisition/webui-settings.js";
+import { QbittorrentSettings } from "../../../src/features/acquisition/qbittorrent-settings.js";
 import * as api from "../../../src/shared/api/client.js";
 import type { QbittorrentConnectionSettings } from "../../../src/shared/api/contracts.js";
 import { toast } from "../../../src/shared/components/ui/toast.js";

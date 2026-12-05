@@ -6,10 +6,9 @@ connect your own, then select sites in Anishelf.
 ## External connection
 
 1. Open **Settings → Jackett sources** and enter the Backend-reachable API URL and key.
-2. Optionally save a browser-reachable management URL; it may differ from the API URL.
-3. Save, then choose **Test connection and load sites**.
-4. Select sites, order them with the arrows and save.
-5. Use **Search diagnostics** to check support and run a title search.
+2. Save, then choose **Test connection and load sites**.
+3. Select sites, order them with the arrows and save.
+4. Use **Search diagnostics** to check support and run a title search.
 
 | Check | What it proves |
 | --- | --- |

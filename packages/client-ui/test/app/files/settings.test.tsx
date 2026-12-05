@@ -108,6 +108,10 @@ test("settings sections are deep-linked and keep inactive panels mounted", async
 	const downloads = within(nav).getByRole("link", { name: "Downloads" });
 	expect(downloads.getAttribute("aria-current")).toBe("page");
 	expect(await screen.findByText("Jackett sources")).toBeTruthy();
+	expect(screen.getByText("qBittorrent")).toBeTruthy();
+	expect(screen.queryByText("WebUI settings")).toBeNull();
+	expect(document.getElementById("source-management-url")).toBeNull();
+	expect(document.getElementById("qbittorrent-webui-url")).toBeNull();
 	expect(within(nav).queryByRole("link", { name: "Sources" })).toBeNull();
 	expect(
 		document.querySelector('[data-settings-section="library"]')?.className,

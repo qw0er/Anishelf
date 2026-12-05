@@ -1185,20 +1185,7 @@
 			"customBadge": "自定义"
 		},
 		"webui": {
-			"settings": "WebUI 设置",
-			"title": "qBittorrent",
-			"loading": "正在加载 qBittorrent 设置…",
-			"loadFailed": "无法加载 qBittorrent 设置。",
-			"url": "浏览器 WebUI URL（可选）",
-			"urlHelp": "用于打开 qBittorrent 的浏览器地址，可选。API 访问不依赖此链接。",
-			"saveFailed": "无法保存。请使用不含用户名和密码的 HTTP/HTTPS 绝对 URL 后重试。",
-			"saved": "WebUI URL 已保存。",
-			"saving": "正在保存…",
-			"save": "保存",
-			"open": "打开 WebUI",
-			"ownAccess": "此地址使用自己的访问控制。",
-			"savePrompt": "保存 WebUI URL 以打开 qBittorrent。",
-			"browserLink": "浏览器链接"
+			"title": "qBittorrent"
 		},
 		"connection": {
 			"more": "更多服务操作",
@@ -1223,14 +1210,11 @@
 			"apiKey": "API 密钥",
 			"keySaved": "已保存 · 留空以保留",
 			"keyHelp": "从 Jackett 复制 API 密钥。留空以保留已保存的密钥；更改 API URL 时需重新输入。",
-			"managementUrl": "浏览器 URL（可选）",
-			"managementHelp": "用于管理站点的浏览器地址。远程服务器请使用 SSH 隧道或受保护的服务地址。",
 			"invalidUrl": "请输入不含用户名和密码的 HTTP 或 HTTPS 绝对 URL。",
 			"saving": "正在保存来源…",
 			"save": "保存来源设置",
 			"useBundled": "使用内置 Jackett",
 			"disconnect": "断开 Jackett",
-			"openManagement": "打开 Jackett 管理页面",
 			"resourceSites": "资源站点",
 			"connecting": "正在连接…",
 			"testAndLoad": "测试连接并加载站点",

@@ -1223,14 +1223,11 @@
 			"apiKey": "API key",
 			"keySaved": "Saved · leave blank to keep",
 			"keyHelp": "Copy the API key from Jackett. Leave blank to keep the saved key; enter it again when changing the API URL.",
-			"managementUrl": "Browser URL (optional)",
-			"managementHelp": "Browser address for managing sites. Use an SSH tunnel or your protected service address for a remote server.",
 			"invalidUrl": "Enter an absolute HTTP or HTTPS URL without a username or password.",
 			"saving": "Saving sources…",
 			"save": "Save source settings",
 			"useBundled": "Use bundled Jackett",
 			"disconnect": "Disconnect Jackett",
-			"openManagement": "Open Jackett management",
 			"resourceSites": "Resource sites",
 			"connecting": "Connecting…",
 			"testAndLoad": "Test connection and load sites",
@@ -1361,20 +1358,7 @@
 			"manageAutomatic": "Manage automatic subscriptions"
 		},
 		"webui": {
-			"settings": "WebUI settings",
-			"title": "qBittorrent",
-			"loading": "Loading qBittorrent settings…",
-			"loadFailed": "Could not load qBittorrent settings.",
-			"url": "Browser WebUI URL (optional)",
-			"urlHelp": "Optional browser address for opening qBittorrent. API access works without this link.",
-			"saveFailed": "Could not save. Use an absolute HTTP/HTTPS URL without a username or password, then retry.",
-			"saved": "WebUI URL saved.",
-			"saving": "Saving…",
-			"save": "Save",
-			"open": "Open WebUI",
-			"ownAccess": "This address uses its own access controls.",
-			"savePrompt": "Save a WebUI URL to open qBittorrent.",
-			"browserLink": "Browser link"
+			"title": "qBittorrent"
 		},
 		"reason": {
 			"acquisition_unavailable": "automatic acquisition could not be queued; check metadata and destination settings",

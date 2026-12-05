@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, MoreHorizontal, Package, Unplug } from "lucide-react";
+import { MoreHorizontal, Package, Unplug } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -7,10 +7,7 @@ import type {
 	SourceProviders,
 } from "../../shared/api/contracts.js";
 import { boundedSignal } from "../../shared/api/queries.js";
-import {
-	ActionButton,
-	ActionLink,
-} from "../../shared/components/ui/action-button.js";
+import { ActionButton } from "../../shared/components/ui/action-button.js";
 import { Button } from "../../shared/components/ui/button.js";
 import {
 	Card,
@@ -18,11 +15,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "../../shared/components/ui/card.js";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
 import { ConnectionSettings } from "../../shared/components/ui/connection-settings.js";
 import {
 	DropdownMenu,
@@ -30,7 +22,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "../../shared/components/ui/dropdown-menu.js";
-import { Field, FieldError } from "../../shared/components/ui/field.js";
+import { Field } from "../../shared/components/ui/field.js";
 import { FieldHeading } from "../../shared/components/ui/field-heading.js";
 import { FieldHelp } from "../../shared/components/ui/field-help.js";
 import { Input } from "../../shared/components/ui/input.js";
@@ -38,9 +30,7 @@ import { LoadingState } from "../../shared/components/ui/loading-state.js";
 import { StatusBadge } from "../../shared/components/ui/status-badge.js";
 import { toast } from "../../shared/components/ui/toast.js";
 import { Tooltip } from "../../shared/components/ui/tooltip.js";
-import { useAutoSave } from "../../shared/hooks/use-auto-save.js";
 import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
-import { isHttpUrl } from "../../shared/lib/url.js";
 import {
 	SourceDiagnosticsDialog,
 	useSourceDiagnostics,
@@ -125,9 +115,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 	const { t } = useTranslation();
 	const client = useQueryClient();
 	const [url, setUrl] = useState(settings.url ?? "");
-	const [managementUrl, setManagementUrl] = useState(
-		settings.managementUrl ?? "",
-	);
 	const [apiKey, setApiKey] = useState("");
 	const [providers, setProviders] = useState(settings.providers);
 	const [available, setAvailable] = useState<SourceProviders>([]);
@@ -205,45 +192,10 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 		},
 	});
 
-	const saveWebui = useMutation({
-		mutationFn: (nextManagementUrl: string) =>
-			saveSourceConnector({
-				generation: settings.generation,
-				url: settings.url ?? "",
-				managementUrl: nextManagementUrl.trim() || null,
-				origin: settings.origin ?? "external",
-				providers: settings.providers,
-			}),
-		onSuccess: (value) => {
-			setManagementUrl(value.managementUrl ?? "");
-			diagnostics.reset();
-			client.setQueryData(sourceSettingsKey, value);
-			console.info("[Settings] Jackett management URL saved.");
-			toast.add({
-				type: "success",
-				title: t("acquisition.sources.saved"),
-				id: "source-management-save",
-			});
-		},
-		onError: (_error, value) => {
-			console.warn("[Settings] Jackett management URL save failed.");
-			toast.add({
-				type: "error",
-				title: t("acquisition.sources.actionFailed"),
-				actionProps: {
-					children: t("actions.retry"),
-					onClick: () => saveWebui.mutate(value),
-				},
-				id: "source-management-save",
-			});
-		},
-	});
-
 	const clear = useMutation({
 		mutationFn: () => clearSourceConnector(settings.generation),
 		onSuccess: (value) => {
 			saved(value);
-			setManagementUrl(value.managementUrl ?? "");
 			setProviders(value.providers);
 		},
 	});
@@ -252,7 +204,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 			activateBundledSourceConnector(settings.generation, initializeSite),
 		onSuccess: (value) => {
 			saved(value);
-			setManagementUrl(value.managementUrl ?? "");
 			setProviders(value.providers);
 		},
 	});
@@ -266,16 +217,7 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 			});
 		},
 	});
-	const managementDraft = managementUrl.trim();
-	const managementValid = managementDraft === "" || isHttpUrl(managementDraft);
-	const flushManagementUrl = useAutoSave(
-		managementDraft,
-		(settings.managementUrl ?? "").trim(),
-		(value) => saveWebui.mutate(value),
-		Boolean(settings.url) && managementValid,
-	);
 	const busy =
-		saveWebui.isPending ||
 		save.isPending ||
 		saveSites.isPending ||
 		clear.isPending ||
@@ -471,67 +413,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 					{t("acquisition.sources.actionFailed")}
 				</p>
 			)}
-
-			<div className="space-y-3 border-t pt-4">
-				<Collapsible>
-					<CollapsibleTrigger className="cursor-pointer text-sm font-medium">
-						{t("acquisition.webui.settings")}
-					</CollapsibleTrigger>
-					<CollapsibleContent keepMounted>
-						<div className="flex flex-col gap-3 pt-4">
-							<div className="flex flex-col gap-2">
-								<div className="field-heading justify-between">
-									<label
-										className="field-label"
-										htmlFor="source-management-url"
-									>
-										{t("acquisition.sources.managementUrl")}
-									</label>
-									<FieldHelp
-										label={
-											t("acquisition.sources.managementUrl") +
-											" · " +
-											t("actions.help")
-										}
-										help={t("acquisition.sources.managementHelp")}
-									/>
-								</div>
-								<Input
-									id="source-management-url"
-									type="url"
-									maxLength={2048}
-									placeholder="http://localhost:9117/"
-									value={managementUrl}
-									aria-invalid={!managementValid || undefined}
-									aria-describedby={
-										!managementValid ? "source-management-url-error" : undefined
-									}
-									onChange={(event) => setManagementUrl(event.target.value)}
-									onBlur={flushManagementUrl}
-								/>
-								<FieldError
-									id="source-management-url-error"
-									className="field-error"
-								>
-									{!managementValid && t("acquisition.sources.invalidUrl")}
-								</FieldError>
-							</div>
-						</div>
-					</CollapsibleContent>
-				</Collapsible>
-				{settings.managementUrl && (
-					<div className="action-row">
-						<ActionLink
-							icon={ExternalLink}
-							label={t("acquisition.sources.openManagement")}
-							shortLabel={t("actions.open")}
-							href={settings.managementUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-						/>
-					</div>
-				)}
-			</div>
 		</div>
 	);
 }
