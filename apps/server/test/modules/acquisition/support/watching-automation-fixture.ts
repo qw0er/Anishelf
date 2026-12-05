@@ -7,6 +7,7 @@ import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
 import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import { SubscriptionsApplication } from "../../../../src/modules/acquisition/subscriptions/application/application.js";
+import type { TorrentTask } from "../../../../src/modules/acquisition/torrent-clients/public.js";
 import { WatchingApplication } from "../../../../src/modules/acquisition/watching/application/application.js";
 import type { WatchingSnapshot } from "../../../../src/modules/acquisition/watching/public.js";
 import type {
@@ -88,7 +89,7 @@ export async function fixture(
 		path: "/downloads",
 	};
 	const refresh = vi.fn(async () => structuredClone(snapshot));
-	const downloads = vi.fn(async (): Promise<string[]> => []);
+	const downloads = vi.fn(async (): Promise<TorrentTask[]> => []);
 	const readTarget = vi.fn(async () => target);
 	async function open() {
 		const db = ApplicationDatabase.open(directory);

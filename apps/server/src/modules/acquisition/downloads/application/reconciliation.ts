@@ -24,16 +24,11 @@ export class DownloadReconciliation {
 	async run(item: DownloadIntent) {
 		let execution = new DownloadExecution(this.context, item);
 		if (item.state === "discovering") {
-			if (item.oneOff?.mode !== "manual" && item.oneOff?.batchId) {
-				await this.oneOff.discoverBatch(item, item.oneOff.batchId);
-				const current = this.context.options.store.intent(item.id);
-				if (current?.state !== "pending") return;
-				item = current;
-				execution = new DownloadExecution(this.context, item);
-			} else {
-				await this.oneOff.discover(execution);
-				item = execution.current;
-			}
+			await this.oneOff.discover(item);
+			const current = this.context.options.store.intent(item.id);
+			if (current?.state !== "pending") return;
+			item = current;
+			execution = new DownloadExecution(this.context, item);
 		}
 		if (
 			item.state === "pending" &&

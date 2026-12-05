@@ -1382,6 +1382,7 @@
 			"existing_download": "already present in qBittorrent",
 			"episode_downloading": "another version of this episode is already in qBittorrent",
 			"downloader_unavailable": "downloader status could not be checked",
+			"duplicate_release": "the same release is available from another entry",
 			"another_version_selected": "another version was selected",
 			"newer_revision_available": "a newer revision from the same group is available",
 			"waiting_for_level": "waiting for this profile level to become available",

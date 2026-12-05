@@ -184,7 +184,7 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| S09 | Unify resource search and release selection across download and subscription workflows | Partial | Planned | [Resource search and release selection](#resource-search-and-release-selection-s09) | 1.0.0 |
+| S09 | Unify resource search and release selection across download and subscription workflows | Complete | — | [Resource search and release selection](#resource-search-and-release-selection-s09) | 1.0.0 |
 | S15 | Upgrade an existing episode to a preferred release | Not started | Optional | — | — |
 
 #### Resource Search and Release Selection (S09)
@@ -197,7 +197,7 @@ deduplication, filtering and ranking follow the same rules across sources.
 | --- | --- |
 | Direct episode download, single or batch | Query the configured Jackett sites, merge their candidates and select from the combined results using the global release profile. Explicit download requests bypass profile preference waiting periods. A batch shares one discovery pass for its requested episodes. |
 | Initial automatic subscription discovery | Compare verified episode coverage and release preferences across configured Jackett sites, then bind one selected source for subsequent checks. |
-| Scheduled or manual check of a bound subscription | Check the bound Jackett site or RSS feed first. The planned fallback searches configured Jackett sites for each requested episode that has no eligible release at the bound source. Combine and rank fallback candidates with the subscription's applicable profile. Keep the source binding for the next check. |
+| Scheduled or manual check of a bound subscription | Check the bound Jackett site or RSS feed first. If the bound check completes, search the other configured Jackett sites for the requested episodes without an eligible release. Combine and rank fallback candidates with the subscription's applicable profile. Keep the source binding for the next check. |
 | Manual magnet or torrent file | Inspect the supplied torrent and let the user confirm its episode mapping. |
 
 Use the available work titles as search terms and merge keyword results before
@@ -216,10 +216,10 @@ skipping releases. A failed or incomplete source check does not by itself
 trigger the no-candidate fallback. Scheduled checks and **Check now** use the
 same source-selection policy.
 
-Direct downloads already search across sites, and initial subscriptions already
-compare sources. Bound subscriptions currently check only their saved source.
-The remaining work covers consistent candidate handling across the workflows
-and cross-site fallback for bound subscriptions.
+When the aired range is uncertain, use the first missing episode and any
+later episodes established by local availability or matched releases. Run one
+search pass per fallback site with the available work titles and assess only
+the uncovered episodes.
 
 ### 2.6 Downloads and Automatic Ingestion
 

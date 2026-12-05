@@ -11,6 +11,7 @@ import {
 	acquisitionProfileFingerprint,
 	builtinAcquisitionProfiles,
 } from "./subscriptions/domain/profiles.js";
+import type { TorrentTask } from "./torrent-clients/public.js";
 
 const seedRank = (candidate: Candidate) => {
 	const count = candidate.selection?.seeders;
@@ -20,6 +21,24 @@ const stableOrder = (a: Candidate, b: Candidate) =>
 	(a.publishedAt ?? Infinity) - (b.publishedAt ?? Infinity) ||
 	a.entryId.localeCompare(b.entryId);
 
+export function activeDownloads(
+	tasks: readonly TorrentTask[],
+	target: AcquisitionTarget,
+	assessReleaseTitle: ReleaseAssessmentApi["assessReleaseTitle"],
+) {
+	const hashes = new Set<string>();
+	const episodes = new Set<number>();
+	for (const task of tasks) {
+		hashes.add(task.hash);
+		if (task.v1Hash) hashes.add(task.v1Hash);
+		if (task.v2Hash) hashes.add(task.v2Hash);
+		const release = assessReleaseTitle(task.name, target);
+		if (release.eligible && release.episode !== null)
+			episodes.add(release.episode);
+	}
+	return { hashes, episodes };
+}
+
 /** Explicit snapshots only: no transport, persistence or clock access. */
 export function selectCandidates(input: {
 	subscription: Pick<Subscription, "workKey" | "startEpisode" | "profileId"> &
@@ -27,6 +46,8 @@ export function selectCandidates(input: {
 	waitForLevels?: boolean;
 	recordLevelIndex?: boolean;
 	reservedEpisodes?: ReadonlySet<number> | undefined;
+	requestedEpisodes?: ReadonlySet<number>;
+	releaseIdentity?(entry: SourceSnapshot["entries"][number]): string | null;
 	feed: Pick<SourceSnapshot, "entries">;
 	target: AcquisitionTarget;
 	history?: Candidate[];
@@ -34,6 +55,7 @@ export function selectCandidates(input: {
 	now: number;
 	locked?: ReadonlySet<string>;
 	active: ReadonlySet<string>;
+	activeEpisodes?: ReadonlySet<number>;
 	downloadsUnknown: boolean;
 	assessReleaseTitle(
 		title: string,
@@ -56,6 +78,7 @@ export function selectCandidates(input: {
 		? acquisitionProfileFingerprint(profile)
 		: "missing";
 	const levels = new Map<string, number>();
+	const identities = new Map<string, string>();
 	const revisions = new Map<string, { group: string; version: number }>();
 	const history = input.history ?? [];
 	const previous = new Map(
@@ -77,6 +100,10 @@ export function selectCandidates(input: {
 	const candidates = feed.entries.map((entry): Candidate => {
 		const assessment = assessReleaseTitle(entry.title, target, entry);
 		const reasons = [...assessment.reasons];
+		const identity =
+			input.releaseIdentity?.(entry) ?? entry.hash?.toLowerCase();
+		if (identity && assessment.episode !== null)
+			identities.set(entry.id, JSON.stringify([assessment.episode, identity]));
 		const seeders =
 			entry.seedersObservedAt != null &&
 			entry.seedersObservedAt <= now &&
@@ -112,7 +139,9 @@ export function selectCandidates(input: {
 		if (!entry.download) reasons.push("download_unavailable");
 		if (
 			assessment.episode !== null &&
-			assessment.episode < subscription.startEpisode
+			(assessment.episode < subscription.startEpisode ||
+				(input.requestedEpisodes &&
+					!input.requestedEpisodes.has(assessment.episode)))
 		)
 			reasons.push("outside_scope");
 		if (
@@ -121,6 +150,12 @@ export function selectCandidates(input: {
 		)
 			reasons.push("already_available");
 		if (entry.hash && active.has(entry.hash)) reasons.push("existing_download");
+		else if (
+			assessment.eligible &&
+			assessment.episode !== null &&
+			input.activeEpisodes?.has(assessment.episode)
+		)
+			reasons.push("episode_downloading");
 		if (downloadsUnknown) reasons.push("downloader_unavailable");
 		if (
 			assessment.eligible &&
@@ -243,6 +278,26 @@ export function selectCandidates(input: {
 			(profile?.preferMoreSeeders !== false ? seedRank(b) - seedRank(a) : 0) ||
 			stableOrder(a, b),
 	);
+	// Keep the highest-ranked usable observation of the same torrent or file.
+	const observed = new Map<string, Candidate>();
+	for (const candidate of candidates) {
+		const identity = identities.get(candidate.entryId);
+		if (!identity || input.locked?.has(candidate.id)) continue;
+		const waiting =
+			candidate.reasons.length === 1 &&
+			candidate.reasons[0] === "waiting_for_level";
+		if (candidate.status !== "selected" && !waiting) continue;
+		const prior = observed.get(identity);
+		if (!prior) observed.set(identity, candidate);
+		else {
+			const replace =
+				prior.status !== "selected" && candidate.status === "selected";
+			const duplicate = replace ? prior : candidate;
+			duplicate.status = "skipped";
+			duplicate.reasons = ["duplicate_release"];
+			if (replace) observed.set(identity, candidate);
+		}
+	}
 	const selected = new Set<number>();
 	for (const candidate of candidates) {
 		if (candidate.status !== "selected" || candidate.episode === null) continue;

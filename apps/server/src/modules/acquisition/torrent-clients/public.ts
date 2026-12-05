@@ -58,6 +58,6 @@ export interface TorrentConnection {
 
 /** One active client; transfer consumers do not inspect provider configuration. */
 export interface TorrentClientsApi extends TorrentConnection {
-	activeHashes(signal: AbortSignal): Promise<string[] | null>;
+	activeTasks(signal: AbortSignal): Promise<TorrentTask[] | null>;
 	readonly connection: QbittorrentConnectionApi;
 }

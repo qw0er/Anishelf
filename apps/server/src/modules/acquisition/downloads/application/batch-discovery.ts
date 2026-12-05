@@ -1,19 +1,24 @@
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { abortable } from "../../../../shared/abortable.js";
 import {
 	coverageChoices,
 	selectWithCoverage,
 } from "../../coverage-planning.js";
 import type { ManifestPreviewCandidate } from "../../manifest-preview.js";
+import { activeDownloads } from "../../release-selection.js";
 import { type ReleaseEvidence, SourceError } from "../../sources/public.js";
 import { builtinAcquisitionProfiles } from "../../subscriptions/public.js";
+import type { TorrentManifest } from "../../torrent-clients/public.js";
 import { downloadDefaults } from "../defaults.js";
+import { observeFileSelection } from "../domain/file-selection.js";
 import type {
 	AutomaticOneOffAuthorization,
 	DownloadIntent,
 	FileSelectionReservation,
 } from "../domain/model.js";
 import type { DownloadApplicationContext } from "./context.js";
+import { absoluteDownloadPath, sameDownloadPath } from "./destination-paths.js";
 
 function authorization(item: DownloadIntent) {
 	return item.oneOff?.mode === "manual" ? null : item.oneOff;
@@ -27,13 +32,16 @@ export class BatchDiscovery {
 		private readonly authorized: (item: DownloadIntent) => boolean,
 	) {}
 
-	run(item: DownloadIntent, batchId: string) {
-		const key = JSON.stringify([item.workKey, batchId]);
+	run(item: DownloadIntent) {
+		const batchId = authorization(item)?.batchId;
+		const key = JSON.stringify([item.workKey, batchId ?? item.id]);
 		const current = this.running.get(key);
 		if (current) return current;
-		const members = this.context.options.store
-			.discoveringEpisodes(item.workKey)
-			.filter((member) => authorization(member)?.batchId === batchId);
+		const members = batchId
+			? this.context.options.store
+					.discoveringEpisodes(item.workKey)
+					.filter((member) => authorization(member)?.batchId === batchId)
+			: [item];
 		const task = this.discover(members, item.workKey, batchId).finally(() =>
 			this.running.delete(key),
 		);
@@ -44,7 +52,7 @@ export class BatchDiscovery {
 	private async discover(
 		members: DownloadIntent[],
 		workKey: string,
-		batchId: string,
+		batchId: string | undefined,
 	) {
 		const { options, signal } = this.context;
 		const { anime, sources, store, logger } = options;
@@ -82,24 +90,16 @@ export class BatchDiscovery {
 			const tasks = await options.withClient(generation, (client) =>
 				client.tasks(signal),
 			);
-			const externalEpisodes = new Set(
-				tasks.flatMap((task) => {
-					const release = anime.assessReleaseTitle(task.name, target);
-					return release.eligible && release.episode !== null
-						? [release.episode]
-						: [];
-				}),
-			);
-			const active = new Set(
-				tasks.flatMap(({ hash, v1Hash, v2Hash }) =>
-					[hash, v1Hash, v2Hash].filter((value): value is string =>
-						Boolean(value),
-					),
-				),
+			const { hashes: active, episodes: externalEpisodes } = activeDownloads(
+				tasks,
+				target,
+				anime.assessReleaseTitle.bind(anime),
 			);
 			const pending = new Map<number, DownloadIntent>();
 			for (const item of eligible) {
-				if (target.availableEpisodes.includes(item.episode))
+				if (!this.authorized(item))
+					stop(item, "acquisition_configuration_changed");
+				else if (target.availableEpisodes.includes(item.episode))
 					stop(item, "already_available");
 				else if (externalEpisodes.has(item.episode))
 					stop(item, "episode_downloading");
@@ -114,6 +114,12 @@ export class BatchDiscovery {
 					item.lastCommand?.kind === "acquisition",
 			);
 			for (const providerId of connection.providers) {
+				if (
+					![...pending.values()].some(
+						(item) => current(item) && this.authorized(item),
+					)
+				)
+					break;
 				try {
 					const publication = await abortable(
 						sources.fetch(
@@ -167,7 +173,10 @@ export class BatchDiscovery {
 							candidates: inspections,
 							target,
 							workKey,
-							scope: { startEpisode },
+							scope:
+								pending.size === 1
+									? { episode: startEpisode }
+									: { startEpisode },
 							signal,
 						})
 					: [];
@@ -211,6 +220,10 @@ export class BatchDiscovery {
 				),
 			);
 			const rejected = new Set<string>();
+			const conflicts = new Map<number, string>();
+			const checkedManifests = new Map<string, string | null>();
+			let supported: boolean | undefined;
+			let staleSource = false;
 			const deferred = new Set<number>();
 			for (const [episode, item] of pending) {
 				if (!current(item)) pending.delete(episode);
@@ -226,7 +239,14 @@ export class BatchDiscovery {
 							!rejected.has(candidate.entryId) &&
 							candidate.episode !== null &&
 							pending.has(candidate.episode) &&
-							!deferred.has(candidate.episode),
+							!deferred.has(candidate.episode) &&
+							(!candidate.selection?.file ||
+								!store.declinedFile(
+									workKey,
+									candidate.episode,
+									candidate.selection.file.hash,
+									candidate.selection.file.videoIndex,
+								)),
 					),
 					target,
 					startEpisode,
@@ -238,6 +258,7 @@ export class BatchDiscovery {
 				const entry = releases.get(first.entryId);
 				const source = file?.reference ?? entry?.download;
 				if (!source || !sources.isContentCurrent(source)) {
+					staleSource = true;
 					rejected.add(first.entryId);
 					continue;
 				}
@@ -270,6 +291,51 @@ export class BatchDiscovery {
 					return { item: value, file: candidate.selection?.file };
 				});
 				if (manifest) {
+					supported ??= await options.withClient(generation, async (client) =>
+						Boolean(
+							client.enableFiles && (await client.probe(signal)).selectiveFiles,
+						),
+					);
+					if (!checkedManifests.has(manifest.hash)) {
+						const conflict = supported
+							? await this.checkTransfer(
+									manifest,
+									generation,
+									() =>
+										sources.isContentCurrent(source) &&
+										selected.every(
+											({ item }) => current(item) && this.authorized(item),
+										),
+								)
+							: "metadata_unsupported";
+						checkedManifests.set(manifest.hash, conflict);
+					}
+					signal.throwIfAborted();
+					let invalidated = false;
+					for (const { item } of selected) {
+						if (current(item) && this.authorized(item)) continue;
+						stop(item, "acquisition_configuration_changed");
+						pending.delete(item.episode);
+						invalidated = true;
+					}
+					if (invalidated) continue;
+					if (!sources.isContentCurrent(source)) {
+						staleSource = true;
+						rejected.add(first.entryId);
+						continue;
+					}
+					const conflict = checkedManifests.get(manifest.hash);
+					if (conflict) {
+						if (conflict === "transfer_busy") {
+							for (const { item } of selected) deferred.add(item.episode);
+						} else {
+							for (const { item } of selected)
+								conflicts.set(item.episode, conflict);
+							rejected.add(first.entryId);
+						}
+						continue;
+					}
+
 					const [primary, ...additional] = selected.map(
 						({ item, file }): FileSelectionReservation => {
 							if (!file) throw new Error("Missing verified file.");
@@ -314,13 +380,22 @@ export class BatchDiscovery {
 				}
 				for (const { item } of selected) pending.delete(item.episode);
 			}
+			const previewError =
+				previews.length > 0 &&
+				previews.every(
+					({ code, manifest }) => code || manifest?.indexSource === "metainfo",
+				)
+					? (previews.find(({ code }) => code === "metadata_timeout")?.code ??
+						previews.find(({ code }) => code)?.code ??
+						"metadata_unsupported")
+					: null;
 			const incomplete =
 				attempts.some(({ code, limited }) => code || limited) ||
 				previews.some(
 					({ code, manifest }) => code || manifest?.indexSource !== "client",
 				) ||
 				previews.length < inspections.length ||
-				rejected.size > 0;
+				staleSource;
 			for (const item of pending.values()) {
 				if (deferred.has(item.episode)) {
 					const oneOff = authorization(item);
@@ -334,7 +409,16 @@ export class BatchDiscovery {
 				}
 				stop(
 					item,
-					incomplete ? "discovery_unavailable" : "no_eligible_release",
+					conflicts.get(item.episode) ??
+						(candidates.some(
+							({ episode, reasons }) =>
+								episode === item.episode &&
+								reasons.includes("external_task_conflict"),
+						)
+							? "external_task_conflict"
+							: null) ??
+						previewError ??
+						(incomplete ? "discovery_unavailable" : "no_eligible_release"),
 				);
 			}
 			logger.info(
@@ -349,11 +433,72 @@ export class BatchDiscovery {
 			);
 		} catch {
 			if (signal.aborted) return;
-			for (const item of members) stop(item, "discovery_unavailable");
+			for (const item of members)
+				stop(
+					item,
+					this.authorized(item)
+						? "discovery_unavailable"
+						: "acquisition_configuration_changed",
+				);
 			logger.warn(
 				{ event: "acquisition.batch_discovery_failed", workKey, batchId },
 				"Explicit download search could not finish.",
 			);
 		}
+	}
+
+	private async checkTransfer(
+		manifest: TorrentManifest,
+		generation: string,
+		current: () => boolean,
+	) {
+		const { options, signal } = this.context;
+		const owned = options.store.ownedFileSelection(manifest.hash, generation);
+		if (!owned || owned.pending) return null;
+		return options.withClient(generation, async (client) => {
+			const task = await client.task(
+				manifest.v2Hash?.slice(0, 40) ?? manifest.hash,
+				signal,
+			);
+			signal.throwIfAborted();
+			if (!current()) return "transfer_busy";
+			if (!task) {
+				if (
+					!options.store.updateFileSelection({
+						transferId: owned.id,
+						revision: owned.revision,
+						release: true,
+					})
+				)
+					return "transfer_busy";
+				options.logger.info(
+					{
+						event: "acquisition.file_selection_released",
+						transferId: owned.id,
+						code: "externally_removed",
+					},
+					"Released ownership of a removed torrent task.",
+				);
+				return null;
+			}
+			if (task.ownerKey !== owned.ownerKey) return "external_task_conflict";
+			if (!owned.observed) return null;
+			if (
+				!sameDownloadPath(
+					task.savePath,
+					join(absoluteDownloadPath(owned.destination.path), owned.directory),
+				)
+			)
+				return "task_path_changed";
+			const compatible = await client
+				.files(task.hash, signal)
+				.then(
+					(files) =>
+						JSON.stringify(observeFileSelection(manifest, files)) ===
+						JSON.stringify(owned.observed),
+				)
+				.catch(() => false);
+			return compatible ? null : "file_selection_changed";
+		});
 	}
 }

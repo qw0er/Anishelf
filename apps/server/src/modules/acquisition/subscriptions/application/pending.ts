@@ -150,7 +150,9 @@ export class PendingSubscriptions {
 				options.store.transaction(() => {
 					checkpoint();
 					retain(
-						result.attempts.some((attempt) => attempt.outcome === "unavailable")
+						result.attempts.some(
+							(attempt) => attempt.outcome === "unavailable" || attempt.limited,
+						)
 							? "discovery_unavailable"
 							: "no_eligible_source",
 					);

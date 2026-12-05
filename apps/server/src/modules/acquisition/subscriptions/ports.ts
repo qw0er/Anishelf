@@ -21,6 +21,7 @@ export interface SubscriptionStore {
 		subscription: Subscription,
 		candidates: Candidate[],
 		error?: string | null,
+		discovery?: NonNullable<Subscription["discovery"]>,
 	): boolean;
 	remove(workKey: string, revision: string): boolean;
 }

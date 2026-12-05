@@ -101,6 +101,7 @@ export class SubscriptionRepository implements SubscriptionStore {
 		subscription: Subscription,
 		result: Candidate[],
 		error: string | null = null,
+		discovery?: NonNullable<Subscription["discovery"]>,
 	) {
 		return this.store.transaction((store) => {
 			const repository = new SubscriptionRepository(store);
@@ -108,7 +109,11 @@ export class SubscriptionRepository implements SubscriptionStore {
 			if (!current?.enabled || current.revision !== subscription.revision)
 				return false;
 			repository.replaceCandidates(subscription.workKey, result);
-			writeAcquisitionSubscriptions(store, { ...current, lastError: error });
+			writeAcquisitionSubscriptions(store, {
+				...current,
+				lastError: error,
+				...(discovery ? { discovery } : {}),
+			});
 			return true;
 		});
 	}

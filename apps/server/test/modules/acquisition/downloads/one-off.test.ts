@@ -211,38 +211,47 @@ test("a confirmed downloader rejection releases the claim without erasing the co
 	expect(f.add).toHaveBeenCalledTimes(2);
 });
 
-test("single-episode discovery skips a better-seeded pack and submits the ordinary episode", async () => {
-	const { f, input, search } = await setup();
-	const pack = frierenSeasonPackFixture(await loadReleaseCorpus());
-	const singleTitle = "[G] Sousou no Frieren S2 - E03 [1080p]";
-	f.anime.target.mockResolvedValue(pack.target);
-	f.anime.assessReleaseTitle.mockImplementation(pack.assessReleaseTitle);
-	search
-		.mockResolvedValueOnce({
-			entries: [
-				{ ...release("pack", pack.title, "b".repeat(40)), seeders: 500 },
-			],
-			coverage,
-			outcome: "matches",
-		})
-		.mockResolvedValueOnce({
-			entries: [release("single", singleTitle)],
-			coverage,
-			outcome: "matches",
-		});
+test.each(["single", "batch"] as const)(
+	"%s download prefers the ordinary episode over a same-level pack",
+	async (mode) => {
+		const { f, input, search } = await setup();
+		const pack = frierenSeasonPackFixture(await loadReleaseCorpus());
+		const singleTitle = "[G] Sousou no Frieren S2 - E03 [1080p]";
+		f.anime.target.mockResolvedValue(pack.target);
+		f.anime.assessReleaseTitle.mockImplementation(pack.assessReleaseTitle);
+		search
+			.mockResolvedValueOnce({
+				entries: [
+					{ ...release("pack", pack.title, "b".repeat(40)), seeders: 500 },
+				],
+				coverage,
+				outcome: "matches",
+			})
+			.mockResolvedValueOnce({
+				entries: [release("single", singleTitle)],
+				coverage,
+				outcome: "matches",
+			});
 
-	await f.worker.requestEpisode(input);
-	await f.worker.tick();
-	expect(f.worker.activity(key).items[0]).toMatchObject({
-		episode: 3,
-		title: singleTitle,
-		state: "bound",
-	});
-	expect(f.add).toHaveBeenCalledTimes(1);
-	expect(f.add.mock.calls[0]?.[0].source).toMatchObject({
-		magnet: `magnet:?xt=urn:btih:${hash}`,
-	});
-});
+		if (mode === "single") await f.worker.requestEpisode(input);
+		else
+			await f.worker.requestBatch({
+				workKey: input.workKey,
+				commandId: input.commandId,
+				episodes: [input.episode],
+			});
+		await f.worker.tick();
+		expect(f.worker.activity(key).items[0]).toMatchObject({
+			episode: 3,
+			title: singleTitle,
+			state: "bound",
+		});
+		expect(f.add).toHaveBeenCalledTimes(1);
+		expect(f.add.mock.calls[0]?.[0].source).toMatchObject({
+			magnet: `magnet:?xt=urn:btih:${hash}`,
+		});
+	},
+);
 
 test("accepted discovery survives restart and never acquires other episodes", async () => {
 	const { f, input } = await setup(true);

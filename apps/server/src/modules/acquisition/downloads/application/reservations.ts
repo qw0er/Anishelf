@@ -133,12 +133,16 @@ export class DownloadPlanning {
 						.slice(0, 1);
 			const first = next?.[0];
 			if (!next || !first) break;
-			const entry = options.selection.release(feedId, first.entryId);
+			const entry = options.selection.release(
+				first.selection?.source?.feedId ?? feedId,
+				first.selection?.source?.entryId ?? first.entryId,
+			);
 			const file = first.selection?.file;
 			const source = entry?.download;
 			const manifest = file && manifests.get(file.hash);
 			if (
 				!source ||
+				(first.selection?.source && !options.transport.isCurrent(source)) ||
 				(file &&
 					(!manifest ||
 						source !== file.reference ||

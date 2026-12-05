@@ -35,6 +35,8 @@ export interface Subscription {
 export interface Candidate {
 	selection?: {
 		policyRevision?: string;
+		source?: { feedId: string; entryId: string };
+		coverageIncomplete?: boolean;
 		levelIndex?: number;
 		order?: number;
 		file?: {

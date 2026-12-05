@@ -328,8 +328,7 @@ export async function fixture(
 				sources: sources.api,
 				anime,
 				manifestPreview: preview,
-				downloads: async (signal) =>
-					(await client.tasks(signal)).map(({ hash }) => hash),
+				downloads: (signal) => client.tasks(signal),
 				reservedEpisodes: (workKey) =>
 					db.acquisitionDownloads.reservedEpisodes(workKey),
 				lockedCandidates: (workKey) =>

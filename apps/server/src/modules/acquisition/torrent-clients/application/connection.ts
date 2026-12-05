@@ -6,6 +6,7 @@ import {
 	type TorrentConnection,
 	type TorrentConnectionCheck,
 	TorrentError,
+	type TorrentTask,
 } from "../public.js";
 
 /** Owns one active client and fences operations across provider/account changes. */
@@ -60,7 +61,7 @@ export class TorrentClientConnection implements TorrentConnection {
 		this.assertGeneration(generation);
 		return result;
 	}
-	async activeHashes(signal: AbortSignal): Promise<string[] | null> {
+	async activeTasks(signal: AbortSignal): Promise<TorrentTask[] | null> {
 		const status = this.configuration.settings();
 		this.assertGeneration(status.generation);
 		if (status.state === "unavailable")
@@ -69,13 +70,7 @@ export class TorrentClientConnection implements TorrentConnection {
 				"Saved torrent client configuration could not be loaded.",
 			);
 		if (status.state === "unconfigured") return null;
-		return this.withClient(status.generation, async (client) =>
-			(await client.tasks(signal)).flatMap((task) => [
-				task.hash,
-				...(task.v1Hash ? [task.v1Hash] : []),
-				...(task.v2Hash ? [task.v2Hash] : []),
-			]),
-		);
+		return this.withClient(status.generation, (client) => client.tasks(signal));
 	}
 	async probe(generation: string): Promise<TorrentConnectionCheck> {
 		this.assertGeneration(generation);

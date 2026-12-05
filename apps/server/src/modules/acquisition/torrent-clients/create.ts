@@ -46,7 +46,7 @@ export async function createTorrentClientsModule(
 	const api: TorrentClientsApi = {
 		connectionGeneration: connection.connectionGeneration.bind(connection),
 		withClient: connection.withClient.bind(connection),
-		activeHashes: connection.activeHashes.bind(connection),
+		activeTasks: connection.activeTasks.bind(connection),
 		connection: {
 			settings: configuration.settings.bind(configuration),
 			credentials: configuration.credentials.bind(configuration),

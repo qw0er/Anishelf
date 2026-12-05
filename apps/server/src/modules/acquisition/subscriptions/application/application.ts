@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import { workReference } from "@anishelf/contracts/references";
 import { DomainError } from "../../../../shared/errors.js";
 import type { AcquisitionTarget } from "../../../anime/public.js";
+import {
+	activeDownloads,
+	type selectCandidates,
+} from "../../release-selection.js";
 import type {
 	SourcePublication,
 	SourceSnapshot,
 } from "../../sources/public.js";
 import type {
-	Candidate,
 	SaveSubscriptionInput,
 	Subscription,
 	SubscriptionSearchInput,
@@ -23,6 +26,7 @@ import { SubscriptionCompletion } from "./completion.js";
 import { SubscriptionsContext, type SubscriptionsOptions } from "./context.js";
 import { inspectCoverage, shortlistPacks } from "./coverage.js";
 import { SubscriptionDiscovery } from "./discovery.js";
+import { checkFallback } from "./fallback.js";
 import { PendingSubscriptions } from "./pending.js";
 import { maximumSubscriptions, saveSubscription } from "./save.js";
 import { projectSubscriptionView } from "./view.js";
@@ -54,8 +58,8 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		this.discovery = new SubscriptionDiscovery(this.context);
 		this.worker = new SubscriptionWorker(
 			this.context,
-			(subscription, feed, target) =>
-				this.evaluateCandidates(subscription, feed, target),
+			(subscription, feed, target, fallback) =>
+				this.evaluateCandidates(subscription, feed, target, fallback),
 		);
 		this.pending = new PendingSubscriptions(
 			this.context,
@@ -242,12 +246,13 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		subscription: Subscription,
 		publication: Pick<SourcePublication, "snapshot" | "content">,
 		target: AcquisitionTarget,
-	): Promise<Candidate[]> {
+		checkOtherSources = false,
+	) {
 		const feed = publication.snapshot;
-		let hashes: string[] | null = null,
+		let tasks: Awaited<ReturnType<SubscriptionsOptions["downloads"]>> = null,
 			downloadsUnknown = false;
 		try {
-			hashes = await this.options.downloads(this.context.signal);
+			tasks = await this.options.downloads(this.context.signal);
 		} catch {
 			downloadsUnknown = true;
 		}
@@ -263,30 +268,47 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		const previous = new Map(
 			history.map((candidate) => [candidate.id, candidate]),
 		);
-		const candidates = await inspectCoverage(
+		const assessReleaseTitle = this.options.anime.assessReleaseTitle.bind(
+			this.options.anime,
+		);
+		const active = activeDownloads(tasks ?? [], target, assessReleaseTitle);
+		const input: Parameters<typeof selectCandidates>[0] = {
+			recordLevelIndex: true,
+			history,
+			reservedEpisodes: this.options.reservedEpisodes?.(subscription.workKey),
+			now: this.context.now(),
+			locked: new Set(
+				this.options.lockedCandidates?.(subscription.workKey) ?? [],
+			),
+			profile:
+				(this.options.profiles ?? builtinAcquisitionProfiles).find(
+					(profile) => profile.id === profileId,
+				) ?? null,
+			subscription,
+			feed,
+			target,
+			downloadsUnknown,
+			active: active.hashes,
+			activeEpisodes: active.episodes,
+			assessReleaseTitle,
+		};
+		const primary = await inspectCoverage(
 			this.context,
-			{
-				history,
-				reservedEpisodes: this.options.reservedEpisodes?.(subscription.workKey),
-				now: this.context.now(),
-				locked: new Set(
-					this.options.lockedCandidates?.(subscription.workKey) ?? [],
-				),
-				profile:
-					(this.options.profiles ?? builtinAcquisitionProfiles).find(
-						(profile) => profile.id === profileId,
-					) ?? null,
-				subscription,
-				feed,
-				target,
-				downloadsUnknown,
-				active: new Set(hashes ?? []),
-				assessReleaseTitle: (title, work) =>
-					this.options.anime.assessReleaseTitle(title, work),
-			},
+			input,
 			shortlistPacks(this.context, publication, target),
 		);
-		for (const candidate of candidates) {
+		const result =
+			checkOtherSources && tasks !== null
+				? await checkFallback(
+						this.context,
+						subscription,
+						publication,
+						input,
+						primary,
+					)
+				: { candidates: primary, error: null };
+
+		for (const candidate of result.candidates) {
 			if (
 				candidate.selection &&
 				!this.options
@@ -314,7 +336,7 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 					"Release selection evaluated.",
 				);
 		}
-		return candidates;
+		return result;
 	}
 	/** Subscriptions exposes read-only selection and permission capabilities to Downloads. */
 	selection() {
@@ -457,7 +479,7 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 						JSON.stringify(this.options.lockedCandidates?.(sub.workKey) ?? [])
 				)
 					continue;
-				this.options.store.updateCandidates(sub, updated, null);
+				this.options.store.updateCandidates(sub, updated.candidates, null);
 			} catch {
 				this.options.logger.debug(
 					{

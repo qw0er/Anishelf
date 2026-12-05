@@ -1,4 +1,5 @@
 import { DomainError } from "../../../../shared/errors.js";
+import { activeDownloads } from "../../release-selection.js";
 import { SourceError, type SourcePublication } from "../../sources/public.js";
 import { needsHistory } from "../domain/airing-schedule.js";
 import type {
@@ -16,6 +17,7 @@ import {
 	evaluateCoverage,
 	previewCoverage,
 	shortlistPacks,
+	unresolvedPack,
 } from "./coverage.js";
 
 type SearchSource = NonNullable<SubscriptionSearchResult["source"]>;
@@ -121,16 +123,16 @@ export class SubscriptionDiscovery {
 				"ACQUISITION_UNAVAILABLE",
 				"No usable anime titles are available for source discovery.",
 			);
-		let hashes: string[] | null;
+		let tasks: Awaited<ReturnType<typeof options.downloads>>;
 		try {
-			hashes = await options.downloads(this.context.signal);
+			tasks = await options.downloads(this.context.signal);
 		} catch {
 			throw new DomainError(
 				"ACQUISITION_UNAVAILABLE",
 				"The downloader is unavailable. Retry discovery when it is ready.",
 			);
 		}
-		if (!hashes)
+		if (!tasks)
 			throw new DomainError(
 				"ACQUISITION_UNAVAILABLE",
 				"The downloader is unavailable. Retry discovery when it is ready.",
@@ -151,6 +153,10 @@ export class SubscriptionDiscovery {
 				? "continue"
 				: "hold"
 			: undefined;
+		const assessReleaseTitle = options.anime.assessReleaseTitle.bind(
+			options.anime,
+		);
+		const active = activeDownloads(tasks, target, assessReleaseTitle);
 		const assess = (
 			publication: SourcePublication,
 		): Parameters<typeof selectCandidates>[0] => ({
@@ -163,11 +169,11 @@ export class SubscriptionDiscovery {
 			target,
 			profile,
 			now: this.context.now(),
-			active: new Set(hashes),
+			active: active.hashes,
+			activeEpisodes: active.episodes,
 			reservedEpisodes: options.reservedEpisodes?.(input.workKey),
 			downloadsUnknown: false,
-			assessReleaseTitle: (title, work) =>
-				options.anime.assessReleaseTitle(title, work),
+			assessReleaseTitle,
 		});
 		const eligibleCandidates = (
 			candidates: ReturnType<typeof selectCandidates>,
@@ -205,7 +211,10 @@ export class SubscriptionDiscovery {
 					: [
 							...new Set(candidates.flatMap((candidate) => candidate.reasons)),
 						].slice(0, 20),
-				limited: publication.snapshot.coverage?.limited ?? false,
+				limited: Boolean(
+					publication.snapshot.coverage?.limited ||
+						candidates.some(unresolvedPack),
+				),
 				...(options.manifestPreview && episodes.length ? { episodes } : {}),
 			};
 			options.logger.info(

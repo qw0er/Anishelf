@@ -220,14 +220,24 @@ export class SubmissionAdmission {
 		)
 			return false;
 		const file = choice.selection?.file;
-		if (!selective) return !file;
+		if (!selective)
+			return (
+				!file &&
+				(!choice.selection?.source ||
+					selection.release(
+						choice.selection.source.feedId,
+						choice.selection.source.entryId,
+					)?.download === item.source)
+			);
 		return Boolean(
 			file &&
 				file.reference === item.source &&
 				file.hash === item.hash &&
 				choice.snapshotId === item.acceptedTarget?.snapshotId &&
-				selection.release(subscription.feedId, choice.entryId)?.download ===
-					item.source,
+				selection.release(
+					choice.selection?.source?.feedId ?? subscription.feedId,
+					choice.selection?.source?.entryId ?? choice.entryId,
+				)?.download === item.source,
 		);
 	}
 

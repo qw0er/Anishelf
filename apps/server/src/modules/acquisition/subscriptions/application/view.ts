@@ -45,6 +45,8 @@ export function projectSubscriptionView({
 				if (!selection) return candidate;
 				const {
 					file,
+					source: _source,
+					coverageIncomplete: _coverageIncomplete,
 					order: _order,
 					levelIndex: _levelIndex,
 					...profile
@@ -52,6 +54,8 @@ export function projectSubscriptionView({
 				return {
 					...candidate,
 					selection: profile,
+					source: _source,
+					coverageIncomplete: _coverageIncomplete,
 					...(file
 						? { fileCoverage: { path: file.path, episodes: file.episodes } }
 						: {}),

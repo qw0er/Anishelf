@@ -5,6 +5,7 @@ import type { ProfileCatalogIssue } from "../../../../shared/profile-issue.js";
 import type { ReleaseAssessmentApi } from "../../../anime/public.js";
 import type { ManifestPreview } from "../../manifest-preview.js";
 import type { SourcesApi } from "../../sources/public.js";
+import type { TorrentTask } from "../../torrent-clients/public.js";
 import type { Subscription } from "../domain/model.js";
 import {
 	type AcquisitionProfile,
@@ -27,7 +28,7 @@ export type SubscriptionsOptions = {
 	manifestPreview?: Pick<ManifestPreview, "preview" | "supportsSelection">;
 	reservedEpisodes?: (workKey: string) => ReadonlySet<number>;
 	reusableSelection?: (workKey: string, hash: string) => boolean;
-	downloads: (signal: AbortSignal) => Promise<string[] | null>;
+	downloads: (signal: AbortSignal) => Promise<TorrentTask[] | null>;
 	logger: Logger;
 	now?: () => number;
 	/** Read-only configuration stamp, not a dependency on the Downloads application. */

@@ -1366,6 +1366,7 @@
 			"existing_download": "已存在于 qBittorrent 中",
 			"episode_downloading": "此剧集的其他版本已在 qBittorrent 中",
 			"downloader_unavailable": "无法检查下载器状态",
+			"duplicate_release": "其他条目已提供同一资源",
 			"another_version_selected": "已选择其他版本",
 			"newer_revision_available": "同一发布组有更新的修订版本",
 			"waiting_for_level": "等待此配置级别可用",

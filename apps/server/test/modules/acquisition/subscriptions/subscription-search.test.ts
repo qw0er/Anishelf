@@ -181,7 +181,7 @@ test("discovery checks configured sites in order, preserves title ordinals and n
 	);
 });
 
-test("saving pins the chosen site; no-match refreshes never fall back to another provider", async () => {
+test("a complete no-match refresh searches alternate sites and keeps the bound source", async () => {
 	const f = await fixture();
 	const result = await f.subscriptions.search(input);
 	const saved = await f.subscriptions.save({
@@ -209,11 +209,185 @@ test("saving pins the chosen site; no-match refreshes never fall back to another
 		"first",
 		"second",
 		"second",
+		"first",
+		"third",
 	]);
 	expect(f.db.acquisition.subscription(workKey)?.sourceInput).toEqual(
 		stored?.sourceInput,
 	);
 	expect(f.db.acquisition.authorization(workKey)).toBeNull();
+});
+
+function episodeRelease(
+	episode: number,
+	title: string,
+	hash: string,
+	seeders: number,
+) {
+	return {
+		id: String(episode),
+		observationId: String(episode),
+		title: `Frieren Season 2 - ${episode} ${title}`,
+		publishedAt: null,
+		hash,
+		seeders,
+		seedersObservedAt: 1_000_000,
+		downloadUrl: null,
+		download: { kind: "magnet" as const, uri: `magnet:?xt=urn:btih:${hash}` },
+	};
+}
+
+test("bound checks keep waiting episodes on the primary site and rank alternate releases for the missing episode", async () => {
+	const f = await fixture();
+	const primary = episodeRelease(3, "Primary", "a".repeat(40), 1);
+	const alternate = episodeRelease(4, "Alternate", "b".repeat(40), 5);
+	const duplicate = episodeRelease(4, "More seeds", alternate.hash, 20);
+	f.anime.target.mockResolvedValue({
+		...target,
+		work: { ...target.work, episodeCount: 4 },
+		airing: {
+			status: "FINISHED",
+			nextEpisode: null,
+			fetchedAt: 1_000_000,
+			stale: false,
+			refreshError: false,
+		},
+	});
+	f.anime.assessReleaseTitle.mockImplementation((title) => ({
+		attributes,
+		episode: Number(/ - (\d+)/.exec(title)?.[1]),
+		eligible: true,
+		inspectionCandidate: true,
+		reasons: [],
+		version: "v1",
+	}));
+	f.search.mockImplementation(async ({ indexerId }) => ({
+		entries:
+			indexerId === "first"
+				? [primary]
+				: [
+						episodeRelease(3, "Other site", "c".repeat(40), 99),
+						indexerId === "second" ? alternate : duplicate,
+					],
+		coverage: { limited: false, reason: null, pages: 1, queries: 1 },
+		outcome: "matches",
+	}));
+	const saved = await f.subscriptions.save({
+		...input,
+		startEpisode: 3,
+		target: null,
+		source: {
+			kind: "search",
+			providerId: "first",
+			connectionRevision: f.sources.api.connector.settings().generation,
+			titles: target.searchTitles,
+		},
+	});
+	const revision = saved.subscription?.revision ?? "";
+	const initial = await f.subscriptions.refresh(workKey, revision);
+	expect(initial.candidates.find(({ episode }) => episode === 3)).toMatchObject(
+		{
+			title: primary.title,
+			reasons: ["waiting_for_level"],
+		},
+	);
+	expect(
+		initial.candidates.filter(({ episode }) => episode === 3),
+	).toHaveLength(1);
+	expect(
+		initial.candidates.find(({ reasons }) =>
+			reasons.includes("duplicate_release"),
+		)?.title,
+	).toBe(alternate.title);
+	const waiting = initial.candidates.find(
+		({ title }) => title === duplicate.title,
+	);
+	expect(waiting?.reasons).toEqual(["waiting_for_level"]);
+	f.advance();
+	const feedId = initial.subscription?.feedId;
+	if (!feedId) throw new Error("Missing bound source.");
+	await f.subscriptions.refreshSource(feedId);
+	const checked = f.subscriptions.get(workKey);
+	expect(
+		checked.candidates
+			.filter(({ status }) => status === "selected")
+			.map(({ title }) => title),
+	).toEqual([primary.title, duplicate.title]);
+	const selected = f.db.acquisition
+		.candidates(workKey)
+		.find(({ title }) => title === duplicate.title);
+	const source = selected?.selection?.source;
+	expect(
+		source &&
+			f.subscriptions.selection().release(source.feedId, source.entryId)?.hash,
+	).toBe(duplicate.hash);
+	expect(checked.subscription?.source).toBe("first");
+});
+
+test.each(["limited", "failed"] as const)(
+	"a %s bound check does not search alternate sites",
+	async (mode) => {
+		const f = await fixture();
+		const saved = await f.subscriptions.save({
+			...input,
+			startEpisode: 3,
+			target: null,
+			source: {
+				kind: "search",
+				providerId: "first",
+				connectionRevision: f.sources.api.connector.settings().generation,
+				titles: target.searchTitles,
+			},
+		});
+		if (mode === "failed")
+			f.search.mockRejectedValue(new SourceError("upstream_failure"));
+		const checked = await f.subscriptions.refresh(
+			workKey,
+			saved.subscription?.revision ?? "",
+		);
+		expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual([
+			"first",
+		]);
+		expect(checked.subscription?.error).toBe(
+			mode === "limited" ? "discovery_unavailable" : "upstream_failure",
+		);
+	},
+);
+
+test("an unverified pack leaves the bound source coverage unknown", async () => {
+	const pack = frierenSeasonPackFixture(await loadReleaseCorpus());
+	const f = await fixture({ preview: async () => [{ code: "rate_limited" }] });
+	f.anime.target.mockResolvedValue(pack.target);
+	f.anime.assessReleaseTitle.mockImplementation(pack.assessReleaseTitle);
+	f.search.mockResolvedValue({
+		entries: [
+			{
+				...episodeRelease(3, "", "a".repeat(40), 1),
+				title: pack.title,
+			},
+		],
+		coverage: { limited: false, reason: null, pages: 1, queries: 1 },
+		outcome: "matches",
+	});
+	const saved = await f.subscriptions.save({
+		...input,
+		target: null,
+		source: {
+			kind: "search",
+			providerId: "first",
+			connectionRevision: f.sources.api.connector.settings().generation,
+			titles: pack.target.searchTitles,
+		},
+	});
+	const checked = await f.subscriptions.refresh(
+		workKey,
+		saved.subscription?.revision ?? "",
+	);
+	expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual([
+		"first",
+	]);
+	expect(checked.subscription?.error).toBe("discovery_unavailable");
+	expect(checked.candidates[0]?.reasons).toContain("rate_limited");
 });
 
 test("discovery continues past a site offering only a suspected pack", async () => {
@@ -401,8 +575,23 @@ test("coverage can bind a later pack-only provider while a saved source stays pi
 	await f.subscriptions.refresh(workKey, revision);
 	expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual([
 		"first",
+		"second",
+		"third",
 	]);
-	expect(f.subscriptions.get(workKey).subscription?.source).toBe("first");
+	const checked = f.subscriptions.get(workKey);
+	expect(checked.subscription?.source).toBe("first");
+	expect(
+		checked.candidates
+			.filter(
+				({ reasons, status }) =>
+					status === "selected" || reasons.includes("waiting_for_level"),
+			)
+			.map(({ episode, title }) => [episode, title]),
+	).toEqual([
+		[1, pack.title],
+		[2, pack.title],
+		[3, single.title],
+	]);
 });
 
 test("provider failures are explained while later configured sites may still qualify", async () => {

@@ -149,7 +149,7 @@ export async function createAcquisitionModule(options: {
 		},
 		sources: sources.api,
 		...(manifestPreview ? { manifestPreview } : {}),
-		downloads: torrentClients.api.activeHashes,
+		downloads: torrentClients.api.activeTasks,
 		logger: options.logger,
 		...(options.now ? { now: options.now } : {}),
 	});

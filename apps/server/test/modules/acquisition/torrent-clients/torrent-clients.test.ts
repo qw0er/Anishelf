@@ -87,19 +87,19 @@ test("unconfigured, unavailable and failed snapshots stay distinct", async () =>
 	const f = fixture();
 	f.status.state = "unconfigured";
 	expect(
-		await f.connection.activeHashes(new AbortController().signal),
+		await f.connection.activeTasks(new AbortController().signal),
 	).toBeNull();
 	expect(f.createClient).not.toHaveBeenCalled();
 	f.status.state = "unavailable";
 	await expect(
-		f.connection.activeHashes(new AbortController().signal),
+		f.connection.activeTasks(new AbortController().signal),
 	).rejects.toMatchObject({ code: "ACQUISITION_UNAVAILABLE" });
 	f.status.state = "configured";
 	f.client.tasks.mockRejectedValueOnce(new TorrentError("timeout", "read"));
 	await expect(
-		f.connection.activeHashes(new AbortController().signal),
+		f.connection.activeTasks(new AbortController().signal),
 	).rejects.toMatchObject({ code: "timeout", outcome: "read" });
-	expect(await f.connection.activeHashes(new AbortController().signal)).toEqual(
+	expect(await f.connection.activeTasks(new AbortController().signal)).toEqual(
 		[],
 	);
 });

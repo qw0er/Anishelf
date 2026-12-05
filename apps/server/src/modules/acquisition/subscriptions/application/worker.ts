@@ -16,7 +16,12 @@ export class SubscriptionWorker {
 			subscription: Subscription,
 			publication: SourcePublication,
 			target: AcquisitionTarget,
-		) => Promise<Candidate[]>,
+			fallback: boolean,
+		) => Promise<{
+			candidates: Candidate[];
+			error: string | null;
+			discovery?: NonNullable<Subscription["discovery"]>;
+		}>,
 	) {}
 	pollSource(
 		feed: SourceSnapshot,
@@ -110,6 +115,7 @@ export class SubscriptionWorker {
 				subscription: Subscription;
 				candidates: Candidate[];
 				error: string | null;
+				discovery?: NonNullable<Subscription["discovery"]>;
 				locked: string[];
 				policyRevision: string;
 			}[] = [];
@@ -122,15 +128,15 @@ export class SubscriptionWorker {
 						subscription.workKey,
 						this.context.signal,
 					);
-					const candidates = await this.evaluateCandidates(
+					const evaluation = await this.evaluateCandidates(
 						subscription,
 						publication,
 						target,
+						!initial,
 					);
 					results.push({
 						subscription,
-						candidates,
-						error: null,
+						...evaluation,
 						locked,
 						policyRevision,
 					});
@@ -202,6 +208,7 @@ export class SubscriptionWorker {
 							result.subscription,
 							result.candidates,
 							result.error,
+							result.discovery,
 						)
 					)
 						throw new SourceError("source_conflict");

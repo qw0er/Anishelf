@@ -2,6 +2,7 @@ import type { AcquisitionTarget } from "../../../anime/public.js";
 import { selectWithCoverage } from "../../coverage-planning.js";
 import type { ManifestPreviewCandidate } from "../../manifest-preview.js";
 import type { selectCandidates } from "../../release-selection.js";
+import type { Candidate } from "../domain/model.js";
 import type { SubscriptionsContext } from "./context.js";
 
 export function shortlistPacks(
@@ -61,6 +62,7 @@ export function evaluateCoverage(
 			| undefined
 		)[];
 	},
+	requested?: ReadonlySet<number>,
 ) {
 	const { workKey } = input.subscription;
 	const candidates = selectWithCoverage(
@@ -68,6 +70,7 @@ export function evaluateCoverage(
 		inspection,
 		previews,
 		(hash) => context.options.reusableSelection?.(workKey, hash) ?? false,
+		requested,
 	);
 	const byEntry = new Map(
 		candidates
@@ -82,12 +85,15 @@ export function evaluateCoverage(
 	for (const [offset, { entry }] of inspection.entries()) {
 		const candidate = byEntry.get(entry.id);
 		if (!candidate || mapped.has(entry.id)) continue;
+		const preview = previews[offset];
 		const reason =
-			!supported || previews[offset]?.manifest?.indexSource === "metainfo"
+			!supported || preview?.manifest?.indexSource === "metainfo"
 				? "metadata_unsupported"
-				: (previews[offset]?.code ??
-					(previews[offset] ? "no_selectable_coverage" : "metadata_deferred"));
+				: (preview?.code ??
+					(preview ? "no_selectable_coverage" : "metadata_deferred"));
 		candidate.reasons.push(reason);
+		if (candidate.selection && reason !== "no_selectable_coverage")
+			candidate.selection.coverageIncomplete = true;
 	}
 	return candidates.filter(
 		(candidate) => candidate.selection?.file || !mapped.has(candidate.entryId),
@@ -105,4 +111,8 @@ export async function inspectCoverage(
 		inspection,
 		await previewCoverage(context, input, inspection),
 	);
+}
+
+export function unresolvedPack(candidate: Candidate) {
+	return candidate.selection?.coverageIncomplete === true;
 }

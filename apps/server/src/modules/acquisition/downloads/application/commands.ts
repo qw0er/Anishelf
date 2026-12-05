@@ -107,8 +107,8 @@ export class DownloadCommands {
 					);
 				const entry = choice
 					? this.context.options.selection.release(
-							subscription.feedId,
-							choice.entryId,
+							choice.selection?.source?.feedId ?? subscription.feedId,
+							choice.selection?.source?.entryId ?? choice.entryId,
 						)
 					: null;
 				const destination = this.context.options.store.destination();

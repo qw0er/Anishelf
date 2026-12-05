@@ -254,7 +254,14 @@ export function selectWithCoverage(
 	const candidates = selectCandidates({
 		...input,
 		recordLevelIndex: input.recordLevelIndex || versions.size > 0,
+		...(requested ? { requestedEpisodes: requested } : {}),
 		feed: { entries },
+		releaseIdentity: (entry) => {
+			const version = versions.get(entry.id);
+			return version
+				? JSON.stringify([version.manifest.hash, version.video.index])
+				: (input.releaseIdentity?.(entry) ?? null);
+		},
 		assessReleaseTitle: (title, target, entry) => {
 			const version = versions.get(entry.id);
 			return version
@@ -269,7 +276,14 @@ export function selectWithCoverage(
 				: input.assessReleaseTitle(title, target, entry);
 		},
 	});
-	if (!versions.size) return retainLocked(candidates, input);
+	if (!versions.size) {
+		if (input.recordLevelIndex) {
+			for (const [order, candidate] of candidates.entries())
+				if (candidate.selection && !input.locked?.has(candidate.id))
+					candidate.selection.order = order;
+		}
+		return retainLocked(candidates, input);
+	}
 	const stored = new Set<string>();
 	const mapped = candidates.map((candidate, order) => {
 		const selection = candidate.selection;
