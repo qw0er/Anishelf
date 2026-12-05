@@ -90,8 +90,9 @@ The desktop client uses Electron with the shared React UI and player, including
 track and subtitle selection, resume and progress reporting. It starts a bundled
 backend by default and can instead connect to a separately running server over
 HTTPS or loopback HTTP. The [desktop guide](../../apps/desktop/README.md) covers
-platform integration and packaging. Real-device validation across Windows, macOS
-and Linux remains necessary.
+platform integration and packaging. The Linux Electron suite covers playback,
+offline cache and window workflows. See [C07](../implemented-requirements.md#desktop-application-and-web-fullscreen-c07-c16)
+for the delivered desktop scope.
 
 ## Mobile
 
@@ -122,24 +123,25 @@ avoid exposing credentials in player arguments or logs. Define lifecycle and err
 handling for cancellation, expired authentication, player exit and server changes.
 Log useful lifecycle and failure events without media URLs, tokens or other secrets.
 
-Progress events must use shared playback semantics, including resume, end and track
-changes. Design ordering, duplicate handling and concurrent updates before claiming
-cross-client synchronization (W06); an external player that cannot report state
-cannot provide automatic progress synchronization. Refresh the UI after native
-playback and handle interrupted sessions without treating an unconfirmed position as
-confirmed server state.
+Progress events must use shared playback semantics, including resume, end and
+track changes. Web and desktop share server progress with session and sequence
+checks for duplicates and stale writes
+([W06 and C05](../implemented-requirements.md#shared-playback-history-and-resume-w06-c05)).
+Dedicated mobile clients need to use the same protocol. External player
+integrations require progress reporting before they can participate. Refresh
+the UI after native playback and keep unconfirmed positions distinct from
+server-saved positions.
 
 ## Proposed stages and validation
 
-1. Validate the implemented desktop local and external connections, lifecycle,
-   packaging, authentication and real media across the three desktop platforms.
-2. Deliver mobile remote connection and Web playback; validate touch layouts,
+1. Deliver mobile remote connection and Web playback; validate touch layouts,
    authentication, lifecycle and real media on Android and iOS.
-3. Add mobile native playback after validating
+2. Add mobile native playback after validating
    authentication, range requests, subtitle and audio tracks, seeking, errors,
    background transitions and progress reporting with representative media.
-4. Validate cross-client conflict handling and continuation, then consider optional
-   system integration and offline viewing as separately scoped work.
+3. Validate cross-client conflict handling and continuation with the dedicated
+   mobile clients, then consider optional mobile system integration and offline
+   viewing.
 
 The ordering is a proposal rather than a release commitment. Test original and
 prepared media, MKV, multiple audio tracks, external and embedded subtitles, styled

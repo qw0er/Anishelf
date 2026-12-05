@@ -1,7 +1,7 @@
 # Implemented Requirements
 
-This document records capabilities marked Complete against their documented scope.
-Complete does not imply universal compatibility or absence of known issues. Shared
+This document records delivered capabilities, including capabilities later removed.
+Known limitations and device test coverage are recorded separately. Shared
 context may mention partially delivered capabilities; their remaining work is tracked
 in [Requirements](requirements.md). The recorded status has not been independently
 reverified as part of this document split. Item-table fields use the same definitions as
@@ -12,12 +12,12 @@ means no separate status is recorded, not that verification is implied.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| V01 | Resource directory configuration | Complete | Completed | [Single-root setup; multi-root support under L12](#delivery-notes-v) | 0.1.0 |
-| V02 | Library scanning | Complete | Completed | [Startup/manual scans and filesystem updates](#delivery-notes-v) | 0.1.0 |
-| V03 | Resource browsing | Complete | Completed | Actual directory hierarchy, original filenames, stable natural sorting, and parent navigation | 0.1.0 |
-| V04 | Web playback | Complete | Completed | Browser playback of supported original media with seeking | 0.1.0 |
-| V05 | Basic playback controls | Complete | Completed | Play, pause, seek, volume, fullscreen, and return to the original directory | 0.1.0 |
-| V06 | Failure feedback | Complete | Completed | Missing/unreadable resources and unsupported-media or playback errors | 0.1.0 |
+| V01 | Resource directory configuration | Complete | — | [Single-root setup; multi-root support under L12](#delivery-notes-v) | 0.1.0 |
+| V02 | Library scanning | Complete | — | [Startup/manual scans and filesystem updates](#delivery-notes-v) | 0.1.0 |
+| V03 | Resource browsing | Complete | — | Actual directory hierarchy, original filenames, stable natural sorting, and parent navigation | 0.1.0 |
+| V04 | Web playback | Complete | — | Browser playback of supported original media with seeking | 0.1.0 |
+| V05 | Basic playback controls | Complete | — | Play, pause, seek, volume, fullscreen, and return to the original directory | 0.1.0 |
+| V06 | Failure feedback | Complete | — | Missing/unreadable resources and unsupported-media or playback errors | 0.1.0 |
 
 #### Delivery Notes (V)
 
@@ -30,18 +30,19 @@ Original V1 delivered read-only originals, resource-root confinement, persistent
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| L05 | Search filenames recursively | Complete | Completed | Name search within the current directory and its descendants | 1.3.0 |
-| L18 | Choose file and directory sorting | Complete | Completed | Natural-name, size, or modification-time sorting | 1.3.0 |
-| L06 | Watch filesystem changes and update the library incrementally | Complete | Completed | [Incremental updates with monitoring recovery](#delivery-notes-l) | 0.4.1 |
-| L07 | Parse anime titles, seasons, episode numbers, and release variants from filenames | Complete | Completed | Filename/directory extraction with preserved evidence | 0.3.0 |
-| L08 | Review unidentified files and manually link or correct anime and episode associations | Complete | Completed | [Automatic admission and protected manual Review](#delivery-notes-l) | 0.3.0 |
-| L09 | Distinguish regular episodes, specials, continuous season numbering, and multi-episode files | Complete | Completed | [Episode proposals, ambiguity and confirmed corrections](#delivery-notes-l) | 0.3.0 |
-| L10 | Associate multiple file versions with an episode and select a version for playback | Complete | Completed | Episode associations and Web version selection with changed-file protection | 0.3.0 |
-| L12 | Configure and manage multiple resource roots | Complete | Completed | [Separate roots with partial-failure recovery](#delivery-notes-l) | 0.4.1 |
-| L13 | Move files or folders with preservation rules | Complete | Completed | [Confirmed same-filesystem moves; history retained](#delivery-notes-l) | 1.3.0 |
-| L19 | Delete files or folders with preservation rules | Complete | Completed | [Confirmed recursive deletion; history retained](#delivery-notes-l) | 1.3.0 |
-| L14 | Download an existing original media file from the Web interface to the user's device | Complete | Completed | — | 0.2.5 |
-| WI10 | Prevent interface flicker when adding a work | Complete | Completed | [Library and detail refresh continuity](#library-and-detail-refresh-continuity-wi10) | 1.5.0 |
+| L05 | Search filenames recursively | Complete | — | Name search within the current directory and its descendants | 1.3.0 |
+| L18 | Choose file and directory sorting | Complete | — | Natural-name, size, or modification-time sorting | 1.3.0 |
+| L06 | Watch filesystem changes and update the library incrementally | Complete | — | [Incremental updates with monitoring recovery](#delivery-notes-l) | 0.4.1 |
+| L07 | Parse anime titles, seasons, episode numbers, and release variants from filenames | Complete | — | Filename/directory extraction with preserved evidence | 0.3.0 |
+| L08 | Review unidentified files and manually link or correct anime and episode associations | Complete | — | [Automatic admission and protected manual Review](#delivery-notes-l) | 0.3.0 |
+| L09 | Distinguish regular episodes, specials, continuous season numbering, and multi-episode files | Complete | — | [Episode proposals, ambiguity and confirmed corrections](#delivery-notes-l) | 0.3.0 |
+| L10 | Associate multiple file versions with an episode and select a version for playback | Complete | — | Episode associations and Web version selection with changed-file protection | 0.3.0 |
+| L12 | Configure and manage multiple resource roots | Complete | — | [Separate roots with partial-failure recovery](#delivery-notes-l) | 0.4.1 |
+| L13 | Move files or folders with preservation rules | Complete | — | [Confirmed same-filesystem moves; history retained](#delivery-notes-l) | 1.3.0 |
+| L19 | Delete files or folders with preservation rules | Complete | — | [Confirmed recursive deletion; history retained](#delivery-notes-l) | 1.3.0 |
+| L14 | Download an existing original media file from the Web interface to the user's device | Complete | — | — | 0.2.5 |
+| L15 | Batch Review with shared work selection and episode-number offset previews | Complete | — | [Grouped association of pending files](#batch-review-l15) | Unreleased |
+| WI10 | Prevent interface flicker when adding a work | Complete | — | [Library and detail refresh continuity](#library-and-detail-refresh-continuity-wi10) | 1.5.0 |
 
 #### Delivery Notes (L)
 
@@ -59,6 +60,21 @@ uses title order. Unknown progress and remote-only works receive no unwatched pr
 Recently updated uses the local Catalog work update timestamp; remote-only works use
 the provider list-entry update timestamp, falling back to the list fetch time.
 Recently added retains local Catalog creation-time ordering. Files search matches names in the current directory and its subdirectories, showing each result’s relative parent path. Directories remain ahead of files; size and modification-time sorting applies to files, with natural name order breaking ties.
+
+#### Batch Review (L15)
+
+Review groups related unmatched files using their source root, directory, and
+title and season/part evidence. A previously confirmed sibling can suggest the
+work when confirmed siblings agree. Users choose the files and work, can adjust
+episode numbers per file, and preview the proposed associations with a shared
+offset for regular episodes before confirming. Duplicate episode numbers are
+flagged and excluded from the default selection.
+
+Confirmation preserves parsing evidence and source history. When a file becomes
+unavailable or changes after the preview, the batch is rejected without applying
+a subset. Existing associations can be replaced explicitly in single-file
+Review. The batch workflow applies only to pending files and requires no learned
+rules.
 
 #### Library and Detail Refresh Continuity (WI10)
 
@@ -154,15 +170,15 @@ qBittorrent is a separate capability (D01–D07).
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| M01 | Search external anime metadata and store provider identifiers | Complete | Completed | [AniList/Bangumi search with stable work identities](#delivery-notes-m) | 0.3.0 |
-| M02 | Display covers, aliases, descriptions, seasons, episode counts, airing information, and available same-provider work relations | Complete | Completed | Cached details, artwork, available episode data and same-provider relations | 0.3.0 |
-| M03 | Provide anime detail and episode views, organizing the library by title | Complete | Completed | [Poster library, work details and episode/version actions](#delivery-notes-m) | 0.3.0 |
-| M04 | Manually select, correct, and refresh metadata mappings | Complete | Completed | Review selection/reassociation, episode corrections and metadata refresh | 0.3.0 |
-| WI11 | Prioritize upcoming broadcast plans on work details | Complete | Completed | [Announced future airtimes and next-broadcast highlight](#delivery-notes-m) | 1.4.1 |
-| M05 | Cache metadata so external outages do not prevent browsing or playback | Complete | Completed | [Cached browsing and playback during provider outages](#delivery-notes-m) | 0.3.0 |
-| M06 | Multiple independently selectable metadata providers | Complete | Completed | [Source selection and isolated identities](#delivery-notes-m) | 1.0.6 |
-| M07 | Preserve multilingual program titles, aliases and descriptions with language tags, original language and locale-independent IDs | Complete | Completed | Available provider language information and stable local identities; no invented translations | 0.3.0 |
-| M09 | Save a title display preference, including available Bangumi Chinese titles | Complete | Completed | [Title display preference](#title-display-preference-m09) | 1.4.2 |
+| M01 | Search external anime metadata and store provider identifiers | Complete | — | [AniList/Bangumi search with stable work identities](#delivery-notes-m) | 0.3.0 |
+| M02 | Display covers, aliases, descriptions, seasons, episode counts, airing information, and available same-provider work relations | Complete | — | Cached details, artwork, available episode data and same-provider relations | 0.3.0 |
+| M03 | Provide anime detail and episode views, organizing the library by title | Complete | — | [Poster library, work details and episode/version actions](#delivery-notes-m) | 0.3.0 |
+| M04 | Manually select, correct, and refresh metadata mappings | Complete | — | Review selection/reassociation, episode corrections and metadata refresh | 0.3.0 |
+| WI11 | Prioritize upcoming broadcast plans on work details | Complete | — | [Announced future airtimes and next-broadcast highlight](#delivery-notes-m) | 1.4.1 |
+| M05 | Cache metadata so external outages do not prevent browsing or playback | Complete | — | [Cached browsing and playback during provider outages](#delivery-notes-m) | 0.3.0 |
+| M06 | Multiple independently selectable metadata providers | Complete | — | [Source selection and isolated identities](#delivery-notes-m) | 1.0.6 |
+| M07 | Preserve multilingual program titles, aliases and descriptions with language tags, original language and locale-independent IDs | Complete | — | Available provider language information and stable local identities; no invented translations | 0.3.0 |
+| M09 | Save a title display preference, including available Bangumi Chinese titles | Complete | — | [Title display preference](#title-display-preference-m09) | 1.4.2 |
 
 #### Delivery Notes (M)
 
@@ -215,21 +231,21 @@ embedded subtitle tracks and their fonts from the active media file. See the
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| P03 | Select or disable external VTT/SRT/ASS/SSA subtitles | Complete | Completed | — | 0.2.0 |
-| P08 | Discover and select embedded subtitles and load ASS/SSA tracks on demand | Complete | Completed | [Embedded track selection and loading](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 0.2.0 |
-| P09 | Render styled ASS/SSA with fonts and support embedded bitmap subtitles | Complete | Completed | [Styled and bitmap rendering](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 0.2.0 |
-| P16 | Play embedded bitmap subtitles in the Web player | Complete | Completed | [Direct PGS and VobSub playback in MKV](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 1.6.0 |
-| P06 | Remux matching streams during manual preparation | Complete | Completed | Subject to profile and container constraints | 0.2.0 |
-| P07 | Prepare full-file Web-compatible copies with seeking and avoid unnecessary re-encoding | Complete | Completed | Completed-file preparation, reuse, cancellation, retry and recovery | 0.2.0 |
-| P12 | Hardware-accelerated transcoding | Complete | Completed | [Hardware encoding through custom FFmpeg profiles](#delivery-notes-p) | 0.2.0 |
-| P10 | Select audio tracks | Complete | Completed | — | 0.2.0 |
-| P23 | Adjust subtitle timing | Complete | Completed | — | 0.2.0 |
-| P24 | Change playback speed | Complete | Completed | — | 0.2.0 |
-| P25 | Use playback keyboard shortcuts | Complete | Completed | — | 0.2.0 |
-| P27 | Improve prepared-media file management | Complete | Completed | [Files inventory, storage usage and explicit cleanup](#prepared-media-file-management-p27) | 1.5.0 |
-| P11 | Next-episode navigation | Complete | Completed | [Next-episode navigation](#delivery-notes-p) | 1.3.1 |
-| P13 | Chapter navigation | Complete | Completed | Chapter discovery and navigation aligned with the original timeline | 0.2.6 |
-| P28 | Validate Movi Player for broader browser container and codec playback | Complete | Completed | [Historical Movi smoke tests](https://github.com/qw0er/Anishelf/blob/v2.0.1/docs/development/movi.md#recorded-smoke-validation) | 1.6.0 |
+| P03 | Select or disable external VTT/SRT/ASS/SSA subtitles | Complete | — | — | 0.2.0 |
+| P08 | Discover and select embedded subtitles and load ASS/SSA tracks on demand | Complete | — | [Embedded track selection and loading](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 0.2.0 |
+| P09 | Render styled ASS/SSA with fonts and support embedded bitmap subtitles | Complete | — | [Styled and bitmap rendering](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 0.2.0 |
+| P16 | Play embedded bitmap subtitles in the Web player | Complete | — | [Direct PGS and VobSub playback in MKV](#subtitles-and-embedded-extraction-p03-p08-p09-p16) | 1.6.0 |
+| P06 | Remux matching streams during manual preparation | Complete | — | Subject to profile and container constraints | 0.2.0 |
+| P07 | Prepare full-file Web-compatible copies with seeking and avoid unnecessary re-encoding | Complete | — | Completed-file preparation, reuse, cancellation, retry and recovery | 0.2.0 |
+| P12 | Hardware-accelerated transcoding | Complete | — | [Hardware encoding through custom FFmpeg profiles](#delivery-notes-p) | 0.2.0 |
+| P10 | Select audio tracks | Complete | — | — | 0.2.0 |
+| P23 | Adjust subtitle timing | Complete | — | — | 0.2.0 |
+| P24 | Change playback speed | Complete | — | — | 0.2.0 |
+| P25 | Use playback keyboard shortcuts | Complete | — | — | 0.2.0 |
+| P27 | Improve prepared-media file management | Complete | — | [Files inventory, storage usage and explicit cleanup](#prepared-media-file-management-p27) | 1.5.0 |
+| P11 | Next-episode navigation | Complete | — | [Next-episode navigation](#delivery-notes-p) | 1.3.1 |
+| P13 | Chapter navigation | Complete | — | Chapter discovery and navigation aligned with the original timeline | 0.2.6 |
+| P28 | Validate Movi Player for broader browser container and codec playback | Complete | — | [Historical Movi smoke tests](https://github.com/qw0er/Anishelf/blob/v2.0.1/docs/development/movi.md#recorded-smoke-validation) | 1.6.0 |
 
 #### Delivery Notes (P)
 
@@ -238,7 +254,6 @@ embedded subtitle tracks and their fonts from the active media file. See the
 - **P11:** Navigate to the next consecutive local regular episode, with explicit version choice when needed.
 - **P12:** Custom preparation profiles can select FFmpeg hardware encoders. Availability depends on the server's FFmpeg build, hardware and drivers. **Release record:** 0.2.0 (hardware encoding).
 - **P18:** Preparation can preserve HDR streams when packaging permits. **Release record:** 1.4.0 (HDR stream preservation; partial).
-- **P20:** **Delivered:** A fixed single-worker queue. **Remaining:** Configurable task concurrency. **Release record:** 0.2.0 (single-worker queue; partial).
 
 The player prioritizes video and common playback controls on desktop and narrow screens.
 Secondary commands and routine technical explanations are available on demand through
@@ -323,20 +338,32 @@ future work. See [Architecture](development/architecture.md#source-organization-
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| W01 | Save playback position and duration and resume playback | Complete | Completed | — | 0.2.0 |
-| W02 | History page with recent viewing records and resume/replay | Complete | Completed | History covers continue watching | 0.2.0 |
-| W03 | Detect episode completion and submit progress updates or manual corrections to AniList | Complete | Completed | [Completion detection and manual progress corrections](#delivery-notes-w) | 0.4.0 |
-| W04 | Display and update AniList tracking statuses | Complete | Completed | Remote display/filters and manual status updates | 0.4.0 |
-| W05 | Show watched counts and available unwatched episodes from AniList progress, alongside local playback history | Complete | Completed | Detail indicators/counts and Library available-unwatched counts | 0.4.0 |
-| W08 | Treat rewatching as active viewing across Library and Watching automation | Complete | Completed | [Shared active-viewing behavior; distinct Rewatching status](#delivery-notes-w) | 1.3.1 |
-| W12 | Handle duplicate, out-of-order, or concurrent playback progress updates | Complete | Completed | [Session and sequence protection](#delivery-notes-w) | 0.2.0 |
+| W01 | Save playback position and duration and resume playback | Complete | — | — | 0.2.0 |
+| W02 | History page with recent viewing records and resume/replay | Complete | — | History covers continue watching | 0.2.0 |
+| W03 | Detect episode completion and submit progress updates or manual corrections to AniList | Complete | — | [Completion detection and manual progress corrections](#delivery-notes-w) | 0.4.0 |
+| W04 | Display and update AniList tracking statuses | Complete | — | Remote display/filters and manual status updates | 0.4.0 |
+| W05 | Show watched counts and available unwatched episodes from AniList progress, alongside local playback history | Complete | — | Detail indicators/counts and Library available-unwatched counts | 0.4.0 |
+| W06 | Share playback history and progress across supported clients | Complete | — | [Shared server history and resume in Web and desktop](#shared-playback-history-and-resume-w06-c05) | 0.2.0 |
+| W08 | Treat rewatching as active viewing across Library and Watching automation | Complete | — | [Shared active-viewing behavior; distinct Rewatching status](#delivery-notes-w) | 1.3.1 |
+| W12 | Handle duplicate, out-of-order, or concurrent playback progress updates | Complete | — | [Session and sequence protection](#delivery-notes-w) | 0.2.0 |
 
 #### Delivery Notes (W)
 
 - **W03:** Unified detail/player commands and 87-percent/natural-end completion with 30-second normal-play minimum.
-- **W06:** **Delivered:** Server-backed playback history and progress shared across Web devices. **Remaining:** Native client integration. **Release record:** 0.2.0 (Web playback history and progress; partial).
 - **W12:** Server-side session and sequence checks detect duplicate updates, reject stale or out-of-order updates, and give newer sessions precedence. Clients must use the playback session and progress protocol.
 - **W08:** Distinct tracking status with shared active-viewing behavior; see requirements below.
+
+#### Shared Playback History and Resume (W06, C05)
+
+Web, including mobile browsers, and desktop use the same server-backed history
+and saved positions when connected to the same Anishelf server. Either client can
+resume playback saved by the other. The shared playback protocol gives newer
+sessions precedence and rejects delayed writes from superseded sessions (W12).
+Server tests cover saving, resuming, duplicate updates and stale-session writes.
+
+Offline desktop playback uses local positions (C15). Shared history covers
+built-in playback. Dedicated mobile applications are tracked under C08.
+**Release record:** 0.2.0 (Web); 2.0.0 (desktop and Web–desktop resume).
 
 #### Rewatching as Active Viewing (W08)
 
@@ -382,38 +409,33 @@ AniList cumulative progress does not provide an independent watched/unwatched fl
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| S01 | Enable or pause RSS discovery from an anime's own page | Complete | Completed | Download submission separate | 1.0.0 |
-| S02 | Set and preserve a subscription starting episode and backlog scope | Complete | Completed | [Fixed starting scope and activation preview](#delivery-notes-s) | 1.0.0 |
-| S03 | Configure RSS and discover releases periodically | Complete | Completed | [Per-anime RSS and recurring discovery](#delivery-notes-s) | 1.0.0 |
-| S04 | Match releases to titles and episodes and explain uncertain matches | Complete | Completed | Uncertain releases are automatically skipped without review | 1.0.0 |
-| S05 | Filter by subtitle language, release group, resolution, codec, and keywords | Complete | Completed | [Selection profiles for RSS, search and Watching](#delivery-notes-s) | 1.0.0 |
-| S06 | Deduplicate and exclude existing files, active downloads, and unwanted episodes | Complete | Completed | [Exclude duplicate releases, local files and active downloads](#delivery-notes-s) | 1.0.0 |
-| S07 | Explain decisions and automatically choose one release per episode | Complete | Completed | [Automatic release selection with decision explanations](#delivery-notes-s) | 1.0.0 |
-| S08 | Coordinate tracking-status changes with subscriptions and explain their effect on existing tasks | Complete | Completed | [Group-managed automation; manual work stays independent](#delivery-notes-s) | 1.0.0 |
-| S10 | Automatically subscribe to anime in AniList Watching | Complete | Completed | [Opt-in Watching automation with explicit activation scope](#delivery-notes-s) | 1.0.0 |
-| S11 | Find a suitable release source without entering an RSS URL for each anime | Complete | Completed | [Configured-site discovery with pinned sources](#delivery-notes-s) | 1.0.0 |
-| S12 | Keep manual and automatic subscription management independent | Complete | Completed | [Independent manual controls and automatic lifecycle](#delivery-notes-s) | 1.0.6 |
-| S14 | Download and ingest season packs | Complete | Completed | [Verified coverage and selective file acquisition](#selective-season-pack-acquisition-s14) | 2.2.0 |
-| WI08 | Add a built-in compatibility-first preset for automatic subscription configuration | Complete | Completed | [H.264/VP9 preferred with fallback](#delivery-notes-s) | 1.4.1 |
-| WI13 | Combine results from multiple search keywords for unified matching | Complete | Completed | [Merged keyword search results](#merged-keyword-search-results-wi13) | 1.4.2 |
-| WI14 | Improve Chinese resource searches using available Chinese titles | Complete | Completed | [Chinese search titles and merged names](#chinese-search-titles-and-merged-names-wi14) | 1.4.2 |
-| WI05 | Redesign automatic subscription management interaction | Complete | Completed | [Dedicated Subscriptions page](#subscriptions-page-wi05) | 1.5.0 |
-| WI17 | Decouple automatic subscriptions from saved release profiles | Complete | Completed | [Global default release profile](#automatic-subscription-profiles-wi17) | 1.6.1 |
-| WI18 | Schedule subscription searches around airing information | Complete | Completed | [Airing-aware subscription searches](#airing-aware-subscription-searches-wi18) | 1.6.1 |
+| S01 | Enable or pause RSS discovery from an anime's own page | Complete | — | Download submission separate | 1.0.0 |
+| S02 | Set and preserve a subscription starting episode and backlog scope | Complete | — | [Fixed starting scope and activation preview](#delivery-notes-s) | 1.0.0 |
+| S03 | Configure RSS and discover releases periodically | Complete | — | [Per-anime RSS and recurring discovery](#delivery-notes-s) | 1.0.0 |
+| S04 | Match releases to titles and episodes and explain uncertain matches | Complete | — | Uncertain releases are automatically skipped without review | 1.0.0 |
+| S05 | Filter by subtitle language, release group, resolution, codec, and keywords | Complete | — | [Selection profiles for RSS, search and Watching](#delivery-notes-s) | 1.0.0 |
+| S06 | Deduplicate and exclude existing files, active downloads, and unwanted episodes | Complete | — | [Exclude duplicate releases, local files and active downloads](#delivery-notes-s) | 1.0.0 |
+| S07 | Explain decisions and automatically choose one release per episode | Complete | — | [Automatic release selection with decision explanations](#delivery-notes-s) | 1.0.0 |
+| S08 | Coordinate tracking-status changes with subscriptions and explain their effect on existing tasks | Complete | — | [Group-managed automation; manual work stays independent](#delivery-notes-s) | 1.0.0 |
+| S10 | Automatically subscribe to anime in AniList Watching | Complete | — | [Opt-in Watching automation with explicit activation scope](#delivery-notes-s) | 1.0.0 |
+| S12 | Keep manual and automatic subscription management independent | Complete | — | [Independent manual controls and automatic lifecycle](#delivery-notes-s) | 1.0.6 |
+| S14 | Download and ingest season packs | Complete | — | [Verified coverage and selective file acquisition](#selective-season-pack-acquisition-s14) | 2.2.0 |
+| WI08 | Add a built-in compatibility-first preset for automatic subscription configuration | Complete | — | [H.264/VP9 preferred with fallback](#delivery-notes-s) | 1.4.1 |
+| WI05 | Redesign automatic subscription management interaction | Complete | — | [Dedicated Subscriptions page](#subscriptions-page-wi05) | 1.5.0 |
+| WI17 | Decouple automatic subscriptions from saved release profiles | Complete | — | [Global default release profile](#automatic-subscription-profiles-wi17) | 1.6.1 |
+| WI18 | Schedule subscription searches around airing information | Complete | — | [Airing-aware subscription searches](#airing-aware-subscription-searches-wi18) | 1.6.1 |
 
 #### Delivery Notes (S)
 
 - **S02:** Fixed starting episode and protection against conflicting edits; global Watching activation previews impact.
-- **S03:** One RSS per anime and recurring discovery at a fixed 30-minute interval. The Web interval setting was removed in 1.6.3; see O26 for the optional future setting.
+- **S03:** One RSS per anime and recurring discovery at a fixed 30-minute interval. The Web interval setting was removed in 1.6.3. See the [archived O26 proposal](requirements.md#source-refresh-interval-o26).
 - **S05:** For RSS, manual search and opt-in Watching: built-in/custom YAML selection profiles.
 - **WI08:** The built-in compatibility-first profile accepts H.264/VP9 at 1080p/2160p after 60 minutes, and any codec at those resolutions or 720p after 120 minutes. **Release record:** 1.4.1.
 - **S06:** Exclude duplicate releases, available local episodes and already active acquisitions, including across restart.
 - **S07:** Profile levels, persisted waiting, seed-count tie-breaking and skipped reasons; manual selection/dismissal outside the simplified scope.
 - **S08:** Watching controls automatic subscriptions by current list membership; manual subscriptions and submitted transfers/imports remain independent. **Release record:** 1.0.0; 1.0.6 (independent subscriptions).
-- **S09:** **Delivered:** Initial subscription discovery compares verified episode coverage across configured sites. **Remaining:** Continued discovery across sites for subscriptions with a saved source. **Release record:** 1.0.0 (ordered discovery; partial).
-- **S13:** **Delivered:** Profile-based ranking within the current source, with coverage comparison before initial binding. **Remaining:** Combining releases across sites for an existing subscription. **Release record:** 1.0.0 (single-source selection; partial).
+- Initial subscription source discovery (formerly S11, released in 1.0.0) is covered by [S09](requirements.md#resource-search-and-release-selection-s09).
 - **S10:** Default-off Watching creation with explicit activation preview, fixed starting scope and recreation exclusions; automatic subscriptions remain group-managed; manual subscriptions take precedence.
-- **S11:** Configured-site discovery with Anime identity assessment, S05 profiles, verified coverage comparison, pinned sources and unresolved states.
 - **S12:** Tracking status changes and automation disable stop automatic acquisition; manual controls remain independent and completed ranges stop source polling.
 
 The completed subscription scope is [archived](history.md#automatic-acquisition-requirements).
@@ -423,7 +445,6 @@ enable the download worker.
 #### Selective Season Pack Acquisition (S14)
 
 Subscriptions and one-off requests plan from verified torrent file coverage.
-Initial subscription discovery compares configured sites before binding a source.
 The planner applies profile levels per episode and can select an entire season or
 only the missing files and their subtitles. Claims from both entry points share
 one ownership check. Compatible qBittorrent tasks can expand with additional files
@@ -540,7 +561,7 @@ candidate history; restarts preserve the deadline. All comparisons use epoch
 milliseconds, and the interface shows instants in the browser's IANA time zone with an
 explicit zone label. **Release record:** 1.6.1.
 
-#### AniList Watching to Automatic Acquisition (S05, S10–S12)
+#### AniList Watching to Automatic Acquisition (S05, S10, S12)
 
 The delivered workflow is: add an anime to AniList Watching, let Anishelf find a suitable resource source and maintain its subscription, then automatically download new episodes through qBittorrent and verify their ingestion into the local library. Users configure resource sites, release preferences, destination and automation scope once; routine additions to Watching should not require finding and entering a per-anime RSS URL or approving every episode.
 
@@ -580,16 +601,16 @@ Full season-pack ingestion is not currently supported.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| D01 | Connect to qBittorrent and validate configuration and download-path mappings | Complete | Completed | [Private client settings and validated path mapping](#delivery-notes-d) | 1.0.0 |
-| D02 | Submit releases, persist task associations, and prevent duplicate submissions | Complete | Completed | [Durable requests, deduplication and submission recovery](#delivery-notes-d) | 1.0.0 |
-| D03 | Display acquisition state, progress and errors | Complete | Completed | [Detail Activity; transfer details in qBittorrent WebUI](#delivery-notes-d) | 1.0.0 |
-| D04 | Manage downloads and recover acquisitions | Complete | Completed | [WebUI transfer controls; Anishelf acquisition recovery](#delivery-notes-d) | 1.0.0 |
-| D05 | Check completed files, scan them, and associate them with episodes | Complete | Completed | [File verification, association/Review and import retry](#delivery-notes-d) | 1.0.0 |
-| D06 | Recover from disconnections, externally removed tasks, and server restarts | Complete | Completed | [Restart reconciliation and external-removal suppression](#delivery-notes-d) | 1.0.0 |
-| D07 | Distinguish task cancellation, downloaded-data deletion, and library-record removal | Complete | Completed | [Separate WebUI task/data deletion and Catalog actions](#delivery-notes-d) | 1.0.0 |
-| D09 | Download an individual episode without creating a subscription | Complete | Completed | [Single-episode automatic acquisition](#delivery-notes-d) | 1.4.0 |
-| D10 | Obtain and display download progress from the download client | Complete | Completed | [Compact episode progress and scoped task details](#delivery-notes-d) | 1.4.0 |
-| D14 | Reuse verified acquisition targets during ingestion | Complete | Completed | [Accepted download targets](#accepted-download-targets-d14) | 1.6.1 |
+| D01 | Connect to qBittorrent and validate configuration and download-path mappings | Complete | — | [Private client settings and validated path mapping](#delivery-notes-d) | 1.0.0 |
+| D02 | Submit releases, persist task associations, and prevent duplicate submissions | Complete | — | [Durable requests, deduplication and submission recovery](#delivery-notes-d) | 1.0.0 |
+| D03 | Display acquisition state, progress and errors | Complete | — | [Detail Activity; transfer details in qBittorrent WebUI](#delivery-notes-d) | 1.0.0 |
+| D04 | Manage downloads and recover acquisitions | Complete | — | [WebUI transfer controls; Anishelf acquisition recovery](#delivery-notes-d) | 1.0.0 |
+| D05 | Check completed files, scan them, and associate them with episodes | Complete | — | [File verification, association/Review and import retry](#delivery-notes-d) | 1.0.0 |
+| D06 | Recover from disconnections, externally removed tasks, and server restarts | Complete | — | [Restart reconciliation and external-removal suppression](#delivery-notes-d) | 1.0.0 |
+| D07 | Distinguish task cancellation, downloaded-data deletion, and library-record removal | Complete | — | [Separate WebUI task/data deletion and Catalog actions](#delivery-notes-d) | 1.0.0 |
+| D09 | Download an individual episode without creating a subscription | Complete | — | [Single-episode automatic acquisition](#delivery-notes-d) | 1.4.0 |
+| D10 | Obtain and display download progress from the download client | Complete | — | [Compact episode progress and scoped task details](#delivery-notes-d) | 1.4.0 |
+| D14 | Reuse verified acquisition targets during ingestion | Complete | — | [Accepted download targets](#accepted-download-targets-d14) | 1.6.1 |
 
 #### Delivery Notes (D)
 
@@ -609,29 +630,21 @@ details. A global download-management page is outside the delivered scope.
 
 #### Individual episode downloads and progress (D09–D10)
 
-Missing regular episodes expose a direct **Download** action.
-Accept and persist the request before background discovery. Use the global release
-requirements and ranking, bypassing preference waiting periods, to select one
-currently available matching release across configured sites. Do not ask users to
-choose a publication or create, enable or alter a subscription. Completed discovery
-without a usable release stops with an actionable reason and an explicit episode-task
-retry; it does not continuously monitor for new publications. Downloads retain the
-existing deduplication, submission reconciliation and verified-ingestion workflow.
+Missing regular episodes expose a direct **Download** action. Accept and persist
+the request before background [resource discovery](requirements.md#resource-search-and-release-selection-s09).
+The download request is independent of subscriptions. If discovery ends without
+a usable release, show an actionable reason and offer an explicit episode-task
+retry. Downloads use the existing submission reconciliation and verified-ingestion
+workflow.
 
 Local and remote details share an aired-episode timeline. Preserve playable local
 files, including specials, but hide other episode placeholders unless metadata or
 broadcast records establish that they have aired. Unknown totals use the confirmed
 aired range; unknown broadcast progress does not create empty slots.
 
-The separate broadcast-plan panel displays provider-announced future airtimes
-first, highlights the next broadcast, and collapses aired history in reverse
-chronological order. Detail metadata supplies the next broadcast even when
-schedule pagination has not reached it. Show local dates, weekdays and times with
-the time zone; never extrapolate unannounced dates. Keep stale plans visible and
-mark elapsed plans awaiting confirmation until a post-airtime snapshot arrives.
-Stale or failed refreshes preserve confirmed episode rows without advancing them,
-and open details refresh at known airtimes. Available local episodes do not show
-the acquisition command.
+The broadcast plan follows [M02 / WI11](#delivery-notes-m). Stale or failed
+refreshes preserve confirmed episode rows without advancing them, and open details
+refresh at known airtimes. Available local episodes hide the acquisition command.
 
 Obtain progress from the download client and keep the displayed information updated
 while downloads are active. Show actual reported progress rather than inferring it
@@ -666,32 +679,60 @@ pruned while Catalog retains its confirmed decisions. **Release record:** 1.6.1.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| C01 | Generate a transferable original-media URL or single-file M3U playlist for manual opening in an external player | Complete | Completed | [—](#delivery-notes-c) | 0.2.0 |
-| C02 | Invoke platform-compatible external players through browser protocol links; manage browser-local custom URL templates in Settings | Complete | Completed | — | 0.2.1 |
+| C01 | Generate a transferable original-media URL or single-file M3U playlist for manual opening in an external player | Complete | — | [—](#delivery-notes-c) | 0.2.0 |
+| C02 | Invoke platform-compatible external players through browser protocol links; manage browser-local custom URL templates in Settings | Complete | — | — | 0.2.1 |
+| C05 | Continue viewing between Web and desktop using saved positions | Complete | — | [Resume on the same Anishelf server](#shared-playback-history-and-resume-w06-c05) | 2.0.0 |
+| C07 | Desktop app for Linux, Windows and macOS with a bundled backend or external server connection | Complete | — | [Desktop host and platform integration](#desktop-application-and-web-fullscreen-c07-c16) | 2.0.0 |
+| C15 | Desktop offline caching and viewing | Complete | — | [Local video cache, subtitles and resume](#desktop-offline-caching-c15) | 2.2.0 |
+| C16 | Keep Web player controls usable in fullscreen on iPhone | Complete | — | [Page fullscreen fallback](#desktop-application-and-web-fullscreen-c07-c16) | 2.1.0 |
 
 #### Delivery Notes (C)
 
 - **C01:** **Release record:** 0.2.0 (media URL); 0.2.1 (M3U).
 
-The desktop app uses the shared interface and player with a bundled backend or an
-external server. Desktop and mobile scope, platform validation and remaining work are
-tracked in [Requirements](requirements.md#27-desktop-and-other-clients).
-
 #### External-Player Media Links (C01)
 
 See the [archived V2 requirements and design](history.md#v2-requirements).
+
+#### Desktop Application and Web Fullscreen (C07, C16)
+
+Desktop uses the shared library, acquisition and playback UI with a bundled
+backend or a connection to an external server. Linux, Windows and macOS
+packages were introduced in 2.0.0. The app provides native external-player
+commands, a directory picker, window persistence, tray and background
+operation, and launch at login. The Linux Electron suite covers the external
+server connection, playback, window and tray workflows.
+
+During built-in playback, desktop keeps the display and system awake until
+playback stops or the playback window closes or hides. A system sleep or
+supported lock event pauses playback and saves its position. On wake, desktop
+revalidates the backend session and refreshes subscription and download status.
+See the [desktop guide](../apps/desktop/README.md).
+
+Since 2.1.0, the Web player uses a page fullscreen fallback when element
+fullscreen is unavailable, including on iPhone. The fallback fills the
+viewport and keeps the player's touch controls available in the page.
+
+#### Desktop Offline Caching (C15)
+
+Desktop can save originals and supported external subtitles to its profile,
+show transfer progress, retry failures, and manage cached files. Cached playback
+is available without a server connection and resumes from a local position.
+Linux Electron end-to-end coverage includes playback with a cached sidecar after
+restarting with the server stopped, then reopening at the saved position.
+See the [desktop guide](../apps/desktop/README.md).
 
 ### 2.8 External Tracking Services
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| T01 | Authorize AniList, display the connected account, check connectivity, and disconnect | Complete | Completed | [Account confirmation, private credentials and reconnection](#delivery-notes-t) | 0.4.0 |
-| T02 | Read, cache and refresh the connected account's AniList lists and viewing state | Complete | Completed | [Account-scoped snapshots and unified Library state](#delivery-notes-t) | 0.4.0 |
-| T03 | Reuse existing work/episode mappings to submit viewing progress and tracking-status updates to AniList | Complete | Completed | Manual updates and mapped automatic episode completion | 0.4.0 |
-| T04 | Persist pending updates, coalesce superseded updates, retry failures, report expired authorization, and show results | Complete | Completed | Manual and playback updates retained across failures and restart | 0.4.0 |
-| T05 | Detect remote changes before retrying pending updates and resolve conflicts without silently overwriting newer state | Complete | Completed | [Conflict checks; upstream read/write race remains](#delivery-notes-t) | 0.4.0 |
-| T08 | Track viewing status and episode progress with a Bangumi account | Complete | Completed | [Bangumi tracking](#bangumi-tracking-t08) | 1.7.0 |
-| WI01 | Review tracking-service completion error feedback | Complete | Completed | Tracking completion errors are displayed with retry controls. | 1.5.1 |
+| T01 | Authorize AniList, display the connected account, check connectivity, and disconnect | Complete | — | [Account confirmation, private credentials and reconnection](#delivery-notes-t) | 0.4.0 |
+| T02 | Read, cache and refresh the connected account's AniList lists and viewing state | Complete | — | [Account-scoped snapshots and unified Library state](#delivery-notes-t) | 0.4.0 |
+| T03 | Reuse existing work/episode mappings to submit viewing progress and tracking-status updates to AniList | Complete | — | Manual updates and mapped automatic episode completion | 0.4.0 |
+| T04 | Persist pending updates, coalesce superseded updates, retry failures, report expired authorization, and show results | Complete | — | Manual and playback updates retained across failures and restart | 0.4.0 |
+| T05 | Detect remote changes before retrying pending updates and resolve conflicts without silently overwriting newer state | Complete | — | [Conflict checks; upstream read/write race remains](#delivery-notes-t) | 0.4.0 |
+| T08 | Track viewing status and episode progress with a Bangumi account | Complete | — | [Bangumi tracking](#bangumi-tracking-t08) | 1.7.0 |
+| WI01 | Review tracking-service completion error feedback | Complete | — | Tracking completion errors are displayed with retry controls. | 1.5.1 |
 
 #### Delivery Notes (T)
 
@@ -720,19 +761,19 @@ AniList is the viewing-state authority. The delivered scope includes account con
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| O04 | Unified settings for directories and integrations | Complete | Completed | [Shared Settings for resources, playback and integrations](#delivery-notes-o) | 1.0.3 |
-| O07 | LAN access, single-user authentication, and credential protection | Complete | Completed | [Password access, protected sessions and media links](#single-user-authentication-o07) | 0.3.3 |
-| O08 | In-app completion and failure feedback | Complete | Completed | Scan result Toasts and preparation results in the floating task monitor | 0.2.0 |
-| O11 | Log rotation and retention | Complete | Completed | Size/time rotation and archive retention; live file reopening excluded | 0.2.6 |
-| O12 | Configure diagnostic log output destinations | Complete | Completed | [stdout, file or both; automatic recovery excluded](#delivery-notes-o) | 0.2.6 |
-| O13 | Write diagnostic logs and close output on shutdown | Complete | Completed | [Diagnostic output closed on normal shutdown](#delivery-notes-o) | 0.2.6 |
-| O14 | Interface localization and language preferences | Complete | Completed | [English/Chinese UI with browser-local language preference](#delivery-notes-o) | 0.2.0 |
-| O15 | Keep displayed server data responsive and consistent | Complete | Completed | — | 0.2.0 |
-| O17 | Unified configuration | Complete | Completed | Consistent defaults and validated user overrides | 0.2.0 |
-| O18 | User-editable prepared-media cache budget | Retired | Removed | Preparation uses available disk space with a system reserve | 0.2.6 |
-| O21 | Remote deployment without a repository checkout | Complete | Completed | [Flag-driven Docker/Podman deployment without checkout](#delivery-notes-o) | 1.0.0 |
-| O22 | View the changelog within the application | Complete | Completed | [Offline bundled release notes](#in-app-changelog-o22) | 1.4.2 |
-| WI06 | Show qBittorrent and Jackett connection status below section titles | Complete | Completed | [Connection status placement](#connection-status-placement-wi06) | 1.4.2 |
+| O04 | Unified settings for directories and integrations | Complete | — | [Shared Settings for resources, playback and integrations](#delivery-notes-o) | 1.0.3 |
+| O07 | LAN access, single-user authentication, and credential protection | Complete | — | [Password access, protected sessions and media links](#single-user-authentication-o07) | 0.3.3 |
+| O08 | In-app completion and failure feedback | Complete | — | Scan result Toasts and preparation results in the floating task monitor | 0.2.0 |
+| O11 | Log rotation and retention | Complete | — | Size/time rotation and archive retention; live file reopening excluded | 0.2.6 |
+| O12 | Configure diagnostic log output destinations | Complete | — | [stdout, file or both; automatic recovery excluded](#delivery-notes-o) | 0.2.6 |
+| O13 | Write diagnostic logs and close output on shutdown | Complete | — | [Diagnostic output closed on normal shutdown](#delivery-notes-o) | 0.2.6 |
+| O14 | Interface localization and language preferences | Complete | — | [English/Chinese UI with browser-local language preference](#delivery-notes-o) | 0.2.0 |
+| O15 | Keep displayed server data responsive and consistent | Complete | — | — | 0.2.0 |
+| O17 | Unified configuration | Complete | — | Consistent defaults and validated user overrides | 0.2.0 |
+| O18 | User-editable prepared-media cache budget | Removed | — | Preparation uses available disk space with a system reserve | 0.2.6 |
+| O21 | Remote deployment without a repository checkout | Complete | — | [Flag-driven Docker/Podman deployment without checkout](#delivery-notes-o) | 1.0.0 |
+| O22 | View the changelog within the application | Complete | — | [Offline bundled release notes](#in-app-changelog-o22) | 1.4.2 |
+| WI06 | Show qBittorrent and Jackett connection status below section titles | Complete | — | [Connection status placement](#connection-status-placement-wi06) | 1.4.2 |
 
 #### Connection Status Placement (WI06)
 
@@ -756,7 +797,6 @@ the web build and available offline. The existing update check discovers newer r
 - **O12:** **Delivered:** stdout/file/both routing. **Excluded:** automatic log-output fallback and destination recovery after failure; these are outside the current scope, not planned remainder. **Release record:** 0.2.6; 1.0.0 (simplified).
 - **O13:** **Delivered:** diagnostic log output with normal-shutdown closure. **Excluded:** guaranteed bounded buffering and loss accounting; these are outside the current scope, not planned remainder. **Release record:** 0.2.6; 1.0.0 (simplified; partial).
 - **O14:** English and Simplified Chinese, browser language detection, language selection and browser-local preference. **Release record:** 0.2.0 (English foundation); 1.2.0 (Simplified Chinese and selection).
-- **O19:** Edit and validate supported custom profile files, including acquisition and transcode profiles.
 - **O21:** Non-interactive flag-driven Docker/Podman deployment, optional services and advanced settings, generated configuration and health feedback. **Release record:** 1.0.0; 1.1.0 (deployment refactor).
 
 #### Immediate Single-value Settings Saves (O04)
@@ -789,7 +829,7 @@ changes. Reuse available data where appropriate while showing loading, refresh a
 error feedback. A failed refresh must not present cached data as current. Navigation
 and background refresh must not discard local input or disrupt playback. Cache
 libraries, keys and invalidation mechanisms belong in
-[frontend architecture](development/architecture.md#frontend-ownership).
+[frontend architecture](development/architecture.md#frontend-and-desktop-ownership).
 
 #### Notification Delivery Boundary (O08)
 
@@ -832,3 +872,19 @@ P15 delivered embedded TTF/OTF fonts for ASS/SSA. The 1.6.2 JASSUB integration
 restored on-demand server extraction after the 1.6.0 renderer transition. As of
 2.1.0, the player reads fonts directly from the active media file. See the
 [subtitle design](development/playback.md#subtitles).
+
+## Resolved Bugs
+
+| ID | Item | Delivery | Status | Details | First release |
+| --- | --- | --- | --- | --- | --- |
+| B01 | Active embedded subtitle cue missing after resume and track selection | Complete | — | [Embedded Matroska text cue recovery](#missing-embedded-subtitle-after-resume-b01) | 2.3.2 |
+
+### Missing Embedded Subtitle After Resume (B01)
+
+The original report described a missing active cue after resuming playback and
+selecting an embedded subtitle track. Anishelf 2.3.2 adopted
+libmedia-react-player 1.7.0, which restores active embedded Matroska text cues
+when seeking or opening at a saved position. Player regression tests cover
+SubRip cues that start in an earlier cluster, resuming inside an unread cue,
+and paused seeking. The basic ASS/SSA path after an explicit track switch
+remains outside that recorded coverage. See the [2.3.2 release notes](../CHANGELOG.md#232).

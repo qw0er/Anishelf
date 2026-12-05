@@ -28,17 +28,30 @@ and the [Design system](development/design-system.md).
 
 Requirements describe outcomes rather than prescribing implementation. When code and
 documentation disagree, verify the intended behavior and update the affected documents.
-The current release is 2.3.0.
+The current release is 2.3.3.
 
 ## 2. Feature Inventory and Version Tracking
 
-The inventory tracks partial and not-started capabilities. Keep table entries brief;
-record detailed behavior, acceptance criteria and delivery boundaries in the notes.
+The inventory tracks outstanding work and retains archived items for reference.
+Keep table entries brief and record detailed behavior, acceptance criteria and
+delivery boundaries in the notes.
 
 - **Item** describes a feature, improvement or reported bug.
-- **Delivery** measures the documented scope: `Not started`, `Partial` or `Complete`. `—` means unassessed or inapplicable. Complete items may still have documented limitations.
-- **Status** records planning and progress: `Block` awaits a prerequisite identified in the notes; `Low priority` is deferred; `Later` is planned for future implementation; `Optional` is a possible extension; `Completed` covers both implementation and acceptance. Status does not assign a release.
-- **Details** links to notes on behavior, open questions and, for partial work, what is delivered and remains.
+- **Delivery** records implementation of the documented scope.
+  - `Not started`: None of the current scope has been implemented.
+  - `Partial`: Some of the scope is implemented and a functional gap remains.
+  - `Complete`: The documented behavior is implemented. Record release and device
+    test coverage separately.
+  - `Removed`: The capability was previously implemented and later removed.
+  - `—`: Delivery is unassessed or inapplicable.
+- **Status** records the planning decision.
+  - `Planned`: The work is approved for future implementation. A release date is optional.
+  - `Optional`: The work may be considered. No implementation decision has been made.
+  - `Deferred`: The work has value and is deliberately postponed for later review.
+  - `Archived`: The item has left the backlog and is retained for reference.
+  - `—`: No separate planning decision is recorded or applicable.
+- **Details** links to notes on behavior, functional gaps and open questions.
+  Record blocking prerequisites here so the planning decision remains visible.
 - **First release** is the first release containing any part of the capability. `—` means none is recorded or applicable; `Unreleased` means not yet released. V1 and V2 are historical iteration names, not releases.
 
 Record scope exclusions and release qualifications in the notes. Split remaining work
@@ -48,14 +61,10 @@ into a new ID when it needs independent planning and acceptance.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| L15 | Batch Review with shared work selection and episode-number offset previews | Not started | Low priority | — | — |
-| L17 | Learn scoped matching rules from explicit manual corrections | Not started | Low priority | — | — |
+| L17 | Learn scoped matching rules from explicit manual corrections | Not started | Optional | — | — |
 
-#### Batch Review (L15)
-
-Select an explicit subset of files for a work, preview each file's existing and proposed episode associations, and apply a shared numbering offset after explicit confirmation. Preserve original parsing evidence and source history, require explicit replacement of existing associations, and reject stale or invalid inputs. Single-file correction and offset previews are delivered in the completed anime-library scope; the multi-file Web workflow is later scope.
-
-After correcting one file, allow the user to find related files, explicitly select the batch scope and preview a shared work assignment and numbering conversion. Show per-file conflicts and exclusions before confirmation; a single correction does not authorize automatic changes to other files. Batch Review must remain usable without learned rules.
+See [Batch Review (L15)](implemented-requirements.md#batch-review-l15) for
+the implemented workflow for unmatched files.
 
 #### Learning from Manual Corrections (L17)
 
@@ -69,16 +78,10 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| M08 | Read per-episode metadata and display episode titles on anime detail pages | Not started | Low priority | [Per-episode metadata and detail-page titles](#per-episode-metadata-m08); no active iteration assigned | — |
-| M10 | Discover anime beyond the user's library | Not started | Optional | [Anime discovery](#anime-discovery-m10) | — |
+| M08 | Read per-episode metadata and display episode titles on anime detail pages | Not started | Deferred | [Per-episode metadata and detail-page titles](#per-episode-metadata-m08); no active iteration assigned | — |
+| M10 | Discover anime beyond the user's library | Not started | Planned | [Anime discovery](#anime-discovery-m10) | — |
 
-#### Delivery Notes (M)
-
-- **M06:** **Delivered:** Independently selectable AniList/Bangumi search, a persisted default source, isolated identities and source-specific Tracking availability. Cross-source linking and metadata composition are unsupported. Title presentation supports a persisted Chinese/original/English/romaji preference; see [M09](implemented-requirements.md#title-display-preference-m09). **Release record:** 1.0.6 (partial); 1.4.2 (source-isolated identities; complete).
-
-#### External Metadata and Local Catalog (M01–M07)
-
-See [implemented metadata requirements](implemented-requirements.md#external-metadata-and-local-catalog-m01m07) for the current boundary. Sources are independent. Cross-source identity association, metadata composition and cross-source episode mappings are outside the supported behavior.
+See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
 
 #### Per-episode Metadata (M08)
 
@@ -129,17 +132,14 @@ failures and works already present in the user's library or tracking list.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| P20 | Configure media preparation task concurrency | Partial | Optional | [Fixed single-worker queue; configurable concurrency optional](#delivery-notes-p) | 0.2.0 |
-| P21 | Limit CPU processing capacity per preparation task | Not started | Optional | — | — |
-| P29 | Automatically play the next episode after playback ends | Not started | Optional | — | — |
-
-#### Delivery Notes (P)
-
-- **P20:** **Delivered:** A fixed single-worker queue. **Remaining:** Configurable task concurrency. **Release record:** 0.2.0 (single-worker queue; partial).
+| P20 | Configure media preparation task concurrency | Partial | Optional | [Fixed single-worker queue; configurable concurrency optional](#media-processing-resource-controls-p20p21) | 0.2.0 |
+| P21 | Limit CPU processing capacity per preparation task | Not started | Optional | [Supported processing methods and controls](#media-processing-resource-controls-p20p21) | — |
+| P29 | Automatically play the next episode | Removed | Archived | [Removed in 1.6.3](#automatic-next-episode-playback-p29) | 1.3.0 |
 
 #### Media Processing Resource Controls (P20–P21)
 
-Allow an administrator to limit the impact of media preparation on the server:
+Media preparation has used a fixed single-worker queue since 0.2.0. Allow an
+administrator to limit the impact of media preparation on the server:
 
 - Configure how many preparation tasks may run concurrently and limit CPU processing
   capacity per task where the selected processing method supports it. Show when a
@@ -151,50 +151,81 @@ Allow an administrator to limit the impact of media preparation on the server:
   protections. Applying a new limit must not corrupt active tasks or prepared files.
 
 GPU-specific limits and exact resource enforcement depend on the selected encoder
-and runtime and require separate feasibility validation. These controls extend the
-existing single-worker queue and free-space protection; they are not required for basic
-preparation.
+and runtime and require separate feasibility validation.
+
+#### Automatic Next-Episode Playback (P29)
+
+Automatic next-episode playback first shipped in 1.3.0. The feature and its
+setting were removed in 1.6.3. The manual next-episode action is tracked under P11.
+
+The archived restoration proposal was to keep automatic continuation off by
+default. When enabled, it would advance on natural playback end to the next
+consecutive local regular episode and automatically select a playable version
+using a consistent ordering.
 
 #### Configuration and Storage Boundary (V2)
 
 See the [archived V2 requirements and design](history.md#v2-requirements).
 
-### Provider integration boundary
-
-Simultaneous accounts and cross-source episode mappings remain future work. See the [implemented provider boundary](implemented-requirements.md#provider-integration-boundary).
-
 ### 2.4 Viewing History and Tracking
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| W06 | Share playback history and progress across clients | Partial | Block | [Web and desktop share server records; mobile remains](#delivery-notes-w) | 0.2.0 |
 | W07 | Record separate rewatch history | Not started | Optional | — | — |
-| W09 | Rate works | Not started | Optional | — | — |
+| W09 | Rate works through the connected tracking service | Not started | Optional | Read and update the work's rating using the connected provider | — |
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
 
 #### Delivery Notes (W)
 
-- **W06:** **Delivered:** Server-backed playback history and progress shared by Web and the desktop app when connected to the same server. **Remaining:** Mobile integration and validation of concurrent or delayed cross-client updates. External players do not report progress. **Release record:** 0.2.0 (Web); 2.0.0 (desktop; partial).
+- See [shared playback history (W06)](implemented-requirements.md#shared-playback-history-and-resume-w06-c05) for supported clients. Dedicated mobile client integration is tracked under C08.
 
 ### 2.5 Subscriptions and Resource Discovery
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| S09 | Search multiple sources for the same acquisition | Partial | Optional | [Initial comparison and pinned sources](#delivery-notes-s) | 1.0.0 |
-| S13 | Rank releases across sources | Partial | Optional | [Initial coverage comparison and ranking within the selected site](#delivery-notes-s) | 1.0.0 |
+| S09 | Unify resource search and release selection across download and subscription workflows | Partial | Planned | [Resource search and release selection](#resource-search-and-release-selection-s09) | 1.0.0 |
 | S15 | Upgrade an existing episode to a preferred release | Not started | Optional | — | — |
 
-#### Delivery Notes (S)
+#### Resource Search and Release Selection (S09)
 
-- **S09:** **Delivered:** Initial subscription discovery compares verified episode coverage across configured sites. **Remaining:** Continued discovery across sites for subscriptions with a saved source. **Release record:** 1.0.0 (ordered discovery; partial).
-- **S13:** **Delivered:** Profile-based ranking within the current source, with coverage comparison before initial binding. **Remaining:** Combining releases across sites for an existing subscription. **Release record:** 1.0.0 (single-source selection; partial).
+Search operates on one work and the episodes in the request or subscription
+scope. Each workflow determines which sources to query. Candidate matching,
+deduplication, filtering and ranking follow the same rules across sources.
+
+| Entry point | Search behavior |
+| --- | --- |
+| Direct episode download, single or batch | Query the configured Jackett sites, merge their candidates and select from the combined results using the global release profile. Explicit download requests bypass profile preference waiting periods. A batch shares one discovery pass for its requested episodes. |
+| Initial automatic subscription discovery | Compare verified episode coverage and release preferences across configured Jackett sites, then bind one selected source for subsequent checks. |
+| Scheduled or manual check of a bound subscription | Check the bound Jackett site or RSS feed first. The planned fallback searches configured Jackett sites for each requested episode that has no eligible release at the bound source. Combine and rank fallback candidates with the subscription's applicable profile. Keep the source binding for the next check. |
+| Manual magnet or torrent file | Inspect the supplied torrent and let the user confirm its episode mapping. |
+
+Use the available work titles as search terms and merge keyword results before
+assessing releases. Confirm the work and episode match, apply the release
+profile, deduplicate candidates, and exclude episodes that are already available
+or have an active download. Select at most one release per episode, including
+episodes covered by a verified season pack. Apply the same ranking to candidates
+from every site queried for that episode. A candidate held by a subscription's
+profile waiting period still counts as eligible. See [matching and release profiles](implemented-requirements.md#delivery-notes-s),
+[keyword collection](implemented-requirements.md#merged-keyword-search-results-wi13),
+and [search title selection](implemented-requirements.md#chinese-search-titles-and-merged-names-wi14).
+
+Distinguish a successful search with no eligible release from a source error or
+an incomplete search. Preserve source-specific diagnostics and the reasons for
+skipping releases. A failed or incomplete source check does not by itself
+trigger the no-candidate fallback. Scheduled checks and **Check now** use the
+same source-selection policy.
+
+Direct downloads already search across sites, and initial subscriptions already
+compare sources. Bound subscriptions currently check only their saved source.
+The remaining work covers consistent candidate handling across the workflows
+and cross-site fallback for bound subscriptions.
 
 ### 2.6 Downloads and Automatic Ingestion
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| D08 | Support multiple download clients | Not started | Optional | — | — |
+| D08 | Support multiple download clients | Not started | Deferred | — | — |
 | D11 | Configure seeding policies | Not started | Optional | — | — |
 | D12 | Configure download bandwidth schedules | Not started | Optional | — | — |
 | D13 | Configure download storage policies | Not started | Optional | — | — |
@@ -204,59 +235,44 @@ Simultaneous accounts and cross-source episode mappings remain future work. See 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
 | C03 | Read external-player state when the selected integration exposes it, including playing/paused state, position, and playback end | Not started | Optional | Browser invocation reads no native state | — |
-| C04 | Control desktop playback, pause, and seeking from the Web | Not started | Later | — | — |
-| C05 | Continue viewing between Web and desktop using saved positions | Partial | Later | [Shared server playback; conflict handling remains](#desktop-delivery-notes) | Unreleased |
-| C06 | Manage multiple devices and transfer playback sessions | Partial | Optional | [Device sessions; playback transfer remains](#desktop-delivery-notes) | Unreleased |
-| C07 | Desktop application for Windows, macOS and Linux, with a complete local library and server or a connection to a remote Anishelf server | Partial | Later | [Implemented; cross-platform acceptance remains](#desktop-delivery-notes) | Unreleased |
-| C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media | Not started | Later | — | — |
-| C09 | Desktop and mobile playback with resume, track and subtitle selection, and progress reporting consistent with Web | Partial | Later | [Desktop shared player; mobile remains](#desktop-delivery-notes) | Unreleased |
-| C10 | Prefer original media when compatible; offer an appropriate compatible version when available and explain playback failures or unavailable options | Not started | Later | — | — |
+| C04 | Control desktop playback, pause, and seeking from the Web | Not started | Optional | — | — |
+| C06 | Manage multiple devices and transfer playback sessions | Partial | Optional | [Device sessions; playback transfer remains](#desktop-delivery-notes) | 2.0.0 |
+| C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media with the shared Web player | Not started | Planned | — | — |
+| C10 | Prefer a ready prepared copy by default when one is available | Partial | Planned | [Default asset and explicit version choice](#playback-version-selection-c10) | 1.6.0 |
 | C11 | Mobile picture-in-picture playback | Not started | Optional | — | — |
-| C13 | Mobile background playback | Not started | Optional | — | — |
-| C14 | Mobile offline viewing | Not started | Optional | — | — |
-| C15 | Desktop offline caching and viewing | Partial | Later | [Implemented; cross-platform acceptance remains](#desktop-delivery-notes) | Unreleased |
-| C16 | Adapt Web playback fullscreen for iPhone | Not started | Optional | — | — |
 | C12 | Casting | Not started | Optional | — | — |
+| C13 | Mobile background playback | Not started | Optional | — | — |
+| C14 | Mobile offline viewing | Not started | Planned | — | — |
 
 #### Desktop Delivery Notes
 
-- **C05, C09:** Desktop uses the shared Web player, including resume, track and
-  subtitle selection and server-backed progress. Web and desktop can resume from
-  the same server records. Session and sequence checks protect against stale updates;
-  cross-client behavior still needs device validation. External player launches do
-  not report progress.
-  Mobile playback remains future work.
-- **C06:** The device-session API supports listing and revocation. Transferring
-  a live playback session between devices remains future work.
-- **C07:** The Electron app starts a bundled local backend or connects to an
-  external server. It includes library management, acquisition and shared playback,
-  native external-player commands, a local directory picker, window persistence,
-  tray visibility, background operation with a tray exit, and launch-at-login settings.
-  Packaging targets Linux, Windows and
-  macOS; real-device acceptance across platforms remains outstanding. See the
-  [desktop guide](../apps/desktop/README.md).
+- **C06:** The device-session API supports listing and revocation. The
+  remaining scope is an explicit transfer of an active built-in playback session
+  to another device. Stop playback at the origin and continue on the destination
+  at the transferred position.
 
-- **C15:** Desktop can cache originals and supported external subtitles for
-  offline access, manage cached files, and resume playback from a local position.
-  See the [desktop guide](../apps/desktop/README.md).
+See [implemented desktop and fullscreen support (C07, C16)](implemented-requirements.md#desktop-application-and-web-fullscreen-c07-c16),
+[desktop offline caching (C15)](implemented-requirements.md#desktop-offline-caching-c15),
+and the [client design](development/clients.md). A TV application is outside
+the planned scope.
 
-- **Desktop playback power:** Keep the display and system awake during built-in
-  playback, including offline playback. Release the request when playback stops
-  or the playback window closes or hides. Pause
-  built-in playback and save its position on system sleep and supported lock
-  events. On wake, revalidate the backend session and refresh subscription and
-  download status.
+#### Playback Version Selection (C10)
 
-Mobile clients and mobile offline viewing remain future work. iPhone fullscreen
-should keep playback controls usable. A TV application
-is outside the planned scope. See the [client design](development/clients.md).
+Honor an explicitly selected asset. With no explicit selection, open a ready
+prepared copy for the current source version when one is available. Open the
+original file otherwise. Base this default on the copy's availability, without
+probing the client's playback compatibility or trying the original first.
+
+Current playback defaults to the original. Users can select the original or a
+completed copy explicitly, and playback failures show an explanation and retry
+controls. The prepared-copy default is the remaining work. See the
+[manual preparation guide](guide/manual-preparation.md).
 
 ### 2.8 External Tracking Services
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| T06 | Connect and synchronize multiple tracking services | Not started | Optional | — | — |
-| T07 | Synchronize ratings with tracking services | Not started | Optional | — | — |
+| T06 | Connect and synchronize multiple tracking services | Not started | Deferred | — | — |
 
 ### 2.9 Interface, Settings, and Maintenance
 
@@ -264,36 +280,40 @@ is outside the planned scope. See the [client design](development/clients.md).
 | --- | --- | --- | --- | --- | --- |
 | O03 | Dashboard for continued viewing, new episodes, downloads, and exceptions | Not started | Optional | — | — |
 | O09 | Support multiple users and permissions | Not started | Optional | — | — |
-| O19 | In-app editor for hand-written configuration files | Not started | Optional | [Draft, validate and save supported custom profiles](#delivery-notes-o) | — |
-| O23 | Support multi-node deployments | Not started | Optional | — | — |
-| O24 | Separate cache and persistent data storage locations | Not started | Optional | — | — |
-| O25 | Configure a total storage limit for prepared copies | Not started | Optional | [Prepared Copy Storage Limit](#prepared-copy-storage-limit-o25) | — |
-| O26 | Configure the source refresh interval in Web Settings | Not started | Optional | [Source Refresh Interval](#source-refresh-interval-o26) | — |
+| O19 | In-app editor for custom configuration files | Not started | Planned | [Configuration file editor](#configuration-file-editor-o19) | — |
+| O24 | Separate disposable cache from persistent application data | Not started | Deferred | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | — |
+| O25 | Configure a storage limit for prepared copies | Removed | Archived | [Removed in 1.6.3](#prepared-copy-storage-limit-o25) | 0.2.6 |
+| O26 | Configure the regular source refresh interval in Web Settings | Removed | Archived | [Removed in 1.6.3](#source-refresh-interval-o26) | 1.0.0 |
 
-#### Delivery Notes (O)
+#### Disposable Cache and Persistent Data (O24)
 
-- **O19:** Edit and validate supported custom profile files, including acquisition and transcode profiles.
-- **O24:** Allow cache and persistent application data to be stored separately so
-  cache cleanup does not remove persistent data.
+Separate disposable, rebuildable cache from persistent state in the application
+data layout. Make the cache location identifiable and safe to clear
+independently. Clearing it preserves configuration, credentials, library
+associations, viewing history and pending operations. Classify data by whether
+it can be regenerated without losing user state.
 
 #### Prepared Copy Storage Limit (O25)
 
-Allow an administrator to opt into a total storage limit for prepared copies.
-By default, preparation uses available disk space and the system's free-space
-reserve. When a limit is configured, show usage and the limit on the Prepared
-copies page. If a new copy would exceed the limit, explain the failure and provide
-access to manual cleanup. Preserve existing copies when the limit is lowered.
+The prepared-copy quota and its setting were removed in 1.6.3. Preparation
+uses available disk space and the system's free-space reserve.
+
+The archived restoration proposal would add an opt-in total limit, show usage
+and the limit on the Prepared copies page, and offer manual cleanup when a new
+copy would exceed the limit. Lowering the limit would preserve existing copies.
 
 See [O18](implemented-requirements.md#prepared-copy-storage-o18) for the retired
 cache budget setting.
 
 #### Source Refresh Interval (O26)
 
-Allow administrators to adjust the shared RSS and Jackett refresh interval from
-the Downloads section of Settings. The current interval is fixed at 30 minutes.
-If this feature is implemented, retain 30 minutes as the default and preserve
-existing retry and rate-limit behavior. Users can request an immediate check
-from a subscription's actions.
+The Web setting was removed in 1.6.3, leaving a 30-minute interval for regular
+source refreshes.
+
+The archived restoration proposal would let administrators configure the
+regular RSS and Jackett refresh interval in Web Settings, with a default of
+30 minutes. Manual checks, retries and backoff, historical pagination and
+airing-based scheduling would retain their own behavior.
 
 #### Configuration File Editor (O19)
 
@@ -303,7 +323,7 @@ YAML files. Show the current content, documented examples and field guidance;
 allow users to edit a draft, validate it, explicitly
 save it or discard changes. Preserve comments and formatting when saving. Display
 syntax and validation errors with field paths and line/column locations where
-available, and explain that a Backend restart is required for file changes to take effect.
+available, and explain the [configuration file loading rules](#configuration-file-loading).
 Detect concurrent file changes before saving and keep the previous valid file on
 validation or write failure. Built-in profiles remain read-only.
 
@@ -315,10 +335,11 @@ after restarting Backend. There is no automatic file watching or manual reload
 command. Configuration-file hot reload is outside the current scope.
 
 Settings saved through the application continue to update disk and memory on save.
-The in-app configuration file editor (O19) must explain that saved file edits require
-a Backend restart. Deployment environment variables and container configuration also
-remain restart-bound. Startup validation must report invalid custom files and retain
-the documented built-in fallbacks; malformed persistent settings block startup.
+Edits saved through the proposed YAML editor follow the same startup loading
+rule as external file edits. Deployment environment variables and container
+configuration also remain restart-bound. Startup validation reports invalid
+custom files and uses the documented built-in fallbacks. Malformed persistent
+settings block startup.
 
 #### Logging Maintenance (O11–O13)
 
@@ -332,7 +353,7 @@ Optional features do not automatically become dependencies of planned work.
 - **Keep states separate:** tracking, subscriptions, downloads, file availability, and viewing status are independent. Deleting a watched file must not erase its history.
 - **Verify ingestion:** download completion alone does not prove that a file exists or is playable.
 - **Make subscription scope explicit:** show the starting episode and backlog range. Reading an AniList list must not silently start bulk downloads. Watching creates subscriptions only within an explicitly enabled policy and accepted backlog scope (S10).
-- **Allow uncertainty:** uncertain title or episode matches require review rather than forced association.
+- **Allow uncertainty:** send unresolved local file associations to Review. Skip uncertain acquisition candidates and record the reason (S04).
 - **Recover without duplication:** polling, retries, and restarts must not create duplicate active downloads.
 - **Protect original files:** cancellation and deletion are distinct. Moving files must account for seeding and path associations.
 - **Preserve local playback and pending intent:** save source positions/history independently and persist accepted AniList updates before delivery; remote failures must not block playback. Pending intent is not confirmed remote state.
@@ -349,31 +370,26 @@ Details and acceptance criteria may be refined as decisions are made.
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| WI03 | Optimize resource matching | — | Low priority | Improve the accuracy of matching resource-search results to the intended work and episode. | — |
+| L16 | Improve local file recognition using confirmed failure cases | — | — | [Matching improvements from real failures](#matching-improvements-from-real-failures-l16) | — |
 | WI16 | Identify media by its actual contents | Not started | Optional | [Media identification during scanning](#media-identification-during-scanning-wi16) | — |
-| WI17 | Improve usability on slow, high-latency or unstable networks | Not started | Optional | [Weak-network support](#weak-network-support-wi17) | — |
-| WI18 | Connect additional storage nodes and providers | Not started | Optional | [Extensible storage nodes](#extensible-storage-nodes-wi18) | — |
+| WI19 | Reduce repeated requests on slow or unstable networks | Not started | Optional | [Weak-network caching](#weak-network-caching-wi19) | — |
+| WI20 | Connect media storage across machines and providers | Not started | Optional | [Extensible storage nodes](#extensible-storage-nodes-wi20) | — |
 
-#### Weak-Network Support (WI17)
+#### Weak-Network Caching (WI19)
 
-Keep browsing, playback and user actions usable when the connection between a
-client and Anishelf is slow, high-latency, bandwidth-limited or intermittently
-unavailable. Reduce unnecessary round trips and avoid requiring large responses
-before useful results can be shown. Support resumable or retryable operations where
-the operation permits it, and make retry behavior safe against duplicate changes.
-Show clear loading, stale-data, offline and recovery states; retain locally available
-state and avoid losing user intent during temporary disconnection. Playback should
-start and seek progressively where the media source and client support it. Define
-performance targets and validate them under representative latency, bandwidth,
-packet loss and reconnect conditions before implementation.
+Reduce repeated network requests by reusing cached client data and coalescing
+identical in-flight requests. Reopening an unchanged view within its freshness
+window reuses available data. A failed refresh keeps cached data visible and
+indicates its freshness. Explicit refresh and changes that invalidate cached
+data still trigger a new request.
 
-#### Extensible Storage Nodes (WI18)
+#### Extensible Storage Nodes (WI20)
 
-Allow an installation to expose media held by additional storage locations, such as
-cloud drives, network-addressable storage and other servers. Treat each location as
-a storage node with explicit connection status and capabilities, and let the library
-discover and access resources across configured nodes without assuming they share a
-local filesystem. Preserve stable resource identity and library associations when a
+Allow one Anishelf installation to discover and play media across storage nodes,
+including network storage, cloud drives and storage hosted on other servers.
+Show each node's connection status and capabilities. The media library spans
+the configured nodes, which can use separate filesystems. Preserve stable
+resource identity and library associations when a
 node is temporarily unavailable or reconnected. Report node-specific errors and
 continue serving resources from healthy nodes when another node fails. Define
 authentication, supported provider protocols, indexing behavior, playback delivery,
@@ -384,7 +400,7 @@ losing library history or exposing credentials.
 
 #### Matching Improvements from Real Failures (L16)
 
-Collect representative local failure cases with user-confirmed expected works and episode mappings, preserving filename, directory and release provenance. Diagnose extraction, candidate retrieval, ranking, numbering and admission separately. Prioritize recurring failures such as shortened titles, season/part ambiguity, continuous numbering and end-of-series markers; do not lower admission thresholds solely to improve corpus coverage.
+For local file recognition, collect representative failure cases with user-confirmed expected works and episode mappings, preserving filename, directory and release provenance. Diagnose extraction, candidate retrieval, ranking, numbering and admission separately. Prioritize recurring failures such as shortened titles, season/part ambiguity, continuous numbering and end-of-series markers; do not lower admission thresholds solely to improve corpus coverage.
 
 #### Media Identification During Scanning (WI16)
 
@@ -421,34 +437,10 @@ directory scans. Record coverage and limitations.
 Reported bugs may require reproduction and confirmation. Record observed and expected
 behavior, impact, reproduction conditions and verification evidence as they become known.
 
-| ID | Item | Delivery | Status | Details | First release |
-| --- | --- | --- | --- | --- | --- |
-| B01 | An active embedded subtitle cue can be missing after resume and track selection | Partial | Block | [Basic caption rendering can miss an active embedded ASS/SSA cue.](#missing-embedded-subtitle-after-resume-b01) | — |
-
-### Missing embedded subtitle after resume (B01)
-
-Resume playback at a saved position within an embedded subtitle cue, then
-select that subtitle track. The cue already in progress can be missing for the
-rest of its display interval. The expected behavior is to show the active cue
-after track selection and keep it visible until its scheduled end.
-
-In 2.1.0, libmedia-react-player can show basic ASS/SSA captions while the styled
-track loads or when styled rendering fails. Basic rendering can miss the cue
-already active at the resume position. Player-level tests exercised seeking into
-an active styled ASS cue and paused seeking with embedded PGS. The
-[playback validation notes](development/playback.md#runtime-distribution-and-validation)
-describe the integration coverage.
-
-For earlier results with Movi 0.4.1, see the
-[2.0.1 smoke tests](https://github.com/qw0er/Anishelf/blob/v2.0.1/docs/development/movi.md#recorded-smoke-validation).
+See [resolved bugs](implemented-requirements.md#resolved-bugs) for B01 and
+its verification scope.
 
 ## Client playback and manual preparation
 
-Anishelf uses `libmedia-react-player` for client playback. Users explicitly
-choose original files or prepared copies. Preparation is manual. The player
-reads embedded tracks and attached fonts from the selected asset and uses
-JASSUB for styled ASS/SSA. The server probes preparation input and output,
-validates tools, container constraints and source access, and delivers
-version-bound sidecars. New copies preserve subtitles, fonts and chapters,
-using Matroska by default. See the
-[playback design and validation notes](development/playback.md#runtime-distribution-and-validation).
+See the [playback design](development/playback.md) and the
+[manual preparation guide](guide/manual-preparation.md).
