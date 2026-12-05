@@ -267,7 +267,7 @@
 		"chapters": "章节",
 		"chapterNumber": "第 {{number}} 章",
 		"assetSelection": "播放版本",
-		"automaticAsset": "自动选择",
+		"automaticAsset": "自动选择（优先使用已准备的副本）",
 		"currentAsset": "当前播放",
 		"sourceDetails": "原始文件详情",
 		"selectedTrack": "所选音频",

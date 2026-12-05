@@ -216,7 +216,7 @@ test("real prepared media supports HTTP seeking, playback selection and restart 
 				payload: {
 					fileId: file.id,
 					sourceVersion: source.identity.sourceVersion,
-					assetId: task.artifactId,
+					...(mode === "transcode" ? { assetId: task.artifactId } : {}),
 				},
 			});
 			expect(selectionResponse.statusCode, selectionResponse.body).toBe(200);

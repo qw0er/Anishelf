@@ -78,66 +78,58 @@ export class MediaAssetsApplication implements MediaAssetCatalogApi {
 		fileId: string,
 		sourceVersion?: string,
 	): Promise<MediaAssetCatalog> {
-		let inspected: Awaited<ReturnType<MediaInspectionApi["inspect"]>>;
+		let source: Awaited<ReturnType<ResourceAccessApi["resolveSource"]>>;
+		let info: MediaInfo | null = null;
 		try {
-			inspected = await this.options.inspection.inspect(fileId, sourceVersion);
+			const inspected = await this.options.inspection.inspect(
+				fileId,
+				sourceVersion,
+			);
+			source = inspected.source;
+			info = inspected.info;
 		} catch (error) {
 			if (
 				!(error instanceof MediaToolError) &&
 				!(error instanceof MediaInspectionBusyError)
 			)
 				throw error;
-			const source = await this.options.sources.resolveSource(
-				fileId,
-				sourceVersion,
-			);
-			await this.options.sources.revalidateSource(source);
-			this.options.sources.assertAccessRevision(source.accessRevision);
+			source = await this.options.sources.resolveSource(fileId, sourceVersion);
 			this.options.logger.debug(
 				{ event: "media.asset_inspection_unavailable", fileId },
-				"Original bytes may be tried explicitly while media inspection is unavailable.",
+				"Original media inspection is unavailable; checking the prepared inventory.",
 			);
-			return {
-				source: {
-					fileId,
+		}
+		const audios =
+			info?.streams.filter((stream) => stream.type === "audio") ?? [];
+		const durationMs =
+			info?.duration == null ? null : Math.round(info.duration * 1000);
+		const original: MediaAsset = info
+			? this.describe({
+					id: fileId,
+					kind: "original",
+					profileId: null,
+					info,
 					sourceVersion: source.identity.sourceVersion,
+					sizeBytes: source.file.sizeBytes,
+					mimeType: source.file.mimeType,
+					sourceAudio: audios.map((stream) => stream.index),
+					sourceDurationMs: durationMs,
+				})
+			: {
+					id: fileId,
+					kind: "original",
+					inspection: "unavailable",
+					revision: fingerprint(source.identity),
+					profileId: null,
+					container: null,
+					video: null,
 					audioTracks: [],
 					defaultAudioStreamIndex: null,
-				},
-				assets: [
-					{
-						id: fileId,
-						kind: "original",
-						inspection: "unavailable",
-						revision: fingerprint(source.identity),
-						profileId: null,
-						container: null,
-						video: null,
-						audioTracks: [],
-						defaultAudioStreamIndex: null,
-						durationMs: null,
-						sizeBytes: source.file.sizeBytes,
-						mimeType: source.file.mimeType,
-						timeline: originalTimeline(),
-					},
-				],
-			};
-		}
-		const { source, info } = inspected;
-		const audios = info.streams.filter((stream) => stream.type === "audio");
-		const durationMs =
-			info.duration === null ? null : Math.round(info.duration * 1000);
-		const original = this.describe({
-			id: fileId,
-			kind: "original",
-			profileId: null,
-			info,
-			sourceVersion: source.identity.sourceVersion,
-			sizeBytes: source.file.sizeBytes,
-			mimeType: source.file.mimeType,
-			sourceAudio: audios.map((stream) => stream.index),
-			sourceDurationMs: durationMs,
-		});
+					durationMs: null,
+					sizeBytes: source.file.sizeBytes,
+					mimeType: source.file.mimeType,
+					timeline: originalTimeline(),
+				};
 		const catalog: MediaAssetCatalog = {
 			source: {
 				fileId,

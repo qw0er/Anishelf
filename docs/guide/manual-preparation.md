@@ -1,8 +1,10 @@
 # Manual preparation
 
-Play the original file in Anishelf or choose a completed copy from playback
-options. Playback never starts a preparation job or chooses a copy from a
-browser compatibility prediction.
+Automatic playback prefers the newest ready copy for the current source version.
+When you request a specific audio track, the copy must contain that track to be
+eligible. Playback uses the original when no eligible copy is ready. You can
+choose the original or a specific copy in **Playback options → Playback version**.
+Preparation starts through the **Pre-transcode** action.
 
 Choose **Pre-transcode** in a file's actions or playback options. Select the
 preparation profile in Settings. Select which audio tracks to retain when offered;

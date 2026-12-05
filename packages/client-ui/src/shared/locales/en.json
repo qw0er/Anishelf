@@ -265,7 +265,7 @@
 		"chapterNumber": "Chapter {{number}}",
 		"noMatchingAsset": "No available version has confirmed playback support for the selected audio. Choose a version to try or prepare a copy.",
 		"assetSelection": "Playback version",
-		"automaticAsset": "Automatic selection",
+		"automaticAsset": "Automatic (prefer a prepared copy)",
 		"currentAsset": "Current playback",
 		"sourceDetails": "Original file details",
 		"selectedTrack": "Selected audio",

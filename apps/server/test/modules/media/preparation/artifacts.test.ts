@@ -5,6 +5,7 @@ import { expect, test, vi } from "vitest";
 import { PreparedMediaFiles } from "../../../../src/modules/media/artifacts/files.js";
 import { InvalidPreparedMediaError } from "../../../../src/modules/media/artifacts/public.js";
 import { MediaAssetsApplication } from "../../../../src/modules/media/catalog.js";
+import { MediaInspectionBusyError } from "../../../../src/modules/media/inspection/public.js";
 
 import {
 	completed,
@@ -175,4 +176,25 @@ test("asset read model uses stored output facts independently of profiles and ex
 	);
 	expect(next.video?.height).toBe(90);
 	expect(next.revision).toBe(copy.revision);
+});
+
+test("the playback catalog includes ready copies when original inspection is busy", async () => {
+	const f = await fixture();
+	const input = await f.input();
+	const task = await completed(f, await taskId(f.preparation.create(input)));
+	const assets = new MediaAssetsApplication({
+		inspection: {
+			async inspect() {
+				throw new MediaInspectionBusyError();
+			},
+		},
+		preparation: f.application,
+		sources: f.library.sources,
+		logger,
+	});
+	const catalog = await assets.list(input.fileId, task.sourceVersion);
+	expect(catalog.assets).toMatchObject([
+		{ kind: "original", inspection: "unavailable" },
+		{ kind: "prepared", id: task.artifactId },
+	]);
 });

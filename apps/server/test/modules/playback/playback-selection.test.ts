@@ -1,7 +1,13 @@
 import pino from "pino";
 import { beforeEach, expect, test, vi } from "vitest";
 import { PlaybackSelectionApplication } from "../../../src/modules/playback/playback-selection/application/selection.js";
-import { catalog, copyId, fileId } from "../../support/playback-assets.js";
+import {
+	asset,
+	audio,
+	catalog,
+	copyId,
+	fileId,
+} from "../../support/playback-assets.js";
 
 let data = catalog();
 const list = vi.fn(async () => structuredClone(data));
@@ -13,10 +19,63 @@ beforeEach(() => {
 	data = catalog();
 	vi.clearAllMocks();
 });
-test("defaults to the original without browser evidence or preparation", async () => {
+test("defaults to the first ready prepared copy in catalog order", async () => {
+	data.assets.push(asset("older-copy"));
+	const result = await application.select({ fileId });
+	expect(result.active?.asset.id).toBe(copyId);
+	expect(result.active?.audio?.sourceStreamIndex).toBe(1);
+	expect(result).not.toHaveProperty("compatibility");
+});
+test("defaults to the original when no prepared copy is ready", async () => {
+	data.assets = data.assets.filter((item) => item.kind === "original");
 	const result = await application.select({ fileId });
 	expect(result.active?.asset.kind).toBe("original");
-	expect(result).not.toHaveProperty("compatibility");
+});
+test("honors an explicit original selection when a copy is ready", async () => {
+	const result = await application.select({ fileId, assetId: fileId });
+	expect(result.active?.asset.kind).toBe("original");
+});
+test("uses the copy's default audio if it omits the source default", async () => {
+	const copy = asset();
+	copy.audioTracks = [{ stream: audio(1, "eng", "aac"), sourceStreamIndex: 2 }];
+	data.assets = [
+		...data.assets.filter((item) => item.kind === "original"),
+		copy,
+	];
+	const result = await application.select({ fileId });
+	expect(result.active?.asset.id).toBe(copyId);
+	expect(result.active?.audio).toEqual({
+		position: 0,
+		streamIndex: 1,
+		sourceStreamIndex: 2,
+	});
+	expect(result.resolvedAudioStreamIndex).toBe(2);
+});
+test("allows a ready silent copy for the default playback request", async () => {
+	const copy = { ...asset(), audioTracks: [], defaultAudioStreamIndex: null };
+	data.assets = [
+		...data.assets.filter((item) => item.kind === "original"),
+		copy,
+	];
+	const result = await application.select({ fileId });
+	expect(result.active?.asset.id).toBe(copyId);
+	expect(result.active?.audio).toBeNull();
+	expect(result.resolvedAudioStreamIndex).toBeNull();
+});
+test("prefers a copy that contains the explicitly requested audio", async () => {
+	const speechCopy = asset("speech-copy");
+	speechCopy.audioTracks = [
+		{ stream: audio(1, "eng", "aac"), sourceStreamIndex: 2 },
+	];
+	data.assets.push(speechCopy);
+	const result = await application.select({ fileId, audioStreamIndex: 2 });
+	expect(result.active?.asset.id).toBe(speechCopy.id);
+	expect(result.active?.audio?.sourceStreamIndex).toBe(2);
+});
+test("uses the original when only it contains the requested audio", async () => {
+	const result = await application.select({ fileId, audioStreamIndex: 2 });
+	expect(result.active?.asset.kind).toBe("original");
+	expect(result.active?.audio?.sourceStreamIndex).toBe(2);
 });
 test("binds the requested prepared bytes", async () => {
 	const result = await application.select({ fileId, assetId: copyId });

@@ -79,7 +79,7 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
 | M08 | Read per-episode metadata and display episode titles on anime detail pages | Not started | Deferred | [Per-episode metadata and detail-page titles](#per-episode-metadata-m08); no active iteration assigned | — |
-| M10 | Discover anime beyond the user's library | Not started | Planned | [Anime discovery](#anime-discovery-m10) | — |
+| M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
 
 See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
 
@@ -238,7 +238,6 @@ the uncovered episodes.
 | C04 | Control desktop playback, pause, and seeking from the Web | Not started | Optional | — | — |
 | C06 | Manage multiple devices and transfer playback sessions | Partial | Optional | [Device sessions; playback transfer remains](#desktop-delivery-notes) | 2.0.0 |
 | C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media with the shared Web player | Not started | Planned | — | — |
-| C10 | Prefer a ready prepared copy by default when one is available | Partial | Planned | [Default asset and explicit version choice](#playback-version-selection-c10) | 1.6.0 |
 | C11 | Mobile picture-in-picture playback | Not started | Optional | — | — |
 | C12 | Casting | Not started | Optional | — | — |
 | C13 | Mobile background playback | Not started | Optional | — | — |
@@ -252,21 +251,10 @@ the uncovered episodes.
   at the transferred position.
 
 See [implemented desktop and fullscreen support (C07, C16)](implemented-requirements.md#desktop-application-and-web-fullscreen-c07-c16),
+[playback version selection (C10)](implemented-requirements.md#playback-version-selection-c10),
 [desktop offline caching (C15)](implemented-requirements.md#desktop-offline-caching-c15),
 and the [client design](development/clients.md). A TV application is outside
 the planned scope.
-
-#### Playback Version Selection (C10)
-
-Honor an explicitly selected asset. With no explicit selection, open a ready
-prepared copy for the current source version when one is available. Open the
-original file otherwise. Base this default on the copy's availability, without
-probing the client's playback compatibility or trying the original first.
-
-Current playback defaults to the original. Users can select the original or a
-completed copy explicitly, and playback failures show an explanation and retry
-controls. The prepared-copy default is the remaining work. See the
-[manual preparation guide](guide/manual-preparation.md).
 
 ### 2.8 External Tracking Services
 

@@ -683,12 +683,21 @@ pruned while Catalog retains its confirmed decisions. **Release record:** 1.6.1.
 | C02 | Invoke platform-compatible external players through browser protocol links; manage browser-local custom URL templates in Settings | Complete | — | — | 0.2.1 |
 | C05 | Continue viewing between Web and desktop using saved positions | Complete | — | [Resume on the same Anishelf server](#shared-playback-history-and-resume-w06-c05) | 2.0.0 |
 | C07 | Desktop app for Linux, Windows and macOS with a bundled backend or external server connection | Complete | — | [Desktop host and platform integration](#desktop-application-and-web-fullscreen-c07-c16) | 2.0.0 |
+| C10 | Prefer a ready prepared copy by default when one is available | Complete | — | [Default asset and explicit version choice](#playback-version-selection-c10) | 1.6.0 |
 | C15 | Desktop offline caching and viewing | Complete | — | [Local video cache, subtitles and resume](#desktop-offline-caching-c15) | 2.2.0 |
 | C16 | Keep Web player controls usable in fullscreen on iPhone | Complete | — | [Page fullscreen fallback](#desktop-application-and-web-fullscreen-c07-c16) | 2.1.0 |
 
 #### Delivery Notes (C)
 
 - **C01:** **Release record:** 0.2.0 (media URL); 0.2.1 (M3U).
+
+#### Playback Version Selection (C10)
+
+An explicit version selection binds that asset. Automatic selection opens the
+newest ready prepared copy for the current source version that can supply the
+requested audio track. When no such copy is available, it opens the original.
+The default uses server inventory without probing client compatibility or trying
+the original first. See the [manual preparation guide](guide/manual-preparation.md).
 
 #### External-Player Media Links (C01)
 

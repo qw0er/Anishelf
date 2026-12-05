@@ -20,8 +20,12 @@ those files. Existing queue, recovery and free-space safeguards are retained.
 ## Resource binding
 
 `POST /api/playback/options` lists original and published assets. `POST
-/api/playback/selection` binds the original by default, or exactly the requested
-`assetId`. Both accept the source version and optional source audio index. Neither
+/api/playback/selection` binds the requested `assetId` when provided. Otherwise,
+it binds the newest ready copy for the current source version that contains any
+explicitly requested audio track, with the original as the fallback. When no
+audio is requested and the selected copy omits the source's default track, playback
+uses the copy's default track or plays silently if it has none. Both endpoints
+accept the source version and optional source audio index. Neither
 accepts browser evidence, failed-resource lists or native track-selection flags.
 An explicit unavailable asset or absent requested track returns a blocked binding;
 it never silently changes the file. A failed server probe does not prevent an
