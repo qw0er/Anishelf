@@ -53,16 +53,24 @@ export class JackettSource {
 		const plan = this.references.get(reference);
 		if (!plan) throw new SourceError("invalid_source_reference");
 		if (!this.connection) throw new SourceError("source_unconfigured");
-		const saved = this.store.source(reference.id)?.snapshot;
+		const savedSource = this.store.source(reference.id);
+		const saved = savedSource?.snapshot;
 		const history = saved?.jackettHistory;
 		const scan = history?.scan ?? {
 			keywords: plan.titles.map(() => null),
 			firstKeyword: 0,
 		};
 		const result =
-			mode === "continue" && hasMoreHistory(scan)
+			scan.interrupted ||
+			(!saved?.jackettSearchResume &&
+				mode === "continue" &&
+				hasMoreHistory(scan))
 				? await this.connection.search(plan, scan)
-				: await this.connection.search(plan);
+				: await this.connection.search(
+						plan,
+						undefined,
+						saved?.jackettSearchResume,
+					);
 		this.context.open();
 		if (!this.current(plan.generation))
 			throw new SourceError("source_conflict");
@@ -70,7 +78,7 @@ export class JackettSource {
 			? { scan: result.scan, active: hasMoreHistory(result.scan) }
 			: history && (mode === "hold" ? { ...history, active: false } : history);
 		const entries = new Map(result.entries.map((entry) => [entry.id, entry]));
-		if (jackettHistory) {
+		if (jackettHistory || saved?.jackettSearchResume || result.resume) {
 			for (const entry of saved?.entries ?? []) {
 				const current = entries.get(entry.id);
 				if (current) {
@@ -82,6 +90,7 @@ export class JackettSource {
 			}
 		}
 		const checkedAt = this.context.now();
+		const failures = result.failure ? (savedSource?.failures ?? 0) + 1 : 0;
 		const record: SourceRecord = Object.freeze({
 			id: reference.id,
 			revision: randomUUID(),
@@ -96,8 +105,9 @@ export class JackettSource {
 				),
 			),
 			checkedAt,
-			nextAttemptAt:
-				history && mode === undefined && saved
+			nextAttemptAt: result.failure
+				? this.context.retryAt(failures, result.failure.retryAt)
+				: history && mode === undefined && saved
 					? saved.nextAttemptAt
 					: checkedAt +
 						(jackettHistory?.active
@@ -106,6 +116,7 @@ export class JackettSource {
 			error: null,
 			coverage: Object.freeze(result.coverage),
 			outcome: entries.size ? "matches" : "no_match",
+			...(result.resume ? { jackettSearchResume: result.resume } : {}),
 			...(jackettHistory ? { jackettHistory } : {}),
 		});
 		return {
@@ -118,7 +129,7 @@ export class JackettSource {
 					id: record.id,
 					binding: { kind: "jackett", plan },
 					enabled: previous?.enabled ?? false,
-					failures: 0,
+					failures,
 					snapshot: structuredClone(record),
 				});
 			},

@@ -88,7 +88,17 @@ export async function evaluateCandidates(
 			? await checkFallback(context, subscription, publication, input, primary)
 			: { candidates: primary, error: null };
 
+	const interruption = publication.snapshot.coverage?.interruption;
 	for (const candidate of result.candidates) {
+		if (
+			interruption &&
+			candidate.status === "selected" &&
+			!input.locked?.has(candidate.id) &&
+			previous.get(candidate.id)?.status !== "selected"
+		) {
+			candidate.status = "skipped";
+			candidate.reasons.push("discovery_unavailable");
+		}
 		if (
 			candidate.selection &&
 			!options.lockedCandidates?.(subscription.workKey).includes(candidate.id)
@@ -118,5 +128,5 @@ export async function evaluateCandidates(
 			);
 		}
 	}
-	return result;
+	return { ...result, error: result.error ?? interruption ?? null };
 }

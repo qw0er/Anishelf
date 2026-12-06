@@ -104,7 +104,10 @@ export async function checkFallback(
 	if (
 		primary.snapshot.error ||
 		primary.snapshot.checkedAt === null ||
-		primary.snapshot.coverage?.limited ||
+		(primary.snapshot.coverage?.limited &&
+			(primary.snapshot.coverage.reason !== "missing_pagination" ||
+				primary.snapshot.coverage.resumable ||
+				primary.snapshot.coverage.interruption)) ||
 		candidates.some(unresolvedPack)
 	) {
 		logger.info(

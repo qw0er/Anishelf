@@ -90,6 +90,8 @@ export const SourceProbeSchema = Type.Object({
 const Coverage = Type.Object({
 	limited: Type.Boolean(),
 	reason: Type.Union([Type.String(), Type.Null()]),
+	interruption: Type.Optional(Type.String()),
+	resumable: Type.Optional(Type.Boolean()),
 	pages: Type.Integer(),
 	queries: Type.Integer(),
 });

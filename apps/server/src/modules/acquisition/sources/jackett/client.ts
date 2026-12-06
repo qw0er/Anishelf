@@ -3,6 +3,7 @@ import type { SourceQuery } from "../domain/binding.js";
 import type { ReleaseDownload } from "../domain/download.js";
 import {
 	type JackettScan,
+	type JackettSearchResume,
 	type SourceEntry,
 	SourceError,
 } from "../domain/model.js";
@@ -156,11 +157,14 @@ export class JackettClient {
 		plan: SourceQuery,
 		signal: AbortSignal,
 		scan?: JackettScan,
+		resume?: JackettSearchResume,
 	): Promise<{
 		entries: SourceEntry[];
 		coverage: SearchCoverage;
 		outcome: "matches" | "no_match";
 		scan?: JackettScan;
+		resume?: JackettSearchResume;
+		failure?: SourceError;
 	}> {
 		if (plan.generation !== this.transport.generation)
 			throw new SourceError("source_conflict");
@@ -172,11 +176,20 @@ export class JackettClient {
 			return readHistory(
 				titles,
 				(title, offset) =>
-					this.page(id, title, caps.limit, offset, signal, offset === 0),
+					this.page(
+						id,
+						title,
+						caps.limit,
+						offset,
+						signal,
+						offset === 0 && !scan.interrupted,
+					),
 				scan,
 			);
-		return readSearch(titles, (title, offset) =>
-			this.page(id, title, caps.limit, offset, signal),
+		return readSearch(
+			titles,
+			(title, offset) => this.page(id, title, caps.limit, offset, signal),
+			resume,
 		);
 	}
 	readTorrent(descriptor: ReleaseDownload, signal: AbortSignal) {

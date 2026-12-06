@@ -208,6 +208,7 @@ test("a complete no-match refresh searches alternate sites and keeps the bound s
 	expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual([
 		"first",
 		"second",
+		"third",
 		"second",
 		"first",
 		"third",
@@ -324,8 +325,8 @@ test("bound checks keep waiting episodes on the primary site and rank alternate 
 	expect(checked.subscription?.source).toBe("first");
 });
 
-test.each(["limited", "failed"] as const)(
-	"a %s bound check does not search alternate sites",
+test.each(["missing pagination", "resumable", "failed"] as const)(
+	"a bound check handles alternate sites when coverage is %s",
 	async (mode) => {
 		const f = await fixture();
 		const saved = await f.subscriptions.save({
@@ -341,15 +342,27 @@ test.each(["limited", "failed"] as const)(
 		});
 		if (mode === "failed")
 			f.search.mockRejectedValue(new SourceError("upstream_failure"));
+		if (mode === "resumable")
+			f.search.mockResolvedValue({
+				entries: [],
+				outcome: "no_match",
+				coverage: {
+					limited: true,
+					reason: "missing_pagination",
+					pages: 1,
+					queries: 1,
+					resumable: true,
+				},
+			});
 		const checked = await f.subscriptions.refresh(
 			workKey,
 			saved.subscription?.revision ?? "",
 		);
-		expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual([
-			"first",
-		]);
+		expect(f.search.mock.calls.map(([plan]) => plan.indexerId)).toEqual(
+			mode === "missing pagination" ? ["first", "second", "third"] : ["first"],
+		);
 		expect(checked.subscription?.error).toBe(
-			mode === "limited" ? "discovery_unavailable" : "upstream_failure",
+			mode === "failed" ? "upstream_failure" : "discovery_unavailable",
 		);
 	},
 );

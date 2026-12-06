@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { type SourceEntry, sourcePolicy } from "../domain/model.js";
+import {
+	type JackettSearchResume,
+	type SourceEntry,
+	SourceError,
+	sourcePolicy,
+} from "../domain/model.js";
 import type { SearchCoverage } from "./model.js";
 import { jackettPolicy } from "./policy.js";
 import type { releases } from "./xml.js";
@@ -21,24 +26,66 @@ export function pageFingerprint(page: JackettPage) {
 		.digest("hex");
 }
 
+export function canResume(error: unknown): error is SourceError {
+	return (
+		error instanceof SourceError &&
+		["request_timeout", "upstream_failure", "rate_limited"].includes(error.code)
+	);
+}
+
 export async function readSearch(
 	titles: readonly string[],
 	readPage: ReadJackettPage,
+	resume?: JackettSearchResume,
 ) {
 	const coverage: SearchCoverage = {
-		limited: false,
-		reason: null,
+		limited: resume?.reason != null,
+		reason: resume?.reason ?? null,
 		pages: 0,
 		queries: 0,
 	};
 	const found = new Map<string, SourceEntry>();
 	let itemCount = 0;
-	outer: for (const title of titles) {
+	outer: for (
+		let keyword = resume?.keyword ?? 0;
+		keyword < titles.length;
+		keyword++
+	) {
+		const title = titles[keyword];
+		if (title === undefined) break;
+		const position = resume?.keyword === keyword ? resume : undefined;
 		coverage.queries++;
-		let offset = 0;
-		const seen = new Set<string>();
-		for (let page = 0; page < jackettPolicy.maximumPagesPerKeyword; page++) {
-			const result = await readPage(title, offset);
+		let offset = position?.offset ?? 0;
+		const seen = new Set(position?.fingerprints);
+		for (
+			let page = position?.page ?? 0;
+			page < jackettPolicy.maximumPagesPerKeyword;
+			page++
+		) {
+			let result: JackettPage;
+			try {
+				result = await readPage(title, offset);
+			} catch (error) {
+				if (!canResume(error) || found.size === 0) throw error;
+				return {
+					entries: [...found.values()],
+					coverage: {
+						...coverage,
+						limited: true,
+						interruption: error.code,
+						resumable: true,
+					},
+					outcome: "matches" as const,
+					resume: {
+						keyword,
+						offset,
+						page,
+						fingerprints: [...seen],
+						reason: coverage.reason,
+					},
+					failure: error,
+				};
+			}
 			coverage.pages++;
 			const fingerprint = pageFingerprint(result);
 			if (seen.has(fingerprint) && result.count > 0) {

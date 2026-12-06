@@ -6,7 +6,12 @@ import {
 } from "../domain/model.js";
 import type { SearchCoverage } from "./model.js";
 import { jackettPolicy } from "./policy.js";
-import { pageFingerprint, type ReadJackettPage } from "./search.js";
+import {
+	canResume,
+	type JackettPage,
+	pageFingerprint,
+	type ReadJackettPage,
+} from "./search.js";
 export const hasMoreHistory = (scan: JackettScan) =>
 	scan.keywords.some((cursor) => !cursor || "offset" in cursor);
 
@@ -37,7 +42,13 @@ export async function readHistory(
 		const fingerprints = seen[index];
 		if (title === undefined || !fingerprints) return;
 		const cursor = keywords[index];
-		const page = await readPage(title, offset);
+		let page: JackettPage;
+		try {
+			page = await readPage(title, offset);
+		} catch (error) {
+			if (!canResume(error) || found.size === 0) throw error;
+			return { error, keyword: index, offset };
+		}
 		const fingerprint = pageFingerprint(page);
 		coverage.pages++;
 		const priorPages = cursor && "offset" in cursor ? cursor.fingerprints : [];
@@ -93,7 +104,33 @@ export async function readHistory(
 			fingerprints: [...priorPages.slice(-1), fingerprint],
 		};
 	};
-	for (const index of titles.keys()) await collect(index, 0);
+	const finishInterrupted = (failure: {
+		error: import("../domain/model.js").SourceError;
+		keyword: number;
+		offset: number;
+	}) => ({
+		entries: [...found.values()],
+		coverage: {
+			...coverage,
+			limited: true,
+			interruption: failure.error.code,
+			resumable: true,
+		},
+		outcome: "matches" as const,
+		scan: {
+			keywords,
+			firstKeyword: failure.keyword,
+			interrupted: { keyword: failure.keyword, offset: failure.offset },
+		},
+		failure: failure.error,
+	});
+	const interrupted = previous.interrupted;
+	if (interrupted) await collect(interrupted.keyword, interrupted.offset);
+	for (const index of titles.keys()) {
+		if (interrupted?.keyword === index) continue;
+		const result = await collect(index, 0);
+		if (result && result !== true) return finishInterrupted(result);
+	}
 	const order = titles.map(
 		(_, index) => (index + firstKeyword) % titles.length,
 	);
@@ -111,14 +148,19 @@ export async function readHistory(
 				coverage.reason = "item_limit";
 				break history;
 			}
-			if (await collect(index, offset)) {
+			const result = await collect(index, offset);
+			if (result && result !== true) return finishInterrupted(result);
+			if (result) {
 				firstKeyword = index;
 				break history;
 			}
 		}
 	}
 	const scan: JackettScan = { keywords, firstKeyword };
-	if (hasMoreHistory(scan)) coverage.reason ??= "page_limit";
+	if (hasMoreHistory(scan)) {
+		coverage.reason ??= "page_limit";
+		if (coverage.reason === "missing_pagination") coverage.resumable = true;
+	}
 	coverage.limited = coverage.reason !== null;
 	return {
 		entries: [...found.values()],

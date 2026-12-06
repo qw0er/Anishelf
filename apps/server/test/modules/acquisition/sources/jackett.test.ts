@@ -856,3 +856,115 @@ test("error and redirect responses release their bodies without an unhandled str
 		contentType: null,
 	});
 });
+
+test.each([undefined, "continue"] as const)(
+	"partial Jackett results survive restart and resume the failed page (%s)",
+	async (history) => {
+		const directory = await mkdtemp(join(tmpdir(), "anishelf-jackett-resume-"));
+		cleanup.push(() => rm(directory, { recursive: true, force: true }));
+		let now = Date.now();
+		const open = async () => {
+			const database = ApplicationDatabase.open(directory);
+			cleanup.push(async () => database.close());
+			const f = wire();
+			const connection = new JackettConnection(
+				new JackettConfigurationFile(directory),
+				(config) =>
+					new JackettClient(
+						new JackettTransport(
+							"http://jackett:9117",
+							secret,
+							config.generation,
+							logger,
+							new SourceRequestGate(0),
+							f.agent,
+						),
+					),
+				logger,
+			);
+			const sources = new SourcesApplication({
+				store: database.acquisition,
+				jackett: connection,
+				now: () => now,
+				rss: {
+					store: database.acquisition,
+					transport: {
+						fetch: async () => {
+							throw new Error("Unexpected RSS read.");
+						},
+						close: async () => {},
+					},
+					parse: () => [],
+					normalizeUrl: (value) => value,
+					logger,
+				},
+				logger,
+			});
+			cleanup.push(() => sources.close());
+			await connection.initialize();
+			return { database, connection, sources, f };
+		};
+		const first = await open();
+		const saved = await first.connection.save({
+			generation: first.connection.settings().generation,
+			url: "http://jackett:9117",
+			origin: "external",
+			apiKey: secret,
+			indexers: ["example"],
+		});
+		const input = {
+			kind: "search" as const,
+			connectionRevision: saved.generation,
+			providerId: "example",
+			titles: ["First", "Second"],
+		};
+		first.f.api({ t: "caps" }, caps);
+		first.f.api(
+			{ t: "search", q: "First", limit: "2", offset: "0" },
+			page(
+				Array.from({ length: 75 }, (_, index) =>
+					item(`first-${index}`).replace(
+						"a".repeat(40),
+						index.toString(16).padStart(40, "0"),
+					),
+				).join(""),
+				"",
+			),
+		);
+		first.f.api({ t: "search", q: "Second", limit: "2", offset: "0" }, "", 504);
+		const options = history ? { history } : {};
+		const partial = await first.sources.fetch(input, options);
+		expect(partial.snapshot.entries).toHaveLength(75);
+		expect(partial.snapshot.coverage).toMatchObject({
+			limited: true,
+			interruption: "upstream_failure",
+			resumable: true,
+		});
+		partial.commit(() => {});
+		await expect(first.sources.fetch(input, options)).rejects.toMatchObject({
+			code: "upstream_failure",
+			retryAt: partial.snapshot.nextAttemptAt,
+		});
+		first.f.agent.assertNoPendingInterceptors();
+		await first.sources.close();
+		first.database.close();
+
+		now = partial.snapshot.nextAttemptAt;
+		const second = await open();
+		second.f.api({ t: "caps" }, caps);
+		second.f.api(
+			{ t: "search", q: "Second", limit: "2", offset: "0" },
+			page(item("second")),
+		);
+		if (history)
+			second.f.api(
+				{ t: "search", q: "First", limit: "2", offset: "0" },
+				page(""),
+			);
+		const recovered = await second.sources.fetch(input, options);
+		expect(recovered.snapshot.entries).toHaveLength(76);
+		expect(recovered.snapshot.coverage?.interruption).toBeUndefined();
+		recovered.commit(() => {});
+		second.f.agent.assertNoPendingInterceptors();
+	},
+);

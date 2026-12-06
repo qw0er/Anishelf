@@ -108,7 +108,11 @@ export class SourcesApplication {
 		});
 	}
 	private project(record: SourceRead["record"]): SourceSnapshot {
-		const { jackettHistory: _jackettHistory, ...evidence } = record;
+		const {
+			jackettHistory: _jackettHistory,
+			jackettSearchResume: _resume,
+			...evidence
+		} = record;
 		return Object.freeze({
 			...evidence,
 			...(record.coverage
@@ -185,6 +189,7 @@ export class SourcesApplication {
 		if (
 			record.checkedAt === null ||
 			record.error ||
+			record.coverage?.interruption ||
 			// Old business-accepted snapshots may omit later keywords.
 			record.coverage?.reason === "accepted" ||
 			record.checkedAt + age <= this.context.now()
@@ -226,8 +231,9 @@ export class SourcesApplication {
 		if (!plan) this.rss.configuration(reference);
 		const mode = plan ? history : undefined;
 		const saved = this.evidence.read(reference.id);
-		if (saved?.error && saved.nextAttemptAt > this.context.now())
-			throw new SourceError(saved.error, saved.nextAttemptAt);
+		const unavailable = saved?.error ?? saved?.coverage?.interruption;
+		if (saved && unavailable && saved.nextAttemptAt > this.context.now())
+			throw new SourceError(unavailable, saved.nextAttemptAt);
 		if (refresh) return this.refresh(reference, mode);
 		const cached = this.reusable.get(reference.id);
 		const cachedCurrent =
@@ -311,7 +317,11 @@ export class SourcesApplication {
 					: this.rss.refresh(reference));
 				this.context.open();
 				record = read.record;
-				outcome = record.error ?? record.outcome ?? "success";
+				outcome =
+					record.error ??
+					record.coverage?.interruption ??
+					record.outcome ??
+					"success";
 				const observed = { ...read, attemptId };
 				this.remember(observed, previousRevision, history);
 				return this.prepare(observed, previousRevision);
@@ -431,7 +441,10 @@ export class SourcesApplication {
 						error.code,
 					)
 				) &&
-				!(previous.error && previous.nextAttemptAt > this.context.now())
+				!(
+					(previous.error || previous.coverage?.interruption) &&
+					previous.nextAttemptAt > this.context.now()
+				)
 			)
 				this.evidence.failed(
 					previous,
@@ -469,7 +482,12 @@ export class SourcesApplication {
 					nextAttemptAt:
 						requested === undefined
 							? due.nextAttemptAt
-							: Math.max(snapshot?.error ? due.nextAttemptAt : 0, requested),
+							: Math.max(
+									snapshot?.error || snapshot?.coverage?.interruption
+										? due.nextAttemptAt
+										: 0,
+									requested,
+								),
 				};
 			},
 			async (id) => {

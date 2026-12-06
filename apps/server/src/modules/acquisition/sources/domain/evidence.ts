@@ -23,6 +23,8 @@ export interface SearchCoverage {
 		| "missing_pagination"
 		| "item_limit"
 		| null;
+	interruption?: string;
+	resumable?: boolean;
 	pages: number;
 	queries: number;
 }

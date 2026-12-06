@@ -18,8 +18,17 @@ export interface JackettScan {
 		| null
 	)[];
 	firstKeyword: number;
+	interrupted?: { keyword: number; offset: number };
+}
+export interface JackettSearchResume {
+	keyword: number;
+	offset: number;
+	page: number;
+	fingerprints: string[];
+	reason: SearchCoverage["reason"];
 }
 export interface SourceRecord {
+	jackettSearchResume?: JackettSearchResume;
 	jackettHistory?: { scan: JackettScan; active: boolean };
 	coverage?: SearchCoverage;
 	outcome?: "matches" | "no_match";
