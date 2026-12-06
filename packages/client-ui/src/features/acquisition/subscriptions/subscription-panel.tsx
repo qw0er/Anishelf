@@ -366,7 +366,7 @@ export function SubscriptionPanel({
 										{t("acquisition.watching.exclude")}
 									</DropdownMenuItem>
 								)}
-								{sub.management !== "watching" && (
+								{!inventory?.onExclude && (
 									<DropdownMenuItem
 										variant="destructive"
 										onClick={() => action.mutate("remove")}

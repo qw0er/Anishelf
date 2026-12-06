@@ -109,7 +109,7 @@ export async function createAcquisitionModule(options: {
 	let defaultProfile =
 		options.defaultAcquisitionProfileId?.() ?? defaultAcquisitionProfileId;
 	const subscriptions = new SubscriptionsApplication({
-		onRemoved: (key) => watching?.manualRemove(key),
+		onRemoved: (key, subscription) => watching?.manualRemove(key, subscription),
 		managedStopReason: (subscription) =>
 			watching ? watching.stopReason(subscription) : "authorization_required",
 		store: subscriptionStore,
@@ -180,6 +180,8 @@ export async function createAcquisitionModule(options: {
 		sources: sources.api,
 		subscriptions,
 		subscription: options.store.subscription.bind(options.store),
+		allSubscriptions: options.store.subscriptions.bind(options.store),
+		removeManaged: subscriptions.removeManaged.bind(subscriptions),
 		admit: subscriptions.saveAtomically.bind(subscriptions),
 		target: () => {
 			const target = options.downloadStore.destination();

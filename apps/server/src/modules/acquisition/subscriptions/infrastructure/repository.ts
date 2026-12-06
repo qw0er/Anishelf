@@ -126,6 +126,7 @@ export class SubscriptionRepository implements SubscriptionStore {
 				.delete(subscriptions)
 				.where(eq(subscriptions.workKey, workKey))
 				.run();
+			repository.revoke(workKey);
 			return true;
 		});
 	}

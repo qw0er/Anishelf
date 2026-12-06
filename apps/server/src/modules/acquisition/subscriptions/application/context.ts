@@ -15,7 +15,7 @@ import {
 } from "../domain/profiles.js";
 import type { SubscriptionStore } from "../ports.js";
 export type SubscriptionsOptions = {
-	onRemoved?(workKey: string): void;
+	onRemoved?(workKey: string, subscription: Subscription): void;
 	managedStopReason?(subscription: Subscription): string | null;
 	profiles?: readonly AcquisitionProfile[];
 	profileIssue?: ProfileCatalogIssue | undefined;

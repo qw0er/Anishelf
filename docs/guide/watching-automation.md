@@ -48,12 +48,13 @@ and duplicate-acquisition checks.
 | Successful discovery | Compare verified coverage across configured sites and pin the selected site |
 | Starting episode | Fixed at creation, even while waiting for discovery |
 | Manual pause/resume/edit | Independent controls; manual pause survives edits |
-| Automatic subscription | Managed on the Subscriptions page; exclude/include individual works |
+| Automatic subscription | Managed on the Subscriptions page or cancelled directly from the work; excluding or cancelling while Watching or Rewatching cancels the subscription, releases its slot, and records a per-work exclusion until included again |
 | Convert to manual | Review and save the work editor; automatic management ends and the saved settings take precedence |
-| Unsubscribe | Record a Watching recreation exclusion; submitted transfers/imports continue |
+| Unsubscribe | Cancel the subscription and release its slot; record a Watching recreation exclusion when the work is still Watching or Rewatching (or status cannot be confirmed); submitted transfers/imports continue and local files are retained |
 | Disable Watching | Stop automatic creation, discovery, refresh and new submissions; manual subscriptions and submitted downloads/imports continue |
-| Leave/rejoin the active group | Pause/resume automatic acquisition; preserve the starting episode and follow the current default |
-| Switch between Watching and Rewatching | Keep the same automatic subscription, starting episode and source configuration |
+| Leave Watching or Rewatching | Confirmed by a fresh, complete list from the owning connected account: cancel the automatic subscription, release its slot, stop discovery and new download submissions, retain submitted downloads/imports and local files, and leave the work eligible for future automatic creation |
+| Return to Watching or Rewatching | Create a fresh automatic subscription using the current starting-episode policy and progress |
+| Progress changes or switch between Watching and Rewatching | Keep the same automatic subscription, starting episode and source configuration |
 | Account or accepted scope changes | Stop automatic acquisition until a fresh preview is confirmed; never adopt another account’s subscriptions |
 | Full local coverage | Mark completed and stop acquisition for either subscription type; keep configuration and history |
 
@@ -69,6 +70,28 @@ from earlier checks remain available for selection, up to 2,000 per source.
 Pending discovery saves progress for each site it checks, and a restart resumes
 from the last saved position. Ordinary refresh resumes when the scan ends or
 the aired gaps are covered. Source cooldowns still apply.
+
+## Viewing-list lifecycle
+
+Automatic subscriptions follow the connected account's Watching and Rewatching
+list:
+
+| Event | Behavior |
+| --- | --- |
+| A work enters Watching or Rewatching | When automation is enabled, create a subscription using the current starting-episode policy unless the work is excluded or already has a subscription. An existing manual subscription stays under manual control. |
+| Progress changes, or the work switches between Watching and Rewatching | Keep the same subscription and starting episode so progress updates do not skip missing episodes. |
+| A work moves to another status or leaves the list | Cancel its automatic subscription, release its slot, and stop discovery and new download submissions. Submitted downloads and imports continue, and local files are retained. Leave the work eligible for future automatic creation. |
+| A work returns after leaving | Create a fresh subscription using the current policy and progress. With progress at episode 8 and the next-episode policy selected, start at episode 9. |
+| The user cancels or excludes an automatic subscription while the work is still Watching or Rewatching | Cancel directly, release the slot, and record a per-work exclusion. Keep that exclusion until the user explicitly includes the work again. |
+
+Confirm departures using a fresh, complete list from the same connected
+account. On a failed or partial sync, disconnection, or account mismatch,
+defer cleanup until the owning account provides a reliable list.
+
+Apply these rules to existing automatic subscriptions on the first complete
+sync after upgrade. Release slots for departed works before admitting new ones
+under the shared subscription limit. Viewing-list cleanup applies only to
+automatically managed subscriptions.
 
 ## One-time downloads
 

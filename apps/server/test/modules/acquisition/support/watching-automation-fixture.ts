@@ -144,7 +144,8 @@ export async function fixture(
 			defaultProfileId: () => defaultProfileId,
 			defaultProfileRevision: () => String(profileRevision),
 			downloadTarget: () => destination,
-			onRemoved: (key) => watching?.manualRemove(key),
+			onRemoved: (key, subscription) =>
+				watching?.manualRemove(key, subscription),
 			managedStopReason: (subscription) =>
 				watching ? watching.stopReason(subscription) : "authorization_required",
 		});
@@ -159,6 +160,9 @@ export async function fixture(
 			sources: sources.api,
 			subscriptions,
 			subscription: (key) => db.acquisition.subscription(key),
+			allSubscriptions: () => db.acquisition.subscriptions(),
+			removeManaged: (key, revision) =>
+				subscriptions.removeManaged(key, revision),
 			admit: (input, commit) => {
 				subscriptions.saveAtomically(input, commit);
 			},

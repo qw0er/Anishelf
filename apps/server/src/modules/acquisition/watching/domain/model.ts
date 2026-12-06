@@ -33,4 +33,5 @@ export interface WatchingStore {
 	member(accountId: string, workKey: string): WatchingMember | undefined;
 	owner(workKey: string): WatchingMember | undefined;
 	saveMember(value: WatchingMember): void;
+	deleteMember(accountId: string, workKey: string): void;
 }

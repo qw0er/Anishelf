@@ -24,15 +24,22 @@ export function watchingConflict(): never {
 export class WatchingReconciliation {
 	constructor(
 		private readonly options: {
-			store: Pick<WatchingStore, "members" | "savePolicy">;
+			store: Pick<WatchingStore, "members" | "savePolicy" | "deleteMember">;
+			transaction(operation: () => void): void;
 			tracking?: WatchingListPort;
 			signal: AbortSignal;
 			logger: Logger;
 			policy(): WatchingPolicy;
 			snapshot(): WatchingSnapshot;
 			reason(policy: WatchingPolicy, snapshot?: WatchingSnapshot): string;
+			hasReliableList(
+				policy: WatchingPolicy,
+				snapshot?: WatchingSnapshot,
+			): boolean;
 			now(): number;
 			subscription(key: string): Subscription | null;
+			allSubscriptions(): Subscription[];
+			removeManaged(workKey: string, revision: string): boolean;
 			managedReason(subscription: Subscription): string;
 			put(row: WatchingMember): void;
 			member(accountId: string, key: string): WatchingMember | undefined;
@@ -57,10 +64,104 @@ export class WatchingReconciliation {
 				this.options.tracking.refresh(),
 				this.options.signal,
 			);
-		if (this.options.reason(policy, snapshot) !== "ready") return;
+		if (!this.options.hasReliableList(policy, snapshot)) return;
 		const grant = policy.grant;
+		const activeEntries = snapshot.entries.filter((entry) =>
+			isActiveViewing(entry.status),
+		);
+		const activeWorkKeys = new Set(activeEntries.map((entry) => entry.workKey));
+
+		// Phase 1: Cancel departed and pre-upgrade excluded automatic subscriptions
+		// before admitting new works so released slots are immediately available.
+		for (const sub of this.options.allSubscriptions()) {
+			if (
+				sub.createdBy !== "watching" ||
+				sub.watchingAccountId !== grant.accountId
+			)
+				continue;
+			const departed = !activeWorkKeys.has(sub.workKey);
+			const member = this.options.member(grant.accountId, sub.workKey);
+			const excluded = Boolean(member?.excluded || member?.paused);
+			if (!departed && !excluded) continue;
+			let cancelled = false;
+			let cancelReason: "departed" | "excluded" = departed
+				? "departed"
+				: "excluded";
+			this.options.transaction(() => {
+				this.cleanupGuard(policy, snapshot);
+				const current = this.options.subscription(sub.workKey);
+				if (
+					current?.createdBy !== "watching" ||
+					current.watchingAccountId !== grant.accountId ||
+					current.revision !== sub.revision
+				)
+					return;
+				const currentMember = this.options.member(grant.accountId, sub.workKey);
+				const stillExcluded = Boolean(
+					currentMember?.excluded || currentMember?.paused,
+				);
+				if (!departed && !stillExcluded) return;
+				if (!this.options.removeManaged(sub.workKey, sub.revision)) return;
+				cancelled = true;
+				cancelReason = departed ? "departed" : "excluded";
+				if (stillExcluded) {
+					this.options.put({
+						...(currentMember ??
+							this.options.make(grant.accountId, sub.workKey, sub.workKey)),
+						excluded: true,
+						paused: false,
+						subscriptionRevision: null,
+						grantId: null,
+						startEpisode: null,
+						reason: "excluded",
+						retryAt: 0,
+					});
+				} else if (currentMember) {
+					this.options.store.deleteMember(grant.accountId, sub.workKey);
+				}
+			});
+			if (cancelled) {
+				this.options.logger.info(
+					{
+						event: "acquisition.watching_subscription_cancelled",
+						workKey: sub.workKey,
+						accountId: grant.accountId,
+						viewingStatus:
+							snapshot.entries.find((e) => e.workKey === sub.workKey)?.status ??
+							null,
+						reason: cancelReason,
+					},
+					"Watching cancelled an automatic subscription and released its slot.",
+				);
+			}
+		}
+
 		for (const row of this.options.store.members()) {
 			if (row.accountId !== grant.accountId) continue;
+			if (!activeWorkKeys.has(row.workKey)) {
+				this.cleanupGuard(policy, snapshot);
+				if (row.excluded) {
+					if (
+						row.startEpisode !== null ||
+						row.paused ||
+						row.reason !== "excluded"
+					) {
+						this.options.put({
+							...row,
+							excluded: true,
+							paused: false,
+							subscriptionRevision: null,
+							grantId: null,
+							startEpisode: null,
+							reason: "excluded",
+							retryAt: 0,
+						});
+					}
+				} else {
+					this.options.store.deleteMember(row.accountId, row.workKey);
+				}
+				continue;
+			}
 			const subscription = this.options.subscription(row.workKey);
 			if (
 				subscription?.createdBy !== "watching" ||
@@ -75,11 +176,12 @@ export class WatchingReconciliation {
 					startEpisode: subscription.startEpisode,
 				});
 		}
+
+		// Phase 2: Admit newly active works under the shared subscription limit.
+		if (this.options.reason(policy, snapshot) !== "ready") return;
 		let attempted = 0,
 			deferred = false;
-		for (const entry of snapshot.entries.filter((entry) =>
-			isActiveViewing(entry.status),
-		)) {
+		for (const entry of activeEntries) {
 			this.guard(policy, snapshot);
 			const existing = this.options.subscription(entry.workKey);
 			const row =
@@ -175,6 +277,15 @@ export class WatchingReconciliation {
 				...policy,
 				appliedSnapshot: snapshot.revision,
 			});
+	}
+	private cleanupGuard(policy: WatchingPolicy, snapshot: WatchingSnapshot) {
+		if (
+			this.options.signal.aborted ||
+			this.options.policy().revision !== policy.revision ||
+			!this.options.hasReliableList(policy, this.options.snapshot()) ||
+			this.options.snapshot().revision !== snapshot.revision
+		)
+			watchingConflict();
 	}
 	private guard(policy: WatchingPolicy, snapshot: WatchingSnapshot) {
 		if (

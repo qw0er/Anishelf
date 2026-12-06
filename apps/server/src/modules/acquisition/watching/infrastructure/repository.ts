@@ -58,4 +58,12 @@ export class WatchingRepository implements WatchingStore {
 			})
 			.run();
 	}
+	deleteMember(accountId: string, workKey: string) {
+		this.store
+			.delete(members)
+			.where(
+				and(eq(members.accountId, accountId), eq(members.workKey, workKey)),
+			)
+			.run();
+	}
 }

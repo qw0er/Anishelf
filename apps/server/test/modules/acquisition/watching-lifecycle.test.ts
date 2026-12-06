@@ -16,18 +16,12 @@ test("Watching group gates existing subscriptions while manual takeover and paus
 	await f.watching.tick();
 	await f.subscriptions.resolvePending();
 	const saved = required(f.db.acquisition.subscription(workKey));
-	for (const status of [
-		"paused",
-		"completed",
-		"dropped",
-		"watching",
-		"rewatching",
-	]) {
+	for (const status of ["watching", "rewatching"] as const) {
 		required(f.snapshot.entries[0]).status = status;
 		f.snapshot.revision = status;
 		await f.watching.tick();
 		expect(f.subscriptions.selection().subscription(workKey)?.enabled).toBe(
-			status === "watching" || status === "rewatching",
+			true,
 		);
 	}
 	f.snapshot.fresh = false;
@@ -80,46 +74,54 @@ test("Watching group gates existing subscriptions while manual takeover and paus
 	expect(edited.subscription?.enabled).toBe(false);
 });
 
-test("manual unsubscribe suppresses automatic recreation; explicit inclusion allows a new subscription", async () => {
+test("cancelling an automatic subscription directly records an exclusion until explicitly included again", async () => {
 	const f = await fixture();
 	await f.enable();
 	await f.watching.tick();
-	await f.subscriptions.save({
-		workKey,
-		revision: required(f.db.acquisition.subscription(workKey)).revision,
-		source: { kind: "automatic" },
-		startEpisode: 3,
-		profileId: "custom:instant",
-		target: {
-			destinationRevision: "destination",
-			connectionGeneration: "downloader",
-		},
-	});
-	await f.subscriptions.remove(
-		workKey,
-		required(f.db.acquisition.subscription(workKey)).revision,
-	);
+	await f.subscriptions.resolvePending();
+	const created = required(f.db.acquisition.subscription(workKey));
+	expect(f.db.acquisition.authorization(workKey)).not.toBeNull();
+	await f.subscriptions.remove(workKey, created.revision);
+	expect(f.db.acquisition.subscription(workKey)).toBeNull();
+	expect(f.db.acquisition.authorization(workKey)).toBeNull();
 	await f.watching.tick();
 	expect(f.db.acquisition.subscription(workKey)).toBeNull();
 	const row = required(f.watching.status().works[0]);
 	expect(row.excluded).toBe(true);
+	// Exclusion persists even if the work leaves and returns to Watching.
+	required(f.snapshot.entries[0]).status = "paused";
+	f.snapshot.revision = "paused";
+	await f.watching.tick();
+	required(f.snapshot.entries[0]).status = "watching";
+	required(f.snapshot.entries[0]).progress = 8;
+	f.snapshot.revision = "returned";
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toBeNull();
+	const excludedRow = required(
+		f.watching.status().works.find((w) => w.workKey === workKey),
+	);
+	expect(excludedRow.excluded).toBe(true);
 	f.watching.override({
 		accountId: required(f.snapshot.accountId),
 		trackingGeneration: f.snapshot.generation,
 		workKey,
-		revision: row.revision,
+		revision: excludedRow.revision,
 		excluded: false,
 		paused: false,
 	});
 	await f.watching.tick();
-	expect(f.db.acquisition.subscription(workKey)).not.toBeNull();
+	expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+		createdBy: "watching",
+		startEpisode: 9,
+	});
 });
 
-test("exclusion stops an existing automatic subscription and inclusion restores it without recreation", async () => {
+test("exclusion cancels an existing automatic subscription and inclusion creates a fresh one from current progress", async () => {
 	const f = await fixture();
 	await f.enable();
 	await f.watching.tick();
-	const sub = required(f.db.acquisition.subscription(workKey));
+	await f.subscriptions.resolvePending();
+	expect(f.db.acquisition.authorization(workKey)).not.toBeNull();
 	const row = required(f.watching.status().works[0]);
 	f.watching.override({
 		accountId: required(f.snapshot.accountId),
@@ -129,10 +131,13 @@ test("exclusion stops an existing automatic subscription and inclusion restores 
 		excluded: true,
 		paused: false,
 	});
+	expect(f.db.acquisition.subscription(workKey)).toBeNull();
+	expect(f.db.acquisition.authorization(workKey)).toBeNull();
 	await f.subscriptions.resolvePending();
-	expect(f.search).not.toHaveBeenCalled();
-	expect(f.subscriptions.get(workKey).subscription?.runState).toBe("excluded");
+	expect(f.search).toHaveBeenCalledTimes(1);
 	const excluded = required(f.watching.status().works[0]);
+	expect(excluded.excluded).toBe(true);
+	required(f.snapshot.entries[0]).progress = 5;
 	f.watching.override({
 		accountId: required(f.snapshot.accountId),
 		trackingGeneration: f.snapshot.generation,
@@ -141,10 +146,11 @@ test("exclusion stops an existing automatic subscription and inclusion restores 
 		excluded: false,
 		paused: false,
 	});
-	await f.subscriptions.resolvePending();
-	expect(f.db.acquisition.subscription(workKey)?.startEpisode).toBe(
-		sub.startEpisode,
-	);
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+		createdBy: "watching",
+		startEpisode: 6,
+	});
 	expect(f.subscriptions.selection().subscription(workKey)?.enabled).toBe(true);
 });
 
@@ -261,7 +267,7 @@ test("renewal preserves manual priority and repairs managed pending scope after 
 });
 
 test.each(["watching", "rewatching"])(
-	"%s transitions preserve automatic intent and configuration",
+	"%s transitions and progress updates preserve the subscription; leaving cancels and returning recreates from current progress",
 	async (initial) => {
 		const f = await fixture();
 		const entry = required(f.snapshot.entries[0]);
@@ -271,16 +277,8 @@ test.each(["watching", "rewatching"])(
 		await f.subscriptions.resolvePending();
 		const saved = required(f.db.acquisition.subscription(workKey));
 		const authorization = f.db.acquisition.authorization(workKey);
-		for (const status of [
-			"rewatching",
-			"watching",
-			"rewatching",
-			"paused",
-			"completed",
-			"dropped",
-			"planned",
-			"rewatching",
-		]) {
+
+		for (const status of ["rewatching", "watching", "rewatching"] as const) {
 			entry.status = status;
 			entry.progress = 8;
 			f.snapshot.revision = `${initial}-${status}`;
@@ -288,13 +286,219 @@ test.each(["watching", "rewatching"])(
 			expect(f.db.acquisition.subscription(workKey)).toEqual(saved);
 			expect(f.db.acquisition.authorization(workKey)).toEqual(authorization);
 			expect(f.subscriptions.get(workKey).subscription?.runState).toBe(
-				status === "watching" || status === "rewatching"
-					? "active"
-					: "not_watching",
+				"active",
 			);
 		}
+
+		for (const departedStatus of [
+			"paused",
+			"completed",
+			"dropped",
+			"planned",
+		] as const) {
+			entry.status = departedStatus;
+			f.snapshot.revision = `${initial}-${departedStatus}`;
+			await f.watching.tick();
+			expect(f.db.acquisition.subscription(workKey)).toBeNull();
+			expect(f.db.acquisition.authorization(workKey)).toBeNull();
+			expect(f.watching.status().works).toEqual([]);
+
+			entry.status = "rewatching";
+			entry.progress = 8;
+			f.snapshot.revision = `${initial}-return-${departedStatus}`;
+			const preview = await f.watching.preview(
+				"session",
+				f.watching.status().revision,
+				config,
+			);
+			expect(preview.works[0]?.startEpisode).toBe(9);
+			await f.watching.tick();
+			expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+				createdBy: "watching",
+				startEpisode: 9,
+			});
+		}
+
+		// Removing the entry from the list entirely also cancels without excluding.
+		f.snapshot.entries = [];
+		f.snapshot.revision = `${initial}-removed`;
+		await f.watching.tick();
+		expect(f.db.acquisition.subscription(workKey)).toBeNull();
+		expect(f.db.acquisition.authorization(workKey)).toBeNull();
+		f.snapshot.entries = [
+			{ workKey, title: "Frieren", status: "watching", progress: 10 },
+		];
+		f.snapshot.revision = `${initial}-readded`;
+		await f.watching.tick();
+		expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+			createdBy: "watching",
+			startEpisode: 11,
+		});
 	},
 );
+
+test("existing manual subscriptions stay under manual control when entering or leaving Watching", async () => {
+	const f = await fixture();
+	f.snapshot.entries = [];
+	await f.subscriptions.save({
+		workKey,
+		revision: null,
+		source: { kind: "automatic" },
+		startEpisode: 2,
+		profileId: "custom:instant",
+		target: {
+			destinationRevision: "destination",
+			connectionGeneration: "downloader",
+		},
+	});
+	await f.enable();
+	f.snapshot.entries = [
+		{ workKey, title: "Frieren", status: "watching", progress: 8 },
+	];
+	f.snapshot.revision = "entered";
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+		startEpisode: 2,
+	});
+	expect(f.db.acquisition.subscription(workKey)?.createdBy).toBeUndefined();
+	f.snapshot.entries = [];
+	f.snapshot.revision = "left";
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+		startEpisode: 2,
+	});
+	expect(f.db.acquisition.subscription(workKey)?.createdBy).toBeUndefined();
+});
+
+test("unreliable tracking lists defer departure cleanup without deleting automatic subscriptions", async () => {
+	const f = await fixture();
+	await f.enable();
+	await f.watching.tick();
+	await f.subscriptions.resolvePending();
+	const saved = required(f.db.acquisition.subscription(workKey));
+
+	// Partial sync
+	f.snapshot.entries = [];
+	f.snapshot.complete = false;
+	f.snapshot.revision = null;
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toEqual(saved);
+
+	// Stale / failed refresh
+	f.snapshot.complete = true;
+	f.snapshot.fresh = false;
+	f.snapshot.revision = "stale";
+	f.refresh.mockRejectedValueOnce(new Error("sync failed"));
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toEqual(saved);
+
+	// Disconnected / account mismatch
+	f.snapshot.fresh = true;
+	f.snapshot.accountId = "other-account";
+	f.snapshot.revision = "other";
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toEqual(saved);
+
+	// Even if the other account enables automation, it cannot cancel the first account's subscription.
+	const otherPreview = await f.watching.preview(
+		"other-session",
+		f.watching.status().revision,
+		config,
+	);
+	f.watching.confirm("other-session", otherPreview.id);
+	await f.watching.tick();
+	expect(f.db.acquisition.subscription(workKey)).toEqual(saved);
+});
+
+test("first complete sync after upgrade cancels departed and excluded automatic subscriptions before admitting new works", async () => {
+	const f = await fixture();
+	await f.enable();
+	// Seed 62 manual subscriptions + 1 departed legacy automatic subscription (without a member row)
+	// + 1 excluded automatic subscription = 64 total subscriptions (at capacity).
+	for (let i = 100; i < 162; i++) {
+		await f.subscriptions.save({
+			workKey: `anilist:anime:${i}`,
+			revision: null,
+			source: { kind: "automatic" },
+			startEpisode: 1,
+			profileId: "custom:instant",
+			target: {
+				destinationRevision: "destination",
+				connectionGeneration: "downloader",
+			},
+		});
+	}
+	const departedKey = "anilist:anime:200";
+	f.db.acquisition.saveSubscription(
+		{
+			workKey: departedKey,
+			feedId: null,
+			sourceInput: null,
+			startEpisode: 2,
+			enabled: true,
+			revision: "legacy-departed",
+			createdBy: "watching",
+			watchingAccountId: "tracking-account",
+			automatic: {
+				sourceGeneration: f.sources.api.connector.settings().generation,
+				target: {
+					destinationRevision: "destination",
+					connectionGeneration: "downloader",
+				},
+				retryAt: 0,
+			},
+		},
+		[],
+	);
+	const excludedKey = "anilist:anime:201";
+	f.db.acquisition.saveSubscription(
+		{
+			workKey: excludedKey,
+			feedId: null,
+			sourceInput: null,
+			startEpisode: 1,
+			enabled: true,
+			revision: "legacy-excluded",
+			createdBy: "watching",
+			watchingAccountId: "tracking-account",
+		},
+		[],
+	);
+	f.db.acquisition.watching.saveMember({
+		accountId: "tracking-account",
+		workKey: excludedKey,
+		revision: "legacy-member",
+		title: "Excluded",
+		excluded: true,
+		paused: false,
+		subscriptionRevision: null,
+		grantId: null,
+		startEpisode: 1,
+		reason: "excluded",
+		retryAt: 0,
+	});
+	expect(f.subscriptions.hasCapacity()).toBe(false);
+
+	f.snapshot.entries = [
+		{ workKey, title: "Frieren", status: "watching", progress: 2 },
+		{
+			workKey: excludedKey,
+			title: "Excluded",
+			status: "watching",
+			progress: 0,
+		},
+	];
+	f.snapshot.revision = "upgrade-sync";
+	await f.watching.tick();
+
+	expect(f.db.acquisition.subscription(departedKey)).toBeNull();
+	expect(f.db.acquisition.subscription(excludedKey)).toBeNull();
+	expect(f.db.acquisition.subscription(workKey)).toMatchObject({
+		createdBy: "watching",
+		startEpisode: 3,
+	});
+	expect(f.subscriptions.hasCapacity()).toBe(true);
+});
 
 test("entering Rewatching leaves completed subscriptions completed without new discovery", async () => {
 	const f = await fixture();

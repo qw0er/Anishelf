@@ -516,9 +516,9 @@ test("a discovery outage offers a direct check instead of generic configuration 
 	expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
 });
 
-test("automatic subscriptions show group management and manual takeover without individual pause or unsubscribe", async () => {
+test("automatic subscriptions show group management, manual takeover, and direct unsubscribe without individual pause", async () => {
 	if (!saved.subscription) throw Error("Missing fixture");
-	fixture({
+	const request = fixture({
 		...saved,
 		subscription: {
 			...saved.subscription,
@@ -540,7 +540,15 @@ test("automatic subscriptions show group management and manual takeover without 
 	expect(
 		screen.queryByRole("menuitem", { name: "Pause subscription" }),
 	).toBeNull();
-	expect(screen.queryByRole("menuitem", { name: "Unsubscribe" })).toBeNull();
+	const unsubscribe = screen.getByRole("menuitem", { name: "Unsubscribe" });
+	fireEvent.click(unsubscribe);
+	await screen.findByText("Not subscribed");
+	expect(request).toHaveBeenCalledWith(
+		"/api/acquisition/subscriptions",
+		"DELETE",
+		{},
+		{ workKey, revision: "one" },
+	);
 });
 
 test.each(["manual", "watching"] as const)(

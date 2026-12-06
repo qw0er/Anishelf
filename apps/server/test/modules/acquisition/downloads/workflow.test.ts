@@ -296,7 +296,8 @@ test.each([
 			downloadTarget: () => f.db.acquisitionDownloads.destination(),
 			lockedCandidates: (workKey) =>
 				f.db.acquisitionDownloads.lockedCandidates(workKey),
-			onRemoved: (key) => watching?.manualRemove(key),
+			onRemoved: (key, subscription) =>
+				watching?.manualRemove(key, subscription),
 			managedStopReason: (subscription) =>
 				watching ? watching.stopReason(subscription) : "authorization_required",
 		});
@@ -349,6 +350,9 @@ test.each([
 			sources: sources.api,
 			subscriptions,
 			subscription: (key) => f.db.acquisition.subscription(key),
+			allSubscriptions: () => f.db.acquisition.subscriptions(),
+			removeManaged: (key, revision) =>
+				subscriptions.removeManaged(key, revision),
 			admit: (input, commit) => {
 				subscriptions.saveAtomically(input, commit);
 			},
@@ -405,5 +409,164 @@ test.each([
 		expect(subscriptions.selection().subscription(key)?.enabled).toBe(
 			change === "profile",
 		);
+	},
+);
+
+test.each([false, true])(
+	"cancelling a departed Watching subscription blocks pending submissions and completes submitted imports (submitted=%s)",
+	async (submitted) => {
+		const f = await fixture();
+		const old = f.db.acquisition.subscription(key);
+		if (!old) throw Error("Missing initial subscription");
+		f.db.acquisition.remove(key, old.revision);
+		const search = vi
+			.spyOn(JackettConnection.prototype, "search")
+			.mockResolvedValue({
+				entries: [
+					{
+						id: "managed",
+						observationId: "managed",
+						title: "Frieren - 03",
+						publishedAt: null,
+						hash,
+						downloadUrl: null,
+						download: { kind: "magnet", uri: `magnet:?xt=urn:btih:${hash}` },
+					},
+				],
+				outcome: "matches",
+				coverage: { limited: false, reason: null, pages: 1, queries: 1 },
+			});
+		cleanup.push(async () => search.mockRestore());
+		const sources = await createSourcesModule({
+			dataDir: f.dir,
+			store: f.db.acquisition,
+			logger,
+		});
+		cleanup.push(() => sources.runtime.close());
+		await sources.api.connector.save({
+			generation: sources.api.connector.settings().generation,
+			url: "http://jackett:9117",
+			apiKey: "private-key",
+			origin: "external",
+			providers: ["nyaasi"],
+		});
+		const snapshot: WatchingSnapshot = {
+			accountId: "tracking-account",
+			generation: "tracking-generation",
+			revision: "list",
+			fresh: true,
+			complete: true,
+			refreshAllowed: true,
+			retryAt: null,
+			entries: [
+				{ workKey: key, title: "Frieren", status: "watching", progress: 2 },
+			],
+		};
+		let watching: WatchingApplication;
+		const subscriptions = new SubscriptionsApplication({
+			store: f.db.acquisition,
+			sources: sources.api,
+			anime: f.anime,
+			downloads: async () => [],
+			logger,
+			profiles: [
+				{
+					id: "custom:instant",
+					name: "Instant",
+					levels: [{ name: "Any", match: {}, acceptAfterMinutes: 0 }],
+				},
+			],
+			defaultProfileId: () => "custom:instant",
+			downloadTarget: () => f.db.acquisitionDownloads.destination(),
+			lockedCandidates: (workKey) =>
+				f.db.acquisitionDownloads.lockedCandidates(workKey),
+			onRemoved: (key, subscription) =>
+				watching?.manualRemove(key, subscription),
+			managedStopReason: (subscription) =>
+				watching ? watching.stopReason(subscription) : "authorization_required",
+		});
+		cleanup.push(() => subscriptions.close());
+		let reservedBeforeDepart = false;
+		const { api: worker, runtime } = createDownloadsModule({
+			store: f.db.acquisitionDownloads,
+			selection: subscriptions.selection(),
+			sources: sources.api,
+			resources: f.resources,
+			anime: f.anime,
+			ingestion: f.ingestion,
+			reader: {
+				read: async (reference, signal) => {
+					if (!submitted) {
+						reservedBeforeDepart =
+							f.db.acquisitionDownloads.activity(key, 1, 100).items.length > 0;
+						snapshot.entries = [];
+						snapshot.revision = "departed";
+						await watching.tick();
+					}
+					return sources.api.readContent(reference, signal);
+				},
+				isCurrent: (reference) => sources.api.isContentCurrent(reference),
+			},
+			connectionGeneration: () => "account-1",
+			withClient: async (_generation, operation) => operation(f.client),
+			logger,
+		});
+		cleanup.push(() => runtime.close());
+		watching = new WatchingApplication({
+			store: f.db.acquisition.watching,
+			transaction: (operation) => f.db.acquisition.transaction(operation),
+			tracking: {
+				snapshot: () => structuredClone(snapshot),
+				refresh: async () => structuredClone(snapshot),
+			},
+			sources: sources.api,
+			subscriptions,
+			subscription: (key) => f.db.acquisition.subscription(key),
+			allSubscriptions: () => f.db.acquisition.subscriptions(),
+			removeManaged: (key, revision) =>
+				subscriptions.removeManaged(key, revision),
+			admit: (input, commit) => {
+				subscriptions.saveAtomically(input, commit);
+			},
+			target: () => f.db.acquisitionDownloads.destination(),
+			logger,
+		});
+		cleanup.push(() => watching.close());
+		const destination = await worker.saveDestination({
+			revision: null,
+			scopeId: "root",
+			path: fixturePath("downloads"),
+		});
+		await worker.validate(destination.revision);
+		const preview = await watching.preview("session", "unconfigured", {
+			backlog: "progress",
+		});
+		watching.confirm("session", preview.id);
+		await watching.tick();
+		const subscription = f.db.acquisition.subscription(key);
+		if (!subscription) throw Error("Managed admission failed");
+		await subscriptions.refresh(key, subscription.revision);
+		await runtime.tick();
+		if (!submitted) {
+			expect(reservedBeforeDepart).toBe(true);
+			expect(f.db.acquisition.subscription(key)).toBeNull();
+			expect(f.add).not.toHaveBeenCalled();
+			expect(f.ingestion.ingest).not.toHaveBeenCalled();
+		} else {
+			expect(f.add).toHaveBeenCalledTimes(1);
+			snapshot.entries = [];
+			snapshot.revision = "departed";
+			await watching.tick();
+			expect(f.db.acquisition.subscription(key)).toBeNull();
+			f.complete();
+			await runtime.tick();
+			expect(f.ingestion.ingest).toHaveBeenCalledTimes(1);
+			expect(worker.activity(key).items[0]).toMatchObject({
+				state: "available",
+				ingestion: "available",
+			});
+			await runtime.tick();
+			expect(f.add).toHaveBeenCalledTimes(1);
+		}
 	},
 );

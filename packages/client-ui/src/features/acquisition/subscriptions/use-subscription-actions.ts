@@ -98,6 +98,7 @@ export function useSubscriptionActions({
 			console.info("[acquisition] Subscription command completed.", {
 				workKey,
 				command,
+				management: sub?.management ?? "manual",
 			});
 			await updated(result);
 			toast.add({
@@ -109,6 +110,7 @@ export function useSubscriptionActions({
 			console.warn("[acquisition] Subscription command failed.", {
 				workKey,
 				command,
+				management: sub?.management ?? "manual",
 			});
 			updated();
 			toast.add({

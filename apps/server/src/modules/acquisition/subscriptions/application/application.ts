@@ -191,21 +191,25 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 	}
 	async remove(workKey: string, revision: string) {
 		this.assertOpenWork(workKey);
+		let management: "watching" | "manual" = "manual";
 		this.options.store.transaction(() => {
 			const current = this.options.store.subscription(workKey);
 			if (current?.revision !== revision) conflict();
-			if (current.createdBy === "watching")
-				throw new DomainError(
-					"INVALID_REQUEST",
-					"Exclude automatic subscriptions in Watching settings.",
-				);
-			this.options.onRemoved?.(workKey);
+			management = current.createdBy === "watching" ? "watching" : "manual";
+			this.options.onRemoved?.(workKey, current);
 			if (!this.options.store.remove(workKey, revision)) conflict();
 		});
 		this.options.logger.info(
-			{ event: "acquisition.subscription_removed" },
+			{ event: "acquisition.subscription_removed", workKey, management },
 			"Subscription removed.",
 		);
+	}
+	removeManaged(workKey: string, revision: string): boolean {
+		this.context.open();
+		const current = this.options.store.subscription(workKey);
+		if (current?.createdBy !== "watching" || current.revision !== revision)
+			return false;
+		return this.options.store.remove(workKey, revision);
 	}
 	refresh(workKey: string, revision: string) {
 		return this.context.tracked(async () => {
@@ -432,8 +436,8 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		for (const sub of this.options.store.subscriptions()) {
 			if (
 				sub.createdBy !== "watching" ||
-				(sub.watchingAccountId !== accountId &&
-					(sub.watchingAccountId != null || !workKeys.includes(sub.workKey)))
+				!workKeys.includes(sub.workKey) ||
+				(sub.watchingAccountId !== accountId && sub.watchingAccountId != null)
 			)
 				continue;
 			const profile = (

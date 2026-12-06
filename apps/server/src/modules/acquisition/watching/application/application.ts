@@ -42,6 +42,8 @@ interface Options {
 	sources: SourcesApi;
 	subscriptions: SubscriptionsApi;
 	subscription(key: string): Subscription | null;
+	allSubscriptions(): Subscription[];
+	removeManaged(workKey: string, revision: string): boolean;
 	admit(
 		input: SaveSubscriptionInput,
 		commit: (subscription: Subscription) => void,
@@ -84,14 +86,20 @@ export class WatchingApplication implements WatchingApi {
 	constructor(private readonly options: Options) {
 		this.reconciliation = new WatchingReconciliation({
 			store: options.store,
+			transaction: (operation) => options.transaction(operation),
 			signal: this.shutdown.signal,
 			logger: options.logger,
 			...(options.tracking ? { tracking: options.tracking } : {}),
 			policy: () => this.policy(),
 			snapshot: () => this.snapshot(),
 			reason: (policy, snapshot) => this.reason(policy, snapshot),
+			hasReliableList: (policy, snapshot) =>
+				this.hasReliableList(policy, snapshot),
 			now: () => this.now(),
 			subscription: (key) => options.subscription(key),
+			allSubscriptions: () => options.allSubscriptions(),
+			removeManaged: (workKey, revision) =>
+				options.removeManaged(workKey, revision),
 			managedReason: (subscription) => this.managedReason(subscription),
 			put: (row) => this.put(row),
 			member: (accountId, key) => this.member(accountId, key) ?? undefined,
@@ -155,6 +163,20 @@ export class WatchingApplication implements WatchingApi {
 			reason: "pending",
 			retryAt: 0,
 		};
+	}
+	private hasReliableList(
+		policy = this.policy(),
+		snapshot = this.snapshot(),
+	): boolean {
+		return Boolean(
+			policy.enabled &&
+				policy.grant &&
+				snapshot.accountId === policy.grant.accountId &&
+				snapshot.generation === policy.grant.trackingGeneration &&
+				snapshot.complete &&
+				snapshot.fresh &&
+				snapshot.revision,
+		);
 	}
 	private reason(
 		policy = this.policy(),
@@ -222,19 +244,57 @@ export class WatchingApplication implements WatchingApi {
 			return "not_watching";
 		return null;
 	}
-	manualRemove(key: string) {
+	manualRemove(key: string, removed?: Subscription) {
 		const snapshot = this.snapshot();
-		const accounts = new Set(
-			this.options.store
-				.members()
-				.filter((row) => row.workKey === key)
-				.map((row) => row.accountId),
-		);
-		const accountId = snapshot.accountId ?? this.policy().grant?.accountId;
-		if (accountId) accounts.add(accountId);
+		const policy = this.policy();
+		const accounts =
+			removed?.createdBy === "watching" && removed.watchingAccountId
+				? new Set([removed.watchingAccountId])
+				: new Set(
+						this.options.store
+							.members()
+							.filter((row) => row.workKey === key)
+							.map((row) => row.accountId),
+					);
+		if (
+			!(removed?.createdBy === "watching" && removed.watchingAccountId) &&
+			(snapshot.accountId ?? policy.grant?.accountId)
+		) {
+			const accountId = snapshot.accountId ?? policy.grant?.accountId;
+			if (accountId) accounts.add(accountId);
+		}
+		const isConfirmedDeparted = (accountId: string) =>
+			snapshot.accountId === accountId &&
+			snapshot.complete &&
+			snapshot.fresh &&
+			snapshot.revision !== null &&
+			(!policy.grant ||
+				policy.grant.accountId !== accountId ||
+				snapshot.generation === policy.grant.trackingGeneration) &&
+			!snapshot.entries.some(
+				(entry) => entry.workKey === key && isActiveViewing(entry.status),
+			);
 		for (const accountId of accounts) {
+			const existing = this.member(accountId, key);
+			if (removed?.createdBy === "watching" && isConfirmedDeparted(accountId)) {
+				if (existing && !existing.excluded) {
+					this.options.store.deleteMember(accountId, key);
+				} else if (existing?.excluded) {
+					this.put({
+						...existing,
+						excluded: true,
+						paused: false,
+						subscriptionRevision: null,
+						grantId: null,
+						startEpisode: null,
+						reason: "excluded",
+						retryAt: 0,
+					});
+				}
+				continue;
+			}
 			const row =
-				this.member(accountId, key) ??
+				existing ??
 				this.make(
 					accountId,
 					key,
@@ -246,7 +306,9 @@ export class WatchingApplication implements WatchingApi {
 				paused: false,
 				subscriptionRevision: null,
 				grantId: null,
+				startEpisode: null,
 				reason: "excluded",
+				retryAt: 0,
 			});
 		}
 	}
@@ -385,6 +447,8 @@ export class WatchingApplication implements WatchingApi {
 					entry,
 					backlog: config.backlog,
 					member: this.member(snapshot.accountId ?? "", entry.workKey),
+					existingStartEpisode:
+						this.options.subscription(entry.workKey)?.startEpisode ?? null,
 					existingReason: this.subscriptionReason(entry.workKey),
 					hasSearchSource:
 						this.options.subscription(entry.workKey)?.sourceInput?.kind ===
@@ -462,6 +526,10 @@ export class WatchingApplication implements WatchingApi {
 					(!subscription.watchingAccountId ||
 						subscription.watchingAccountId === candidate.grant.accountId)
 				) {
+					this.options.removeManaged(
+						subscription.workKey,
+						subscription.revision,
+					);
 					const row =
 						this.member(candidate.grant.accountId, work.workKey) ??
 						this.make(candidate.grant.accountId, work.workKey, work.title);
@@ -469,7 +537,11 @@ export class WatchingApplication implements WatchingApi {
 						...row,
 						excluded: true,
 						paused: false,
+						subscriptionRevision: null,
+						grantId: null,
+						startEpisode: null,
 						reason: "excluded",
+						retryAt: 0,
 					});
 				}
 			}
@@ -523,17 +595,90 @@ export class WatchingApplication implements WatchingApi {
 				"INVALID_REQUEST",
 				"Work is not in the tracking snapshot.",
 			);
-		this.put({
-			...(row ??
-				this.make(
-					input.accountId,
-					input.workKey,
-					entry?.title ?? input.workKey,
-				)),
-			excluded: input.excluded,
-			paused: false,
-			retryAt: 0,
+		let cancelled = false;
+		this.options.transaction(() => {
+			const currentSnapshot = this.snapshot();
+			if (
+				currentSnapshot.accountId !== input.accountId ||
+				currentSnapshot.generation !== input.trackingGeneration
+			)
+				watchingConflict();
+			const currentRow = this.member(input.accountId, input.workKey);
+			const currentEntry = currentSnapshot.entries.find(
+				(e) => e.workKey === input.workKey,
+			);
+			if ((currentRow?.revision ?? null) !== input.revision) watchingConflict();
+			if (!currentEntry && !currentRow)
+				throw new DomainError(
+					"INVALID_REQUEST",
+					"Work is not in the tracking snapshot.",
+				);
+			if (input.excluded) {
+				const existing = this.options.subscription(input.workKey);
+				if (
+					existing?.createdBy === "watching" &&
+					(!existing.watchingAccountId ||
+						existing.watchingAccountId === input.accountId)
+				) {
+					cancelled = this.options.removeManaged(
+						existing.workKey,
+						existing.revision,
+					);
+				}
+				this.put({
+					...(currentRow ??
+						this.make(
+							input.accountId,
+							input.workKey,
+							currentEntry?.title ?? input.workKey,
+						)),
+					excluded: true,
+					paused: false,
+					subscriptionRevision: null,
+					grantId: null,
+					startEpisode: null,
+					reason: "excluded",
+					retryAt: 0,
+				});
+			} else if (
+				currentSnapshot.complete &&
+				currentSnapshot.fresh &&
+				!isActiveViewing(currentEntry?.status) &&
+				!this.options.subscription(input.workKey)
+			) {
+				if (currentRow) {
+					this.options.store.deleteMember(input.accountId, input.workKey);
+				}
+			} else {
+				this.put({
+					...(currentRow ??
+						this.make(
+							input.accountId,
+							input.workKey,
+							currentEntry?.title ?? input.workKey,
+						)),
+					excluded: false,
+					paused: false,
+					subscriptionRevision: null,
+					grantId: null,
+					startEpisode: null,
+					reason: "pending",
+					retryAt: 0,
+				});
+			}
 		});
+		if (cancelled) {
+			this.options.logger.info(
+				{
+					event: "acquisition.watching_subscription_cancelled",
+					workKey: input.workKey,
+					accountId: input.accountId,
+					viewingStatus: entry?.status ?? null,
+					reason: "excluded",
+				},
+				"Watching cancelled an automatic subscription and released its slot.",
+			);
+		}
 		this.options.logger.info(
 			{
 				event: "acquisition.watching_override_saved",

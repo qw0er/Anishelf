@@ -19,17 +19,19 @@ export function projectWatchingPreviewWork({
 	entry,
 	backlog,
 	member,
+	existingStartEpisode,
 	existingReason,
 	hasSearchSource,
 }: {
 	entry: WatchingSnapshot["entries"][number];
 	backlog: WatchingConfig["backlog"];
 	member: WatchingMember | null | undefined;
+	existingStartEpisode: number | null;
 	existingReason: string | null;
 	hasSearchSource: boolean;
 }): WatchingPreview["works"][number] {
 	const startEpisode =
-		member?.startEpisode ?? watchingStartEpisode(entry.progress, backlog);
+		existingStartEpisode ?? watchingStartEpisode(entry.progress, backlog);
 	let reason = existingReason;
 	if (reason === null) {
 		if (member?.excluded) reason = "excluded";
