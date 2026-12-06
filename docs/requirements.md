@@ -238,6 +238,7 @@ the planned scope.
 | O24 | Separate disposable cache from persistent application data | Not started | Deferred | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | — |
 | O25 | Configure a storage limit for prepared copies | Removed | Archived | [Removed in 1.6.3](#prepared-copy-storage-limit-o25) | 0.2.6 |
 | O26 | Configure the regular source refresh interval in Web Settings | Removed | Archived | [Removed in 1.6.3](#source-refresh-interval-o26) | 1.0.0 |
+| O27 | Online database hot backup without stopping Backend | Not started | Optional | [Online database hot backup](#online-database-hot-backup-o27) | — |
 
 #### Disposable Cache and Persistent Data (O24)
 
@@ -245,7 +246,13 @@ Separate disposable, rebuildable cache from persistent state in the application
 data layout. Make the cache location identifiable and safe to clear
 independently. Clearing it preserves configuration, credentials, library
 associations, viewing history and pending operations. Classify data by whether
-it can be regenerated without losing user state.
+it can be regenerated without losing user state. See [Persistent Data and Cache Architecture](development/persistent-data.md) for the concrete storage layout, retention rules and migration plan.
+
+#### Online Database Hot Backup (O27)
+
+Provide an API or CLI command to export a consistent snapshot of `anishelf.sqlite`
+using SQLite's online backup mechanism (`db.backup()`) without stopping a running
+Backend process.
 
 #### Prepared Copy Storage Limit (O25)
 
@@ -319,6 +326,8 @@ Details and acceptance criteria may be refined as decisions are made.
 | WI16 | Identify media by its actual contents | Not started | Optional | [Media identification during scanning](#media-identification-during-scanning-wi16) | — |
 | WI19 | Reduce repeated requests on slow or unstable networks | Not started | Optional | [Weak-network caching](#weak-network-caching-wi19) | — |
 | WI20 | Connect media storage across machines and providers | Not started | Optional | [Extensible storage nodes](#extensible-storage-nodes-wi20) | — |
+| WI21 | Persist allowlisted read-only client query caches across reloads | Not started | Optional | [Persistent client query cache](#persistent-client-query-cache-wi21) | — |
+| WI22 | Cache hot media inspections and artwork bytes in server memory | Not started | Optional | [Hot-read in-memory LRU caches](#hot-read-in-memory-lru-caches-wi22) | — |
 
 #### Weak-Network Caching (WI19)
 
@@ -327,6 +336,22 @@ identical in-flight requests. Reopening an unchanged view within its freshness
 window reuses available data. A failed refresh keeps cached data visible and
 indicates its freshness. Explicit refresh and changes that invalidate cached
 data still trigger a new request.
+
+#### Persistent Client Query Cache (WI21)
+
+Complement WI19 by persisting a strict allowlist of read-only TanStack Query
+caches (such as the anime library list and anime detail views) in IndexedDB so
+reopening the Web or Desktop client over slow WAN links renders cached data
+immediately while revalidating in the background. Exclude authentication,
+settings, playback progress, live download/preparation state and review queues,
+and wipe IndexedDB on sign-out, Desktop server switch and client version updates.
+
+#### Hot-Read In-Memory LRU Caches (WI22)
+
+Add bounded server-side in-memory LRU caches for recently deserialized
+`media_inspections` (for example 500 entries) and hot artwork byte buffers (for
+example 32 MiB) if disk I/O profiling shows repeated read bottlenecks after
+SQLite page-cache tuning and `immutable` browser caching are in place.
 
 #### Extensible Storage Nodes (WI20)
 
