@@ -1,5 +1,4 @@
 import type { Static } from "typebox";
-import type { PlaybackPlanDto } from "./http.ts";
 import type { MediaTimelineSchema } from "./schemas/media.ts";
 
 export type MediaTimeline = Static<typeof MediaTimelineSchema>;
@@ -33,21 +32,6 @@ export function originalTimeline(
 	sourceDurationMs: number | null = null,
 ): MediaTimeline {
 	return { sourceOriginMs: 0, mediaOriginMs: 0, sourceDurationMs };
-}
-
-export function directPlaybackPlan(
-	fileId: string,
-	mimeType = "application/octet-stream",
-): Extract<PlaybackPlanDto, { mode: "direct" }> {
-	return {
-		mode: "direct",
-		resource: {
-			delivery: "file",
-			url: originalMediaPath(fileId),
-			mimeType,
-			timeline: originalTimeline(),
-		},
-	};
 }
 
 type ByteRange = { start: number; end: number } | "unsatisfiable" | null;

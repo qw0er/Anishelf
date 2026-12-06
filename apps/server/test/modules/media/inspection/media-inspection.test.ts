@@ -16,7 +16,6 @@ import {
 import type { LibraryApplication } from "../../../../src/modules/resources/library/application/library.js";
 import { LibraryIndex } from "../../../../src/modules/resources/library/infrastructure/index.js";
 import { ResourceAccess } from "../../../../src/modules/resources/resource-access/infrastructure/access.js";
-import { createHttpApp } from "../../../support/http.js";
 import { MemoryInspectionStore } from "../../../support/inspection-store.js";
 import { createLibraryModule } from "../../../support/library.js";
 import { updateResourceSettings } from "../../../support/settings.js";
@@ -212,54 +211,6 @@ test("probe misses validate before and after processing; cache hits need one cur
 		expect(probe).toHaveBeenCalledTimes(1);
 	} finally {
 		reads.mockRestore();
-	}
-});
-
-test("serves version-bound chapters with access validation and shared cache", async () => {
-	probe.mockResolvedValueOnce({
-		...info,
-		chapters: [{ title: "Opening", startMs: 0, endMs: 1000 }],
-	});
-	const inspected = await inspection.inspect(fileId());
-	const version = inspected.source.identity.sourceVersion;
-	const app = createHttpApp({
-		config: {
-			host: "127.0.0.1",
-			port: 80,
-			publicOrigin: "http://localhost",
-		},
-		logger: pino({ enabled: false }),
-		inspection,
-	});
-	try {
-		const url = `/api/files/${fileId()}/chapters?sourceVersion=${version}`;
-		const response = await app.inject({ url });
-		expect(response.statusCode).toBe(200);
-		expect(response.json()).toEqual({
-			sourceVersion: version,
-			chapters: [{ title: "Opening", startMs: 0, endMs: 1000 }],
-		});
-		expect(response.headers["cache-control"]).toBe("no-store");
-		expect(probe).toHaveBeenCalledTimes(1);
-		expect(
-			(
-				await app.inject({
-					url: `/api/files/${fileId()}/chapters?sourceVersion=obsolete`,
-				})
-			).statusCode,
-		).toBe(409);
-		expect(
-			(await app.inject({ url: `/api/files/${fileId()}/chapters` })).statusCode,
-		).toBe(400);
-		const other = await library.sources.resolveSource(fileId(1));
-		probe.mockRejectedValueOnce(new MediaToolError("TOOL_FAILED", "failed"));
-		const unavailable = await app.inject({
-			url: `/api/files/${fileId(1)}/chapters?sourceVersion=${other.identity.sourceVersion}`,
-		});
-		expect(unavailable.statusCode).toBe(503);
-		expect(unavailable.json().error.code).toBe("MEDIA_INSPECTION_UNAVAILABLE");
-	} finally {
-		await app.close();
 	}
 });
 

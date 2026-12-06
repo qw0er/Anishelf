@@ -1,4 +1,3 @@
-import type { AutoPreparationPreset } from "@anishelf/contracts/auto-preparation";
 import type { MediaProcessingPlan } from "@anishelf/media-tools";
 import type { DeepReadonly } from "../../../shared/policy.js";
 
@@ -10,12 +9,10 @@ export interface PreparationSettingsSnapshot {
 	videoStreamIndex: number;
 	audioStreamIndices: readonly number[];
 	plan: Omit<DeepReadonly<MediaProcessingPlan>, "id">;
-	automaticPreset?: DeepReadonly<AutoPreparationPreset>;
 }
 
 export interface PreparationDemand {
 	origin: "manual" | "automatic";
 	presetId?: string;
 	presetFingerprint?: string;
-	presetSnapshot?: DeepReadonly<AutoPreparationPreset>;
 }

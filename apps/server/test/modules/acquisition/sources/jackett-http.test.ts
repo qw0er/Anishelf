@@ -77,7 +77,6 @@ test("Source connector settings and unified diagnostics require authentication a
 	const payload = {
 		generation: current.json().generation,
 		url: "http://jackett:9117",
-		managementUrl: "https://sites.example.org/",
 		origin: "external",
 		apiKey: secret,
 		providers: ["example"],
@@ -95,7 +94,6 @@ test("Source connector settings and unified diagnostics require authentication a
 	expect(saved.statusCode).toBe(200);
 	expect(saved.body).not.toContain(secret);
 	expect(saved.json().ready).toBe(true);
-	expect(saved.json().managementUrl).toBe("https://sites.example.org/");
 	expect(
 		(
 			await app.inject({

@@ -184,7 +184,7 @@ test("the relations API caches and paginates Bangumi anime and external works", 
 	expect(fetcher.mock.calls[0]?.[0]).toMatchObject({
 		url: "https://api.bgm.tv/v0/subjects/400602/subjects",
 	});
-	const cached = await app.inject({ url: `${url}&cachedOnly=true` });
+	const cached = await app.inject({ url });
 	expect(cached.json().snapshotId).toBe(first.json().snapshotId);
 	expect(fetcher).toHaveBeenCalledTimes(1);
 	const next = await app.inject({ url: `${url}&page=2` });

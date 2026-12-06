@@ -24,7 +24,6 @@ export interface AuthenticationStore {
 		fingerprint: string,
 		now: number,
 	): DeviceSession | undefined;
-	listDeviceSessions(fingerprint: string, now: number): DeviceSession[];
 	deleteDeviceSession(id: string): boolean;
 	saveLink(link: {
 		tokenHash: string;

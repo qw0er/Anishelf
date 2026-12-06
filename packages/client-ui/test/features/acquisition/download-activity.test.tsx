@@ -73,8 +73,6 @@ function fixture(override: Partial<typeof item> = {}, hasSubscription = true) {
 	const request = vi
 		.spyOn(api, "request")
 		.mockImplementation(async (path, method) => {
-			if (path === "/api/settings")
-				return { qbittorrentWebUiUrl: "https://downloads.example.org/" };
 			if (path.includes("/retry")) return { accepted: true };
 			if (method === "GET") return activity;
 			throw new Error("Unexpected request");
@@ -91,7 +89,7 @@ function fixture(override: Partial<typeof item> = {}, hasSubscription = true) {
 	);
 	return request;
 }
-test("compact activity is collapsed, reports real progress and delegates transfer controls to WebUI", async () => {
+test("compact activity is collapsed and reports real progress without inline transfer controls", async () => {
 	const request = fixture();
 	await screen.findByText("Downloading 42%");
 	const progress = screen.getByRole("progressbar", {
@@ -104,9 +102,6 @@ test("compact activity is collapsed, reports real progress and delegates transfe
 			.querySelector("[data-slot=collapsible-trigger]")
 			?.getAttribute("aria-expanded"),
 	).toBe("false");
-	expect(
-		screen.getByRole("link", { name: "Open WebUI" }).getAttribute("href"),
-	).toBe("https://downloads.example.org/");
 	expect(
 		screen.queryByRole("button", { name: /pause|resume|cancel|delete|retry/i }),
 	).toBeNull();

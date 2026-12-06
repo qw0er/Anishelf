@@ -1,12 +1,11 @@
-import { DomainError } from "../../../../shared/errors.js";
 import {
 	type CachedMetadata,
 	MetadataError,
 	type MetadataFailure,
 	type WorkDetails,
 } from "../../external-works/metadata/public.js";
-import { conflict, target, text } from "../domain/mapping.js";
-import type { LocalEpisode, LocalWorkDetail } from "../domain/model.js";
+import { conflict } from "../domain/mapping.js";
+import type { LocalWorkDetail } from "../domain/model.js";
 import type { CatalogContext } from "./context.js";
 import type { CatalogQueries } from "./queries.js";
 
@@ -15,70 +14,6 @@ export class WorkApplication {
 		private readonly context: CatalogContext,
 		private readonly queries: CatalogQueries,
 	) {}
-	async editEpisode(
-		id: string,
-		episodeId: string,
-		revision: number,
-		number: string,
-		label: string,
-	): Promise<LocalEpisode> {
-		const scope = await this.context.scope();
-		const work = this.context.requireWork(id, scope.ids);
-		if (work.revision !== revision) conflict();
-		const episodes = this.context.options.store.episodes(id);
-		const episode = episodes.find((item) => item.id === episodeId);
-		if (!episode)
-			throw new DomainError("CATALOG_NOT_FOUND", "Episode was not found.");
-		const value = target(
-			{ kind: episode.kind, number, label },
-			work.episodeCount,
-			work.format,
-		);
-		if (
-			episodes.some(
-				(item) =>
-					item.id !== episodeId &&
-					item.kind === value.kind &&
-					item.number === value.number,
-			)
-		)
-			conflict("Another episode already uses that identity.");
-		const updated: LocalEpisode = {
-			...episode,
-			number: value.number,
-			label: text(label),
-			provenance: "confirmed",
-		};
-		const link = this.context.options.store.link(id);
-		if (!link) throw new Error("Provider link is missing.");
-		this.context.options.store.transaction((store) => {
-			if (store.work(id)?.revision !== revision) conflict();
-			for (const { review } of store.versions(episodeId, scope.ids)) {
-				store.decide(
-					review.id,
-					review.revision,
-					review.decision,
-					"Episode identity manually edited.",
-					"manual",
-				);
-			}
-			store.saveEpisode(updated);
-			store.saveWork(
-				{ ...work, revision: revision + 1, updatedAt: Date.now() },
-				link,
-			);
-		});
-		this.context.options.logger.info(
-			{
-				event: "catalog.episode_edited",
-				workId: id,
-				episodeId,
-				revision: revision + 1,
-			},
-			"Catalog episode identity updated.",
-		);
-		return updated;
-	}
 	async refresh(id: string, revision: number): Promise<LocalWorkDetail> {
 		const started = performance.now();
 		const scope = await this.context.scope();

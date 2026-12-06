@@ -405,15 +405,6 @@ test("changing the service address requires an explicit key and management URLs 
 			indexers: [],
 		}),
 	).rejects.toMatchObject({ code: "invalid_configuration" });
-	await expect(
-		connection.save({
-			generation,
-			url: "http://external:9117",
-			managementUrl: "https://user:password@example.org",
-			origin: "external",
-			indexers: [],
-		}),
-	).rejects.toThrow();
 	expect(connection.settings().generation).toBe(generation);
 });
 

@@ -15,9 +15,6 @@ const jackettConfigurationSchema = Type.Object({
 		Type.Null(),
 		Type.Object({
 			url: Type.String({ minLength: 1, maxLength: 2048 }),
-			managementUrl: Type.Optional(
-				Type.Union([Type.String({ maxLength: 2048 }), Type.Null()]),
-			),
 			apiKey: Type.Union([
 				Type.Null(),
 				Type.String({ minLength: 1, maxLength: 4096 }),

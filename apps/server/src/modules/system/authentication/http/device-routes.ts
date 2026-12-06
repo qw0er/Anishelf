@@ -1,11 +1,9 @@
 import {
 	DeviceLoginRequestSchema,
 	DeviceLoginResponseSchema,
-	DeviceSessionIdSchema,
 	DeviceSessionSchema,
 } from "@anishelf/contracts/schemas/authentication";
 import type { FastifyRequest } from "fastify";
-import { Type } from "typebox";
 import { DomainError } from "../../../../shared/errors.js";
 import type { HttpInstance } from "../../../../transport/instance.js";
 import type { AuthenticationService } from "../application.js";
@@ -67,11 +65,6 @@ export function registerDeviceRoutes(
 			return reply.code(201).send(login);
 		},
 	);
-	app.get(
-		deviceLoginPath,
-		{ schema: { response: { 200: Type.Array(DeviceSessionSchema) } } },
-		async () => sessions.list(),
-	);
 	registerCurrentDeviceRoute(app, getDevice);
 	function revokeDevice(request: FastifyRequest, id: string) {
 		if (sessions.revoke(id))
@@ -84,12 +77,4 @@ export function registerDeviceRoutes(
 		revokeDevice(request, requireCurrentDevice(getDevice(request)).id);
 		return reply.code(204).send();
 	});
-	app.delete(
-		`${deviceLoginPath}/:id`,
-		{ schema: { params: Type.Object({ id: DeviceSessionIdSchema }) } },
-		async (request, reply) => {
-			revokeDevice(request, request.params.id);
-			return reply.code(204).send();
-		},
-	);
 }

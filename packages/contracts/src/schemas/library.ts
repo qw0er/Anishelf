@@ -1,6 +1,5 @@
 import { Type } from "typebox";
 import { NonnegativeIntegerSchema, ResourceIdSchema } from "./common.ts";
-import { TranscodeProfileIdSchema } from "./transcode-profiles.ts";
 
 export const ScanWarningSummaryDtoSchema = Type.Object(
 	{ count: NonnegativeIntegerSchema, messages: Type.Array(Type.String()) },
@@ -156,12 +155,8 @@ export function createSettingsSchemas() {
 			defaultMetadataProvider: Type.Optional(
 				Type.Union([Type.Literal("anilist"), Type.Literal("bangumi")]),
 			),
-			defaultTranscodeProfileId: Type.Optional(TranscodeProfileIdSchema),
 			defaultAcquisitionProfileId: Type.Optional(
 				Type.String({ pattern: "^(builtin|custom):[a-z][a-z0-9-]{0,63}$" }),
-			),
-			qbittorrentWebUiUrl: Type.Optional(
-				Type.Union([Type.String({ maxLength: 2048 }), Type.Null()]),
 			),
 		},
 		{ additionalProperties: false },
@@ -187,9 +182,6 @@ export function createSettingsSchemas() {
 			),
 			defaultAcquisitionProfileId: Type.Optional(
 				Type.String({ pattern: "^(builtin|custom):[a-z][a-z0-9-]{0,63}$" }),
-			),
-			qbittorrentWebUiUrl: Type.Optional(
-				Type.Union([Type.String({ maxLength: 2048 }), Type.Null()]),
 			),
 		},
 		{ additionalProperties: false, minProperties: 1 },

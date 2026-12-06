@@ -38,7 +38,6 @@ export type DirectorySearchResponse = Static<
 	typeof schemas.DirectorySearchResponseSchema
 >;
 export type FileResponse = Static<typeof schemas.FileResponseSchema>;
-export type ChaptersResponse = Static<typeof schemas.ChaptersResponseSchema>;
 export type ApiErrorResponse = Static<typeof schemas.ApiErrorResponseSchema>;
 export type PlaybackProgressDto = Static<
 	typeof schemas.PlaybackProgressDtoSchema
@@ -49,7 +48,6 @@ export type OpenPlaybackRequest = Static<
 export type PlaybackSessionResponse = Static<
 	typeof schemas.PlaybackSessionResponseSchema
 >;
-export type PlaybackPlanDto = Static<typeof schemas.PlaybackPlanSchema>;
 export type PreparationTaskResponse = Static<
 	typeof schemas.PreparationTaskSchema
 >;

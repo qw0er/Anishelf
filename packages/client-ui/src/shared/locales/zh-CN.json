@@ -96,7 +96,6 @@
 			"PLAYBACK_PERSISTENCE_FAILED": "无法加载或保存播放进度，请重试。",
 			"SUBTITLE_TOO_LARGE": "字幕超过 {{maximumMiB}} MiB 的限制。",
 			"SUBTITLE_INVALID_ENCODING": "请将字幕保存为 UTF-8 或带字节序标记的 UTF-16。",
-			"MEDIA_INSPECTION_UNAVAILABLE": "媒体检查不可用或正忙，请稍后重试。",
 			"METADATA_NOT_FOUND": "此作品的元数据不可用。",
 			"UPDATE_CHECK_FAILED": "无法从 GitHub 检查更新，请稍后重试。",
 			"RESOURCE_CONFLICT": "资源已改变、目标已存在或移动跨越文件系统。请刷新文件列表后重试。",
@@ -637,8 +636,7 @@
 			"SUBTITLE_TOO_LARGE": "字幕超过大小限制。",
 			"SUBTITLE_CACHE_FULL": "字幕缓存已满。",
 			"PLAYBACK_CONFLICT": "源文件已更改，请重新打开文件。",
-			"SUBTITLE_INTERRUPTED": "字幕准备已中断，请重试。",
-			"SUBTITLE_PREPARATION_UNAVAILABLE": "服务器上的字幕准备功能不可用。"
+			"SUBTITLE_INTERRUPTED": "字幕准备已中断，请重试。"
 		}
 	},
 	"compatibility": {
@@ -1106,7 +1104,6 @@
 			"automaticDownload": "自动下载",
 			"discoveryOnly": "仅发现",
 			"pausedStatus": "自动获取已暂停",
-			"openWebui": "打开 WebUI",
 			"retryStatus": "重试状态",
 			"discoveryOnlyHint": "仅发现。",
 			"enableAutomatic": "启用自动下载",

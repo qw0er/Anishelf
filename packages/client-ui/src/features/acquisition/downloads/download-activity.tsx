@@ -8,13 +8,11 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../shared/components/ui/collapsible.js";
-import { ExternalLink as ExternalAnchor } from "../../../shared/components/ui/external-link.js";
 import { Progress } from "../../../shared/components/ui/progress.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
-import { settingsQuery } from "../../settings/public.js";
 import { SubscriptionSchedule } from "../subscriptions/subscription-schedule.js";
 import {
 	getSubscription,
@@ -162,7 +160,6 @@ export function DownloadActivityPanel({
 	const [page, setPage] = useState(1),
 		[diagnostics, setDiagnostics] = useState(false),
 		[releasePage, setReleasePage] = useState(1);
-	const settings = useQuery(settingsQuery());
 	const query = useQuery({
 		queryKey: [...downloadKeys, workKey, episode ? "episodes" : page],
 		staleTime: 5_000,
@@ -546,14 +543,6 @@ export function DownloadActivityPanel({
 						</div>
 					</CollapsibleContent>
 				</Collapsible>
-			)}
-			{settings.data?.qbittorrentWebUiUrl && (
-				<ExternalAnchor
-					className={buttonStyles("ghost")}
-					href={settings.data.qbittorrentWebUiUrl}
-				>
-					{t("acquisition.activity.openWebui")}
-				</ExternalAnchor>
 			)}
 		</div>
 	);

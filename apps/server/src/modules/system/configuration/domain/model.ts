@@ -9,7 +9,6 @@ export interface DeploymentConfig {
 	trustedProxies?: readonly string[];
 	dataDir: string;
 	initialResourceRoots?: string[];
-	initialQbittorrentWebUiUrl?: string;
 	qbittorrentApiUrl?: string;
 	bundledQbittorrentConnectionFile?: string;
 	bundledJackettConfigFile?: string;

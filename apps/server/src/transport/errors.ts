@@ -111,18 +111,6 @@ const domainErrors: Record<ErrorCode, { status: number; message: string }> = {
 		status: 507,
 		message: "Insufficient disk storage for media preparation.",
 	},
-	MEDIA_INSPECTION_UNAVAILABLE: {
-		status: 503,
-		message: "Media inspection is unavailable or busy. Retry shortly.",
-	},
-	SUBTITLE_UNSUPPORTED: {
-		status: 422,
-		message: "This subtitle track is not supported.",
-	},
-	SUBTITLE_PREPARATION_UNAVAILABLE: {
-		status: 503,
-		message: "Subtitle preparation is unavailable.",
-	},
 	SUBTITLE_TOO_LARGE: {
 		status: 413,
 		message: "The subtitle exceeds the configured size limit.",

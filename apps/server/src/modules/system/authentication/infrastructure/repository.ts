@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, lte, ne, or, sql } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
 import type { AuthenticationStore } from "../ports.js";
 import {
@@ -104,19 +104,6 @@ export class AuthenticationRepository implements AuthenticationStore {
 				),
 			)
 			.get();
-	}
-	listDeviceSessions(fingerprint: string, now: number) {
-		return this.store
-			.select(deviceFields)
-			.from(deviceSessions)
-			.where(
-				and(
-					eq(deviceSessions.fingerprint, fingerprint),
-					gt(deviceSessions.expiresAt, now),
-				),
-			)
-			.orderBy(desc(deviceSessions.createdAt), deviceSessions.id)
-			.all();
 	}
 	deleteDeviceSession(id: string) {
 		return (

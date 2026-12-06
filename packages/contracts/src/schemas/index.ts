@@ -3,7 +3,6 @@ export * from "./anime-catalog.ts";
 export * from "./anime-detail.ts";
 export * from "./anime-library.ts";
 export * from "./authentication.ts";
-export * from "./chapters.ts";
 export * from "./common.ts";
 export * from "./library.ts";
 export * from "./media.ts";

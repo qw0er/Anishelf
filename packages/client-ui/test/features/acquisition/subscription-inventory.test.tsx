@@ -73,7 +73,6 @@ function fixture() {
 			if (path === "/api/acquisition/watching")
 				return structuredClone(watching);
 			if (path === "/api/acquisition/profiles") return { profiles: [] };
-			if (path === "/api/settings") return { qbittorrentWebUiUrl: "" };
 			if (path.startsWith("/api/acquisition/downloads"))
 				return { items: [], active: 0, total: 0, page: 1 };
 			if (path === "/api/acquisition/watching/works") {

@@ -145,7 +145,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 			saveSourceConnector({
 				generation: settings.generation,
 				url,
-				managementUrl: settings.managementUrl ?? null,
 				origin:
 					settings.origin === "bundled" && url === settings.url
 						? "bundled"
@@ -168,7 +167,6 @@ function ConnectorForm({ settings }: { settings: SourceConnectorSettings }) {
 			saveSourceConnector({
 				generation: settings.generation,
 				url: settings.url ?? "",
-				managementUrl: settings.managementUrl ?? null,
 				origin: settings.origin ?? "external",
 				providers,
 			}),

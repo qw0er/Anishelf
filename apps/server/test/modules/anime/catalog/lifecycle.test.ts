@@ -47,14 +47,6 @@ test("closing Catalog stops every composed use case before reading or mutating s
 			}),
 		() => f.catalog.reject(row.reviewId, row.revision, "Rejected"),
 		() => f.catalog.remove(row.reviewId, row.revision, "Removed"),
-		() =>
-			f.catalog.editEpisode(
-				committed.workId,
-				"unused",
-				committed.revision,
-				"1",
-				"Changed",
-			),
 		() => f.catalog.refresh(committed.workId, committed.revision),
 	];
 	for (const call of calls)

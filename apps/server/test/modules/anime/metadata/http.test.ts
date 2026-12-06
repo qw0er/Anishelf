@@ -58,13 +58,6 @@ test("HTTP exposes normalized cache envelopes, refresh, artwork and safe failure
 			(await app.inject({ url: "/api/metadata/search?query=x&perPage=99" }))
 				.statusCode,
 		).toBe(400);
-		expect(
-			(
-				await app.inject({
-					url: `/api/metadata/${publicMetadata.resolveReference("1").id}?cachedOnly=true`,
-				})
-			).statusCode,
-		).toBe(404);
 		fetcher.mockImplementationOnce(async () => new Response(png));
 		const status = await app.inject({
 			url: "/api/metadata/anilist/154587/artwork/cover",

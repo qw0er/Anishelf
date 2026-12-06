@@ -1,10 +1,8 @@
-import type { AutoPreparationPreset } from "@anishelf/contracts/auto-preparation";
 import type {
 	AudioEncoding,
 	EncodingOptions,
 	VideoEncoding,
 } from "./encoding.ts";
-import type { DeepReadonly } from "./policy.ts";
 
 /** Explicit execution requirements, independent of compatibility recommendations. */
 type MediaStreamExecution =
@@ -29,7 +27,6 @@ export interface MediaProcessingPlan {
 		parameters?: AudioEncoding;
 		default?: boolean;
 	}[];
-	acceptance?: DeepReadonly<NonNullable<AutoPreparationPreset["accept"]>>;
 	/** FFmpeg muxer name; no built-in target or encoder preset. */
 	container: string;
 	/** Completed file or fragmented MP4 suitable for a future MSE delivery adapter. */

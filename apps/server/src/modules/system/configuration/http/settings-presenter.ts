@@ -11,11 +11,5 @@ export function settingsResponse(
 		...(settings.defaultAcquisitionProfileId === undefined
 			? {}
 			: { defaultAcquisitionProfileId: settings.defaultAcquisitionProfileId }),
-		...(settings.qbittorrentWebUiUrl === undefined
-			? {}
-			: { qbittorrentWebUiUrl: settings.qbittorrentWebUiUrl }),
-		...(settings.defaultTranscodeProfileId === undefined
-			? {}
-			: { defaultTranscodeProfileId: settings.defaultTranscodeProfileId }),
 	};
 }

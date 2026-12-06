@@ -108,7 +108,6 @@ export class ConfigurationService {
 		const persistent = await PersistentConfiguration.load(
 			deployment.dataDir,
 			deployment.initialResourceRoots,
-			deployment.initialQbittorrentWebUiUrl,
 		);
 		const transcode = await loadTranscodeProfiles(deployment.dataDir);
 		return new ConfigurationService(

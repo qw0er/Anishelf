@@ -16,7 +16,6 @@ import { isFullyQualifiedPath } from "../../../../platform/paths.js";
 import { storageRules } from "../../../../platform/storage.js";
 import { DomainError } from "../../../../shared/errors.js";
 import type { DeploymentConfig } from "../domain/model.js";
-import { normalizeQbittorrentWebUiUrl } from "../domain/webui-url.js";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -88,32 +87,28 @@ function initialRoots(env: Environment): string[] | undefined {
 	);
 }
 
-function initialQbittorrentWebUiUrl(env: Environment): string | undefined {
-	const value = env.ANISHELF_INITIAL_QBITTORRENT_WEBUI_URL;
-	if (value === undefined || !value.trim()) return undefined;
-	try {
-		const url = normalizeQbittorrentWebUiUrl(value);
-		if (url) return url;
-	} catch {
-		// Report the initializer name without including the supplied URL.
-	}
-	invalid(
-		"ANISHELF_INITIAL_QBITTORRENT_WEBUI_URL must be an absolute HTTP(S) URL without credentials.",
-	);
-}
-
 function qbittorrentApiUrl(env: Environment): string | undefined {
 	const value = env.ANISHELF_QBITTORRENT_API_URL;
 	if (value === undefined || !value.trim()) return undefined;
 	try {
-		const normalized = normalizeQbittorrentWebUiUrl(value);
-		if (normalized) {
-			const url = new URL(normalized);
-			if (!url.search && !url.hash) {
-				url.pathname = `${url.pathname.replace(/\/+$/, "")}/`;
-				return url.href;
-			}
-		}
+		const trimmed = value.trim();
+		if (
+			trimmed.length > 2048 ||
+			[...trimmed].some((character) => character.charCodeAt(0) <= 32) ||
+			trimmed.includes("\\")
+		)
+			throw new Error();
+		const url = new URL(trimmed);
+		if (
+			!["http:", "https:"].includes(url.protocol) ||
+			url.username ||
+			url.password ||
+			url.search ||
+			url.hash
+		)
+			throw new Error();
+		url.pathname = `${url.pathname.replace(/\/+$/, "")}/`;
+		return url.href;
 	} catch {
 		// Keep credential-bearing input out of diagnostics.
 	}
@@ -262,7 +257,6 @@ export function parseDeploymentConfig(
 		invalid("ANISHELF_LOG_DESTINATION must be 'stdout', 'file', or 'both'.");
 	}
 	const resourceInitializers = initialRoots(env);
-	const webUiInitializer = initialQbittorrentWebUiUrl(env);
 	const apiUrl = qbittorrentApiUrl(env);
 	const mediaTools = {
 		ffmpegPath:
@@ -293,9 +287,6 @@ export function parseDeploymentConfig(
 		...(resourceInitializers === undefined
 			? {}
 			: { initialResourceRoots: resourceInitializers }),
-		...(webUiInitializer === undefined
-			? {}
-			: { initialQbittorrentWebUiUrl: webUiInitializer }),
 		...(apiUrl === undefined ? {} : { qbittorrentApiUrl: apiUrl }),
 		...(env.ANISHELF_BUNDLED_QBITTORRENT_CONNECTION_FILE === undefined
 			? {}

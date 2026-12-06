@@ -128,17 +128,8 @@ export const MetadataReferenceParamsSchema = Type.Object(
 	},
 	{ additionalProperties: false },
 );
-export const MetadataReadQuerySchema = Type.Object(
-	{
-		cachedOnly: Type.Optional(
-			Type.Union([Type.Literal("true"), Type.Literal("false")]),
-		),
-	},
-	{ additionalProperties: false },
-);
 export const MetadataPageQuerySchema = Type.Object(
 	{
-		...MetadataReadQuerySchema.properties,
 		page: Type.Optional(Type.String({ pattern: "^[1-9][0-9]{0,3}$" })),
 		perPage: Type.Optional(Type.String({ pattern: "^[1-9][0-9]?$" })),
 	},

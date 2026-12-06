@@ -2,7 +2,6 @@ import {
 	MetadataAiringResponseSchema,
 	MetadataDetailsResponseSchema,
 	MetadataPageQuerySchema,
-	MetadataReadQuerySchema,
 	MetadataReferenceParamsSchema,
 	MetadataReferenceSchema,
 	MetadataRelationsResponseSchema,
@@ -99,7 +98,7 @@ export function registerMetadataRoutes(
 						page: Number(request.query.page ?? 1),
 						perPage: Number(request.query.perPage ?? 10),
 					},
-					{ signal, cachedOnly: request.query.cachedOnly === "true" },
+					{ signal },
 				),
 			);
 		},
@@ -109,17 +108,13 @@ export function registerMetadataRoutes(
 		{
 			schema: {
 				params: MetadataReferenceParamsSchema,
-				querystring: MetadataReadQuerySchema,
 				response: { 200: MetadataDetailsResponseSchema },
 			},
 		},
 		async (request, reply) => {
 			reply.header("Cache-Control", "no-store");
 			return withSignal(request, reply, (signal) =>
-				metadata.get(reference(request.params), {
-					signal,
-					cachedOnly: request.query.cachedOnly === "true",
-				}),
+				metadata.get(reference(request.params), { signal }),
 			);
 		},
 	);
@@ -139,7 +134,7 @@ export function registerMetadataRoutes(
 					reference(request.params),
 					Number(request.query.page ?? 1),
 					Number(request.query.perPage ?? 25),
-					{ signal, cachedOnly: request.query.cachedOnly === "true" },
+					{ signal },
 				),
 			);
 		},
@@ -160,7 +155,7 @@ export function registerMetadataRoutes(
 					reference(request.params),
 					Number(request.query.page ?? 1),
 					Number(request.query.perPage ?? 25),
-					{ signal, cachedOnly: request.query.cachedOnly === "true" },
+					{ signal },
 				),
 			);
 		},

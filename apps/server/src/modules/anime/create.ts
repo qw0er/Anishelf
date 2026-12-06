@@ -102,7 +102,6 @@ export async function createAnimeModule(options: {
 		metadata,
 		catalog: catalog
 			? {
-					list: catalog.list,
 					getLocalWorkDetail: catalog.getLocalWorkDetail,
 					source: catalog.source,
 					review: catalog.review,
@@ -112,7 +111,6 @@ export async function createAnimeModule(options: {
 					confirm: catalog.confirm,
 					reject: catalog.reject,
 					remove: catalog.remove,
-					editEpisode: catalog.editEpisode,
 					refresh: catalog.refresh,
 				}
 			: undefined,

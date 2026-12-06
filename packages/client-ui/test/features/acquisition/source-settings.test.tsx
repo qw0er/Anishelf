@@ -70,7 +70,6 @@ function fixture(initial?: Partial<SourceConnectorSettings>) {
 				const value = body as {
 					url: string;
 					providers: string[];
-					managementUrl: string | null;
 				};
 				settings = {
 					...settings,
@@ -79,7 +78,6 @@ function fixture(initial?: Partial<SourceConnectorSettings>) {
 					origin: "external",
 					hasApiKey: true,
 					providers: value.providers,
-					managementUrl: value.managementUrl,
 				};
 			} else if (method === "DELETE")
 				settings = {
@@ -255,7 +253,6 @@ test("site and connection saves preserve the other editor's draft", async () => 
 	).toEqual({
 		generation: "one",
 		url: "http://jackett:9117/",
-		managementUrl: null,
 		origin: "external",
 		providers: ["other", "nyaasi"],
 	});
@@ -275,7 +272,6 @@ test("site and connection saves preserve the other editor's draft", async () => 
 	).toEqual({
 		generation: "one-saved",
 		url: "http://replacement:9117/",
-		managementUrl: null,
 		origin: "external",
 		providers: ["other", "nyaasi"],
 		apiKey: "draft-secret",

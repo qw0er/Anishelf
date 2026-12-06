@@ -57,7 +57,6 @@ export type SourceInput =
 interface SourceConnectorSettings {
 	bundledAvailable?: boolean;
 	bundledSetup?: "waiting" | "pending" | "complete" | "manual";
-	managementUrl?: string | null;
 	generation: string;
 	url: string | null;
 	origin: "bundled" | "external" | null;
@@ -67,7 +66,6 @@ interface SourceConnectorSettings {
 	error: string | null;
 }
 interface SourceConnectorUpdate {
-	managementUrl?: string | null;
 	generation: string;
 	url: string;
 	apiKey?: string | null;

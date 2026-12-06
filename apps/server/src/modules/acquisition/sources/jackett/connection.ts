@@ -53,7 +53,6 @@ export class JackettConnection {
 		return {
 			generation: this.saved.generation,
 			url: connection?.url ?? null,
-			managementUrl: connection?.managementUrl ?? null,
 			origin: connection?.origin ?? null,
 			indexers: [...(connection?.indexers ?? [])],
 			hasApiKey: Boolean(connection?.apiKey),
@@ -67,8 +66,6 @@ export class JackettConnection {
 		connection: NonNullable<JackettConfiguration["connection"]>,
 	) {
 		connection.url = jackettUrl(connection.url);
-		if (connection.managementUrl)
-			connection.managementUrl = jackettUrl(connection.managementUrl);
 		if (
 			!["bundled", "external"].includes(connection.origin) ||
 			connection.indexers.length > 32 ||
@@ -119,10 +116,6 @@ export class JackettConnection {
 				throw new SourceError("invalid_configuration");
 			const connection = {
 				url: input.url,
-				managementUrl:
-					input.managementUrl === undefined
-						? (this.saved.connection?.managementUrl ?? null)
-						: input.managementUrl,
 				origin: input.origin,
 				indexers: [...input.indexers],
 				apiKey:

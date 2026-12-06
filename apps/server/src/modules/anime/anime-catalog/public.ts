@@ -14,7 +14,6 @@ import type {
 	CatalogQuery,
 	Confirmation,
 	ConfirmationResult,
-	LocalEpisode,
 	LocalWorkDetail,
 	Page,
 	PreviewRequest,
@@ -95,13 +94,6 @@ export interface AnimeCatalogApi {
 	confirm(request: Confirmation): Promise<ConfirmationResult>;
 	reject(id: string, revision: number, reason: string): Promise<ReviewItem>;
 	remove(id: string, revision: number, reason: string): Promise<ReviewItem>;
-	editEpisode(
-		id: string,
-		episodeId: string,
-		revision: number,
-		number: string,
-		label: string,
-	): Promise<LocalEpisode>;
 	refresh(id: string, revision: number): Promise<LocalWorkDetail>;
 	close(): void;
 }

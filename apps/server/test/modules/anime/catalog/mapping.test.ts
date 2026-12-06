@@ -141,17 +141,14 @@ test("corroborated automatic offsets persist once and special zero still needs m
 
 test("stable episode IDs, mappings and source progress survive rescan refresh and restart", async () => {
 	const f = await fixture(undefined, undefined, true);
-	const result = await confirm(f);
+	const initialRows = await rows(f);
+	required(initialRows[0]).targets = [
+		{ kind: "regular", number: "1", label: "Custom episode title" },
+	];
+	const result = await confirm(f, Promise.resolve(initialRows));
 	let detail = await f.catalog.getLocalWorkDetail(result.workId);
 	const originalTitle = detail.work.displayTitle;
 	const episodeId = required(detail.episodes[0]).id;
-	await f.catalog.editEpisode(
-		result.workId,
-		episodeId,
-		detail.work.revision,
-		"1",
-		"Custom episode title",
-	);
 	const review = required((await f.catalog.reviews()).items[0]);
 	f.database.playback.openGeneration(review.sourceId);
 	const progress = f.database.playback.get(review.sourceId);
@@ -213,15 +210,26 @@ test("source playback metadata follows local edits, removal and replacement", as
 	f.setData({ ...details(), episodeCount: null });
 	const confirmed = await confirm(f);
 	const detail = await f.catalog.getLocalWorkDetail(confirmed.workId);
-	const episode = required(
-		detail.episodes.find((item) => item.versions.length),
-	);
-	await f.catalog.editEpisode(
-		detail.work.id,
-		episode.id,
-		detail.work.revision,
-		"3",
-		"Local episode",
+	const editPreview = await f.catalog.preview({
+		reference: project(f),
+		rows: [
+			{
+				reviewId: review.id,
+				revision: review.revision + 1,
+				reason: "Local episode edit",
+				targets: [{ kind: "regular", number: "3", label: "Local episode" }],
+			},
+		],
+	});
+	await f.catalog.confirm({
+		operationKey: "local-episode-edit",
+		previewId: editPreview.id,
+		replace: true,
+	});
+	const updatedEpisode = required(
+		(await f.catalog.getLocalWorkDetail(confirmed.workId)).episodes.find(
+			(item) => item.number === "3",
+		),
 	);
 	expect(await f.catalog.source(review.fileId)).toEqual({
 		sourceVersion: review.sourceVersion,
@@ -230,7 +238,7 @@ test("source playback metadata follows local edits, removal and replacement", as
 				workId: confirmed.workId,
 				workTitle: detail.work.providerTitle,
 				reference: project(f),
-				episodeId: episode.id,
+				episodeId: updatedEpisode.id,
 				kind: "regular",
 				number: "3",
 				label: "Local episode",

@@ -3,8 +3,6 @@ import {
 	originalTimeline,
 	sourceTimeMs,
 } from "@anishelf/contracts/media";
-import { PlaybackPlanSchema } from "@anishelf/contracts/schemas/playback";
-import { Check } from "typebox/value";
 import { expect, test } from "vitest";
 
 test("source mapping survives an offset restart and nonzero media origin", () => {
@@ -18,36 +16,4 @@ test("source mapping survives an offset restart and nonzero media origin", () =>
 	expect(sourceTimeMs(9999999, timeline)).toBe(1800000);
 	expect(sourceTimeMs(1234, originalTimeline())).toBe(1234);
 	expect(() => sourceTimeMs(Number.NaN, timeline)).toThrow(RangeError);
-});
-
-test("resource contracts reject unsupported delivery modes and strip private fields", () => {
-	const resource = {
-		delivery: "file" as const,
-		url: "/api/prepared-media/artifact",
-		mimeType: "video/mp4",
-		timeline: originalTimeline(90000),
-	};
-	const plan = { mode: "prepared" as const, artifactId: "artifact", resource };
-	expect(Check(PlaybackPlanSchema, plan)).toBe(true);
-	expect(
-		Check(PlaybackPlanSchema, {
-			...plan,
-			resource: { ...resource, delivery: "hls" },
-		}),
-	).toBe(false);
-	expect(
-		Check(PlaybackPlanSchema, { mode: "preparing", taskId: "task", resource }),
-	).toBe(false);
-	expect(
-		Check(PlaybackPlanSchema, {
-			...plan,
-			resource: { ...resource, path: "/private/file" },
-		}),
-	).toBe(false);
-	expect(
-		Check(PlaybackPlanSchema, {
-			...plan,
-			mode: "realtime",
-		}),
-	).toBe(false);
 });

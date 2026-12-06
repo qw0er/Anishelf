@@ -37,7 +37,7 @@ export function integer(
 		invalid("Supply an integer within the supported range.");
 	return value;
 }
-export function target(
+function target(
 	value: EpisodeTarget,
 	count: number | null,
 	format: string | null,

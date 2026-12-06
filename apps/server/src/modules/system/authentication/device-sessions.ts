@@ -59,11 +59,6 @@ export function createDeviceSessions(
 				store.readDeviceSession(digest(token), service.fingerprint, Date.now()),
 			);
 		},
-		list() {
-			return deviceStore("list", () =>
-				store.listDeviceSessions(service.fingerprint, Date.now()),
-			);
-		},
 		revoke(id: string) {
 			return deviceStore("delete", () => store.deleteDeviceSession(id));
 		},

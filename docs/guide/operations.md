@@ -45,7 +45,6 @@ templates for container wiring.
 | `ANISHELF_DATA_DIR` | OS user data directory; `/var/lib/anishelf` for a Linux systemd system service in `system.slice` | Persistent app state |
 | `ANISHELF_INITIAL_RESOURCE_ROOTS` | Unset | Up to 64 media paths separated by the host path delimiter. Initializes missing settings only. |
 | `ANISHELF_QBITTORRENT_API_URL` | Unset | API form hint; does not save credentials or connect |
-| `ANISHELF_INITIAL_QBITTORRENT_WEBUI_URL` | Unset | Browser WebUI link for missing settings only |
 | `ANISHELF_BUNDLED_QBITTORRENT_CONNECTION_FILE` | Unset | Initial deployment credentials; manual connection/disconnect takes precedence |
 | `ANISHELF_BUNDLED_JACKETT_CONFIG_FILE` | Unset | Read-only native Jackett config for bundled connection import |
 | `ANISHELF_LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `silent` |
@@ -195,5 +194,4 @@ changes to the same paths from other applications during these commands.
 ASS/SSA tracks and their attached fonts from the selected file and renders them
 with JASSUB. Preparation is manual.
 See [manual preparation](manual-preparation.md). The default Matroska profile preserves
-subtitles, fonts and chapters. Legacy automatic preparation keys are ignored and are
-removed on the next settings save.
+subtitles, fonts and chapters.

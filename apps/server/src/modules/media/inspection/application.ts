@@ -1,6 +1,5 @@
-import { type MediaInfo, MediaToolError } from "@anishelf/media-tools";
+import { MediaToolError } from "@anishelf/media-tools";
 import type { Logger } from "pino";
-import { DomainError } from "../../../shared/errors.js";
 import type { DeepReadonly } from "../../../shared/policy.js";
 import type {
 	ResolvedSource,
@@ -139,30 +138,6 @@ export class MediaInspectionApplication implements MediaInspectionApi {
 		this.options.sources.assertAccessRevision(source.accessRevision);
 		// Each consumer owns its result; mutations cannot contaminate the shared cache.
 		return { source, info: structuredClone(info) };
-	}
-
-	async chapters(
-		fileId: string,
-		sourceVersion: string,
-	): Promise<{ sourceVersion: string; chapters: MediaInfo["chapters"] }> {
-		try {
-			const { source, info } = await this.inspect(fileId, sourceVersion);
-			return {
-				sourceVersion: source.identity.sourceVersion,
-				chapters: info.chapters,
-			};
-		} catch (cause) {
-			if (
-				cause instanceof MediaInspectionBusyError ||
-				cause instanceof MediaToolError
-			)
-				throw new DomainError(
-					"MEDIA_INSPECTION_UNAVAILABLE",
-					"Chapter inspection is unavailable.",
-					{ cause },
-				);
-			throw cause;
-		}
 	}
 
 	async reconcile(

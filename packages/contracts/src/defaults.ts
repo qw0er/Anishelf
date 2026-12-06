@@ -25,19 +25,8 @@ export const subtitleConstraints = Object.freeze({
 /** Bounds each browser negotiation independently of the preparation list window. */
 export const playbackSelectionConstraints = Object.freeze({
 	maximumCandidates: 128,
-	maximumFailedResources: 256,
 });
 
 export const preparationConstraints = Object.freeze({
 	moreBatchSize: 10,
-});
-
-export const subtitleFontConstraints: Readonly<{
-	maximumBytes: number;
-	maximumSetBytes: number;
-	maximumCount: number;
-}> = Object.freeze({
-	maximumBytes: 24 * 1024 * 1024,
-	maximumSetBytes: 64 * 1024 * 1024,
-	maximumCount: 32,
 });

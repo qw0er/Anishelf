@@ -83,17 +83,6 @@ test("System settings HTTP updates media settings while Resources reserves its s
 		});
 		expect(duplicateWrite.statusCode).toBe(400);
 
-		const webUi = await app.inject({
-			method: "PUT",
-			url: "/api/settings",
-			headers,
-			payload: { qbittorrentWebUiUrl: "https://downloads.example.com/" },
-		});
-		expect(webUi.statusCode).toBe(200);
-		expect(webUi.json()).toMatchObject({
-			resourceRoots: [root],
-			qbittorrentWebUiUrl: "https://downloads.example.com/",
-		});
 		const rejected = await app.inject({
 			method: "PUT",
 			url: "/api/settings",
@@ -129,20 +118,11 @@ test("a media settings patch does not restore a stale root or overwrite concurre
 		resourceRoots: [root],
 		titleDisplayPreference: "english",
 	});
-	const webUiWrite = settings.updateSettings({
-		qbittorrentWebUiUrl: "https://downloads.example.com/",
-	});
-	await Promise.all([
-		rootWrite,
-		profileWrite,
-		titlePreferenceWrite,
-		webUiWrite,
-	]);
+	await Promise.all([rootWrite, profileWrite, titlePreferenceWrite]);
 	expect(system.api.settings).toMatchObject({
 		resourceRoots: [other],
 		titleDisplayPreference: "english",
 		defaultTranscodeProfileId: "builtin:fast",
-		qbittorrentWebUiUrl: "https://downloads.example.com/",
 	});
 });
 

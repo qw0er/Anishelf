@@ -52,37 +52,24 @@ test("failed refresh after an intervening local edit cannot overwrite the edit",
 	);
 	const refreshing = f.catalog.refresh(result.workId, result.revision);
 	await vi.waitFor(() => expect(resolve).toBeDefined());
-	const episode = required(
-		(await f.catalog.getLocalWorkDetail(result.workId)).episodes[0],
-	);
-	await f.catalog.editEpisode(
-		result.workId,
-		episode.id,
-		result.revision,
-		episode.number,
-		"Concurrent correction",
-	);
+	const review = required((await f.catalog.reviews()).items[0]);
+	await f.catalog.remove(review.id, review.revision, "Concurrent removal");
 	required(resolve)({
 		data: { ...details(), description: "Refreshed" },
 	});
 	await expect(refreshing).rejects.toMatchObject({ code: "CATALOG_CONFLICT" });
-	expect(
-		(await f.catalog.getLocalWorkDetail(result.workId)).episodes[0]?.label,
-	).toBe("Concurrent correction");
+	expect((await f.catalog.review(review.id)).decision).toBe("rejected");
 });
 
 test("expired details return retained data immediately and coalesce automatic updates", async () => {
 	const f = await fixture();
-	const result = await confirm(f);
+	const selected = await rows(f);
+	required(selected[0]).targets = [
+		{ kind: "regular", number: "1", label: "My correction" },
+	];
+	const result = await confirm(f, Promise.resolve(selected));
 	const before = await f.catalog.getLocalWorkDetail(result.workId);
 	const episode = required(before.episodes[0]);
-	await f.catalog.editEpisode(
-		result.workId,
-		episode.id,
-		before.work.revision,
-		"1",
-		"My correction",
-	);
 	const review = required((await f.catalog.reviews()).items[0]);
 	f.database.playback.openGeneration(review.sourceId);
 	const progress = f.database.playback.get(review.sourceId);
@@ -223,8 +210,9 @@ test("automatic failure keeps the snapshot and honors persisted retry time acros
 });
 
 test("automatic refresh yields to a concurrent correction then adopts cached metadata without another provider read", async () => {
-	const f = await fixture();
-	const result = await confirm(f);
+	const f = await fixture(["Anime - 01.mkv", "Anime - 02.mkv"]);
+	const selected = await rows(f, ["1", "2"]);
+	const result = await confirm(f, Promise.resolve(selected));
 	const before = await f.catalog.getLocalWorkDetail(result.workId);
 	vi.spyOn(Date, "now").mockReturnValue(
 		before.metadata.fetchedAt + 8 * 24 * 60 * 60_000,
@@ -240,14 +228,8 @@ test("automatic refresh yields to a concurrent correction then adopts cached met
 	);
 	await f.catalog.getLocalWorkDetail(result.workId);
 	await vi.waitFor(() => expect(complete).toBeDefined());
-	const episode = required(before.episodes[0]);
-	await f.catalog.editEpisode(
-		result.workId,
-		episode.id,
-		before.work.revision,
-		"1",
-		"Concurrent correction",
-	);
+	const removed = required((await f.catalog.reviews()).items[1]);
+	await f.catalog.remove(removed.id, removed.revision, "Concurrent removal");
 	required(complete)({
 		data: { ...details(), description: "New data" },
 	});
@@ -262,9 +244,7 @@ test("automatic refresh yields to a concurrent correction then adopts cached met
 				.description,
 		).toBe("New data"),
 	);
-	expect(
-		(await f.catalog.getLocalWorkDetail(result.workId)).episodes[0]?.label,
-	).toBe("Concurrent correction");
+	expect((await f.catalog.review(removed.id)).decision).toBe("rejected");
 	expect(f.get).toHaveBeenCalledTimes(2);
 });
 

@@ -118,32 +118,6 @@ function fixture(
 					active: 0,
 					page: 1,
 				};
-			if (path === "/api/settings") return { qbittorrentWebUiUrl: "" };
-			if (path === "/api/acquisition/subscriptions/search")
-				return {
-					source: {
-						kind: "search",
-						connectionRevision: "sources-one",
-						providerId: "nyaasi",
-						titles: ["Frieren"],
-					},
-					attempts: [
-						{
-							providerId: "nyaasi",
-							outcome: "matched",
-							code: null,
-							limited: true,
-						},
-					],
-					releases: [
-						{
-							id: "found",
-							title: "Frieren - 03 [1080p]",
-							episode: 3,
-							waiting: true,
-						},
-					],
-				};
 			if (method === "GET") return view;
 			if (path === "/api/acquisition/subscriptions" && method === "PUT") {
 				view = structuredClone(saved);

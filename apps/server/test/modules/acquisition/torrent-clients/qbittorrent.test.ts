@@ -1,11 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
-import { PersistentConfiguration } from "../../../../src/modules/system/configuration/infrastructure/persistent.js";
 import {
 	createAuthenticationModule,
 	createSystemModule,
@@ -66,76 +65,6 @@ async function fixture() {
 		csrf: login.json().csrfToken as string,
 	};
 }
-
-test("Configuration validates and persists the direct browser URL", async () => {
-	const f = await fixture();
-	const save = (payload: object) =>
-		f.app.inject({
-			method: "PUT",
-			url: "/api/settings",
-			headers: { ...f.headers, "x-csrf-token": f.csrf },
-			payload,
-		});
-	for (const qbittorrentWebUiUrl of [
-		"javascript:alert(1)",
-		"/internal",
-		"https://user:pass@example.com/",
-	])
-		expect((await save({ qbittorrentWebUiUrl })).statusCode).toBe(400);
-	const saved = await save({
-		qbittorrentWebUiUrl: "https://downloads.example.com/qbt/",
-	});
-	expect(saved.statusCode).toBe(200);
-	expect(saved.json()).toEqual({
-		defaultMetadataProvider: "anilist",
-		titleDisplayPreference: "native",
-		resourceRoots: [],
-		qbittorrentWebUiUrl: "https://downloads.example.com/qbt/",
-	});
-	expect(
-		JSON.parse(await readFile(join(f.dataDir, "settings.json"), "utf8")),
-	).toEqual({
-		resourceRoots: [],
-		qbittorrentWebUiUrl: "https://downloads.example.com/qbt/",
-	});
-	expect(
-		(await PersistentConfiguration.load(f.dataDir)).settings
-			.qbittorrentWebUiUrl,
-	).toBe("https://downloads.example.com/qbt/");
-	await expect(
-		readFile(join(f.dataDir, "qbittorrent.json")),
-	).rejects.toMatchObject({ code: "ENOENT" });
-	expect(
-		(await save({ qbittorrentWebUiUrl: " " })).json().qbittorrentWebUiUrl,
-	).toBeNull();
-	expect(
-		(await save({ qbittorrentWebUiUrl: null })).json().qbittorrentWebUiUrl,
-	).toBeNull();
-	expect(
-		(await save({ titleDisplayPreference: "english" })).json(),
-	).toMatchObject({
-		qbittorrentWebUiUrl: null,
-		titleDisplayPreference: "english",
-	});
-	expect(
-		(
-			await f.app.inject({
-				method: "PUT",
-				url: "/api/integrations/qbittorrent",
-				headers: { ...f.headers, "x-csrf-token": f.csrf },
-				payload: { webUiUrl: "https://other.example/" },
-			})
-		).statusCode,
-	).toBe(404);
-	expect(
-		(
-			await f.app.inject({
-				url: "/integrations/qbittorrent/",
-				headers: f.headers,
-			})
-		).statusCode,
-	).toBe(404);
-});
 
 test("removes the proxy pages, assets and API routes", async () => {
 	const f = await fixture();

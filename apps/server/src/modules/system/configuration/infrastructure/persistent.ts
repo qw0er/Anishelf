@@ -12,7 +12,6 @@ import { writeStateFile } from "../../../../platform/state-file.js";
 import { storageRules } from "../../../../platform/storage.js";
 import { DomainError } from "../../../../shared/errors.js";
 import type { PersistentSettings } from "../domain/model.js";
-import { normalizeQbittorrentWebUiUrl } from "../domain/webui-url.js";
 
 export function parsePersistentSettings(source: string): PersistentSettings {
 	let value: unknown;
@@ -35,29 +34,13 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 		);
 	}
 	const settings = value as Record<string, unknown>;
-	if (
-		Object.hasOwn(settings, "resourceRoots") &&
-		Object.hasOwn(settings, "resourceRoot")
-	)
-		throw new DomainError(
-			"CONFIG_INVALID",
-			"Use resourceRoots or legacy resourceRoot, not both.",
-		);
 	for (const key of Object.keys(settings)) {
 		if (
 			key !== "titleDisplayPreference" &&
 			key !== "defaultMetadataProvider" &&
-			key !== "autoPreparationEnabled" &&
-			key !== "autoPreparationPresetId" &&
 			key !== "resourceRoots" &&
-			key !== "resourceRoot" &&
-			key !== "scanIntervalMinutes" &&
 			key !== "defaultTranscodeProfileId" &&
-			key !== "defaultAcquisitionProfileId" &&
-			key !== "preparationMode" &&
-			key !== "transcodeCacheBudgetGiB" &&
-			key !== "qbittorrentWebUiUrl" &&
-			key !== "rssRefreshIntervalMinutes"
+			key !== "defaultAcquisitionProfileId"
 		)
 			throw new DomainError(
 				"CONFIG_INVALID",
@@ -100,13 +83,7 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 		profileId === undefined
 			? {}
 			: { defaultTranscodeProfileId: profileId as string };
-	const roots =
-		settings.resourceRoots ??
-		(settings.resourceRoot === null
-			? []
-			: typeof settings.resourceRoot === "string"
-				? [settings.resourceRoot]
-				: undefined);
+	const roots = settings.resourceRoots;
 	if (
 		!Array.isArray(roots) ||
 		roots.length > 64 ||
@@ -140,13 +117,6 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 		...(typeof acquisitionId === "string"
 			? { defaultAcquisitionProfileId: acquisitionId }
 			: {}),
-		...(settings.qbittorrentWebUiUrl === undefined
-			? {}
-			: {
-					qbittorrentWebUiUrl: normalizeQbittorrentWebUiUrl(
-						settings.qbittorrentWebUiUrl,
-					),
-				}),
 		...profile,
 	};
 }
@@ -155,7 +125,6 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 async function loadPersistentSettings(
 	dataDir: string,
 	initialResourceRoots?: readonly string[],
-	initialQbittorrentWebUiUrl?: string,
 ): Promise<PersistentSettings> {
 	const path = join(dataDir, storageRules.settingsFile);
 	let source: string;
@@ -163,16 +132,9 @@ async function loadPersistentSettings(
 		source = await readFile(path, "utf8");
 	} catch (cause) {
 		if ((cause as NodeJS.ErrnoException).code === "ENOENT") {
-			if (
-				initialResourceRoots === undefined &&
-				initialQbittorrentWebUiUrl === undefined
-			)
-				return { resourceRoots: [] };
+			if (initialResourceRoots === undefined) return { resourceRoots: [] };
 			const settings = validatePersistentSettings({
-				resourceRoots: [...(initialResourceRoots ?? [])],
-				...(initialQbittorrentWebUiUrl === undefined
-					? {}
-					: { qbittorrentWebUiUrl: initialQbittorrentWebUiUrl }),
+				resourceRoots: [...initialResourceRoots],
 			});
 			await validateResourceDirectories(dataDir, settings.resourceRoots);
 			try {
@@ -200,13 +162,6 @@ async function loadPersistentSettings(
 	}
 	const settings = parsePersistentSettings(source);
 	await validateResourceDirectories(dataDir, settings.resourceRoots);
-	const stored = JSON.parse(source);
-	if (
-		Object.hasOwn(stored, "scanIntervalMinutes") ||
-		Object.hasOwn(stored, "transcodeCacheBudgetGiB") ||
-		Object.hasOwn(stored, "rssRefreshIntervalMinutes")
-	)
-		await writePersistentSettings(dataDir, settings);
 	return settings;
 }
 
@@ -260,15 +215,10 @@ export class PersistentConfiguration {
 	static async load(
 		dataDir: string,
 		initialResourceRoots?: readonly string[],
-		initialQbittorrentWebUiUrl?: string,
 	): Promise<PersistentConfiguration> {
 		return new PersistentConfiguration(
 			dataDir,
-			await loadPersistentSettings(
-				dataDir,
-				initialResourceRoots,
-				initialQbittorrentWebUiUrl,
-			),
+			await loadPersistentSettings(dataDir, initialResourceRoots),
 		);
 	}
 

@@ -6,7 +6,6 @@ import { SourceVersionSchema } from "@anishelf/contracts/schemas/playback";
 import { Type } from "typebox";
 import type { HttpInstance } from "../../transport/instance.js";
 import type { MediaInspectionApplication } from "./inspection/application.js";
-import { registerChapterRoutes } from "./inspection/http/chapters.js";
 import { describeAudio } from "./inspection/public.js";
 import type { PreparationApplication } from "./preparation/application/preparation.js";
 import { registerPreparationRoutes } from "./preparation/http/preparation.js";
@@ -46,7 +45,6 @@ export function registerMediaHttp(
 			};
 		},
 	);
-	registerChapterRoutes(app, owners.inspection);
 	registerPreparationRoutes(app, owners.preparation);
 	registerSubtitleRoutes(app, owners.subtitles);
 }

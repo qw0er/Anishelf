@@ -316,20 +316,19 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
 	},
 );
 
-test("retired settings are removed from settings.json on load", async () => {
+test.each([
+	{ resourceRoot: "/media" },
+	{ resourceRoots: [], scanIntervalMinutes: 30 },
+	{ resourceRoots: [], transcodeCacheBudgetGiB: 24 },
+	{ resourceRoots: [], rssRefreshIntervalMinutes: 45 },
+	{ resourceRoots: [], preparationMode: "fast" },
+	{ resourceRoots: [], autoPreparationEnabled: true },
+	{ resourceRoots: [], autoPreparationPresetId: "preset" },
+	{ resourceRoots: [], qbittorrentWebUiUrl: "https://downloads.example.com/" },
+])("rejects retired settings keys on load: %j", async (retired) => {
 	await mkdir(dataDir, { recursive: true });
-	await writeFile(
-		join(dataDir, "settings.json"),
-		JSON.stringify({
-			resourceRoots: [resourceRoots],
-			scanIntervalMinutes: 30,
-			transcodeCacheBudgetGiB: 24,
-			rssRefreshIntervalMinutes: 45,
-		}),
-	);
-	const configuration = await PersistentConfiguration.load(dataDir);
-	expect(configuration.settings).toEqual({ resourceRoots: [resourceRoots] });
-	expect(
-		JSON.parse(await readFile(join(dataDir, "settings.json"), "utf8")),
-	).toEqual({ resourceRoots: [resourceRoots] });
+	await writeFile(join(dataDir, "settings.json"), JSON.stringify(retired));
+	await expect(PersistentConfiguration.load(dataDir)).rejects.toMatchObject({
+		code: "CONFIG_INVALID",
+	});
 });

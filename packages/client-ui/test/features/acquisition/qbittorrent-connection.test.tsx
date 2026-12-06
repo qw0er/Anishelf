@@ -33,8 +33,7 @@ function mockConnection(initial?: Partial<QbittorrentConnectionSettings>) {
 	const request = vi
 		.spyOn(api, "request")
 		.mockImplementation(async (path, method, _options, payload) => {
-			if (path === "/api/settings")
-				return { resourceRoots: [], qbittorrentWebUiUrl: null };
+			if (path === "/api/settings") return { resourceRoots: [] };
 			if (path === "/api/acquisition/downloads/settings")
 				return { destination: null, roots: [] };
 			if (path.endsWith("/credentials"))

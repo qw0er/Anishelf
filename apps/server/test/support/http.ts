@@ -5,7 +5,6 @@ import type { AnimeCatalogApi } from "../../src/modules/anime/anime-catalog/publ
 import { registerMetadataRoutes } from "../../src/modules/anime/external-works/metadata/http/metadata.js";
 import type { MetadataApi } from "../../src/modules/anime/external-works/metadata/public.js";
 import type { MediaInspectionApplication } from "../../src/modules/media/inspection/application.js";
-import { registerChapterRoutes } from "../../src/modules/media/inspection/http/chapters.js";
 import type { PreparationApplication } from "../../src/modules/media/preparation/application/preparation.js";
 import { registerPreparationRoutes } from "../../src/modules/media/preparation/http/preparation.js";
 import type { MediaPlanningApplication } from "../../src/modules/media/preparation/planning/application/planning.js";
@@ -95,7 +94,6 @@ export function createHttpApp(options: {
 
 				if (options.playbackSelection)
 					registerPlaybackSelectionRoutes(app, options.playbackSelection);
-				if (options.inspection) registerChapterRoutes(app, options.inspection);
 				if (options.preparation) {
 					const preparation = options.preparation;
 

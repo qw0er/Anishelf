@@ -23,7 +23,7 @@ import { Type } from "typebox";
 import { DomainError } from "../../../../shared/errors.js";
 import { sendCachedAsset } from "../../../../transport/cache.js";
 import type { HttpInstance } from "../../../../transport/instance.js";
-import type { AnimeCatalogApi } from "../public.js";
+import type { AnimeCatalogApi, WorkCard } from "../public.js";
 
 const artworkRoute = "/api/catalog/works/:id/artwork/:kind";
 
@@ -261,9 +261,7 @@ function artworkUrl(
 	const path = `/api/catalog/works/${encodeURIComponent(id)}/artwork/${kind}`;
 	return version ? `${path}?v=${version}` : path;
 }
-function presentCard(
-	work: Awaited<ReturnType<AnimeCatalogApi["list"]>>["items"][number],
-) {
+function presentCard(work: WorkCard) {
 	const { hasCover, coverVersion, ...card } = work;
 	return {
 		...card,

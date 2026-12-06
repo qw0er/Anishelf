@@ -5,7 +5,6 @@ export interface PersistentSettings {
 	defaultMetadataProvider?: "anilist" | "bangumi";
 	defaultTranscodeProfileId?: string;
 	defaultAcquisitionProfileId?: string;
-	qbittorrentWebUiUrl?: string | null;
 }
 export interface SettingsStore {
 	readonly settings: Readonly<PersistentSettings>;

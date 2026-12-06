@@ -94,7 +94,6 @@
 			"PLAYBACK_PERSISTENCE_FAILED": "Playback progress could not be loaded or saved. Please retry.",
 			"SUBTITLE_TOO_LARGE": "The subtitle exceeds the {{maximumMiB}} MiB limit.",
 			"SUBTITLE_INVALID_ENCODING": "Save the subtitle as UTF-8 or UTF-16 with a byte-order mark.",
-			"MEDIA_INSPECTION_UNAVAILABLE": "Media inspection is unavailable or busy. Retry shortly.",
 			"METADATA_NOT_FOUND": "Metadata is unavailable for this work.",
 			"UPDATE_CHECK_FAILED": "Could not check GitHub for updates. Try again later.",
 			"RESOURCE_CONFLICT": "The resource changed, the destination exists, or the move crosses filesystems. Refresh Files and try again.",
@@ -349,8 +348,7 @@
 			"SUBTITLE_TOO_LARGE": "The subtitle exceeds the size limit.",
 			"SUBTITLE_CACHE_FULL": "The subtitle cache is full.",
 			"PLAYBACK_CONFLICT": "The source changed. Reopen the file.",
-			"SUBTITLE_INTERRUPTED": "Subtitle preparation was interrupted. Retry.",
-			"SUBTITLE_PREPARATION_UNAVAILABLE": "Subtitle preparation is unavailable on the server."
+			"SUBTITLE_INTERRUPTED": "Subtitle preparation was interrupted. Retry."
 		}
 	},
 	"compatibility": {
@@ -1128,7 +1126,6 @@
 			"automaticDownload": "Automatic download",
 			"discoveryOnly": "Discovery only",
 			"pausedStatus": "Automatic acquisition paused",
-			"openWebui": "Open WebUI",
 			"retryStatus": "Retry status",
 			"discoveryOnlyHint": "Discovery only.",
 			"enableAutomatic": "Enable automatic downloads",

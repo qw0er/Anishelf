@@ -230,19 +230,6 @@ test("detected unsupported profiles cannot be selected; unverified profiles rema
 	);
 });
 
-test("legacy preparationMode is ignored and removed on the next settings write", async () => {
-	await writeFile(
-		join(directory, "settings.json"),
-		JSON.stringify({ resourceRoots: [], preparationMode: "fast" }),
-	);
-	const service = await load();
-	expect(service.settings).not.toHaveProperty("preparationMode");
-	await service.selectTranscodeProfile("builtin:fast");
-	expect(
-		JSON.parse(await readFile(join(directory, "settings.json"), "utf8")),
-	).not.toHaveProperty("preparationMode");
-});
-
 test("HTTP catalog exposes the startup snapshot and has no reload endpoint", async () => {
 	const service = await load();
 	const app = createHttpApp({

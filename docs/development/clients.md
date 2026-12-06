@@ -50,8 +50,6 @@ The server applies the same login limits across both entry points.
 | `POST /api/auth/device-sessions` | Send `{ name, password }`. Returns `201` with the bearer token and device metadata. |
 | `GET /api/auth/device-sessions/current` | Return the authenticated device's metadata. |
 | `DELETE /api/auth/device-sessions/current` | Revoke the calling device. |
-| `GET /api/auth/device-sessions` | List active devices. Accepts a browser session or a bearer token. |
-| `DELETE /api/auth/device-sessions/:id` | Revoke one device. Browser callers must supply CSRF. |
 | `PUT /api/auth/password` | Send `{ currentPassword, password }` with an authenticated session. Revokes all sessions and media links. Browser callers must supply CSRF. |
 
 Send `Authorization: Bearer <token>` on device API requests. A token lasts 30

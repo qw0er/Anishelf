@@ -108,7 +108,6 @@ export interface AnimeApi {
 	readonly catalog:
 		| Pick<
 				AnimeCatalogApi,
-				| "list"
 				| "getLocalWorkDetail"
 				| "source"
 				| "reviews"
@@ -118,7 +117,6 @@ export interface AnimeApi {
 				| "confirm"
 				| "reject"
 				| "remove"
-				| "editEpisode"
 				| "refresh"
 		  >
 		| undefined;

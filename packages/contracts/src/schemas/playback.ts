@@ -5,7 +5,6 @@ import {
 	ResourceIdSchema,
 } from "./common.ts";
 import { FileDtoSchema } from "./library.ts";
-import { FilePlaybackResourceSchema } from "./media.ts";
 
 export const PlaybackTokenSchema = Type.String({
 	minLength: 36,
@@ -37,26 +36,6 @@ export const OpenPlaybackRequestSchema = Type.Object(
 	{ additionalProperties: false },
 );
 
-const DirectPlaybackPlanSchema = Type.Object(
-	{ mode: Type.Literal("direct"), resource: FilePlaybackResourceSchema },
-	{ additionalProperties: false },
-);
-/** Resource references only. Waiting is represented by selection.pending and a blocked plan. */
-export const PlaybackPlanSchema = Type.Union([
-	DirectPlaybackPlanSchema,
-	Type.Object(
-		{
-			mode: Type.Literal("prepared"),
-			artifactId: ResourceIdSchema,
-			resource: FilePlaybackResourceSchema,
-		},
-		{ additionalProperties: false },
-	),
-	Type.Object(
-		{ mode: Type.Literal("blocked"), reason: Type.String({ minLength: 1 }) },
-		{ additionalProperties: false },
-	),
-]);
 export const PlaybackSessionResponseSchema = Type.Object(
 	{
 		token: PlaybackTokenSchema,

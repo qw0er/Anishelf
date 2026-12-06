@@ -205,16 +205,30 @@ test("separate confirmations reuse provider identity and disjoint stale previews
 		],
 	};
 	const stale = await f.catalog.preview(request);
-	const editedEpisode = required(
-		(await f.catalog.getLocalWorkDetail(first.workId)).episodes[0],
+	const confirmedReview = required(
+		(await f.catalog.reviews({ decision: "confirmed" })).items[0],
 	);
-	await f.catalog.editEpisode(
-		first.workId,
-		editedEpisode.id,
-		first.revision,
-		editedEpisode.number,
-		"Corrected episode",
-	);
+	const editPreview = await f.catalog.preview({
+		reference: project(f),
+		rows: [
+			{
+				reviewId: confirmedReview.id,
+				revision: confirmedReview.revision,
+				targets: [
+					{
+						kind: "regular" as const,
+						number: "3",
+					},
+				],
+				reason: "Corrected episode",
+			},
+		],
+	});
+	await f.catalog.confirm({
+		operationKey: `edit-${editPreview.id}`,
+		previewId: editPreview.id,
+		replace: true,
+	});
 	await expect(
 		f.catalog.confirm({
 			operationKey: "disjoint-stale",

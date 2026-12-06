@@ -148,48 +148,23 @@ test("device sign-in persists only a digest and authorizes API writes and media 
 	expect(external.statusCode).toBe(206);
 });
 
-test("browser or device can revoke a device and an expired token stops authorizing", async () => {
+test("a device can revoke its current session and an expired token stops authorizing", async () => {
 	const { app, password, dataDir } = await application();
 	const first = await signIn(app, password, "Desktop");
 	const second = await signIn(app, password, "Phone");
 	await app.close();
 	const { app: restarted } = await application(dataDir);
-	const list = await restarted.inject({
-		url: endpoint,
-		headers: bearer(first.token),
-	});
-	expect(list.statusCode).toBe(200);
-	expect(list.json()).toEqual(
-		expect.arrayContaining([first.session, second.session]),
-	);
-	const { cookie, csrf } = await browser(restarted, password ?? "");
-	const revoke = await restarted.inject({
-		url: `${endpoint}/${second.session.id}`,
-		method: "DELETE",
-		headers: { ...headers, cookie, "x-csrf-token": csrf },
-	});
-	expect(revoke.statusCode).toBe(204);
-	expect(
-		(
-			await restarted.inject({
-				url: "/api/settings",
-				headers: bearer(second.token),
-			})
-		).statusCode,
-	).toBe(401);
-
-	const third = await signIn(restarted, password, "Tablet");
 	const revokeSelf = await restarted.inject({
 		url: `${endpoint}/current`,
 		method: "DELETE",
-		headers: bearer(third.token),
+		headers: bearer(second.token),
 	});
 	expect(revokeSelf.statusCode).toBe(204);
 	expect(
 		(
 			await restarted.inject({
 				url: "/api/settings",
-				headers: bearer(third.token),
+				headers: bearer(second.token),
 			})
 		).statusCode,
 	).toBe(401);
@@ -286,7 +261,7 @@ test.each([
 test("device authentication does not bypass Origin, CSRF or HTTPS checks", async () => {
 	const { app, password } = await application();
 	const { cookie, csrf } = await browser(app, password ?? "");
-	const { token, session } = await signIn(app, password, "Desktop");
+	const { token } = await signIn(app, password, "Desktop");
 	const payload = { name: "Another device", password };
 	const rejected = await Promise.all([
 		app.inject({
@@ -323,18 +298,13 @@ test("device authentication does not bypass Origin, CSRF or HTTPS checks", async
 			headers: { ...bearer(token), cookie },
 		}),
 		app.inject({
-			method: "DELETE",
-			url: `${endpoint}/${session.id}`,
-			headers: { ...headers, cookie },
-		}),
-		app.inject({
 			method: "POST",
 			url: "/api/auth/logout",
 			headers: bearer(token),
 		}),
 	]);
 	expect(rejected.map(({ statusCode }) => statusCode)).toEqual(
-		Array(8).fill(403),
+		Array(7).fill(403),
 	);
 
 	const wrong = await app.inject({

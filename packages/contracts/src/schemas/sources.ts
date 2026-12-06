@@ -50,7 +50,6 @@ export const SourceSettingsSchema = Type.Object({
 			Type.Literal("manual"),
 		]),
 	),
-	managementUrl: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 	generation: Generation,
 	url: Type.Union([Type.String(), Type.Null()]),
 	origin: Type.Union([Origin, Type.Null()]),
@@ -61,9 +60,6 @@ export const SourceSettingsSchema = Type.Object({
 });
 export const SourceUpdateSchema = Type.Object(
 	{
-		managementUrl: Type.Optional(
-			Type.Union([Type.String({ maxLength: 2048 }), Type.Null()]),
-		),
 		generation: Generation,
 		url: Type.String({ minLength: 1, maxLength: 2048 }),
 		origin: Origin,

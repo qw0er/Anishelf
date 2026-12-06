@@ -30,17 +30,13 @@ const definitions = {
 	},
 } as const;
 export type SubtitleFormat = keyof typeof definitions;
-export type PreparedSubtitleFormat =
-	(typeof definitions)[SubtitleFormat]["prepared"];
+type PreparedSubtitleFormat = (typeof definitions)[SubtitleFormat]["prepared"];
 export const subtitleFormats = Object.freeze(
 	Object.keys(definitions) as SubtitleFormat[],
 );
 export const preparedSubtitleFormats = Object.freeze([
 	...new Set(Object.values(definitions).map((value) => value.prepared)),
 ] as [PreparedSubtitleFormat, ...PreparedSubtitleFormat[]]);
-export const styledSubtitleFormats: readonly string[] = Object.freeze(
-	subtitleFormats.filter((format) => definitions[format].styled),
-);
 export const subtitleMimeTypes = Object.freeze(
 	Object.fromEntries(
 		subtitleFormats.map((format) => [format, definitions[format].mime]),
@@ -53,28 +49,3 @@ export const subtitleExtensionFormats: Readonly<
 		subtitleFormats.map((format) => [definitions[format].extension, format]),
 	),
 );
-export const nativeSubtitleFormats: Readonly<
-	Record<string, PreparedSubtitleFormat>
-> = Object.freeze(
-	Object.fromEntries(
-		Object.values(definitions).map((value) => [
-			value.nativeCodec,
-			value.prepared,
-		]),
-	),
-);
-export const textSubtitleCodecs = Object.freeze([
-	...Object.keys(nativeSubtitleFormats),
-	"mov_text",
-	"text",
-]);
-export function publicSubtitleFormat(
-	format: PreparedSubtitleFormat,
-): SubtitleFormat {
-	return format === "webvtt" ? "vtt" : format;
-}
-export function preparedSubtitleFormat(
-	format: SubtitleFormat,
-): PreparedSubtitleFormat {
-	return definitions[format].prepared;
-}
