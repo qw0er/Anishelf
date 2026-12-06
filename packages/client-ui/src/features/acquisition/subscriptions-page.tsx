@@ -23,7 +23,10 @@ import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../anime/public.js";
 import { SubscriptionPanel } from "./subscription-panel.js";
 import { subscriptionStatus } from "./subscription-status.js";
-import { subscriptionListQuery } from "./subscriptions-api.js";
+import {
+	subscriptionKeys,
+	subscriptionListQuery,
+} from "./subscriptions-api.js";
 import {
 	overrideWatching,
 	watchingKey,
@@ -70,7 +73,7 @@ export function SubscriptionsPage() {
 			client.setQueryData(watchingKey, status);
 			void client.invalidateQueries({ queryKey: watchingKey });
 			void client.invalidateQueries({
-				queryKey: ["acquisition", "subscription"],
+				queryKey: subscriptionKeys,
 			});
 			void invalidateAnimeQueries(client, "acquisition");
 		},

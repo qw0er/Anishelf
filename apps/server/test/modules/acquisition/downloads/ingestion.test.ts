@@ -191,7 +191,7 @@ test("transfer completion returns evidence without invoking resource verificatio
 	if (!item) throw new Error("Missing intent");
 	const context = new DownloadContext({
 		store: f.db.acquisitionDownloads,
-		transport: f.reader,
+		reader: f.reader,
 		connectionGeneration: () => item.destination.connectionGeneration,
 		withClient: async (_generation, operation) => operation(f.client),
 		logger,
@@ -199,13 +199,15 @@ test("transfer completion returns evidence without invoking resource verificatio
 	const authorize = vi.fn(async () => ({
 		subscriptionRevision: item.subscriptionRevision,
 	}));
-	const transfer = new DownloadTransfers(context, { authorize });
+	const current = vi.fn(() => false);
+	const transfer = new DownloadTransfers(context, { authorize, current });
 	const completed = await transfer.run(new DownloadExecution(context, item));
 	expect(completed?.files).toHaveLength(1);
 	expect(f.resources.inspect).not.toHaveBeenCalled();
 	expect(f.resources.refresh).not.toHaveBeenCalled();
 	expect(f.ingestion.ingest).not.toHaveBeenCalled();
 	expect(authorize).not.toHaveBeenCalled();
+	expect(current).not.toHaveBeenCalled();
 	expect(await completed?.verify()).toBe(true);
 	vi.mocked(f.client.files).mockResolvedValueOnce([]);
 	expect(await completed?.verify()).toBe(false);
@@ -342,7 +344,7 @@ test("target changes and their pins commit atomically", async () => {
 	const acceptedTarget = item.acceptedTarget;
 	const context = new DownloadContext({
 		store: f.db.acquisitionDownloads,
-		transport: f.reader,
+		reader: f.reader,
 		connectionGeneration: () => "account-1",
 		withClient: async (_generation, op) => op(f.client),
 		logger,

@@ -142,11 +142,11 @@ export class DownloadPlanning {
 			const manifest = file && manifests.get(file.hash);
 			if (
 				!source ||
-				(first.selection?.source && !options.transport.isCurrent(source)) ||
+				(first.selection?.source && !options.reader.isCurrent(source)) ||
 				(file &&
 					(!manifest ||
 						source !== file.reference ||
-						!options.transport.isCurrent(source)))
+						!options.reader.isCurrent(source)))
 			) {
 				for (const candidate of next) rejected.add(candidate.id);
 				continue;

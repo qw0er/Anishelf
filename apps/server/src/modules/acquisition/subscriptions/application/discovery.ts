@@ -1,5 +1,5 @@
 import { DomainError } from "../../../../shared/errors.js";
-import { activeDownloads } from "../../release-selection.js";
+import { activeDownloads, selectCandidates } from "../../release-selection.js";
 import { SourceError, type SourcePublication } from "../../sources/public.js";
 import { needsHistory } from "../domain/airing-schedule.js";
 import type {
@@ -11,7 +11,6 @@ import {
 	builtinAcquisitionProfiles,
 	defaultAcquisitionProfileId,
 } from "../domain/profiles.js";
-import { selectCandidates } from "../domain/selection.js";
 import type { SubscriptionsContext } from "./context.js";
 import {
 	evaluateCoverage,

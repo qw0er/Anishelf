@@ -6,7 +6,7 @@ import pino from "pino";
 import { afterEach, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.js";
 import { createAcquisitionModule } from "../../../../../src/modules/acquisition/create.js";
-import { DownloadsApplication } from "../../../../../src/modules/acquisition/downloads/application/application.js";
+import { createDownloadsModule } from "../../../../../src/modules/acquisition/downloads/application/application.js";
 import type { TorrentReader } from "../../../../../src/modules/acquisition/downloads/public.js";
 import type { ManifestPreview } from "../../../../../src/modules/acquisition/manifest-preview.js";
 import { SourceContent } from "../../../../../src/modules/acquisition/sources/application/content.js";
@@ -48,7 +48,6 @@ export const logger = pino({ level: "silent" });
 
 export function readerFor(transport: {
 	read(url: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
-	close(): Promise<void>;
 }): TorrentReader {
 	return {
 		read: async (reference, signal) =>
@@ -56,7 +55,6 @@ export function readerFor(transport: {
 				? { kind: "magnet", uri: reference }
 				: { kind: "bytes", bytes: await transport.read(reference, signal) },
 		isCurrent: () => true,
-		close: () => transport.close(),
 	};
 }
 
@@ -65,6 +63,7 @@ export async function fixture(
 	bundled = false,
 	manifestPreview?: Pick<ManifestPreview, "preview">,
 	mapReleaseFiles?: ReleaseAssessmentApi["mapReleaseFiles"],
+	lifecycle?: Parameters<typeof createDownloadsModule>[1],
 ) {
 	const dir = await mkdtemp(join(tmpdir(), "anishelf-downloads-"));
 	cleanup.push(() => rm(dir, { recursive: true, force: true }));
@@ -189,7 +188,6 @@ export async function fixture(
 	const reader: TorrentReader = {
 		read: (reference, signal) => sources.api.readContent(reference, signal),
 		isCurrent: (reference) => sources.api.isContentCurrent(reference),
-		close: () => transport.close(),
 	};
 	function seed() {
 		seedSubscription(
@@ -240,45 +238,48 @@ export async function fixture(
 	}
 	seed();
 	function create() {
-		const worker = new DownloadsApplication({
-			store: db.acquisitionDownloads,
-			sources: sources.api,
-			defaultProfileId: () => defaultProfileId,
-			selection: {
-				subscription: (key) => db.acquisition.subscription(key),
-				subscriptions: () => db.acquisition.subscriptions(),
-				candidates: (key) => db.acquisition.candidates(key),
-				release: (feedId, entryId) => {
-					const feed = db.acquisition.feed(feedId);
-					if (!feed)
-						return (
-							sources.api
-								.snapshot(feedId)
-								?.entries.find((entry) => entry.id === entryId) ?? null
-						);
-					const entry = feed?.entries.find((entry) => entry.id === entryId);
-					if (!feed || !entry) return null;
-					sourceDownloads().publish({ ...feed, label: "feed" }, null);
-					return sourceDownloads().project(feedId, entry);
+		const { api, runtime } = createDownloadsModule(
+			{
+				store: db.acquisitionDownloads,
+				sources: sources.api,
+				defaultProfileId: () => defaultProfileId,
+				selection: {
+					subscription: (key) => db.acquisition.subscription(key),
+					subscriptions: () => db.acquisition.subscriptions(),
+					candidates: (key) => db.acquisition.candidates(key),
+					release: (feedId, entryId) => {
+						const feed = db.acquisition.feed(feedId);
+						if (!feed)
+							return (
+								sources.api
+									.snapshot(feedId)
+									?.entries.find((entry) => entry.id === entryId) ?? null
+							);
+						const entry = feed?.entries.find((entry) => entry.id === entryId);
+						if (!feed || !entry) return null;
+						sourceDownloads().publish({ ...feed, label: "feed" }, null);
+						return sourceDownloads().project(feedId, entry);
+					},
+					authorization: (key) => db.acquisition.authorization(key),
 				},
-				authorization: (key) => db.acquisition.authorization(key),
+				resources,
+				anime,
+				...(manifestPreview ? { manifestPreview } : {}),
+				ingestion,
+				reader,
+				connectionGeneration: () => generation,
+				initializeBundled: async () => bundled,
+				withClient: async (expected, operation) => {
+					if (expected !== generation) throw new Error("changed");
+					return operation(client);
+				},
+				logger,
+				now: () => now,
 			},
-			resources,
-			anime,
-			...(manifestPreview ? { manifestPreview } : {}),
-			ingestion,
-			transport: reader,
-			connectionGeneration: () => generation,
-			initializeBundled: async () => bundled,
-			withClient: async (expected, operation) => {
-				if (expected !== generation) throw new Error("changed");
-				return operation(client);
-			},
-			logger,
-			now: () => now,
-		});
-		cleanup.push(() => worker.close());
-		return worker;
+			lifecycle,
+		);
+		cleanup.push(runtime.close);
+		return { ...api, ...runtime };
 	}
 	let worker = create();
 	async function configure(scopeId = "root", path = fixturePath("downloads")) {

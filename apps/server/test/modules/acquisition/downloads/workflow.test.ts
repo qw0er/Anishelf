@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { DownloadsApplication } from "../../../../src/modules/acquisition/downloads/application/application.js";
+import { createDownloadsModule } from "../../../../src/modules/acquisition/downloads/application/application.js";
 import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
 import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import { SubscriptionsApplication } from "../../../../src/modules/acquisition/subscriptions/application/application.js";
@@ -144,24 +144,23 @@ test.each([false, true])(
 					f.db.acquisitionDownloads.lockedCandidates(workKey),
 			});
 			cleanup.push(() => subscriptions.close());
-			const worker = new DownloadsApplication({
+			const { api: worker, runtime } = createDownloadsModule({
 				store: f.db.acquisitionDownloads,
 				selection: subscriptions.selection(),
 				sources: sources.api,
 				resources: f.resources,
 				anime: f.anime,
 				ingestion: f.ingestion,
-				transport: {
+				reader: {
 					read: (reference, signal) =>
 						sources.api.readContent(reference, signal),
 					isCurrent: (reference) => sources.api.isContentCurrent(reference),
-					close: async () => {},
 				},
 				connectionGeneration: () => "account-1",
 				withClient: async (_generation, operation) => operation(f.client),
 				logger,
 			});
-			cleanup.push(() => worker.close());
+			cleanup.push(() => runtime.close());
 			const dest = await worker.saveDestination({
 				revision: null,
 				scopeId: "root",
@@ -194,7 +193,7 @@ test.each([false, true])(
 				await sources.api.connector.clear(
 					sources.api.connector.settings().generation,
 				);
-			await worker.tick();
+			await runtime.tick();
 			if (changeConnector) {
 				expect(subscriptions.get(key).subscription?.error).toBe(
 					"source_changed",
@@ -207,10 +206,10 @@ test.each([false, true])(
 				expect(f.add.mock.calls[0]?.[0].source).toEqual({
 					magnet: `magnet:?xt=urn:btih:${hash}`,
 				});
-				await worker.tick();
+				await runtime.tick();
 				expect(f.add).toHaveBeenCalledTimes(1);
 				f.complete();
-				await worker.tick();
+				await runtime.tick();
 				expect(f.ingestion.ingest).toHaveBeenCalled();
 			}
 		} finally {
@@ -317,14 +316,14 @@ test.each([
 			}
 		};
 		let reservedBeforeSuspend = false;
-		const worker = new DownloadsApplication({
+		const { api: worker, runtime } = createDownloadsModule({
 			store: f.db.acquisitionDownloads,
 			selection: subscriptions.selection(),
 			sources: sources.api,
 			resources: f.resources,
 			anime: f.anime,
 			ingestion: f.ingestion,
-			transport: {
+			reader: {
 				read: async (reference, signal) => {
 					if (!submitted) {
 						reservedBeforeSuspend =
@@ -334,13 +333,12 @@ test.each([
 					return sources.api.readContent(reference, signal);
 				},
 				isCurrent: (reference) => sources.api.isContentCurrent(reference),
-				close: async () => {},
 			},
 			connectionGeneration: () => "account-1",
 			withClient: async (_generation, operation) => operation(f.client),
 			logger,
 		});
-		cleanup.push(() => worker.close());
+		cleanup.push(() => runtime.close());
 		watching = new WatchingApplication({
 			store: f.db.acquisition.watching,
 			transaction: (operation) => f.db.acquisition.transaction(operation),
@@ -381,7 +379,7 @@ test.each([
 				return target(...args);
 			});
 		}
-		await worker.tick();
+		await runtime.tick();
 		if (change === "before-reservation") {
 			expect(f.db.acquisitionDownloads.activity(key, 1, 100).items).toEqual([]);
 			expect(f.add).not.toHaveBeenCalled();
@@ -395,13 +393,13 @@ test.each([
 			expect(f.add).toHaveBeenCalledTimes(1);
 			suspend();
 			f.complete();
-			await worker.tick();
+			await runtime.tick();
 			expect(f.ingestion.ingest).toHaveBeenCalledTimes(1);
 			expect(worker.activity(key).items[0]).toMatchObject({
 				state: "available",
 				ingestion: "available",
 			});
-			await worker.tick();
+			await runtime.tick();
 			expect(f.add).toHaveBeenCalledTimes(1);
 		}
 		expect(subscriptions.selection().subscription(key)?.enabled).toBe(

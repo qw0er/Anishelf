@@ -37,7 +37,10 @@ import { StatusBadge } from "../../shared/components/ui/status-badge.js";
 import { toast } from "../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../anime/public.js";
-import { acquisitionProfilesQuery } from "./subscriptions-api.js";
+import {
+	acquisitionProfilesQuery,
+	subscriptionKeys,
+} from "./subscriptions-api.js";
 import {
 	confirmWatching,
 	disableWatching,
@@ -157,7 +160,7 @@ function WatchingForm({
 		client.setQueryData(watchingKey, updated);
 		void client.invalidateQueries({ queryKey: watchingKey });
 		void client.invalidateQueries({
-			queryKey: ["acquisition", "subscription"],
+			queryKey: subscriptionKeys,
 		});
 		void client.invalidateQueries({ queryKey: ["acquisition", "downloads"] });
 		void invalidateAnimeQueries(client, "acquisition");

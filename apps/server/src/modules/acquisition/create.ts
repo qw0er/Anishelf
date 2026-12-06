@@ -6,7 +6,7 @@ import { freeze } from "../../shared/policy.js";
 import { registerProfileYamlRoutes } from "../../transport/profile-yaml.js";
 import type { AnimeApi, ReleaseAssessmentApi } from "../anime/public.js";
 import type { AcquisitionResources } from "../resources/public.js";
-import { DownloadsApplication } from "./downloads/application/application.js";
+import { createDownloadsModule } from "./downloads/application/application.js";
 import type { DownloadStore } from "./downloads/public.js";
 import { registerAcquisitionHttp } from "./http.js";
 import { ManifestPreview } from "./manifest-preview.js";
@@ -236,7 +236,7 @@ export async function createAcquisitionModule(options: {
 	});
 	const downloads =
 		options.resources && options.anime && options.ingestion
-			? new DownloadsApplication({
+			? createDownloadsModule({
 					store: options.downloadStore,
 					selection: subscriptions.selection(),
 					sources: sources.api,
@@ -248,10 +248,9 @@ export async function createAcquisitionModule(options: {
 					anime: options.anime,
 					...(manifestPreview ? { manifestPreview } : {}),
 					ingestion: options.ingestion,
-					transport: {
+					reader: {
 						read: sources.api.readContent,
 						isCurrent: sources.api.isContentCurrent,
-						close: async () => {},
 					},
 					connectionGeneration: torrentClients.api.connectionGeneration,
 					initializeBundled: torrentClients.runtime.initializeBundled,
@@ -268,31 +267,13 @@ export async function createAcquisitionModule(options: {
 			(source) => subscriptions.refreshSource(source.id),
 			(source) => subscriptions.sourceNextCheckAt(source),
 		);
-		downloads?.start();
+		downloads?.runtime.start();
 	}
-	const downloadApi = downloads;
 	const api: AcquisitionApi = {
 		watching,
 		sources: sources.api,
 		connection: torrentClients.api.connection,
-		...(downloadApi
-			? {
-					downloads: {
-						requestEpisode: downloadApi.requestEpisode,
-						requestBatch: downloadApi.requestBatch,
-						previewManualBatch: downloadApi.previewManualBatch,
-						requestManualBatch: downloadApi.requestManualBatch,
-						previewManualEpisode: downloadApi.previewManualEpisode,
-						requestManualEpisode: downloadApi.requestManualEpisode,
-						settings: downloadApi.settings,
-						saveDestination: downloadApi.saveDestination,
-						validate: downloadApi.validate,
-						summary: downloadApi.summary,
-						activity: downloadApi.activity,
-						retry: downloadApi.retry,
-					},
-				}
-			: {}),
+		...(downloads ? { downloads: downloads.api } : {}),
 		subscriptions: {
 			list: subscriptions.list.bind(subscriptions),
 			profiles: subscriptions.profiles.bind(subscriptions),
@@ -329,7 +310,7 @@ export async function createAcquisitionModule(options: {
 				unsubscribe?.();
 				watching?.stop();
 				manifestPreview?.close();
-				await downloads?.close();
+				await downloads?.runtime.close();
 				const closingSubscriptions = subscriptions.close();
 				await sources.runtime.close();
 				await closingSubscriptions;

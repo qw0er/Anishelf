@@ -99,10 +99,20 @@ export class DownloadWorker {
 		this.started = true;
 		void this.run();
 	}
-	async close() {
+	async close(closeOwnedTransport?: () => Promise<void>) {
 		this.context.shutdown.abort();
 		if (this.timer) clearTimeout(this.timer);
-		await this.context.options.transport.close();
+		this.context.options.logger.debug(
+			{
+				event: "acquisition.worker_stopping",
+				pendingOperations: this.context.pending.size,
+				tickInProgress: this.running !== undefined,
+				ownsTransport: closeOwnedTransport !== undefined,
+			},
+			"Stopping the download worker.",
+		);
+		// An owned transport may need to close before an in-flight read can settle.
+		await closeOwnedTransport?.();
 		await Promise.allSettled([
 			...this.context.pending,
 			...(this.running ? [this.running] : []),

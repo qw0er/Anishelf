@@ -472,3 +472,57 @@ test("manual pack mapping uses one transfer and retains the shared source for ea
 		]),
 	);
 });
+
+test("a manual pack is not submitted if a member loses its claim during the final remote read", async () => {
+	const { f } = await setup();
+	const preview = await f.worker.previewManualBatch({
+		workKey: key,
+		episodes: [3, 4],
+		source: magnet,
+	});
+	if (preview.code !== null) throw new Error(preview.code);
+	await f.worker.requestManualBatch({
+		previewId: preview.previewId,
+		commandId: randomUUID(),
+		selections: [
+			{ episode: 3, videoIndex: 2 },
+			{ episode: 4, videoIndex: 0 },
+		],
+	});
+	const store = f.db.acquisitionDownloads;
+	const episodeIntent = store.episodeIntent.bind(store);
+	let memberLost = false;
+	vi.spyOn(store, "episodeIntent").mockImplementation((workKey, episode) =>
+		memberLost && workKey === key && episode === 4
+			? null
+			: episodeIntent(workKey, episode),
+	);
+	const task = vi.mocked(f.client.task);
+	task.mockResolvedValueOnce(null).mockImplementationOnce(async () => {
+		memberLost = true;
+		return null;
+	});
+	await f.worker.tick();
+
+	expect(memberLost).toBe(true);
+	expect(f.add).not.toHaveBeenCalled();
+	expect(f.worker.activity(key).items).toHaveLength(2);
+	for (const member of f.worker.activity(key).items)
+		expect(member).toMatchObject({
+			state: "blocked",
+			error: "acquisition_configuration_changed",
+		});
+});
+
+test("accepting a manual episode wakes the idle download worker", async () => {
+	const { f, preview } = await setup();
+	const reviewed = await preview();
+	f.worker.start();
+	await f.worker.tick();
+	await f.worker.requestManualEpisode({
+		previewId: reviewed.previewId,
+		videoIndex: 2,
+		commandId: randomUUID(),
+	});
+	await vi.waitFor(() => expect(f.add).toHaveBeenCalledTimes(1));
+});

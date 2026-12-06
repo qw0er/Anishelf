@@ -75,7 +75,7 @@ export class DownloadSubmission {
 				resolvedContent ??
 				(await resolveTorrent(
 					{ download: item.source, hash: item.hash },
-					this.context.options.transport,
+					this.context.options.reader,
 					this.context.signal,
 				));
 			const authorization = await this.admission.authorize(
@@ -84,7 +84,7 @@ export class DownloadSubmission {
 				snapshot,
 			);
 			if (authorization === null) return null;
-			if (!this.context.options.transport.isCurrent(item.source))
+			if (!this.context.options.reader.isCurrent(item.source))
 				throw new DownloadError("source_changed");
 			item = execution.save({
 				...item,

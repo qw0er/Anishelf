@@ -2,6 +2,7 @@ import { unlockedCandidate } from "../../coverage-planning.js";
 import type { TorrentClient } from "../../torrent-clients/public.js";
 import { sameManifest } from "../domain/file-selection.js";
 import type { DownloadIntent, EpisodeFilePlan } from "../domain/model.js";
+import type { SelectedFileAdmission } from "../ports.js";
 import { DownloadError } from "../public.js";
 import type {
 	DownloadApplicationContext,
@@ -10,7 +11,7 @@ import type {
 import type { DownloadDestinationSettings } from "./destination.js";
 import type { OneOffDownloads } from "./one-off.js";
 /** Business eligibility and destination checks immediately before an external mutation. */
-export class SubmissionAdmission {
+export class SubmissionAdmission implements SelectedFileAdmission {
 	constructor(
 		private readonly context: DownloadApplicationContext,
 		private readonly destination: DownloadDestinationSettings,
@@ -189,7 +190,7 @@ export class SubmissionAdmission {
 				options.store.episodeIntent(item.workKey, item.episode)?.id ===
 					item.id &&
 				(item.oneOff?.mode === "manual" ||
-					options.transport.isCurrent(item.source)) &&
+					options.reader.isCurrent(item.source)) &&
 				(item.origin === "one-off"
 					? this.oneOff.authorized(item)
 					: this.subscriptionChoice(item, true)),

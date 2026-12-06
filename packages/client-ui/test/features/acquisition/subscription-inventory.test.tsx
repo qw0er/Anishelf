@@ -149,6 +149,12 @@ test("pause updates the inventory revision and preserves independent filters", a
 	const request = fixture();
 	show("/subscriptions?search=Meshi&type=manual");
 	const row = await screen.findByRole("article", { name: "Dungeon Meshi" });
+	const diagnosticsKey = (workKey: string) =>
+		["acquisition", "subscription", workKey, "diagnostics", 1] as const;
+	const related = diagnosticsKey("anilist:anime:Dungeon Meshi");
+	const unrelated = diagnosticsKey("anilist:anime:Frieren");
+	queryClient.setQueryData(related, { total: 2 });
+	queryClient.setQueryData(unrelated, { total: 1 });
 	expect(screen.queryByRole("article", { name: "Frieren" })).toBeNull();
 	fireEvent.click(
 		within(row).getByRole("button", { name: "Subscription actions" }),
@@ -157,6 +163,11 @@ test("pause updates the inventory revision and preserves independent filters", a
 		await screen.findByRole("menuitem", { name: "Pause subscription" }),
 	);
 	await within(row).findByText("Paused");
+	await waitFor(() =>
+		expect(queryClient.getQueryState(related)?.isInvalidated).toBe(true),
+	);
+	expect(queryClient.getQueryState(unrelated)?.isInvalidated).toBe(false);
+	expect(queryClient.getQueryData(unrelated)).toEqual({ total: 1 });
 	expect(
 		(
 			screen.getByRole("textbox", {

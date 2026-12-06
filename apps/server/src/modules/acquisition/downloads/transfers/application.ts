@@ -6,7 +6,7 @@ import { sameDownloadPath } from "../application/destination-paths.js";
 import { isTorrentComplete } from "../domain/completion.js";
 import { DownloadError } from "../domain/model.js";
 import { resolveTorrent } from "../infrastructure/torrent.js";
-import type { CompletedDownload, SubmissionAdmission } from "../ports.js";
+import type { CompletedDownload, SelectedFileAdmission } from "../ports.js";
 import { SelectedFileTransfers } from "./selected-files.js";
 import { DownloadSubmission } from "./submission.js";
 /** Executes accepted tasks; no Discovery, Anime or Resources business calls. */
@@ -15,7 +15,7 @@ export class DownloadTransfers {
 	private readonly selected: SelectedFileTransfers;
 	constructor(
 		private readonly context: DownloadContext,
-		admission: SubmissionAdmission,
+		admission: SelectedFileAdmission,
 	) {
 		this.submission = new DownloadSubmission(context, admission);
 		this.selected = new SelectedFileTransfers(context, admission);
@@ -43,7 +43,7 @@ export class DownloadTransfers {
 		if (item.hash.startsWith("unresolved:")) {
 			const resolved = await resolveTorrent(
 				{ download: item.source, hash: item.expectedHash },
-				this.context.options.transport,
+				this.context.options.reader,
 				this.context.signal,
 			);
 			const reserved = this.context.options.store.transaction(() => {

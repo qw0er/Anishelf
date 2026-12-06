@@ -8,6 +8,8 @@ import {
 	refreshSubscription,
 	removeSubscription,
 	type SubscriptionListItem,
+	subscriptionListKey,
+	subscriptionWorkKey,
 	toggleSubscription,
 } from "./subscriptions-api.js";
 import { watchingKey } from "./watching-api.js";
@@ -48,10 +50,10 @@ export function useSubscriptionActions({
 			);
 		if (inventory && result) {
 			await client.cancelQueries({
-				queryKey: ["acquisition", "subscription", "list"],
+				queryKey: subscriptionListKey,
 			});
 			client.setQueryData<SubscriptionListItem[]>(
-				["acquisition", "subscription", "list"],
+				subscriptionListKey,
 				(previous) =>
 					previous?.flatMap((item) =>
 						item.view.subscription?.workKey === workKey
@@ -64,10 +66,10 @@ export function useSubscriptionActions({
 		}
 		onEditorClose();
 		void client.invalidateQueries({
-			queryKey: ["acquisition", "subscription", "list"],
+			queryKey: subscriptionListKey,
 		});
 		void client.invalidateQueries({
-			queryKey: ["acquisition", "subscription", workKey],
+			queryKey: subscriptionWorkKey(workKey),
 		});
 		void client.invalidateQueries({ queryKey: [...downloadKeys, workKey] });
 		void client.invalidateQueries({ queryKey: watchingKey });

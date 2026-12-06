@@ -111,7 +111,6 @@ export interface DownloadStore {
 export interface TorrentReader {
 	read(reference: string, signal: AbortSignal): Promise<DownloadContent>;
 	isCurrent(reference: string): boolean;
-	close(): Promise<void>;
 }
 
 export interface SubmissionAdmission {
@@ -125,8 +124,11 @@ export interface SubmissionAdmission {
 		selection?: EpisodeFilePlan,
 		additional?: readonly { item: DownloadIntent; plan: EpisodeFilePlan }[],
 	): Promise<{ subscriptionRevision: string | null } | null>;
+}
+
+export interface SelectedFileAdmission extends SubmissionAdmission {
 	/** Synchronous fence after the last remote read. */
-	current?(item: DownloadIntent): boolean;
+	current(item: DownloadIntent): boolean;
 }
 export interface CompletedDownload {
 	task: TorrentTask;

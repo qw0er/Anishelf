@@ -49,8 +49,8 @@ export async function createResourcesModule(options: {
 		getStatus: library.getStatus.bind(library),
 		getDirectory: library.getDirectory.bind(library),
 		getFile: library.getFile.bind(library),
-		startScan: library.startScan.bind(library),
-		cancelScan: library.cancelScan.bind(library),
+		startScan: library.startScan,
+		cancelScan: library.cancelScan,
 	};
 	try {
 		const status = await api.getStatus();
@@ -84,7 +84,7 @@ export async function createResourcesModule(options: {
 		api,
 		registerHttp: (app: import("../../transport/instance.js").HttpInstance) =>
 			registerResourcesHttp(app, library),
-		quiesce: library.close.bind(library),
-		close: library.close.bind(library),
+		quiesce: library.close,
+		close: library.close,
 	};
 }

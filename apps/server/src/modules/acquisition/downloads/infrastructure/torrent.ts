@@ -111,13 +111,13 @@ export async function inspectTorrentContent(
 
 export async function resolveTorrent(
 	entry: Pick<ReleaseEvidence, "download" | "hash">,
-	transport: TorrentReader,
+	reader: TorrentReader,
 	signal: AbortSignal,
 ) {
 	if (!entry.download) throw new DownloadError("missing_download");
 	try {
 		const { hash, source } = await inspectTorrentContent(
-			await transport.read(entry.download, signal),
+			await reader.read(entry.download, signal),
 			entry.hash,
 		);
 		return { hash, source };

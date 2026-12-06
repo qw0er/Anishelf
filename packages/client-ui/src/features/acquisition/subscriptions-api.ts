@@ -9,6 +9,9 @@ export type SubscriptionListItem = { title: string; view: SubscriptionView };
 
 const path = "/api/acquisition/subscriptions";
 export const subscriptionKeys = ["acquisition", "subscription"] as const;
+export const subscriptionListKey = [...subscriptionKeys, "list"] as const;
+export const subscriptionWorkKey = (workKey: string) =>
+	[...subscriptionKeys, workKey] as const;
 export const getSubscription = (
 	workKey: string,
 	page: number,
@@ -51,7 +54,7 @@ export const acquisitionProfilesQuery = () => ({
 });
 
 export const subscriptionListQuery = () => ({
-	queryKey: [...subscriptionKeys, "list"] as const,
+	queryKey: subscriptionListKey,
 	queryFn: ({ signal }: { signal: AbortSignal }) =>
 		request<SubscriptionListItem[]>(`${path}/list`, "GET", { signal }),
 	refetchInterval: 15000,

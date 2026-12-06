@@ -11,8 +11,8 @@ import {
 import { join } from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import type { Logger } from "pino";
+import { abortable } from "../../../../../shared/abortable.js";
 import { metadataDefaults as policy } from "../defaults.js";
-import { abortable } from "../domain/async.js";
 import {
 	type ArtworkAsset,
 	type ArtworkStatus,

@@ -30,7 +30,7 @@ import {
 	inspectTorrentContent,
 	resolveTorrent,
 } from "../infrastructure/torrent.js";
-import type { CompletedDownload, SubmissionAdmission } from "../ports.js";
+import type { CompletedDownload, SelectedFileAdmission } from "../ports.js";
 
 interface RemoteSelection {
 	task: TorrentTask;
@@ -51,7 +51,7 @@ function matchesPriorities(
 export class SelectedFileTransfers {
 	constructor(
 		private readonly context: DownloadContext,
-		private readonly admission: SubmissionAdmission,
+		private readonly admission: SelectedFileAdmission,
 	) {}
 
 	async run(
@@ -210,7 +210,7 @@ export class SelectedFileTransfers {
 			} else {
 				source = await resolveTorrent(
 					{ download: item.source, hash: selection.hash },
-					options.transport,
+					options.reader,
 					this.context.signal,
 				);
 			}
@@ -546,7 +546,7 @@ export class SelectedFileTransfers {
 		return (
 			additional.length ===
 				(selection.pending?.additionalRequestIds?.length ?? 0) &&
-			[item, ...additional].every((member) => this.admission.current?.(member))
+			[item, ...additional].every((member) => this.admission.current(member))
 		);
 	}
 

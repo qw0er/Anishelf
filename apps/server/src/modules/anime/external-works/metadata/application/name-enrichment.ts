@@ -1,7 +1,7 @@
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
+import { abortable } from "../../../../../shared/abortable.js";
 import { metadataDefaults } from "../defaults.js";
-import { abortable } from "../domain/async.js";
 import {
 	type CachedMetadata,
 	MetadataError,

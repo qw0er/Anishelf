@@ -173,7 +173,7 @@ test("transfer reconciles uncertain attempts without consulting subscription adm
 	expect(item.state).toBe("unknown");
 	const context = new DownloadContext({
 		store: f.db.acquisitionDownloads,
-		transport: f.reader,
+		reader: f.reader,
 		connectionGeneration: () => item.destination.connectionGeneration,
 		withClient: async (_generation, operation) => operation(f.client),
 		logger,
@@ -181,9 +181,67 @@ test("transfer reconciles uncertain attempts without consulting subscription adm
 	const authorize = vi.fn(async () => {
 		throw new Error("Admission must not run for uncertain attempts");
 	});
-	const transfer = new DownloadTransfers(context, { authorize });
+	const current = vi.fn(() => false);
+	const transfer = new DownloadTransfers(context, { authorize, current });
 	expect(await transfer.run(new DownloadExecution(context, item))).toBeNull();
 	expect(authorize).not.toHaveBeenCalled();
+	expect(current).not.toHaveBeenCalled();
 	expect(f.add).toHaveBeenCalledTimes(1);
 	expect(f.db.acquisitionDownloads.intent(item.id)?.state).toBe("unknown");
 });
+
+test.each([
+	{ scenario: "borrowed", owned: false, failClose: false },
+	{ scenario: "owned", owned: true, failClose: false },
+	{ scenario: "owned with a failed close", owned: true, failClose: true },
+])(
+	"shutdown aborts and drains a read on a $scenario transport",
+	async ({ owned, failClose }) => {
+		const entered = Promise.withResolvers<AbortSignal>();
+		const reading = Promise.withResolvers<never>();
+		const closeOwnedTransport = vi.fn(async () => {
+			const signal = await entered.promise;
+			expect(signal.aborted).toBe(true);
+			reading.reject(signal.reason);
+		});
+		const failure = new Error("Transport close failed.");
+		if (failClose) closeOwnedTransport.mockRejectedValueOnce(failure);
+		const f = await fixture(
+			false,
+			false,
+			undefined,
+			undefined,
+			owned ? { closeOwnedTransport } : undefined,
+		);
+		await f.configure();
+		await f.authorize();
+		vi.spyOn(f.reader, "read").mockImplementationOnce((_reference, signal) => {
+			if (!owned)
+				signal.addEventListener("abort", () => reading.reject(signal.reason), {
+					once: true,
+				});
+			entered.resolve(signal);
+			return reading.promise;
+		});
+		let finished = false;
+		const tick = f.worker.tick().then(() => {
+			finished = true;
+		});
+		const signal = await entered.promise;
+		const closing = f.worker.close();
+		expect(f.worker.close()).toBe(closing);
+		if (failClose) {
+			await expect(closing).rejects.toBe(failure);
+			expect(finished).toBe(false);
+			await f.worker.close();
+		} else await closing;
+		expect(signal.aborted).toBe(true);
+		expect(finished).toBe(true);
+		await tick;
+		if (owned)
+			expect(closeOwnedTransport).toHaveBeenCalledTimes(failClose ? 2 : 1);
+		else expect(closeOwnedTransport).not.toHaveBeenCalled();
+		expect(f.transport.close).not.toHaveBeenCalled();
+		expect(f.add).not.toHaveBeenCalled();
+	},
+);

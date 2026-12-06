@@ -39,7 +39,7 @@ export interface DownloadOptions extends TorrentConnection {
 		| "updateFileSelection"
 		| "manualEpisodeSource"
 	>;
-	transport: TorrentReader;
+	reader: TorrentReader;
 	logger: Logger;
 	now?: () => number;
 	onAcceptedTarget?(item: DownloadIntent, previous: DownloadIntent): void;

@@ -33,6 +33,9 @@ test("download endpoints enforce authentication, CSRF, revision checks and safe 
 		autoStart: false,
 	});
 	cleanup.push(() => module.close());
+	expect(module.api.downloads).toBeDefined();
+	for (const control of ["tick", "start", "close"])
+		expect(module.api.downloads).not.toHaveProperty(control);
 	const auth = await createAuthenticationModule({
 		logger,
 		dataDir: f.dir,

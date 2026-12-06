@@ -60,6 +60,10 @@ export class LibraryApplication<
 	readonly sources: ResourceAccessApi;
 	readonly settings: ResourceSettingsApplication;
 	readonly commands: ResourceCommands;
+	readonly startScan: LibrarySynchronizer["startScan"];
+	readonly waitForCompletion: LibrarySynchronizer["waitForCompletion"];
+	readonly cancelScan: LibrarySynchronizer["cancelScan"];
+	readonly close: LibrarySynchronizer["close"];
 	private readonly synchronizer: LibrarySynchronizer;
 	constructor(
 		private readonly options: {
@@ -77,6 +81,12 @@ export class LibraryApplication<
 		this.synchronizer = options.synchronizer;
 		this.settings = options.settings;
 		this.commands = options.commands;
+		this.startScan = this.synchronizer.startScan.bind(this.synchronizer);
+		this.waitForCompletion = this.synchronizer.waitForCompletion.bind(
+			this.synchronizer,
+		);
+		this.cancelScan = this.synchronizer.cancelScan.bind(this.synchronizer);
+		this.close = this.synchronizer.close.bind(this.synchronizer);
 	}
 	get state() {
 		return this.synchronizer.state;
@@ -147,18 +157,6 @@ export class LibraryApplication<
 	}
 	openMedia(id: string) {
 		return this.sources.openMedia(id);
-	}
-	startScan() {
-		return this.synchronizer.startScan();
-	}
-	waitForCompletion() {
-		return this.synchronizer.waitForCompletion();
-	}
-	cancelScan() {
-		return this.synchronizer.cancelScan();
-	}
-	close() {
-		return this.synchronizer.close();
 	}
 	async getStatus(): Promise<LibraryStatus> {
 		// Capture index and task state together before the asynchronous availability check.

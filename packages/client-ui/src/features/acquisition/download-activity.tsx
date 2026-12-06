@@ -26,7 +26,7 @@ import {
 	retryDownload,
 } from "./downloads-api.js";
 import { SubscriptionSchedule } from "./subscription-schedule.js";
-import { getSubscription } from "./subscriptions-api.js";
+import { getSubscription, subscriptionWorkKey } from "./subscriptions-api.js";
 
 const errorKeys: Record<string, string> = {
 	no_eligible_release: "acquisition.activity.errors.no_eligible_release",
@@ -172,13 +172,7 @@ export function DownloadActivityPanel({
 		refetchInterval: (query) => (query.state.data?.active ? 5000 : 60000),
 	});
 	const releases = useQuery({
-		queryKey: [
-			"acquisition",
-			"subscription",
-			workKey,
-			"diagnostics",
-			releasePage,
-		],
+		queryKey: [...subscriptionWorkKey(workKey), "diagnostics", releasePage],
 		enabled: diagnostics,
 		refetchInterval: diagnostics ? 30000 : false,
 		queryFn: ({ signal }) =>

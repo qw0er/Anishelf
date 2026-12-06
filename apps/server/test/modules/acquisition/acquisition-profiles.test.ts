@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import { expect, test } from "vitest";
+import { selectCandidates } from "../../../src/modules/acquisition/release-selection.js";
 import type { ReleaseEvidence } from "../../../src/modules/acquisition/sources/public.js";
 import { parseRss } from "../../../src/modules/acquisition/sources/rss/parser.js";
 import type { Candidate } from "../../../src/modules/acquisition/subscriptions/domain/model.js";
@@ -11,7 +12,6 @@ import {
 	type AcquisitionProfile,
 	builtinAcquisitionProfiles,
 } from "../../../src/modules/acquisition/subscriptions/domain/profiles.js";
-import { selectCandidates } from "../../../src/modules/acquisition/subscriptions/domain/selection.js";
 import {
 	loadAcquisitionProfiles,
 	parseAcquisitionProfiles,

@@ -269,13 +269,14 @@ test("upgrades and reopens download claims, confirmed file evidence, command rec
 		const read = vi.fn();
 		const context = new DownloadContext({
 			store: database.acquisitionDownloads,
-			transport: { read, isCurrent: () => true, close: async () => {} },
+			reader: { read, isCurrent: () => true },
 			connectionGeneration: () => "client",
 			withClient: async (_generation, operation) =>
 				operation({ add, task } as unknown as TorrentClient),
 			logger,
 		});
-		const transfers = new DownloadTransfers(context, { authorize });
+		const current = vi.fn(() => false);
+		const transfers = new DownloadTransfers(context, { authorize, current });
 		for (const id of ["submitting", "unknown"]) {
 			const item = database.acquisitionDownloads.intent(id);
 			if (!item) throw new Error("Missing migrated request.");
@@ -288,6 +289,7 @@ test("upgrades and reopens download claims, confirmed file evidence, command rec
 		expect(add).not.toHaveBeenCalled();
 		expect(read).not.toHaveBeenCalled();
 		expect(authorize).not.toHaveBeenCalled();
+		expect(current).not.toHaveBeenCalled();
 		expect(
 			logs.filter((line) => line.includes("acquisition.claims_migrated")),
 		).toHaveLength(1);
