@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { SourceSettings } from "../../../src/features/acquisition/source-settings.js";
+import { SourceSettings } from "../../../src/features/acquisition/sources/source-settings.js";
 import * as api from "../../../src/shared/api/client.js";
 import type { SourceConnectorSettings } from "../../../src/shared/api/contracts.js";
 import { toast } from "../../../src/shared/components/ui/toast.js";

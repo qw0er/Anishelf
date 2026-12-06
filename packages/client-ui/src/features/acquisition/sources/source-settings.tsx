@@ -5,32 +5,32 @@ import { useTranslation } from "react-i18next";
 import type {
 	SourceConnectorSettings,
 	SourceProviders,
-} from "../../shared/api/contracts.js";
-import { boundedSignal } from "../../shared/api/queries.js";
-import { ActionButton } from "../../shared/components/ui/action-button.js";
-import { Button } from "../../shared/components/ui/button.js";
+} from "../../../shared/api/contracts.js";
+import { boundedSignal } from "../../../shared/api/queries.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../../shared/components/ui/card.js";
-import { ConnectionSettings } from "../../shared/components/ui/connection-settings.js";
+} from "../../../shared/components/ui/card.js";
+import { ConnectionSettings } from "../../../shared/components/ui/connection-settings.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "../../shared/components/ui/dropdown-menu.js";
-import { Field } from "../../shared/components/ui/field.js";
-import { FieldHeading } from "../../shared/components/ui/field-heading.js";
-import { FieldHelp } from "../../shared/components/ui/field-help.js";
-import { Input } from "../../shared/components/ui/input.js";
-import { LoadingState } from "../../shared/components/ui/loading-state.js";
-import { StatusBadge } from "../../shared/components/ui/status-badge.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { Tooltip } from "../../shared/components/ui/tooltip.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
+} from "../../../shared/components/ui/dropdown-menu.js";
+import { Field } from "../../../shared/components/ui/field.js";
+import { FieldHeading } from "../../../shared/components/ui/field-heading.js";
+import { FieldHelp } from "../../../shared/components/ui/field-help.js";
+import { Input } from "../../../shared/components/ui/input.js";
+import { LoadingState } from "../../../shared/components/ui/loading-state.js";
+import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { Tooltip } from "../../../shared/components/ui/tooltip.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import {
 	SourceDiagnosticsDialog,
 	useSourceDiagnostics,

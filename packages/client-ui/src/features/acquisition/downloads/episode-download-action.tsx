@@ -5,17 +5,17 @@ import { useTranslation } from "react-i18next";
 import type {
 	EpisodeDownloadResult,
 	ManualEpisodePreviewInput,
-} from "../../shared/api/contracts.js";
-import { Button } from "../../shared/components/ui/button.js";
+} from "../../../shared/api/contracts.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Dialog,
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { getErrorTranslationKey } from "../../shared/lib/error-translation.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
+} from "../../../shared/components/ui/dialog.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { getErrorTranslationKey } from "../../../shared/lib/error-translation.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
 import {
 	activityStatus,
 	episodeActivityStatus,
@@ -23,12 +23,9 @@ import {
 	isDiscoveryIncomplete,
 } from "./activity-status.js";
 import { DownloadActivityPanel } from "./download-activity.js";
-import {
-	downloadKeys,
-	requestEpisodeDownload,
-	retryDownload,
-} from "./downloads-api.js";
+import { downloadKeys, requestEpisodeDownload } from "./downloads-api.js";
 import { ManualEpisodeDialog } from "./manual-episode-dialog.js";
+import { useDownloadRetry } from "./use-download-retry.js";
 import {
 	currentEpisodeActivity,
 	useWorkDownloadActivity,
@@ -101,11 +98,7 @@ export function EpisodeDownloadAction({
 			});
 		},
 	});
-	const retry = useMutation({
-		mutationFn: (task: { id: string; revision: string }) =>
-			retryDownload(task.id, task.revision, "acquisition"),
-		onSuccess: () =>
-			void client.invalidateQueries({ queryKey: [...downloadKeys, workKey] }),
+	const retry = useDownloadRetry(workKey, {
 		onError: () =>
 			toast.add({
 				type: "error",
@@ -130,7 +123,7 @@ export function EpisodeDownloadAction({
 					size="sm"
 					variant="ghost"
 					disabled={retry.isPending}
-					onClick={() => retry.mutate(item)}
+					onClick={() => retry.mutate({ item, kind: "acquisition" })}
 				>
 					{t("actions.retry")}
 				</Button>

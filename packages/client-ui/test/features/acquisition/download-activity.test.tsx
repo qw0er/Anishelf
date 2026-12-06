@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { DownloadDestinationSettings } from "../../../src/features/acquisition/destination-settings.js";
-import { DownloadActivityPanel } from "../../../src/features/acquisition/download-activity.js";
+import { DownloadDestinationSettings } from "../../../src/features/acquisition/downloads/destination-settings.js";
+import { DownloadActivityPanel } from "../../../src/features/acquisition/downloads/download-activity.js";
 import * as api from "../../../src/shared/api/client.js";
 import type {
 	DownloadActivity,

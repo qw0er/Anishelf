@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { EpisodeDownloadAction } from "../../../src/features/acquisition/episode-download-action.js";
+import { EpisodeDownloadAction } from "../../../src/features/acquisition/downloads/episode-download-action.js";
 import * as api from "../../../src/shared/api/client.js";
 import type { DownloadActivity } from "../../../src/shared/api/contracts.js";
 import { queryClient } from "../../setup.js";
@@ -95,6 +95,36 @@ test("shares all activity pages across rows and opens only the selected episode"
 	expect(screen.queryByText("Diagnostics")).toBeNull();
 });
 
+test("episode retry invalidates downloads for the selected work only", async () => {
+	const otherKey = ["acquisition", "downloads", "anilist:anime:2", "episodes"];
+	const cached = activity([]);
+	queryClient.setQueryData(otherKey, cached);
+	const request = vi
+		.spyOn(api, "request")
+		.mockImplementation(async (path) =>
+			path.endsWith("/retry")
+				? { accepted: true }
+				: activity([
+						{ ...item, state: "blocked", error: "discovery_unavailable" },
+					]),
+		);
+	render(<EpisodeDownloadAction workKey={item.workKey} episode={3} />);
+	fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+	await waitFor(() => {
+		expect(request).toHaveBeenCalledWith(
+			"/api/acquisition/downloads/task/retry",
+			"POST",
+			{},
+			expect.objectContaining({ revision: "one", kind: "acquisition" }),
+		);
+		expect(
+			request.mock.calls.filter(([path]) => path.includes("/downloads?")),
+		).toHaveLength(2);
+	});
+	expect(queryClient.getQueryState(otherKey)?.isInvalidated).toBe(false);
+	expect(queryClient.getQueryData(otherKey)).toEqual(cached);
+});
+
 test("retains reported progress and marks it stale when a background read fails", async () => {
 	const key = ["acquisition", "downloads", item.workKey, "episodes"];
 	queryClient.setQueryDefaults(key, { retry: false });
@@ -109,7 +139,7 @@ test("retains reported progress and marks it stale when a background read fails"
 
 test("batch results show coverage, retry only the remaining episodes, and prefill the manual scope", async () => {
 	const { WorkDownloadAction } = await import(
-		"../../../src/features/acquisition/work-download-action.js"
+		"../../../src/features/acquisition/downloads/work-download-action.js"
 	);
 	const statuses = [
 		{ ...item, id: "found", episode: 1 },

@@ -1,27 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ProfileIssueNotice } from "../../shared/components/profile-issue-notice.js";
-import { ProfileYamlEditor } from "../../shared/components/profile-yaml-editor.js";
-import { Button } from "../../shared/components/ui/button.js";
+import { ProfileIssueNotice } from "../../../shared/components/profile-issue-notice.js";
+import { ProfileYamlEditor } from "../../../shared/components/profile-yaml-editor.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "../../shared/components/ui/card.js";
-import { InlineError } from "../../shared/components/ui/inline-error.js";
-import { LoadingState } from "../../shared/components/ui/loading-state.js";
+} from "../../../shared/components/ui/card.js";
+import { InlineError } from "../../../shared/components/ui/inline-error.js";
+import { LoadingState } from "../../../shared/components/ui/loading-state.js";
 import {
 	RadioCard,
 	RadioCardGroup,
-} from "../../shared/components/ui/radio-card.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
-import { saveSettings, settingsKeys } from "../settings/public.js";
+} from "../../../shared/components/ui/radio-card.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { saveSettings, settingsKeys } from "../../settings/public.js";
 
-import { acquisitionProfilesQuery } from "./subscriptions-api.js";
+import { acquisitionProfilesQuery } from "../subscriptions/subscriptions-api.js";
 
 export function RssSettings() {
 	const { t } = useTranslation();

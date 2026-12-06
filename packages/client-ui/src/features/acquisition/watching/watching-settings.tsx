@@ -2,25 +2,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { isRequestCancelled } from "../../shared/api/client.js";
-import type { WatchingAutomationStatus } from "../../shared/api/contracts.js";
+import { isRequestCancelled } from "../../../shared/api/client.js";
+import type { WatchingAutomationStatus } from "../../../shared/api/contracts.js";
 import {
 	ActionButton,
 	ActionLink,
-} from "../../shared/components/ui/action-button.js";
-import { Button, buttonStyles } from "../../shared/components/ui/button.js";
+} from "../../../shared/components/ui/action-button.js";
+import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "../../shared/components/ui/card.js";
+} from "../../../shared/components/ui/card.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
+} from "../../../shared/components/ui/collapsible.js";
 import {
 	Dialog,
 	DialogContent,
@@ -28,19 +28,19 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
+} from "../../../shared/components/ui/dialog.js";
 import {
 	RadioCard,
 	RadioCardGroup,
-} from "../../shared/components/ui/radio-card.js";
-import { StatusBadge } from "../../shared/components/ui/status-badge.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
+} from "../../../shared/components/ui/radio-card.js";
+import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
 import {
 	acquisitionProfilesQuery,
 	subscriptionKeys,
-} from "./subscriptions-api.js";
+} from "../subscriptions/subscriptions-api.js";
 import {
 	confirmWatching,
 	disableWatching,

@@ -2,7 +2,10 @@ import { maximumAcquisitionTorrentBytes } from "@anishelf/contracts/schemas/down
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiClientError, isRequestCancelled } from "../../shared/api/client.js";
+import {
+	ApiClientError,
+	isRequestCancelled,
+} from "../../../shared/api/client.js";
 import type {
 	EpisodeBatchResult,
 	EpisodeDownloadResult,
@@ -11,21 +14,21 @@ import type {
 	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
-} from "../../shared/api/contracts.js";
-import { Button } from "../../shared/components/ui/button.js";
+} from "../../../shared/api/contracts.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
-import { Input } from "../../shared/components/ui/input.js";
+} from "../../../shared/components/ui/dialog.js";
+import { Input } from "../../../shared/components/ui/input.js";
 import {
 	RadioGroup,
 	RadioGroupItem,
-} from "../../shared/components/ui/radio-group.js";
-import { getErrorTranslationKey } from "../../shared/lib/error-translation.js";
+} from "../../../shared/components/ui/radio-group.js";
+import { getErrorTranslationKey } from "../../../shared/lib/error-translation.js";
 import {
 	previewManualBatch,
 	previewManualEpisode,

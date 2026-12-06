@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import type {
 	ManualBatchDownloadInput,
 	ManualBatchPreviewResult,
-} from "../../shared/api/contracts.js";
-import { Button } from "../../shared/components/ui/button.js";
-import { Input } from "../../shared/components/ui/input.js";
+} from "../../../shared/api/contracts.js";
+import { Button } from "../../../shared/components/ui/button.js";
+import { Input } from "../../../shared/components/ui/input.js";
 
 type Preview = Extract<ManualBatchPreviewResult, { code: null }>;
 

@@ -1,10 +1,10 @@
-import { request } from "../../shared/api/client.js";
+import { request } from "../../../shared/api/client.js";
 import type {
 	WatchingAutomationConfig,
 	WatchingAutomationOverride,
 	WatchingAutomationPreview,
 	WatchingAutomationStatus,
-} from "../../shared/api/contracts.js";
+} from "../../../shared/api/contracts.js";
 
 const path = "/api/acquisition/watching";
 export const watchingKey = ["acquisition", "watching"] as const;

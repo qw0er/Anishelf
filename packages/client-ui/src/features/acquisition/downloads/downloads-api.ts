@@ -1,4 +1,4 @@
-import { type RequestOptions, request } from "../../shared/api/client.js";
+import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type {
 	DownloadActivity,
 	DownloadSettings,
@@ -12,7 +12,7 @@ import type {
 	ManualEpisodeDownloadInput,
 	ManualEpisodePreviewInput,
 	ManualEpisodePreviewResult,
-} from "../../shared/api/contracts.js";
+} from "../../../shared/api/contracts.js";
 
 const path = "/api/acquisition/downloads";
 export const downloadKeys = ["acquisition", "downloads"] as const;

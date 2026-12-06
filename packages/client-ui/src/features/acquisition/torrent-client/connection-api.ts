@@ -1,9 +1,9 @@
-import { type RequestOptions, request } from "../../shared/api/client.js";
+import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type {
 	QbittorrentConnectionProbe,
 	QbittorrentConnectionSettings,
 	QbittorrentConnectionUpdate,
-} from "../../shared/api/contracts.js";
+} from "../../../shared/api/contracts.js";
 
 const url = "/api/acquisition/qbittorrent";
 export const getQbittorrentConnection = (

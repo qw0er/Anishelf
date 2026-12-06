@@ -1,23 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiClientError, isRequestCancelled } from "../../shared/api/client.js";
-import type { SubscriptionView } from "../../shared/api/contracts.js";
-import { Button } from "../../shared/components/ui/button.js";
+import {
+	ApiClientError,
+	isRequestCancelled,
+} from "../../../shared/api/client.js";
+import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
-import { Input } from "../../shared/components/ui/input.js";
+} from "../../../shared/components/ui/collapsible.js";
+import { Input } from "../../../shared/components/ui/input.js";
 import {
 	RadioCard,
 	RadioCardGroup,
-} from "../../shared/components/ui/radio-card.js";
-import { RadioOptions } from "../../shared/components/ui/radio-options.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { downloadKeys, getDownloadSettings } from "./downloads-api.js";
-import { getSourceConnector, sourceSettingsKey } from "./sources-api.js";
+} from "../../../shared/components/ui/radio-card.js";
+import { RadioOptions } from "../../../shared/components/ui/radio-options.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import {
+	downloadKeys,
+	getDownloadSettings,
+} from "../downloads/downloads-api.js";
+import {
+	getSourceConnector,
+	sourceSettingsKey,
+} from "../sources/sources-api.js";
 import {
 	acquisitionProfilesQuery,
 	saveSubscription,

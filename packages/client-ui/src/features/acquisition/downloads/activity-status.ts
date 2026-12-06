@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import type { DownloadActivity } from "../../shared/api/contracts.js";
+import type { DownloadActivity } from "../../../shared/api/contracts.js";
 export function isDiscoveryIncomplete(code: string | null) {
 	return (
 		code !== null &&

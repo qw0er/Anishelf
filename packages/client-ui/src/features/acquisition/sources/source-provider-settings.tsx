@@ -3,21 +3,21 @@ import { useTranslation } from "react-i18next";
 import type {
 	SourceConnectorSettings,
 	SourceProviders,
-} from "../../shared/api/contracts.js";
-import { ActionButton } from "../../shared/components/ui/action-button.js";
-import { Button } from "../../shared/components/ui/button.js";
+} from "../../../shared/api/contracts.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "../../shared/components/ui/dropdown-menu.js";
-import { Field } from "../../shared/components/ui/field.js";
+} from "../../../shared/components/ui/dropdown-menu.js";
+import { Field } from "../../../shared/components/ui/field.js";
 import {
 	NativeSelect,
 	NativeSelectOption,
-} from "../../shared/components/ui/native-select.js";
-import { Tooltip } from "../../shared/components/ui/tooltip.js";
+} from "../../../shared/components/ui/native-select.js";
+import { Tooltip } from "../../../shared/components/ui/tooltip.js";
 
 export function SourceProviderSettings({
 	settings,

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { WatchingSettings } from "../../../src/features/acquisition/watching-settings.js";
+import { WatchingSettings } from "../../../src/features/acquisition/watching/watching-settings.js";
 import * as api from "../../../src/shared/api/client.js";
 import type { WatchingAutomationStatus } from "../../../src/shared/api/contracts.js";
 import { toast } from "../../../src/shared/components/ui/toast.js";

@@ -1,9 +1,9 @@
-import { type RequestOptions, request } from "../../shared/api/client.js";
+import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type {
 	AcquisitionProfileCatalog,
 	SubscriptionSaveInput,
 	SubscriptionView,
-} from "../../shared/api/contracts.js";
+} from "../../../shared/api/contracts.js";
 
 export type SubscriptionListItem = { title: string; view: SubscriptionView };
 

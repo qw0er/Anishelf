@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { SubscriptionView } from "../../shared/api/contracts.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
-import { downloadKeys } from "./downloads-api.js";
+import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
+import { downloadKeys } from "../downloads/downloads-api.js";
+import { watchingKey } from "../watching/watching-api.js";
 import {
 	refreshSubscription,
 	removeSubscription,
@@ -12,7 +13,6 @@ import {
 	subscriptionWorkKey,
 	toggleSubscription,
 } from "./subscriptions-api.js";
-import { watchingKey } from "./watching-api.js";
 
 export function useSubscriptionActions({
 	workKey,
@@ -34,7 +34,7 @@ export function useSubscriptionActions({
 		});
 		if (result)
 			client.setQueriesData<
-				import("../../shared/api/contracts.js").AnimeStatusResponse
+				import("../../../shared/api/contracts.js").AnimeStatusResponse
 			>(
 				{
 					queryKey: ["anime-status"],

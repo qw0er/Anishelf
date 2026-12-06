@@ -1,8 +1,8 @@
-import type { SubscriptionView } from "../../shared/api/contracts.js";
-import type { StatusTone } from "../../shared/components/ui/status-badge.js";
-import i18n from "../../shared/i18n.js";
+import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import type { StatusTone } from "../../../shared/components/ui/status-badge.js";
+import i18n from "../../../shared/i18n.js";
+import { watchingReason } from "../watching/watching-reason.js";
 import { airingWaitLabel } from "./subscription-schedule.js";
-import { watchingReason } from "./watching-reason.js";
 
 const blockedStates = new Set([
 	"tracking_account_changed",

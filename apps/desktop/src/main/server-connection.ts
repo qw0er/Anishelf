@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { net } from "electron";
-import { parseServerOrigin } from "./server-address.js";
+import { parseServerOrigin } from "./server/address.js";
 
 const settingsFile = "server-origin";
 

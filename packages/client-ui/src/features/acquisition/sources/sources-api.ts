@@ -1,4 +1,4 @@
-import { type RequestOptions, request } from "../../shared/api/client.js";
+import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type {
 	SourceConnectorSettings,
 	SourceConnectorUpdate,
@@ -6,7 +6,7 @@ import type {
 	SourceProviders,
 	SourceTestInput,
 	SourceTestResult,
-} from "../../shared/api/contracts.js";
+} from "../../../shared/api/contracts.js";
 
 const path = "/api/acquisition/sources";
 export const sourceSettingsKey = [

@@ -1,32 +1,33 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-	DownloadActivity,
-	SubscriptionView,
-} from "../../shared/api/contracts.js";
-import { Button, buttonStyles } from "../../shared/components/ui/button.js";
+import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
-import { ExternalLink as ExternalAnchor } from "../../shared/components/ui/external-link.js";
-import { Progress } from "../../shared/components/ui/progress.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { Tooltip } from "../../shared/components/ui/tooltip.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
-import { settingsQuery } from "../settings/public.js";
+} from "../../../shared/components/ui/collapsible.js";
+import { ExternalLink as ExternalAnchor } from "../../../shared/components/ui/external-link.js";
+import { Progress } from "../../../shared/components/ui/progress.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { Tooltip } from "../../../shared/components/ui/tooltip.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
+import { settingsQuery } from "../../settings/public.js";
+import { SubscriptionSchedule } from "../subscriptions/subscription-schedule.js";
+import {
+	getSubscription,
+	subscriptionWorkKey,
+} from "../subscriptions/subscriptions-api.js";
 import { activityStatus } from "./activity-status.js";
 import {
 	downloadKeys,
 	getDownloadActivity,
 	getWorkDownloadActivity,
-	retryDownload,
 } from "./downloads-api.js";
-import { SubscriptionSchedule } from "./subscription-schedule.js";
-import { getSubscription, subscriptionWorkKey } from "./subscriptions-api.js";
+
+import { useDownloadRetry } from "./use-download-retry.js";
 
 const errorKeys: Record<string, string> = {
 	no_eligible_release: "acquisition.activity.errors.no_eligible_release",
@@ -178,16 +179,8 @@ export function DownloadActivityPanel({
 		queryFn: ({ signal }) =>
 			getSubscription(workKey, releasePage, { signal }, true),
 	});
-	const retry = useMutation({
-		mutationFn: ({
-			item,
-			kind,
-		}: {
-			item: DownloadActivity["items"][number];
-			kind: "import" | "acquisition";
-		}) => retryDownload(item.id, item.revision, kind),
+	const retry = useDownloadRetry(workKey, {
 		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: [...downloadKeys, workKey] });
 			void invalidateAnimeQueries(client, "acquisition", workKey);
 			toast.add({
 				type: "success",

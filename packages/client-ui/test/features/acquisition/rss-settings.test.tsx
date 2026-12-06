@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { RssSettings } from "../../../src/features/acquisition/rss-settings.js";
+import { RssSettings } from "../../../src/features/acquisition/sources/rss-settings.js";
 import * as api from "../../../src/shared/api/client.js";
 import { toast } from "../../../src/shared/components/ui/toast.js";
 import { queryClient } from "../../setup.js";

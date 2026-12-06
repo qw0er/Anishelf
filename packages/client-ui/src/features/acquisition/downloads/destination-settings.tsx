@@ -1,19 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { boundedSignal } from "../../shared/api/queries.js";
-import { ActionButton } from "../../shared/components/ui/action-button.js";
-import { Button } from "../../shared/components/ui/button.js";
-import { Field } from "../../shared/components/ui/field.js";
-import { FieldHelp } from "../../shared/components/ui/field-help.js";
-import { Input } from "../../shared/components/ui/input.js";
-import { LoadingState } from "../../shared/components/ui/loading-state.js";
+import { boundedSignal } from "../../../shared/api/queries.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
+import { Button } from "../../../shared/components/ui/button.js";
+import { Field } from "../../../shared/components/ui/field.js";
+import { FieldHelp } from "../../../shared/components/ui/field-help.js";
+import { Input } from "../../../shared/components/ui/input.js";
+import { LoadingState } from "../../../shared/components/ui/loading-state.js";
 import {
 	NativeSelect,
 	NativeSelectOption,
-} from "../../shared/components/ui/native-select.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
+} from "../../../shared/components/ui/native-select.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import {
 	downloadKeys,
 	getDownloadSettings,

@@ -8,31 +8,31 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
-import type { WatchingAutomationStatus } from "../../shared/api/contracts.js";
-import { EmptyState } from "../../shared/components/empty-state.js";
-import { PageHeader } from "../../shared/components/page-header.js";
-import { Button, buttonStyles } from "../../shared/components/ui/button.js";
+import type { WatchingAutomationStatus } from "../../../shared/api/contracts.js";
+import { EmptyState } from "../../../shared/components/empty-state.js";
+import { PageHeader } from "../../../shared/components/page-header.js";
+import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
-import { Input } from "../../shared/components/ui/input.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
+} from "../../../shared/components/ui/collapsible.js";
+import { Input } from "../../../shared/components/ui/input.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
+import {
+	overrideWatching,
+	watchingKey,
+	watchingQuery,
+} from "../watching/watching-api.js";
+import { watchingReason } from "../watching/watching-reason.js";
 import { SubscriptionPanel } from "./subscription-panel.js";
 import { subscriptionStatus } from "./subscription-status.js";
 import {
 	subscriptionKeys,
 	subscriptionListQuery,
 } from "./subscriptions-api.js";
-import {
-	overrideWatching,
-	watchingKey,
-	watchingQuery,
-} from "./watching-api.js";
-import { watchingReason } from "./watching-reason.js";
 
 export function SubscriptionsPage() {
 	const { t } = useTranslation();

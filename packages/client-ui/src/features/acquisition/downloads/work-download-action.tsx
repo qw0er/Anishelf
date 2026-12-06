@@ -2,17 +2,17 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { EpisodeBatchResult } from "../../shared/api/contracts.js";
-import { Button } from "../../shared/components/ui/button.js";
+import type { EpisodeBatchResult } from "../../../shared/api/contracts.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
-import { getErrorTranslationKey } from "../../shared/lib/error-translation.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
+} from "../../../shared/components/ui/dialog.js";
+import { getErrorTranslationKey } from "../../../shared/lib/error-translation.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
 import { isDiscoveryIncomplete } from "./activity-status.js";
 import { downloadKeys, requestEpisodeBatch } from "./downloads-api.js";
 import { ManualEpisodeDialog } from "./manual-episode-dialog.js";

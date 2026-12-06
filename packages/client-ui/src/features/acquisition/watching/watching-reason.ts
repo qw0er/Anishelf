@@ -1,4 +1,4 @@
-import i18n from "../../shared/i18n.js";
+import i18n from "../../../shared/i18n.js";
 
 export function watchingReason(reason: string, compact = false): string {
 	return i18n.t(

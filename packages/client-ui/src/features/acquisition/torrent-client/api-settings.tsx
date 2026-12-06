@@ -2,31 +2,32 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Package, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getClientRuntime } from "../../shared/api/connection.js";
-import type { QbittorrentConnectionSettings } from "../../shared/api/contracts.js";
-import { boundedSignal } from "../../shared/api/queries.js";
-import { ActionButton } from "../../shared/components/ui/action-button.js";
-import { Button } from "../../shared/components/ui/button.js";
+import { getClientRuntime } from "../../../shared/api/connection.js";
+import type { QbittorrentConnectionSettings } from "../../../shared/api/contracts.js";
+import { boundedSignal } from "../../../shared/api/queries.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Collapsible,
 	CollapsibleContent,
 	CollapsibleTrigger,
-} from "../../shared/components/ui/collapsible.js";
-import { ConnectionSettings } from "../../shared/components/ui/connection-settings.js";
+} from "../../../shared/components/ui/collapsible.js";
+import { ConnectionSettings } from "../../../shared/components/ui/connection-settings.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "../../shared/components/ui/dropdown-menu.js";
-import { Field } from "../../shared/components/ui/field.js";
-import { FieldHeading } from "../../shared/components/ui/field-heading.js";
-import { FieldHelp } from "../../shared/components/ui/field-help.js";
-import { Input } from "../../shared/components/ui/input.js";
-import { LoadingState } from "../../shared/components/ui/loading-state.js";
-import { toast } from "../../shared/components/ui/toast.js";
-import { Tooltip } from "../../shared/components/ui/tooltip.js";
-import { useRefreshError } from "../../shared/hooks/use-refresh-error.js";
+} from "../../../shared/components/ui/dropdown-menu.js";
+import { Field } from "../../../shared/components/ui/field.js";
+import { FieldHeading } from "../../../shared/components/ui/field-heading.js";
+import { FieldHelp } from "../../../shared/components/ui/field-help.js";
+import { Input } from "../../../shared/components/ui/input.js";
+import { LoadingState } from "../../../shared/components/ui/loading-state.js";
+import { toast } from "../../../shared/components/ui/toast.js";
+import { Tooltip } from "../../../shared/components/ui/tooltip.js";
+import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { downloadKeys } from "../downloads/downloads-api.js";
 import {
 	activateBundledQbittorrent,
 	checkQbittorrentConnection,
@@ -34,8 +35,7 @@ import {
 	getQbittorrentConnection,
 	getQbittorrentCredentials,
 	saveQbittorrentConnection,
-} from "./api.js";
-import { downloadKeys } from "./downloads-api.js";
+} from "./connection-api.js";
 
 const qbittorrentConnectionKey = ["acquisition", "qbittorrent"] as const;
 

@@ -2,8 +2,8 @@
 import "../../../src/shared/i18n.js";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import type { SubscriptionListItem } from "../../../src/features/acquisition/subscriptions-api.js";
-import { SubscriptionsPage } from "../../../src/features/acquisition/subscriptions-page.js";
+import type { SubscriptionListItem } from "../../../src/features/acquisition/subscriptions/subscriptions-api.js";
+import { SubscriptionsPage } from "../../../src/features/acquisition/subscriptions/subscriptions-page.js";
 import * as api from "../../../src/shared/api/client.js";
 import { queryClient } from "../../setup.js";
 import {

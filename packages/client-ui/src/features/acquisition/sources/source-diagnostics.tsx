@@ -1,19 +1,19 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActionButton } from "../../shared/components/ui/action-button.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
 import {
 	Dialog,
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
-import { Field } from "../../shared/components/ui/field.js";
-import { Input } from "../../shared/components/ui/input.js";
+} from "../../../shared/components/ui/dialog.js";
+import { Field } from "../../../shared/components/ui/field.js";
+import { Input } from "../../../shared/components/ui/input.js";
 import {
 	NativeSelect,
 	NativeSelectOption,
-} from "../../shared/components/ui/native-select.js";
+} from "../../../shared/components/ui/native-select.js";
 import { probeSourceProvider, testSource } from "./sources-api.js";
 
 export function useSourceDiagnostics(

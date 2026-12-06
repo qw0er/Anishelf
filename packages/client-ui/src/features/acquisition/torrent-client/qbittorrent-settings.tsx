@@ -4,13 +4,13 @@ import {
 	CardContent,
 	CardHeader,
 	CardTitle,
-} from "../../shared/components/ui/card.js";
-import { StatusBadge } from "../../shared/components/ui/status-badge.js";
+} from "../../../shared/components/ui/card.js";
+import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
+import { DownloadDestinationSettings } from "../downloads/destination-settings.js";
 import {
 	QbittorrentApiSettings,
 	useQbittorrentConnection,
 } from "./api-settings.js";
-import { DownloadDestinationSettings } from "./destination-settings.js";
 
 export function QbittorrentSettings() {
 	const { t } = useTranslation();

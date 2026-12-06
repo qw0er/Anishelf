@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, type UtilityProcess, utilityProcess } from "electron";
-import { isDeviceToken } from "./device-tokens.js";
+import { isDeviceToken } from "./device-token.js";
 
 const startupTimeoutMs = 20_000;
 const shutdownTimeoutMs = 5_000;

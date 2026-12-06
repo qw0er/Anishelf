@@ -1,5 +1,5 @@
-import type { SubscriptionView } from "../../shared/api/contracts.js";
-import i18n from "../../shared/i18n.js";
+import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import i18n from "../../../shared/i18n.js";
 
 type Schedule = NonNullable<
 	NonNullable<SubscriptionView["subscription"]>["schedule"]

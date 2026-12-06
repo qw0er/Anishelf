@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { SubscriptionPanel } from "../../../src/features/acquisition/subscription-panel.js";
+import { SubscriptionPanel } from "../../../src/features/acquisition/subscriptions/subscription-panel.js";
 import * as api from "../../../src/shared/api/client.js";
 import type { SubscriptionView } from "../../../src/shared/api/contracts.js";
 import { toast } from "../../../src/shared/components/ui/toast.js";

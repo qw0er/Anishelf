@@ -17,7 +17,6 @@ import type {
 	DesktopMenuCommand,
 	DesktopPowerEvent,
 	DesktopPreferences,
-	ServerSignInResult,
 } from "../ipc/desktop.js";
 import {
 	DesktopPreferenceStore,
@@ -47,12 +46,12 @@ import { DesktopOfflineCache } from "./offline-cache/cache.js";
 import { cacheFailure } from "./offline-cache/source.js";
 import { OfflineCacheStore } from "./offline-cache/store.js";
 import { registerRendererProtocol } from "./protocol.js";
+import { ActiveServerConnection } from "./server/active-connection.js";
 import {
 	attachDeviceCredentials,
 	signInDevice,
 } from "./server/device-authentication.js";
-import { isDeviceToken, openDeviceTokenStore } from "./server/device-tokens.js";
-import { parseServerOrigin } from "./server-address.js";
+import { openDeviceTokenStore } from "./server/device-tokens.js";
 import {
 	checkServerConnection,
 	writeServerOrigin,
@@ -69,8 +68,6 @@ const iconPath = () =>
 		),
 	);
 const preload = fileURLToPath(new URL("../preload/index.cjs", import.meta.url));
-
-type DeviceTokenStore = Awaited<ReturnType<typeof openDeviceTokenStore>>;
 
 function createLoginItem() {
 	return createDesktopLoginItem({
@@ -124,31 +121,6 @@ async function createUpdateChecker() {
 	);
 }
 
-type ConnectedServer =
-	| { kind: "external"; origin: string; tokens: DeviceTokenStore }
-	| { kind: "local"; origin: string; deviceToken: string };
-
-function connectLocalBackend(backend: { origin: string; deviceToken: string }) {
-	const address = URL.parse(backend.origin);
-	if (
-		address?.protocol !== "http:" ||
-		address.hostname !== "127.0.0.1" ||
-		!address.port ||
-		address.origin !== backend.origin ||
-		!isDeviceToken(backend.deviceToken)
-	)
-		throw new Error("Invalid local backend connection.");
-	return {
-		kind: "local",
-		origin: backend.origin,
-		deviceToken: backend.deviceToken,
-	} as const;
-}
-
-function logLocalShutdownFailure(error: unknown) {
-	console.warn("desktop.backend_shutdown_failed", { error });
-}
-
 function shouldShowTray(preferences: DesktopPreferences): boolean {
 	return preferences.showTrayIcon || preferences.keepRunningInBackground;
 }
@@ -172,24 +144,44 @@ export class DesktopApplication {
 	private pendingMenuCommand: DesktopMenuCommand | undefined;
 	private desktopLanguage = app.getLocale();
 	private openingWindow = false;
-	private switching = false;
 	private disposed = false;
 	private hiddenWindowMode:
 		| { maximized: boolean; fullscreen: boolean }
 		| undefined;
-	private server!: ConnectedServer;
-	private readonly tokenStores = new Map<string, DeviceTokenStore>();
-	private detachCredentials?: () => void;
+	private readonly connection: ActiveServerConnection;
 	private detachReviewWatcher?: () => void;
 
 	constructor(
 		private readonly onFailure: (error: unknown) => void,
-		private readonly startLocalBackend: () => Promise<{
+		startLocalBackend: () => Promise<{
 			origin: string;
 			deviceToken: string;
 		}>,
-		private readonly stopLocalBackend: () => Promise<void>,
-	) {}
+		stopLocalBackend: () => Promise<void>,
+	) {
+		this.connection = new ActiveServerConnection({
+			openTokens: (origin) =>
+				openDeviceTokenStore(origin, app.getPath("userData")),
+			attachCredentials: (origin, authorization) =>
+				attachDeviceCredentials(
+					session.defaultSession,
+					origin,
+					authorization,
+					this.windows,
+				),
+			checkConnection: checkServerConnection,
+			signIn: signInDevice,
+			writeOrigin: (origin) =>
+				writeServerOrigin(app.getPath("userData"), origin),
+			startLocalBackend,
+			stopLocalBackend,
+			onChanged: (change) => {
+				if (change === "connection")
+					this.watchReviewMutations(this.connection.info().origin);
+				this.reviewBadgeMonitor?.resetForServer();
+			},
+		});
+	}
 
 	get keepRunningInBackground(): boolean {
 		return (
@@ -202,11 +194,9 @@ export class DesktopApplication {
 		connection: string | { origin: string; deviceToken: string },
 		options: { launchedAtLogin: boolean },
 	): Promise<void> {
-		const server =
-			typeof connection === "string"
-				? await this.openExternalServer(connection)
-				: connectLocalBackend(connection);
-		this.activateServer(server);
+		await this.connection.initialize(connection);
+		if (this.disposed) return;
+		this.cleanup.push(() => this.detachReviewWatcher?.());
 		this.cleanup.push(() => this.taskbarProgress.dispose());
 		await this.initializeCache();
 		this.tray = new DesktopTray(
@@ -256,7 +246,7 @@ export class DesktopApplication {
 		});
 		this.cleanup.push(() => this.badge?.dispose());
 		this.reviewBadgeMonitor = new ReviewBadgeMonitor({
-			server: () => this.currentServerAuth(),
+			server: () => this.connection.currentAuth(),
 			fetch: (url, init) => net.fetch(url, init),
 			onCountChange: (count) => {
 				this.badge?.setCount(count);
@@ -266,8 +256,6 @@ export class DesktopApplication {
 		});
 		this.cleanup.push(() => this.reviewBadgeMonitor?.dispose());
 		this.reviewBadgeMonitor.start();
-		this.cleanup.push(() => this.detachCredentials?.());
-		this.cleanup.push(() => this.detachReviewWatcher?.());
 		const externalPlayers = createExternalPlayerService(
 			app.getPath("userData"),
 		);
@@ -338,26 +326,19 @@ export class DesktopApplication {
 							symbolColor,
 						});
 					},
-					getServerConnection: async () => ({
-						kind: this.server.kind,
-						origin: this.server.origin,
-					}),
-					useLocalBackend: () => this.useLocalBackend(),
-					signIn: (origin, password) => this.signIn(origin, password),
-					clearDeviceToken: async (origin) => {
-						const server = this.server;
-						if (server.kind === "external" && origin === server.origin) {
-							await server.tokens.set(null);
-							this.reviewBadgeMonitor?.resetForServer();
-						}
-					},
+					getServerConnection: async () => this.connection.info(),
+					useLocalBackend: () => this.connection.useLocalBackend(),
+					signIn: (origin, password) =>
+						this.connection.signIn(origin, password),
+					clearDeviceToken: (origin) =>
+						this.connection.clearDeviceToken(origin),
 					copyText: async (text) => {
 						if (typeof text !== "string")
 							throw new Error("Expected clipboard text.");
 						clipboard.writeText(text);
 					},
 					chooseDirectory: (sender) => {
-						if (this.server.kind !== "local")
+						if (this.connection.info().kind !== "local")
 							throw new Error(
 								"Directory selection requires the local backend.",
 							);
@@ -370,7 +351,7 @@ export class DesktopApplication {
 						const taskKey = `download:${randomUUID()}`;
 						return downloadMedia(
 							sender,
-							this.server.origin,
+							this.connection.info().origin,
 							url,
 							filename,
 							id,
@@ -406,7 +387,7 @@ export class DesktopApplication {
 		);
 		this.cleanup.push(
 			registerRendererProtocol(
-				() => this.server.origin,
+				() => this.connection.info().origin,
 				() => this.offlineCache?.origin,
 			),
 		);
@@ -431,6 +412,7 @@ export class DesktopApplication {
 
 	dispose(): void {
 		this.disposed = true;
+		this.connection.dispose();
 		for (const power of this.playbackPower.values()) power.setPlaying(false);
 		this.playbackPower.clear();
 		for (const cleanup of this.cleanup.splice(0).reverse()) cleanup();
@@ -521,20 +503,6 @@ export class DesktopApplication {
 		return this.offlineCache;
 	}
 
-	private currentServerAuth() {
-		const server = this.server;
-		return {
-			key: server.kind === "local" ? "local" : server.origin,
-			origin: server.origin,
-			authorization: () => {
-				if (server !== this.server) return undefined;
-				return server.kind === "local"
-					? `Bearer ${server.deviceToken}`
-					: server.tokens.authorization();
-			},
-		};
-	}
-
 	private async initializeCache() {
 		const directory = join(app.getPath("userData"), "offline-cache");
 		let cache: DesktopOfflineCache | undefined;
@@ -544,7 +512,7 @@ export class DesktopApplication {
 				directory,
 				new OfflineCacheStore(join(directory, "index.sqlite")),
 				session.fromPartition("offline-cache-downloads"),
-				() => this.currentServerAuth(),
+				() => this.connection.currentAuth(),
 				(entry, id) => {
 					this.taskbarProgress.setOfflineCacheEntry(id, entry);
 					for (const window of this.windows)
@@ -563,29 +531,10 @@ export class DesktopApplication {
 		}
 	}
 
-	private async openExternalServer(origin: string) {
-		let tokens = this.tokenStores.get(origin);
-		if (!tokens) {
-			tokens = await openDeviceTokenStore(origin, app.getPath("userData"));
-			this.tokenStores.set(origin, tokens);
-		}
-		return { kind: "external", origin, tokens } as const;
-	}
-
-	private activateServer(server: ConnectedServer) {
-		this.detachCredentials?.();
-		this.detachCredentials = attachDeviceCredentials(
-			session.defaultSession,
-			server.origin,
-			() =>
-				server.kind === "local"
-					? `Bearer ${server.deviceToken}`
-					: server.tokens.authorization(),
-			this.windows,
-		);
+	private watchReviewMutations(origin: string) {
 		this.detachReviewWatcher?.();
 		session.defaultSession.webRequest.onCompleted(
-			{ urls: [`${server.origin}/api/catalog/*`] },
+			{ urls: [`${origin}/api/catalog/*`] },
 			(details) => {
 				if (
 					details.method !== "POST" ||
@@ -596,92 +545,12 @@ export class DesktopApplication {
 				)
 					return;
 				const parsed = URL.parse(details.url);
-				if (
-					parsed?.origin === server.origin &&
-					isReviewMutationPath(parsed.pathname)
-				)
+				if (parsed?.origin === origin && isReviewMutationPath(parsed.pathname))
 					this.reviewBadgeMonitor?.refresh();
 			},
 		);
 		this.detachReviewWatcher = () =>
 			session.defaultSession.webRequest.onCompleted(null);
-		this.server = server;
-		this.reviewBadgeMonitor?.resetForServer();
-		console.info("desktop.server_configured", { origin: server.origin });
-	}
-
-	private async signIn(
-		target: unknown,
-		password: unknown,
-	): Promise<ServerSignInResult> {
-		if (this.switching || this.disposed) return { status: "busy" };
-		const origin = parseServerOrigin(target);
-		if (!origin) return { status: "invalidAddress" };
-		if (this.server.kind === "local" && origin === this.server.origin)
-			return { status: "rejected", httpStatus: 403 };
-		this.switching = true;
-		try {
-			const health = await checkServerConnection(origin);
-			if (health !== "ok") return { status: health };
-
-			const login = await signInDevice(origin, password);
-			if ("status" in login) {
-				if (login.status === 0) return { status: "unreachable" };
-				return { status: "rejected", httpStatus: login.status };
-			}
-
-			const server =
-				this.server.kind === "external" && origin === this.server.origin
-					? this.server
-					: await this.openExternalServer(origin);
-			await server.tokens.set(login.token);
-			if (this.disposed) return { status: "busy" };
-			await writeServerOrigin(app.getPath("userData"), origin);
-			if (this.disposed) return { status: "busy" };
-			const leavingLocal = this.server.kind === "local";
-			if (server !== this.server) this.activateServer(server);
-			else this.reviewBadgeMonitor?.resetForServer();
-			if (leavingLocal)
-				await this.stopLocalBackend().catch(logLocalShutdownFailure);
-			console.info("desktop.device_signed_in", { origin });
-			return { status: "ok", origin };
-		} catch {
-			console.error("desktop.server_sign_in_failed");
-			return { status: "saveFailed" };
-		} finally {
-			this.switching = false;
-		}
-	}
-
-	private async useLocalBackend(): Promise<ServerSignInResult> {
-		if (this.switching || this.disposed) return { status: "busy" };
-		if (this.server.kind === "local")
-			return { status: "ok", origin: this.server.origin };
-
-		this.switching = true;
-		try {
-			let server: ReturnType<typeof connectLocalBackend>;
-			try {
-				server = connectLocalBackend(await this.startLocalBackend());
-			} catch (error) {
-				console.warn("desktop.local_backend_start_failed", { error });
-				await this.stopLocalBackend().catch(logLocalShutdownFailure);
-				return { status: "localStartFailed" };
-			}
-			try {
-				if (this.disposed) return { status: "busy" };
-				await writeServerOrigin(app.getPath("userData"), null);
-			} catch (error) {
-				console.warn("desktop.local_backend_save_failed", { error });
-				await this.stopLocalBackend().catch(logLocalShutdownFailure);
-				return { status: "saveFailed" };
-			}
-			if (this.disposed) return { status: "busy" };
-			this.activateServer(server);
-			return { status: "ok", origin: server.origin };
-		} finally {
-			this.switching = false;
-		}
 	}
 
 	private async createWindow({ startHidden = false } = {}) {

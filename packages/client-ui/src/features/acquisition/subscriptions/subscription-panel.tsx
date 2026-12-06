@@ -14,38 +14,44 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getClientRuntime } from "../../shared/api/connection.js";
+import { getClientRuntime } from "../../../shared/api/connection.js";
 import type {
 	EpisodeBatchResult,
 	SubscriptionView,
-} from "../../shared/api/contracts.js";
-import { useQueryScope } from "../../shared/api/queries.js";
-import { Button } from "../../shared/components/ui/button.js";
+} from "../../../shared/api/contracts.js";
+import { useQueryScope } from "../../../shared/api/queries.js";
+import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Dialog,
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
-} from "../../shared/components/ui/dialog.js";
+} from "../../../shared/components/ui/dialog.js";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
-} from "../../shared/components/ui/dropdown-menu.js";
-import { StatusBadge } from "../../shared/components/ui/status-badge.js";
-import { cn } from "../../shared/lib/utils.js";
+} from "../../../shared/components/ui/dropdown-menu.js";
+import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
+import { cn } from "../../../shared/lib/utils.js";
 import {
 	type AnimeStatusState,
 	animeStatusQuery,
 	invalidateAnimeQueries,
-} from "../anime/public.js";
+} from "../../anime/public.js";
 import {
 	DownloadActivityPanel,
 	SubscriptionIssue,
-} from "./download-activity.js";
-import { downloadKeys } from "./downloads-api.js";
-import { ManualEpisodeDialog } from "./manual-episode-dialog.js";
+} from "../downloads/download-activity.js";
+import { downloadKeys } from "../downloads/downloads-api.js";
+import { ManualEpisodeDialog } from "../downloads/manual-episode-dialog.js";
+import {
+	currentEpisodeActivity,
+	hasActiveDownload,
+	useWorkDownloadActivity,
+} from "../downloads/work-download-activity.js";
+import { watchingReason } from "../watching/watching-reason.js";
 import { SubscriptionForm } from "./subscription-form.js";
 import {
 	airingWaitLabel,
@@ -54,12 +60,6 @@ import {
 import { subscriptionStatus } from "./subscription-status.js";
 import { acquisitionProfilesQuery } from "./subscriptions-api.js";
 import { useSubscriptionActions } from "./use-subscription-actions.js";
-import { watchingReason } from "./watching-reason.js";
-import {
-	currentEpisodeActivity,
-	hasActiveDownload,
-	useWorkDownloadActivity,
-} from "./work-download-activity.js";
 
 export function SubscriptionPanel({
 	workKey,

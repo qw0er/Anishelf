@@ -5,8 +5,8 @@ import { afterEach, expect, test } from "vitest";
 import {
 	formatAiringTime,
 	SubscriptionSchedule,
-} from "../../../src/features/acquisition/subscription-schedule.js";
-import { subscriptionStatus } from "../../../src/features/acquisition/subscription-status.js";
+} from "../../../src/features/acquisition/subscriptions/subscription-schedule.js";
+import { subscriptionStatus } from "../../../src/features/acquisition/subscriptions/subscription-status.js";
 import type { SubscriptionView } from "../../../src/shared/api/contracts.js";
 import "../../../src/shared/i18n.js";
 

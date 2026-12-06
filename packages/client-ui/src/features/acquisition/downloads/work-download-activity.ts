@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DownloadActivity } from "../../shared/api/contracts.js";
-import { invalidateAnimeQueries } from "../anime/public.js";
+import type { DownloadActivity } from "../../../shared/api/contracts.js";
+import { invalidateAnimeQueries } from "../../anime/public.js";
 import { downloadKeys, getWorkDownloadActivity } from "./downloads-api.js";
 
 type ActivityItem = DownloadActivity["items"][number];

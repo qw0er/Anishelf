@@ -1,7 +1,7 @@
 import { desktopOrigin } from "@anishelf/contracts/defaults";
 import { net, type Session, type WebContents } from "electron";
 
-import { isDeviceToken } from "./device-tokens.js";
+import { isDeviceToken } from "./device-token.js";
 
 const deviceSessionsPath = "/api/auth/device-sessions";
 
