@@ -15,27 +15,41 @@ import {
 
 setupTestLifecycle();
 
-test("remote add success followed by a timeout binds after restart without resending", async () => {
-	const f = await fixture(true);
-	await f.configure();
-	await f.authorize();
-	const actual = f.add.getMockImplementation();
-	f.add.mockImplementationOnce(async (input) => {
-		await actual?.(input);
-		throw new TorrentError("timeout", "unknown");
-	});
-	await f.worker.tick();
-	expect(f.db.acquisitionDownloads.activity(key, 1, 100).items[0]?.state).toBe(
-		"unknown",
-	);
-	await f.restart();
-	f.advance();
-	await f.worker.tick();
-	expect(f.add).toHaveBeenCalledTimes(1);
-	expect(f.db.acquisitionDownloads.activity(key, 1, 100).items[0]?.state).toBe(
-		"bound",
-	);
-});
+test.each(["task", "files"] as const)(
+	"remote add success followed by a timeout binds after restart and survives a %s read failure",
+	async (operation) => {
+		const f = await fixture(true);
+		await f.configure();
+		await f.authorize();
+		const actual = f.add.getMockImplementation();
+		f.add.mockImplementationOnce(async (input) => {
+			await actual?.(input);
+			throw new TorrentError("timeout", "unknown");
+		});
+		await f.worker.tick();
+		expect(
+			f.db.acquisitionDownloads.activity(key, 1, 100).items[0]?.state,
+		).toBe("unknown");
+		await f.restart();
+		f.advance();
+		await f.worker.tick();
+		expect(
+			f.db.acquisitionDownloads.activity(key, 1, 100).items[0]?.state,
+		).toBe("bound");
+
+		f.complete();
+		vi.mocked(f.client[operation]).mockRejectedValueOnce(
+			new TorrentError("timeout", "read"),
+		);
+		f.advance();
+		await f.worker.tick();
+		expect(f.ingestion.ingest).not.toHaveBeenCalled();
+		f.advance();
+		await f.worker.tick();
+		expect(f.ingestion.ingest).toHaveBeenCalledTimes(1);
+		expect(f.add).toHaveBeenCalledTimes(1);
+	},
+);
 
 test("successful add without a matching remote task stays unknown and is not resent", async () => {
 	const f = await fixture(true);

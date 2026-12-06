@@ -33,6 +33,7 @@ export interface SourcesApplicationOptions {
 function needsHistoryCollection(record: SourceRead["record"]) {
 	// Bounded previews can already cover the available pages on smaller sites.
 	return (
+		record.coverage?.resumable === true ||
 		record.coverage?.reason === "page_limit" ||
 		record.coverage?.reason === "item_limit"
 	);

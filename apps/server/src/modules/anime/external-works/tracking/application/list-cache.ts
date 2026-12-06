@@ -66,7 +66,9 @@ export class TrackingListReader {
 			status.state === "connected" &&
 			(!failure || (failure.retryAt !== null && failure.retryAt <= this.now()))
 		)
-			void this.refresh(status.generation).catch(() => {});
+			void this.refresh(status.generation, cache ? "stale" : "missing").catch(
+				() => {},
+			);
 		return {
 			provider: status.provider,
 			accountId: status.account?.id ?? null,
@@ -79,7 +81,10 @@ export class TrackingListReader {
 			entries: cache?.entries ?? [],
 		};
 	}
-	async refresh(generation?: string): Promise<TrackingListSnapshot> {
+	async refresh(
+		generation?: string,
+		trigger: "stale" | "missing" | "explicit" = "explicit",
+	): Promise<TrackingListSnapshot> {
 		this.assert(generation);
 		const status = this.options.access.status();
 		if (!status.account || status.state !== "connected")
@@ -96,18 +101,24 @@ export class TrackingListReader {
 			task: Promise.resolve(),
 		};
 		this.active = active;
-		active.task = this.fetch(status.generation, controller).finally(() => {
-			if (this.active === active) this.active = undefined;
-		});
+		active.task = this.fetch(status.generation, controller, trigger).finally(
+			() => {
+				if (this.active === active) this.active = undefined;
+			},
+		);
 		await active.task;
 		return this.read(generation, false);
 	}
-	private async fetch(generation: string, controller: AbortController) {
+	private async fetch(
+		generation: string,
+		controller: AbortController,
+		trigger: "stale" | "missing" | "explicit",
+	) {
 		const started = this.now();
 		const mutationRevision = this.mutationRevision;
 		this.failures.delete(generation);
 		this.logger?.debug(
-			{ event: "tracking.list_refresh_started", generation },
+			{ event: "tracking.list_refresh_started", generation, trigger },
 			"Refreshing Tracking lists.",
 		);
 		try {
@@ -127,6 +138,7 @@ export class TrackingListReader {
 			this.logger?.debug(
 				{
 					event: "tracking.list_refresh_completed",
+					trigger,
 					accountId: lease.accountId,
 					count: entries.length,
 					durationMs: this.now() - started,

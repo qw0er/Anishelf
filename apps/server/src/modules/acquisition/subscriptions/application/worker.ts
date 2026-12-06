@@ -124,6 +124,7 @@ export class SubscriptionWorker {
 					const target = await this.context.options.anime.target(
 						subscription.workKey,
 						this.context.signal,
+						"subscription_evaluation",
 					);
 					const evaluation = await this.evaluateCandidates(
 						subscription,

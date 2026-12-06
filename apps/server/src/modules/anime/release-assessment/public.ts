@@ -32,7 +32,11 @@ export interface ReleaseFileCoverage {
 	}[];
 }
 export interface ReleaseAssessmentApi {
-	target(key: string, signal?: AbortSignal): Promise<AcquisitionTarget>;
+	target(
+		key: string,
+		signal?: AbortSignal,
+		trigger?: "subscription_schedule" | "subscription_evaluation",
+	): Promise<AcquisitionTarget>;
 	assessReleaseTitle(
 		title: string,
 		target: AcquisitionTarget,

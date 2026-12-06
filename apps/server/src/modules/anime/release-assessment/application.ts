@@ -26,7 +26,10 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 		private readonly identities: MetadataIdentitiesApi,
 		private readonly logger?: Logger,
 	) {}
-	async target(key: string, signal?: AbortSignal): Promise<AcquisitionTarget> {
+	async target(
+		...args: Parameters<ReleaseAssessmentApi["target"]>
+	): Promise<AcquisitionTarget> {
+		const [key, signal, trigger] = args;
 		let reference: ReturnType<typeof workReference>;
 		try {
 			reference = workReference(key);
@@ -51,6 +54,11 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 			{
 				event: "acquisition.search_titles_selected",
 				count: searchTitles.length,
+				trigger,
+				provider: reference.provider,
+				metadataFetchedAt: snapshot.fetchedAt,
+				metadataStale: snapshot.stale,
+				metadataRefreshing: snapshot.refreshing,
 			},
 			"Romaji, English, native and Chinese search titles selected.",
 		);

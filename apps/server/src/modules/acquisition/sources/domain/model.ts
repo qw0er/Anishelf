@@ -25,6 +25,7 @@ export interface JackettSearchResume {
 	offset: number;
 	page: number;
 	fingerprints: string[];
+	resumable?: boolean;
 	reason: SearchCoverage["reason"];
 }
 export interface SourceRecord {

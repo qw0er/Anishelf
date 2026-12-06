@@ -968,3 +968,33 @@ test.each([undefined, "continue"] as const)(
 		second.f.agent.assertNoPendingInterceptors();
 	},
 );
+
+test("an unpaged alias does not hide continuation available for another alias", async () => {
+	const f = wire();
+	f.api({ t: "caps" }, caps);
+	for (let offset = 0; offset < 3; offset++)
+		f.api(
+			{ t: "search", q: "Paged", limit: "2", offset: String(offset) },
+			page(
+				item(`paged-${offset}`).replace(
+					"a".repeat(40),
+					String(offset).repeat(40),
+				),
+				`<torznab:response offset="${offset}" total="8"/>`,
+			),
+		);
+	f.api(
+		{ t: "search", q: "Unpaged", limit: "2", offset: "0" },
+		page(item("unpaged"), ""),
+	);
+	const result = await f.client.search(
+		{ ...plan, titles: ["Paged", "Unpaged"] },
+		signal(),
+	);
+	expect(result.coverage).toMatchObject({
+		limited: true,
+		reason: "missing_pagination",
+		resumable: true,
+	});
+	f.agent.assertNoPendingInterceptors();
+});

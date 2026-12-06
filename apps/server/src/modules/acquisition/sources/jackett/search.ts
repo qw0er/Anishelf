@@ -46,6 +46,7 @@ export async function readSearch(
 	};
 	const found = new Map<string, SourceEntry>();
 	let itemCount = 0;
+	let resumable = resume?.resumable ?? false;
 	outer: for (
 		let keyword = resume?.keyword ?? 0;
 		keyword < titles.length;
@@ -81,6 +82,7 @@ export async function readSearch(
 						offset,
 						page,
 						fingerprints: [...seen],
+						resumable,
 						reason: coverage.reason,
 					},
 					failure: error,
@@ -121,9 +123,11 @@ export async function readSearch(
 			if (page + 1 === jackettPolicy.maximumPagesPerKeyword) {
 				coverage.limited = true;
 				coverage.reason = "page_limit";
+				resumable = true;
 			}
 		}
 	}
+	if (resumable && coverage.reason !== "page_limit") coverage.resumable = true;
 	return {
 		entries: [...found.values()],
 		coverage,

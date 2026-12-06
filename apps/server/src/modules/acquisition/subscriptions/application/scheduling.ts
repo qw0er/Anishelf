@@ -74,6 +74,7 @@ export class SubscriptionScheduling {
 				target = await this.context.options.anime.target(
 					sub.workKey,
 					this.context.signal,
+					"subscription_schedule",
 				);
 			} catch {
 				/* Metadata failure uses a bounded fallback, without changing subscription permission. */
