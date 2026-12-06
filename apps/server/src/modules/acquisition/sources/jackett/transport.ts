@@ -12,6 +12,7 @@ import { sourceRequestObservation } from "../infrastructure/request-observation.
 import { discardBody } from "../infrastructure/response-body.js";
 import { sourceRetryAt } from "../infrastructure/retry-after.js";
 import { RssTransport, rssUrl } from "../rss/transport.js";
+import { JackettIndexerHealth } from "./indexer-health.js";
 import type { TorrentRead } from "./model.js";
 import { jackettPolicy } from "./policy.js";
 import { indexerId, jackettUrl } from "./validation.js";
@@ -26,6 +27,7 @@ function causeCode(error: unknown): string {
 export class JackettTransport {
 	readonly base: string;
 	private readonly agent: Dispatcher;
+	private readonly indexerHealth: JackettIndexerHealth;
 	private readonly publicTransport: RssTransport;
 	private readonly shutdown = new AbortController();
 	constructor(
@@ -38,6 +40,7 @@ export class JackettTransport {
 		publicTransport?: RssTransport,
 	) {
 		this.base = jackettUrl(url);
+		this.indexerHealth = new JackettIndexerHealth(logger);
 		this.agent =
 			dispatcher ??
 			new Agent({ connections: 2, maxResponseSize: 10 * 1024 * 1024 });
@@ -88,6 +91,7 @@ export class JackettTransport {
 			this.requestKeys(indexer),
 			{
 				validateXml: true,
+				searchIndexer: parameters.t === "search" ? id : null,
 				timeoutMs:
 					parameters.t === "search"
 						? jackettPolicy.searchTimeoutMs
@@ -255,31 +259,54 @@ export class JackettTransport {
 		maximumBytes: number,
 		signal: AbortSignal,
 		keys: string[],
-		options: { validateXml?: boolean; timeoutMs?: number } = {},
+		options: {
+			validateXml?: boolean;
+			timeoutMs?: number;
+			searchIndexer?: string | null;
+		} = {},
 	) {
 		const combined = AbortSignal.any([signal, this.shutdown.signal]);
 		const queuedAt = performance.now();
 		const observation = sourceRequestObservation.getStore();
+		const searchIndexer = options.searchIndexer;
+		if (searchIndexer) this.indexerHealth.check(searchIndexer);
 		const exchange = async () => {
+			if (searchIndexer) this.indexerHealth.check(searchIndexer);
 			const started = performance.now();
 			if (observation) {
 				observation.httpRequests++;
-				if (url.searchParams.get("t") === "search") observation.pageRequests++;
+				if (searchIndexer) observation.pageRequests++;
 				observation.queueWaitMs += Math.round(started - queuedAt);
 			}
-			const response = await this.exchange(
-				url,
-				maximumBytes,
-				combined,
-				options.timeoutMs ?? jackettPolicy.requestTimeoutMs,
-			).finally(() => {
-				if (observation)
-					observation.httpDurationMs += Math.round(performance.now() - started);
-			});
-			// Publish XML throttling before releasing the request budget.
-			if (options.validateXml && !response.redirect)
-				document(Buffer.from(response.bytes).toString("utf8"));
-			return response;
+			try {
+				const response = await this.exchange(
+					url,
+					maximumBytes,
+					combined,
+					options.timeoutMs ?? jackettPolicy.requestTimeoutMs,
+				).finally(() => {
+					if (observation)
+						observation.httpDurationMs += Math.round(
+							performance.now() - started,
+						);
+				});
+				// Publish XML throttling before releasing the request budget.
+				if (options.validateXml && !response.redirect)
+					document(Buffer.from(response.bytes).toString("utf8"));
+				if (searchIndexer && !response.redirect)
+					this.indexerHealth.succeeded(searchIndexer);
+				return response;
+			} catch (error) {
+				if (searchIndexer)
+					throw (
+						this.indexerHealth.failed(
+							searchIndexer,
+							observation?.sourceId,
+							error,
+						) ?? error
+					);
+				throw error;
+			}
 		};
 		return this.requestGate.runMany(keys, combined, exchange);
 	}

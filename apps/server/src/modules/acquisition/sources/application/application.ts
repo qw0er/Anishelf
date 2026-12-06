@@ -302,6 +302,7 @@ export class SourcesApplication {
 		const previousRevision = this.evidence.read(reference.id)?.revision ?? null;
 		const attemptId = randomUUID();
 		const observation = {
+			sourceId: reference.id,
 			httpRequests: 0,
 			pageRequests: 0,
 			cacheHits: 0,
@@ -334,7 +335,6 @@ export class SourcesApplication {
 					{
 						event: "acquisition.source_refresh_completed",
 						attemptId,
-						sourceId: reference.id,
 						provider: query ? "jackett" : "rss",
 						...observation,
 						outcome,
@@ -479,6 +479,7 @@ export class SourcesApplication {
 				const requested = snapshot ? nextCheckAt?.(snapshot) : undefined;
 				return {
 					id,
+					...(generation ? { connection: generation } : {}),
 					nextAttemptAt:
 						requested === undefined
 							? due.nextAttemptAt

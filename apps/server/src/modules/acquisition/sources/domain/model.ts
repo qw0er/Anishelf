@@ -66,6 +66,7 @@ export const sourcePolicy = {
 	refreshIntervalMs: 30 * 60_000,
 	requestIntervalMs: 5000,
 	retryMaximumMs: 60 * 60_000,
+	concurrentRefreshes: 2,
 	tickMs: 30_000,
 	maximumItems: 1000,
 	maximumRetainedItems: 2000,

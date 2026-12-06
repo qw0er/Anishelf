@@ -9,5 +9,8 @@ export const jackettPolicy = {
 	maximumKeywords: 4,
 	maximumPagesPerKeyword: 3,
 	historyPagesPerKeyword: 2,
+	indexerFailureWindowMs: 60 * 60_000,
+	indexerFailureThreshold: 3,
+	indexerCooldownMs: 5 * 60_000,
 	historyIntervalMs: 5 * 60_000,
 } as const;

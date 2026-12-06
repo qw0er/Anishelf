@@ -12,7 +12,7 @@ export class SourceScheduler {
 		private readonly activeIds: () => string[],
 		private readonly read: (
 			id: string,
-		) => { id: string; nextAttemptAt: number } | null,
+		) => { id: string; nextAttemptAt: number; connection?: string } | null,
 		private readonly poll: (id: string) => Promise<void>,
 	) {}
 	start() {
@@ -26,32 +26,42 @@ export class SourceScheduler {
 		if (this.ticking || this.context.signal.aborted)
 			return this.ticking ?? Promise.resolve();
 		const task = (async () => {
-			const due = [...new Set(this.activeIds())].filter((id) => {
-				const source = this.read(id);
-				return source && source.nextAttemptAt <= this.context.now();
-			});
-			for (
-				let index = 0;
-				index < due.length && !this.context.signal.aborted;
-				index += 2
-			)
-				await Promise.all(
-					due.slice(index, index + 2).map(async (id) => {
-						// Recheck ownership immediately before dispatch.
-						if (this.activeIds().includes(id)) await this.poll(id);
-					}),
-				);
+			const due = new Set(this.activeIds());
+			const running = new Map<string, Promise<void>>();
+			while ((due.size || running.size) && !this.context.signal.aborted) {
+				const owned = new Set(this.activeIds());
+				for (const id of due) {
+					if (running.size >= sourcePolicy.concurrentRefreshes) break;
+					const source = owned.has(id) ? this.read(id) : null;
+					if (!source || source.nextAttemptAt > this.context.now()) {
+						due.delete(id);
+						continue;
+					}
+					const slot = source.connection ?? id;
+					if (running.has(slot)) continue;
+					due.delete(id);
+					const task = this.poll(id)
+						.catch(() => this.logFailure(id))
+						.finally(() => running.delete(slot));
+					running.set(slot, task);
+				}
+				if (running.size) await Promise.race(running.values());
+			}
+			await Promise.all(running.values());
 		})().catch(() => {
-			this.logger.warn(
-				{ event: "acquisition.scheduler_failed" },
-				"Source scheduler will retry.",
-			);
+			this.logFailure();
 		});
 		this.ticking = task;
 		void task.finally(() => {
 			this.ticking = undefined;
 		});
 		return task;
+	}
+	private logFailure(sourceId?: string) {
+		this.logger.warn(
+			{ event: "acquisition.scheduler_failed", sourceId },
+			"Source scheduler will retry.",
+		);
 	}
 	async close() {
 		if (this.timer) clearInterval(this.timer);

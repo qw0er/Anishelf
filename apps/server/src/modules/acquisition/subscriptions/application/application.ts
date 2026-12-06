@@ -232,7 +232,22 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 			const source = subscription.sourceInput ?? subscription.feedId;
 			const feed = source ? this.options.sources.snapshot(source) : null;
 			if (!feed) conflict();
-			await this.worker.pollSource(feed, { manual: true });
+			if (
+				(feed.error || feed.coverage?.interruption) &&
+				feed.nextAttemptAt > this.context.now()
+			) {
+				this.options.logger.info(
+					{
+						event: "acquisition.subscription_check_deferred",
+						workKey,
+						sourceId: feed.id,
+						retryAt: feed.nextAttemptAt,
+					},
+					"Manual check deferred until the source retry deadline.",
+				);
+			} else {
+				await this.worker.pollSource(feed, { manual: true });
+			}
 			return this.get(workKey);
 		});
 	}
