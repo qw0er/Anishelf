@@ -8,6 +8,7 @@ import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
 import { createAcquisitionModule } from "../../../../src/modules/acquisition/create.js";
 import { JackettClient } from "../../../../src/modules/acquisition/sources/jackett/client.js";
 import { createAuthenticationModule } from "../../../../src/modules/system/create.js";
+import { loginHeaders } from "../../../support/http-auth.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -44,28 +45,13 @@ test("Source connector settings and unified diagnostics require authentication a
 		closeDependencies: async () => {},
 	});
 	cleanup.push(() => app.close());
-	const url = "/api/acquisition/sources/connector",
-		headers = { host: "127.0.0.1:3000" };
+	const url = "/api/acquisition/sources/connector";
+	const {
+		anonymous: headers,
+		authenticated,
+		mutationHeaders,
+	} = await loginHeaders(app, auth.initialPassword, "127.0.0.1:3000");
 	expect((await app.inject({ url, headers })).statusCode).toBe(401);
-	const session = await app.inject({ url: "/api/auth/session", headers });
-	const login = await app.inject({
-		method: "POST",
-		url: "/api/auth/login",
-		headers: {
-			...headers,
-			cookie: session.cookies.map((c) => `${c.name}=${c.value}`).join("; "),
-			"x-csrf-token": session.json().csrfToken,
-		},
-		payload: { password: auth.initialPassword },
-	});
-	const authenticated = {
-		...headers,
-		cookie: login.cookies.map((c) => `${c.name}=${c.value}`).join("; "),
-	};
-	const mutationHeaders = {
-		...authenticated,
-		"x-csrf-token": login.json().csrfToken,
-	};
 	const current = await app.inject({ url, headers: authenticated });
 	expect(current.headers["cache-control"]).toBe("no-store");
 	for (const [testHeaders, expected] of [

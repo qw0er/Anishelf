@@ -1,5 +1,6 @@
 import type { IdentificationResult } from "@anishelf/anime-identification";
 import { asc, eq } from "drizzle-orm";
+import { orderedValues } from "../../../../platform/database/ordered-values.js";
 import type { Store } from "../../../../platform/database/store.js";
 import type { AcquisitionProvenance } from "../../public.js";
 import * as s from "./schema.js";
@@ -551,18 +552,11 @@ export function writeCatalogReviews(
 			.delete(s.catalogReviewsResultEvidenceTitles)
 			.where(eq(s.catalogReviewsResultEvidenceTitles.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.titles ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.catalogReviewsResultEvidenceTitles).values(row1).run();
+		for (const row of orderedValues(
+			value.id,
+			value?.result?.evidence?.titles,
+		)) {
+			store.insert(s.catalogReviewsResultEvidenceTitles).values(row).run();
 		}
 		store
 			.delete(s.catalogReviewsResultEvidenceTitleSources)
@@ -590,72 +584,35 @@ export function writeCatalogReviews(
 			.delete(s.catalogReviewsResultEvidenceYears)
 			.where(eq(s.catalogReviewsResultEvidenceYears.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.years ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.catalogReviewsResultEvidenceYears).values(row1).run();
+		for (const row of orderedValues(value.id, value?.result?.evidence?.years)) {
+			store.insert(s.catalogReviewsResultEvidenceYears).values(row).run();
 		}
 		store
 			.delete(s.catalogReviewsResultEvidenceSeasons)
 			.where(eq(s.catalogReviewsResultEvidenceSeasons.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.seasons ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.catalogReviewsResultEvidenceSeasons).values(row1).run();
+		for (const row of orderedValues(
+			value.id,
+			value?.result?.evidence?.seasons,
+		)) {
+			store.insert(s.catalogReviewsResultEvidenceSeasons).values(row).run();
 		}
 		store
 			.delete(s.catalogReviewsResultEvidenceParts)
 			.where(eq(s.catalogReviewsResultEvidenceParts.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.parts ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.catalogReviewsResultEvidenceParts).values(row1).run();
+		for (const row of orderedValues(value.id, value?.result?.evidence?.parts)) {
+			store.insert(s.catalogReviewsResultEvidenceParts).values(row).run();
 		}
 		store
 			.delete(s.catalogReviewsResultEvidenceRawEpisodes)
 			.where(eq(s.catalogReviewsResultEvidenceRawEpisodes.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.rawEpisodes ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store
-				.insert(s.catalogReviewsResultEvidenceRawEpisodes)
-				.values(row1)
-				.run();
+		for (const row of orderedValues(
+			value.id,
+			value?.result?.evidence?.rawEpisodes,
+		)) {
+			store.insert(s.catalogReviewsResultEvidenceRawEpisodes).values(row).run();
 		}
 		store
 			.delete(s.catalogReviewsResultEvidenceSelectedEpisodes)
@@ -663,20 +620,13 @@ export function writeCatalogReviews(
 				eq(s.catalogReviewsResultEvidenceSelectedEpisodes.parentId, value.id),
 			)
 			.run();
-		for (const [index1, item1] of (
-			value?.result?.evidence?.selectedEpisodes ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
+		for (const row of orderedValues(
+			value.id,
+			value?.result?.evidence?.selectedEpisodes,
+		)) {
 			store
 				.insert(s.catalogReviewsResultEvidenceSelectedEpisodes)
-				.values(row1)
+				.values(row)
 				.run();
 		}
 		store
@@ -975,16 +925,8 @@ export function writeCatalogReviews(
 			.delete(s.catalogReviewsResultUnresolved)
 			.where(eq(s.catalogReviewsResultUnresolved.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (value?.result?.unresolved ?? []).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.catalogReviewsResultUnresolved).values(row1).run();
+		for (const row of orderedValues(value.id, value?.result?.unresolved)) {
+			store.insert(s.catalogReviewsResultUnresolved).values(row).run();
 		}
 	});
 }

@@ -193,7 +193,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 					elements: [{ kind: "episode", value: "1", position: 0 }],
 				},
 			],
-			titles: ["Title"],
+			titles: ["Title", "Alias", "Title"],
 			titleSources: [],
 			years: [],
 			seasons: [],
@@ -354,14 +354,19 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		operationKey: "automatic:fixture",
 		offset: 0,
 	});
-	writeCatalogReviews(store, {
+	const review = {
 		id: "source",
 		result,
 		available: true,
 		revision: 1,
 		decision: "confirmed",
 		reason: null,
+	} as const;
+	writeCatalogReviews(store, {
+		...review,
+		result: { ...result, evidence: { ...result.evidence, seasons: ["2"] } },
 	});
+	writeCatalogReviews(store, review);
 	writeCatalogOperations(store, {
 		key: "receipt",
 		fingerprint: "fp",

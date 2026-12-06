@@ -5,12 +5,7 @@ import type { DeepReadonly } from "../../../../shared/policy.js";
 import type { ResourceAccessApi } from "../../../resources/public.js";
 import type { PlaybackCompletionObserver } from "../domain/completion.js";
 import type {
-	HistoryCandidate,
-	HistoryItem,
-	HistoryResult,
-	PlaybackResumeTarget,
 	PlaybackSession,
-	ResolvedSource,
 	SavePlaybackProgress,
 	SavePlaybackProgressResult,
 	SourceIdentity,
@@ -19,6 +14,7 @@ import { type PlaybackPolicy, playbackPolicy } from "../policy.js";
 import type { HistoryContextResolver, PlaybackStore } from "../ports.js";
 import type { PlaybackApi } from "../public.js";
 import { PlaybackCompletions } from "./completions.js";
+import { createPlaybackHistory } from "./history.js";
 
 interface PlaybackSessionState {
 	completionContext: string | null;
@@ -38,6 +34,10 @@ export class PlaybackApplication implements PlaybackApi {
 	private readonly completionsWorker: PlaybackCompletions | undefined;
 	private readonly logger: Logger;
 	private readonly policy: DeepReadonly<PlaybackPolicy>;
+	readonly history: PlaybackApi["history"];
+	readonly latestResume: ReturnType<
+		typeof createPlaybackHistory
+	>["latestResume"];
 	constructor(
 		private readonly options: {
 			sources: ResourceAccessApi;
@@ -51,6 +51,17 @@ export class PlaybackApplication implements PlaybackApi {
 	) {
 		this.policy = options.policy ?? playbackPolicy;
 		this.logger = options.logger.child({ module: "playback" });
+		const history = createPlaybackHistory({
+			sources: options.sources,
+			historyContext: options.historyContext,
+			policy: this.policy,
+			logger: this.logger,
+			repository: () => this.repository(),
+			persist: (operation) => this.persist(operation),
+			assertEpoch: (epoch) => this.assertEpoch(epoch),
+		});
+		this.history = history.history;
+		this.latestResume = history.latestResume;
 		if (options.completionObserver)
 			this.completionsWorker = new PlaybackCompletions(
 				options.repository,
@@ -201,99 +212,6 @@ export class PlaybackApplication implements PlaybackApi {
 		return result;
 	}
 
-	async latestResume(): Promise<PlaybackResumeTarget | null> {
-		if (!this.options.sources.hasSnapshot) return null;
-		const epoch = this.options.sources.accessRevision;
-		const scope = await this.options.sources.getScope();
-		this.assertEpoch(epoch);
-		// Check the newest record before checking resumability so finishing a file clears the shortcut.
-		const [latest] = this.persist(() =>
-			this.repository().listHistory(scope.ids, 1),
-		);
-		if (!latest) return null;
-		const { positionMs, durationMs } = latest.progress;
-		if (
-			positionMs <= 0 ||
-			(durationMs !== null &&
-				durationMs - positionMs <=
-					Math.min(
-						this.policy.nearEndMs,
-						durationMs * this.policy.nearEndRatio,
-					))
-		)
-			return null;
-		const source = await this.historySource(latest, epoch);
-		return source
-			? {
-					fileId: source.file.id,
-					sourceVersion: source.identity.sourceVersion,
-					positionMs,
-				}
-			: null;
-	}
-
-	async history(
-		limit = this.policy.historyLimit,
-		view: "continue" | "recent" = "recent",
-	): Promise<HistoryResult> {
-		if (
-			!Number.isSafeInteger(limit) ||
-			limit < 1 ||
-			limit > this.policy.maximumListLimit
-		)
-			throw new DomainError("INVALID_REQUEST", "Invalid list limit.");
-		const repository = this.repository();
-		if (!this.options.sources.hasSnapshot)
-			return { availability: "unknown", items: [] };
-		const epoch = this.options.sources.accessRevision;
-		const scope = await this.options.sources.getScope();
-		const items: HistoryItem[] = [];
-		for (
-			let offset = 0;
-			items.length < limit;
-			offset += this.policy.candidateBatchSize
-		) {
-			this.assertEpoch(epoch);
-			const candidates = this.persist(() =>
-				repository.listHistory(
-					scope.ids,
-					this.policy.candidateBatchSize,
-					offset,
-					view,
-				),
-			);
-			for (const candidate of candidates) {
-				const source = await this.historySource(candidate, epoch);
-				if (!source) continue;
-				items.push({ file: source.file, progress: candidate.progress });
-				if (items.length === limit) break;
-			}
-			if (candidates.length < this.policy.candidateBatchSize) break;
-		}
-		this.assertEpoch(epoch);
-		if (this.options.historyContext && items.length > 0) {
-			try {
-				const resolved = await this.options.historyContext.resolveAnime(
-					items.map((item) => item.file.id),
-				);
-				for (const item of items) {
-					const anime = resolved.get(item.file.id);
-					if (anime) item.anime = anime;
-				}
-			} catch (error) {
-				this.logger.debug(
-					{ event: "playback.history_context_unavailable", err: error },
-					"Anime context unavailable for playback history.",
-				);
-			}
-		}
-		this.logger.debug(
-			{ event: "playback.history_loaded", view, count: items.length },
-			"Playback history loaded.",
-		);
-		return { availability: "checked", items };
-	}
-
 	release(token: string): void {
 		const session = this.sessions.get(token);
 		if (this.sessions.delete(token))
@@ -307,36 +225,6 @@ export class PlaybackApplication implements PlaybackApi {
 		this.sessions.clear();
 		await this.completionsWorker?.close();
 	}
-	private async historySource(
-		candidate: HistoryCandidate,
-		epoch: number,
-	): Promise<ResolvedSource | null> {
-		let source: ResolvedSource;
-		try {
-			source = await this.options.sources.revalidateSource({
-				identity: { ...candidate.source, scopeId: candidate.source.rootId },
-				accessRevision: epoch,
-			});
-		} catch (error) {
-			this.assertEpoch(epoch);
-			if (
-				error instanceof DomainError &&
-				[
-					"RESOURCE_NOT_FOUND",
-					"RESOURCE_ROOT_UNAVAILABLE",
-					"RESOURCE_MISSING",
-					"RESOURCE_UNREADABLE",
-					"RESOURCE_ACCESS_DENIED",
-					"PLAYBACK_CONFLICT",
-				].includes(error.code)
-			)
-				return null;
-			throw error;
-		}
-		this.assertEpoch(epoch);
-		return source;
-	}
-
 	private now(): number {
 		return this.options.now?.() ?? Date.now();
 	}

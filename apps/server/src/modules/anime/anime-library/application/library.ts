@@ -7,6 +7,7 @@ import type {
 	EpisodePlaybackTarget,
 	WorkCard,
 } from "../../anime-catalog/public.js";
+import { isLocalCatalogUnavailable } from "../../catalog-availability.js";
 import type { MetadataIdentitiesApi } from "../../external-works/metadata/public.js";
 import {
 	type MetadataLibraryTitlesApi,
@@ -332,15 +333,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		try {
 			return await this.options.catalog.index();
 		} catch (error) {
-			if (
-				error instanceof DomainError &&
-				[
-					"RESOURCE_ROOT_NOT_CONFIGURED",
-					"RESOURCE_ROOT_UNAVAILABLE",
-					"CATALOG_UNAVAILABLE",
-				].includes(error.code)
-			)
-				return null;
+			if (isLocalCatalogUnavailable(error)) return null;
 			throw error;
 		}
 	}

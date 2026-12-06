@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import { DomainError } from "../../shared/errors.js";
 import type { CatalogMetadata as MetadataApi } from "./anime-catalog/ports.js";
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
+import { isLocalCatalogUnavailable } from "./catalog-availability.js";
 import type {
 	MetadataIdentitiesApi,
 	WorkReference,
@@ -118,15 +119,7 @@ export class AnimeQueries implements Queries {
 		try {
 			return (await this.catalog?.findLocalWork(reference)) ?? null;
 		} catch (error) {
-			if (
-				error instanceof DomainError &&
-				[
-					"RESOURCE_ROOT_NOT_CONFIGURED",
-					"RESOURCE_ROOT_UNAVAILABLE",
-					"CATALOG_UNAVAILABLE",
-				].includes(error.code)
-			)
-				return null;
+			if (isLocalCatalogUnavailable(error)) return null;
 			throw error;
 		}
 	}

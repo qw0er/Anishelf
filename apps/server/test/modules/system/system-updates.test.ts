@@ -1,10 +1,13 @@
 import type { BuildInfo } from "@anishelf/contracts/http";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
+import releaseCases from "../../../../../scripts/fixtures/stable-release-cases.json" with {
+	type: "json",
+};
 import { UpdateChecker } from "../../../src/modules/system/updates/application.js";
 
 const current: BuildInfo = {
-	version: "1.9.0",
+	version: releaseCases.currentVersion,
 	commit: "abc",
 	channel: "stable",
 	builtAt: null,
@@ -24,17 +27,17 @@ test("compares semantic versions and deduplicates concurrent and cached checks",
 	expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
-test.each([
-	["v1.9.0", "current"],
-	["v1.8.0", "ahead"],
-])("reports %s as %s", async (version, status) => {
-	const checker = new UpdateChecker(
-		current,
-		logger,
-		vi.fn<typeof fetch>().mockResolvedValue(release(version)),
-	);
-	expect((await checker.check()).status).toBe(status);
-});
+test.each(releaseCases.comparable)(
+	"reports $tag as $status",
+	async ({ tag, status }) => {
+		const checker = new UpdateChecker(
+			current,
+			logger,
+			vi.fn<typeof fetch>().mockResolvedValue(release(tag)),
+		);
+		expect((await checker.check()).status).toBe(status);
+	},
+);
 
 test.each(["development", "testing", "prerelease"] as const)(
 	"does not compare %s builds as stable",
@@ -68,15 +71,14 @@ test("distinguishes no release from upstream failure and backs off failures", as
 	expect(fetcher).toHaveBeenCalledTimes(3);
 });
 
-test.each([
-	{ tag_name: "bad", draft: false, prerelease: false },
-	{ tag_name: "v2.0.0-beta.1", draft: false, prerelease: true },
-	{ tag_name: "v2.0.0", draft: true, prerelease: false },
-])("rejects malformed or non-public stable releases", async (value) => {
-	const checker = new UpdateChecker(
-		current,
-		logger,
-		vi.fn<typeof fetch>().mockResolvedValue(Response.json(value)),
-	);
-	await expect(checker.check()).rejects.toThrow("Invalid stable release");
-});
+test.each(releaseCases.rejected)(
+	"rejects malformed or non-public stable releases",
+	async (value) => {
+		const checker = new UpdateChecker(
+			current,
+			logger,
+			vi.fn<typeof fetch>().mockResolvedValue(Response.json(value)),
+		);
+		await expect(checker.check()).rejects.toThrow("Invalid stable release");
+	},
+);

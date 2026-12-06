@@ -50,7 +50,6 @@ export function createHttpApp(options: {
 	/** Bootstrap can own shutdown of shared dependencies. */
 	closeDependencies?: () => Promise<void>;
 }) {
-	let _ownedSubtitles = options.subtitles;
 	return createProtocolHttpApp({
 		config: options.config,
 		logger: options.logger,
@@ -81,7 +80,6 @@ export function createHttpApp(options: {
 								subtitles: { ...subtitlePolicy, ...library.policy.subtitles },
 							},
 						});
-					_ownedSubtitles = subtitles;
 					registerSubtitleRoutes(app, subtitles);
 					registerSettingsRoutes(app, fixtureSettings(library));
 				}

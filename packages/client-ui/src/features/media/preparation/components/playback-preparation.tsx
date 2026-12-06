@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PreparationSource } from "../audio-tracks.js";
-import { useFilePreparations } from "../use-file-preparations.js";
+import { useFilePreparations } from "../use-preparations.js";
 import { PreparationButton } from "./preparation-button.js";
 export function PlaybackPreparation({
 	fileId,

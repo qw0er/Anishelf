@@ -20,7 +20,7 @@ import {
 type SelectionInput = Parameters<typeof selectCandidates>[0];
 type Attempt = NonNullable<Subscription["discovery"]>["attempts"][number];
 
-interface SubscriptionCheck {
+export interface SubscriptionCheck {
 	candidates: Candidate[];
 	error: string | null;
 	discovery?: NonNullable<Subscription["discovery"]>;

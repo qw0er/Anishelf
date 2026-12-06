@@ -19,6 +19,7 @@ import {
 } from "../../../../src/modules/acquisition/public.js";
 import { createQbittorrentClient } from "../../../../src/modules/acquisition/torrent-clients/create.js";
 import { createAuthenticationModule } from "../../../../src/modules/system/create.js";
+import { loginHeaders } from "../../../support/http-auth.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -280,27 +281,12 @@ test("authenticated HTTP endpoints enforce CSRF, validate inputs and never echo 
 	});
 	cleanup.push(() => app.close());
 	const url = "/api/acquisition/qbittorrent";
-	const headers = { host: "127.0.0.1:3000" };
+	const {
+		anonymous: headers,
+		authenticated,
+		mutationHeaders,
+	} = await loginHeaders(app, auth.initialPassword, "127.0.0.1:3000");
 	expect((await app.inject({ url, headers })).statusCode).toBe(401);
-	const session = await app.inject({ url: "/api/auth/session", headers });
-	const login = await app.inject({
-		method: "POST",
-		url: "/api/auth/login",
-		headers: {
-			...headers,
-			cookie: session.cookies.map((c) => `${c.name}=${c.value}`).join("; "),
-			"x-csrf-token": session.json().csrfToken,
-		},
-		payload: { password: auth.initialPassword },
-	});
-	const authenticated = {
-		...headers,
-		cookie: login.cookies.map((c) => `${c.name}=${c.value}`).join("; "),
-	};
-	const mutationHeaders = {
-		...authenticated,
-		"x-csrf-token": login.json().csrfToken,
-	};
 	const current = (await app.inject({ url, headers: authenticated })).json();
 	const credentialRequest = {
 		url: `${url}/credentials`,

@@ -107,3 +107,7 @@ export function usePreparationAction() {
 	}
 	return { busy: mutation.isPending, run };
 }
+
+export function useFilePreparations(fileId: string, enabled = true) {
+	return usePreparations(fileId, enabled);
+}

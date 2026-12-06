@@ -1,4 +1,7 @@
 import { expect, test, vi } from "vitest";
+import releaseCases from "../../../scripts/fixtures/stable-release-cases.json" with {
+	type: "json",
+};
 import { DesktopUpdateChecker } from "../src/main/native/updates.js";
 
 const release = {
@@ -50,6 +53,38 @@ test.each([
 		);
 		expect(await checker.check()).toMatchObject({ status });
 		expect(await checker.check()).not.toHaveProperty("downloads");
+	},
+);
+
+test.each(releaseCases.comparable)(
+	"reports $tag as $status",
+	async ({ tag, status }) => {
+		const checker = new DesktopUpdateChecker(
+			{
+				platform: "linux",
+				arch: "x64",
+				version: releaseCases.currentVersion,
+				stable: true,
+			},
+			async () => Response.json({ ...release, tag_name: tag }),
+		);
+		expect((await checker.check()).status).toBe(status);
+	},
+);
+
+test.each(releaseCases.rejected)(
+	"rejects malformed or non-public stable releases",
+	async (value) => {
+		const checker = new DesktopUpdateChecker(
+			{
+				platform: "linux",
+				arch: "x64",
+				version: releaseCases.currentVersion,
+				stable: true,
+			},
+			async () => Response.json({ ...value, assets: release.assets }),
+		);
+		await expect(checker.check()).rejects.toThrow("Invalid stable release");
 	},
 );
 

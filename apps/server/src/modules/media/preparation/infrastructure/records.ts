@@ -3,6 +3,7 @@ import {
 	legacyVideo,
 } from "@anishelf/media-tools/encoding-policy";
 import { asc, eq } from "drizzle-orm";
+import { orderedValues } from "../../../../platform/database/ordered-values.js";
 import type { Store } from "../../../../platform/database/store.js";
 import * as s from "./schema.js";
 import type { PreparationRecord } from "./task-record.js";
@@ -387,57 +388,33 @@ export function writePreparationTasks(
 				eq(s.preparationTasksSnapshotAudioStreamIndices.parentId, value.id),
 			)
 			.run();
-		for (const [index1, item1] of (
-			value?.snapshot?.audioStreamIndices ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
+		for (const row of orderedValues(
+			value.id,
+			value?.snapshot?.audioStreamIndices,
+		)) {
 			store
 				.insert(s.preparationTasksSnapshotAudioStreamIndices)
-				.values(row1)
+				.values(row)
 				.run();
 		}
 		store
 			.delete(s.preparationTasksSnapshotPlanFilters)
 			.where(eq(s.preparationTasksSnapshotPlanFilters.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.snapshot?.plan?.filters ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
-			store.insert(s.preparationTasksSnapshotPlanFilters).values(row1).run();
+		for (const row of orderedValues(value.id, value?.snapshot?.plan?.filters)) {
+			store.insert(s.preparationTasksSnapshotPlanFilters).values(row).run();
 		}
 		store
 			.delete(s.preparationTasksSnapshotPlanVideoFilters)
 			.where(eq(s.preparationTasksSnapshotPlanVideoFilters.parentId, value.id))
 			.run();
-		for (const [index1, item1] of (
-			value?.snapshot?.plan?.videoFilters ?? []
-		).entries()) {
-			const parent1 = value.id;
-			const id1 = `${parent1}/${index1}`;
-			const row1 = {
-				rowId: id1,
-				parentId: parent1,
-				ordinalIndex: index1,
-				value: { value: item1 }?.value,
-			};
+		for (const row of orderedValues(
+			value.id,
+			value?.snapshot?.plan?.videoFilters,
+		)) {
 			store
 				.insert(s.preparationTasksSnapshotPlanVideoFilters)
-				.values(row1)
+				.values(row)
 				.run();
 		}
 	});

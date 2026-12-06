@@ -9,6 +9,34 @@ if TYPE_CHECKING:
     from .config import Settings
 
 
+def render_env(settings: Settings) -> str:
+    values = [
+        ("ANISHELF_TAG", settings.image_tag),
+        ("ANISHELF_LOG_LEVEL", settings.log_level),
+        ("ANISHELF_BIND_ADDRESS", settings.bind_address),
+        ("ANISHELF_PORT", str(settings.app_port)),
+        ("ANISHELF_PUBLIC_ORIGIN", settings.public_origin),
+        ("ANISHELF_MEDIA_PATH", settings.media_path),
+        ("COMPOSE_PROJECT_NAME", settings.stack),
+        ("ANISHELF_DEPLOY_ENGINE", settings.engine),
+        ("ANISHELF_TRUSTED_PROXIES", "loopback,uniquelocal"),
+        ("ANISHELF_WEB_TRUSTED_PROXIES", settings.web_trusted_proxies),
+    ]
+    if settings.qbit:
+        values.extend([
+            ("QBITTORRENT_WEBUI_PORT", str(settings.qbit_port)),
+            ("QBITTORRENT_PEER_PORT", str(settings.peer_port)),
+            ("QBITTORRENT_BIND_ADDRESS", "127.0.0.1"),
+            ("QBITTORRENT_TAG", "latest"),
+        ])
+    if settings.jackett:
+        values.extend([
+            ("JACKETT_PORT", str(settings.jackett_port)),
+            ("JACKETT_BIND_ADDRESS", "127.0.0.1"),
+        ])
+    return "".join(f"{key}='{value}'\n" for key, value in values)
+
+
 def render_compose(template: str, settings: Settings) -> str:
     """Apply installer settings to the canonical Compose template."""
 

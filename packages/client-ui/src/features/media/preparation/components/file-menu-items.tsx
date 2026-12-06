@@ -17,9 +17,7 @@ export function PreparationFileMenuItems({
 	fileId: string;
 	sourceVersion?: string | undefined;
 	enabled?: boolean;
-	list: ReturnType<
-		typeof import("../use-file-preparations.js").useFilePreparations
-	>;
+	list: ReturnType<typeof import("../use-preparations.js").useFilePreparations>;
 }) {
 	const source = useQuery({
 		...preparationSourceQuery(fileId, sourceVersion),

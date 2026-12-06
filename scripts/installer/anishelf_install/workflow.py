@@ -13,13 +13,13 @@ from .config import (
     Settings,
     deployment_profile,
     inherit_configuration,
-    parse_profile,
     saved_configuration,
 )
 from .errors import InstallerError
 from .log import LOG, log
 from .render import (
     render_compose,
+    render_env,
     render_quadlet,
     unit_filename,
 )
@@ -35,13 +35,12 @@ from .runtime import (
     report_linger,
     run,
 )
+from .saved_deployment import load_existing
 from .validation import (
     absolute_input,
     distinct_paths,
     exists,
     is_regular_file,
-    known_unit,
-    read_single_quoted_env,
     resolve_directory,
     unique_backup_path,
     unit_order,
@@ -468,7 +467,7 @@ class Installer:
         except ValueError as error:
             raise InstallerError(str(error)) from error
         self.bundle["compose.yaml"] = rendered
-        self.bundle[".env"] = self._render_env(self.settings)
+        self.bundle[".env"] = render_env(self.settings)
         services = ["backend"] + (["web"] if self.settings.web else [])
         if self.settings.qbit:
             services.extend(["qbittorrent-init", "qbittorrent"])
@@ -488,34 +487,6 @@ class Installer:
             filename = unit_filename(unit, self.settings.test_mode)
             self.bundle[f"quadlet/{filename}"] = rendered
         log(f"Rendered {len(units)} Quadlet unit files.")
-
-    @staticmethod
-    def _render_env(settings: Settings) -> str:
-        values = [
-            ("ANISHELF_TAG", settings.image_tag),
-            ("ANISHELF_LOG_LEVEL", settings.log_level),
-            ("ANISHELF_BIND_ADDRESS", settings.bind_address),
-            ("ANISHELF_PORT", str(settings.app_port)),
-            ("ANISHELF_PUBLIC_ORIGIN", settings.public_origin),
-            ("ANISHELF_MEDIA_PATH", settings.media_path),
-            ("COMPOSE_PROJECT_NAME", settings.stack),
-            ("ANISHELF_DEPLOY_ENGINE", settings.engine),
-            ("ANISHELF_TRUSTED_PROXIES", "loopback,uniquelocal"),
-            ("ANISHELF_WEB_TRUSTED_PROXIES", settings.web_trusted_proxies),
-        ]
-        if settings.qbit:
-            values.extend([
-                ("QBITTORRENT_WEBUI_PORT", str(settings.qbit_port)),
-                ("QBITTORRENT_PEER_PORT", str(settings.peer_port)),
-                ("QBITTORRENT_BIND_ADDRESS", "127.0.0.1"),
-                ("QBITTORRENT_TAG", "latest"),
-            ])
-        if settings.jackett:
-            values.extend([
-                ("JACKETT_PORT", str(settings.jackett_port)),
-                ("JACKETT_BIND_ADDRESS", "127.0.0.1"),
-            ])
-        return "".join(f"{key}='{value}'\n" for key, value in values)
 
     def _write_bundle(self) -> None:
         assert self.settings is not None
@@ -746,109 +717,12 @@ class Installer:
     def _load_existing(self) -> dict:
         raw = self.args.directory
         assert raw is not None
-        try:
-            deploy_dir = resolve_directory(absolute_input(raw))
-        except ValueError as error:
-            raise InstallerError("Choose a real saved deployment directory.") from error
-
-        profile_path = deploy_dir / ".deployment-profile"
-        test_mode = False
-        stack = "anishelf"
-        if is_regular_file(profile_path):
-            profile = parse_profile(profile_path)
-            if profile == "testing":
-                stack = "anishelf-test"
-                test_mode = True
-            elif profile == "production":
-                if getattr(self.args, "test", False):
-                    raise InstallerError("Cannot apply --test to a production bundle.")
-                stack = "anishelf"
-            else:
-                raise InstallerError("Unrecognized deployment profile.")
-        elif getattr(self.args, "test", False):
-            raise InstallerError("Cannot apply --test to an existing production bundle.")
-
-        compose_yaml = deploy_dir / "compose.yaml"
-        env_file = deploy_dir / ".env"
-        quadlet_dir = deploy_dir / "quadlet"
-        if exists(compose_yaml) and exists(quadlet_dir):
-            raise InstallerError("Mixed deployment bundles must be reconciled manually.")
-
-        if is_regular_file(compose_yaml) and is_regular_file(env_file):
-            saved_engine = read_single_quoted_env(env_file, "ANISHELF_DEPLOY_ENGINE")
-            if saved_engine == "podman":
-                raise InstallerError(
-                    "Podman Compose is no longer supported. Manage this existing "
-                    "deployment manually; no files or services were changed."
-                )
-            if saved_engine != "docker":
-                raise InstallerError("Not a recognized installer Compose bundle.")
-            saved_project = read_single_quoted_env(env_file, "COMPOSE_PROJECT_NAME")
-            if saved_project != stack:
-                raise InstallerError("Not a recognized installer Compose bundle.")
-            if self.args.engine and self.args.engine != saved_engine:
-                raise InstallerError(
-                    "Use the original engine to preserve its volumes."
-                )
-            method = "compose"
-            engine = saved_engine
-        elif (
-            quadlet_dir.is_dir()
-            and not quadlet_dir.is_symlink()
-            and is_regular_file(quadlet_dir / f"{stack}-backend.container")
-            and is_regular_file(quadlet_dir / f"{stack}.target")
-        ):
-            method = "quadlet"
-            engine = "podman"
-            if self.args.engine and self.args.engine != "podman":
-                raise InstallerError(
-                    "Use the original engine to preserve its volumes."
-                )
-            self._validate_saved_quadlet(deploy_dir, stack)
-        else:
-            raise InstallerError(
-                "Not a recognized saved installer deployment; source checkouts "
-                "cannot be removed."
-            )
-
-        info = {
-            "deploy_dir": deploy_dir,
-            "engine": engine,
-            "method": method,
-            "stack": stack,
-            "test_mode": test_mode,
-        }
-        log(
-            f"Selected saved deployment: {deploy_dir} ({engine}/{method}). "
-            "Volumes and media will be preserved."
+        return load_existing(
+            raw,
+            test=getattr(self.args, "test", False),
+            engine_option=self.args.engine,
+            force=self.args.force,
         )
-        return info
-
-    def _validate_saved_quadlet(self, deploy_dir: Path, stack: str) -> None:
-        config_home = Path(
-            os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")
-        )
-        installed_quadlet = config_home / "containers" / "systemd"
-        installed_systemd = config_home / "systemd" / "user"
-        for unit in sorted((deploy_dir / "quadlet").iterdir()):
-            name = unit.name
-            if not known_unit(name, stack):
-                raise InstallerError(f"Unrecognized bundle unit: {name}")
-            if not is_regular_file(unit):
-                raise InstallerError(f"Bundle unit must be a regular file: {unit}")
-            destination = installed_quadlet / name
-            if name == f"{stack}.target":
-                destination = installed_systemd / name
-            if not exists(destination):
-                continue
-            if is_regular_file(destination) and destination.read_bytes() == unit.read_bytes():
-                continue
-            if self.args.force and is_regular_file(destination):
-                continue
-            raise InstallerError(
-                "Installed unit differs from the bundle; reconcile it first or "
-                f"use --force: {destination}"
-            )
 
     def remove_configuration(self) -> None:
         LOG.phase = "archiving existing deployment configuration"

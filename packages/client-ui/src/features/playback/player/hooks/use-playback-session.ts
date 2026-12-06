@@ -8,8 +8,8 @@ import { toast } from "../../../../shared/components/ui/toast.js";
 import { interactionDefaults } from "../../../../shared/config/interaction-defaults.js";
 import { getErrorTranslationKey } from "../../../../shared/lib/error-translation.js";
 import type { PlaybackPolicy } from "../policy.js";
+import { isRetryablePlaybackError } from "../progress-delivery.js";
 import {
-	isRetryablePlaybackError,
 	PlaybackSessionController,
 	type PlaybackSessionState,
 } from "../session.js";

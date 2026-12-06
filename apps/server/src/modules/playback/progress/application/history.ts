@@ -1,0 +1,148 @@
+import type { Logger } from "pino";
+import { DomainError } from "../../../../shared/errors.js";
+import type { DeepReadonly } from "../../../../shared/policy.js";
+import type { ResourceAccessApi } from "../../../resources/public.js";
+import type {
+	HistoryCandidate,
+	HistoryItem,
+	HistoryResult,
+	PlaybackResumeTarget,
+	ResolvedSource,
+} from "../domain/model.js";
+import type { PlaybackPolicy } from "../policy.js";
+import type { HistoryContextResolver, PlaybackStore } from "../ports.js";
+
+export function createPlaybackHistory({
+	sources,
+	historyContext,
+	policy,
+	logger,
+	repository,
+	persist,
+	assertEpoch,
+}: {
+	sources: Pick<
+		ResourceAccessApi,
+		"hasSnapshot" | "accessRevision" | "getScope" | "revalidateSource"
+	>;
+	historyContext?: HistoryContextResolver | undefined;
+	policy: DeepReadonly<PlaybackPolicy>;
+	logger: Logger;
+	repository(): Pick<PlaybackStore, "listHistory">;
+	persist<T>(operation: () => T): T;
+	assertEpoch(epoch: number): void;
+}) {
+	async function historySource(
+		candidate: HistoryCandidate,
+		epoch: number,
+	): Promise<ResolvedSource | null> {
+		let source: ResolvedSource;
+		try {
+			source = await sources.revalidateSource({
+				identity: { ...candidate.source, scopeId: candidate.source.rootId },
+				accessRevision: epoch,
+			});
+		} catch (error) {
+			assertEpoch(epoch);
+			if (
+				error instanceof DomainError &&
+				[
+					"RESOURCE_NOT_FOUND",
+					"RESOURCE_ROOT_UNAVAILABLE",
+					"RESOURCE_MISSING",
+					"RESOURCE_UNREADABLE",
+					"RESOURCE_ACCESS_DENIED",
+					"PLAYBACK_CONFLICT",
+				].includes(error.code)
+			)
+				return null;
+			throw error;
+		}
+		assertEpoch(epoch);
+		return source;
+	}
+
+	async function latestResume(): Promise<PlaybackResumeTarget | null> {
+		if (!sources.hasSnapshot) return null;
+		const epoch = sources.accessRevision;
+		const scope = await sources.getScope();
+		assertEpoch(epoch);
+		// Check the newest record before checking resumability so finishing a file clears the shortcut.
+		const [latest] = persist(() => repository().listHistory(scope.ids, 1));
+		if (!latest) return null;
+		const { positionMs, durationMs } = latest.progress;
+		if (
+			positionMs <= 0 ||
+			(durationMs !== null &&
+				durationMs - positionMs <=
+					Math.min(policy.nearEndMs, durationMs * policy.nearEndRatio))
+		)
+			return null;
+		const source = await historySource(latest, epoch);
+		return source
+			? {
+					fileId: source.file.id,
+					sourceVersion: source.identity.sourceVersion,
+					positionMs,
+				}
+			: null;
+	}
+
+	async function history(
+		limit = policy.historyLimit,
+		view: "continue" | "recent" = "recent",
+	): Promise<HistoryResult> {
+		if (
+			!Number.isSafeInteger(limit) ||
+			limit < 1 ||
+			limit > policy.maximumListLimit
+		)
+			throw new DomainError("INVALID_REQUEST", "Invalid list limit.");
+		const store = repository();
+		if (!sources.hasSnapshot) return { availability: "unknown", items: [] };
+		const epoch = sources.accessRevision;
+		const scope = await sources.getScope();
+		const items: HistoryItem[] = [];
+		for (
+			let offset = 0;
+			items.length < limit;
+			offset += policy.candidateBatchSize
+		) {
+			assertEpoch(epoch);
+			const candidates = persist(() =>
+				store.listHistory(scope.ids, policy.candidateBatchSize, offset, view),
+			);
+			for (const candidate of candidates) {
+				const source = await historySource(candidate, epoch);
+				if (!source) continue;
+				items.push({ file: source.file, progress: candidate.progress });
+				if (items.length === limit) break;
+			}
+			if (candidates.length < policy.candidateBatchSize) break;
+		}
+		assertEpoch(epoch);
+		if (historyContext && items.length > 0) {
+			try {
+				const resolved = await historyContext.resolveAnime(
+					items.map((item) => item.file.id),
+				);
+				for (const item of items) {
+					const anime = resolved.get(item.file.id);
+					if (anime) item.anime = anime;
+				}
+			} catch (error) {
+				logger.debug(
+					{ event: "playback.history_context_unavailable", err: error },
+					"Anime context unavailable for playback history.",
+				);
+			}
+		}
+		logger.debug(
+			{ event: "playback.history_loaded", view, count: items.length },
+			"Playback history loaded.",
+		);
+		return { availability: "checked", items };
+	}
+
+	return { latestResume, history };
+}

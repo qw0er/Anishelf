@@ -1,0 +1,12 @@
+{
+	"currentVersion": "1.9.0",
+	"comparable": [
+		{ "tag": "v1.9.0", "status": "current" },
+		{ "tag": "v1.8.0", "status": "ahead" }
+	],
+	"rejected": [
+		{ "tag_name": "bad", "draft": false, "prerelease": false },
+		{ "tag_name": "v2.0.0-beta.1", "draft": false, "prerelease": true },
+		{ "tag_name": "v2.0.0", "draft": true, "prerelease": false }
+	]
+}
