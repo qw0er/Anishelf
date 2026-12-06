@@ -131,9 +131,7 @@ test("directory summaries include old publications without validating source or 
 	expect(resolve).not.toHaveBeenCalled();
 	expect(revalidate).not.toHaveBeenCalled();
 	expect(artifact).not.toHaveBeenCalled();
-	await rm(
-		join(f.dataDir, "cache", "prepared-media", `${ready.artifactId}.media`),
-	);
+	await rm(join(f.dataDir, "prepared-media", `${ready.artifactId}.media`));
 	const summary = await f.app.inject({
 		url: "/api/preparations?summary=true&inactiveLimit=10",
 		headers,

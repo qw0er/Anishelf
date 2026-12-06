@@ -180,9 +180,7 @@ test("processing failures remain retryable; missing completed files cannot be se
 	const { fileId: _fileId, ...retry } = await f.input();
 	await f.preparation.retry(id, retry);
 	const ready = await completed(f, id);
-	await rm(
-		join(f.dataDir, "cache", "prepared-media", `${ready.artifactId}.media`),
-	);
+	await rm(join(f.dataDir, "prepared-media", `${ready.artifactId}.media`));
 	await f.restart();
 	expect((await f.preparation.get(id)).failureReason).toBe("cache-missing");
 });
@@ -197,7 +195,7 @@ test("publication failure cleans the file without making a ready artifact", asyn
 	const key = required(f.database.preparation.get(id)).spec.executionPlanId;
 	expect(f.database.preparation.artifacts()).toHaveLength(0);
 	await expect(
-		readFile(join(f.dataDir, "cache", "prepared-media", `${key}.media`)),
+		readFile(join(f.dataDir, "prepared-media", `${key}.media`)),
 	).rejects.toMatchObject({ code: "ENOENT" });
 });
 

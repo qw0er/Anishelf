@@ -26,7 +26,9 @@ test("artwork is validated, atomically cached, served offline and reconciled on 
 	);
 	expect(ready.status).toBe("ready");
 	if (!ready.id) throw new Error("Missing artwork ID");
-	expect((await artwork.read(ready.id)).bytes).toEqual(png);
+	expect(await artwork.read(ready.id)).toMatchObject({
+		mimeType: "image/webp",
+	});
 	// Warm lookups stay provider-free so list cards can link content addresses.
 	expect(await artwork.cached("work-cover")).toBe(ready.id);
 	expect(await artwork.cached("unknown-cover")).toBeNull();
@@ -39,14 +41,26 @@ test("artwork is validated, atomically cached, served offline and reconciled on 
 	).toBe(ready.id);
 	expect(fetcher).toHaveBeenCalledTimes(1);
 	await writeFile(
-		join(dir, "cache", "metadata-artwork", "orphan.pending"),
+		join(
+			dir,
+			"cache",
+			"metadata-artwork",
+			"12345678-abcd-1234-abcd-1234567890ab.pending",
+		),
 		"partial",
 	);
 	await rm(join(dir, "cache", "metadata-artwork", ready.id));
 	await artwork.initialize();
 	expect(database.metadata.artworks()).toEqual([]);
 	await expect(
-		readFile(join(dir, "cache", "metadata-artwork", "orphan.pending")),
+		readFile(
+			join(
+				dir,
+				"cache",
+				"metadata-artwork",
+				"12345678-abcd-1234-abcd-1234567890ab.pending",
+			),
+		),
 	).rejects.toThrow();
 });
 

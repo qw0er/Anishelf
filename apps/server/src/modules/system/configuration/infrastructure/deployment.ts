@@ -14,6 +14,10 @@ import type {
 } from "../../../../platform/logging/config.js";
 import { isFullyQualifiedPath } from "../../../../platform/paths.js";
 import { storageRules } from "../../../../platform/storage.js";
+import {
+	resolveStorageLayout,
+	validateCacheSeparation,
+} from "../../../../platform/storage-layout.js";
 import { DomainError } from "../../../../shared/errors.js";
 import type { DeploymentConfig } from "../domain/model.js";
 
@@ -198,7 +202,9 @@ export function parseDeploymentConfig(
 	) {
 		invalid("ANISHELF_PORT must be an integer between 1 and 65535.");
 	}
-	const isSystemService = systemService(env);
+	const isSystemService =
+		systemService(env) ||
+		(process.platform === "linux" && process.getuid?.() === 0);
 	const dataDir =
 		env.ANISHELF_DATA_DIR === undefined
 			? isSystemService
@@ -283,7 +289,13 @@ export function parseDeploymentConfig(
 			? {}
 			: { trustedProxies: trustedProxies(env.ANISHELF_TRUSTED_PROXIES) }),
 		allowedHosts: allowedHosts(env.ANISHELF_ALLOWED_HOSTS ?? ""),
-		dataDir,
+		...resolveStorageLayout(
+			dataDir,
+			env.ANISHELF_CACHE_DIR === undefined
+				? undefined
+				: absolutePath(env.ANISHELF_CACHE_DIR, "ANISHELF_CACHE_DIR"),
+			isSystemService,
+		),
 		...(resourceInitializers === undefined
 			? {}
 			: { initialResourceRoots: resourceInitializers }),
@@ -322,6 +334,10 @@ export async function loadDeploymentConfig(
 	env: Environment = process.env,
 ): Promise<DeploymentConfig> {
 	const config = parseDeploymentConfig(env);
+	await validateCacheSeparation(config.cacheDir, [
+		config.dataDir,
+		...(config.logging.destination === "stdout" ? [] : [config.logging.path]),
+	]);
 	try {
 		await mkdir(config.dataDir, {
 			recursive: true,

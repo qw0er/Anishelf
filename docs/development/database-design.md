@@ -4,7 +4,7 @@ SQLite and Drizzle remain the persistence mechanisms. The initial migration
 `0000_relational_schema` creates the original 78 business tables.
 `0001_snapshot_payloads` replaces thirteen metadata collection tables and detail
 columns with a JSON projection and adds durable media inspections. The current
-schema has 76 business tables after migration `0027`. Drizzle's journal is infrastructure.
+schema has 69 durable business tables and two tables in the independent cache database after the O24 migration. Drizzle’s journal is infrastructure.
 `0002_anime_work_information` centralizes current work summaries and removes
 the Catalog and per-account Tracking description copies.
 SQLite `user_version = 1` identifies this supported database family.
@@ -146,6 +146,8 @@ existing records are preserved. `database.ready` logs readiness and
 `database.unavailable` reports a startup-blocking failure without private payloads.
 Back up a stopped installation before upgrading. Older executables require their
 matching database backup. See [Database Migrations and Backups](../guide/operations.md#database-migrations-and-backups).
+
+The O24 migrations import media inspections into `cache.sqlite`, discard rebuildable artwork indexes and tracking list rows, and retire the old subtitle tables. The main database keeps viewing history, metadata evidence with pins or durable references and pending work. See [Storage Layout and Migration](persistent-data.md#7-migration-and-rollout-plan).
 
 ## Tracking Persistence and Submission
 

@@ -52,6 +52,8 @@ export class OfflineCacheStore {
 	constructor(path: string) {
 		const connection = new Database(path);
 		try {
+			connection.pragma("busy_timeout = 5000");
+			connection.pragma("journal_mode = WAL");
 			const db = drizzle(connection);
 			// Retain the existing strict table and row order when opening older indexes.
 			db.run(sql`

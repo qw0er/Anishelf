@@ -6,8 +6,12 @@ import type {
 	ArtifactContext,
 	PreparedMediaFiles as FileApi,
 } from "./public.js";
-export function createArtifactFiles(dataDir: string, logger: Logger): FileApi {
-	return new PreparedMediaFiles(dataDir, logger);
+export function createArtifactFiles(
+	directory: string,
+	logger: Logger,
+	legacyDirectory?: string,
+): FileApi {
+	return new PreparedMediaFiles(directory, logger, legacyDirectory);
 }
 export function createArtifacts(context: ArtifactContext): ArtifactApi {
 	return new PreparationArtifacts(context);

@@ -1,3 +1,4 @@
+import type { Logger } from "pino";
 import type { Store } from "../../platform/database/store.js";
 import type { SourceRegistry } from "../resources/public.js";
 import { CatalogRepository } from "./anime-catalog/infrastructure/repository.js";
@@ -23,7 +24,6 @@ export {
 	catalogWorks,
 } from "./anime-catalog/persistence.js";
 export {
-	metadataArtwork,
 	metadataPins,
 	metadataReferences,
 	metadataSnapshots,
@@ -32,7 +32,6 @@ export {
 	trackingCommands,
 	trackingConnection,
 	trackingIntentVersions,
-	trackingListCache,
 	trackingOperations,
 } from "./external-works/tracking/persistence.js";
 export interface AnimePersistence {
@@ -45,16 +44,18 @@ export interface AnimePersistence {
 export function createAnimePersistence(
 	store: Store,
 	sources: SourceRegistry,
-): AnimePersistence {
+	cache: Store = store,
+	logger?: Logger,
+): AnimePersistence & { metadata: MetadataRepository } {
 	return {
 		catalog: new CatalogRepository(store, sources),
 		tracking: new TrackingRepository(store),
 		trackingOperations: new TrackingOperationRepository(store),
 		trackingLists: new TrackingListRepository(store),
-		metadata: new MetadataRepository(store),
+		metadata: new MetadataRepository(store, cache, logger),
 	};
 }
 
 export * from "./anime-catalog/infrastructure/schema.js";
-export * from "./external-works/metadata/infrastructure/schema.js";
+export { metadataWorks } from "./external-works/metadata/infrastructure/schema.js";
 export * from "./external-works/tracking/infrastructure/schema.js";

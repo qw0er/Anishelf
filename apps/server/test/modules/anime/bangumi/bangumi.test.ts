@@ -471,7 +471,7 @@ test("resolves qualified IDs and supported subject URLs without treating other h
 	])
 		expect(provider.resolveReference(input)).toBeNull();
 });
-test("HTTP independent searches and details use isolated persistent snapshots and project IDs", async () => {
+test("HTTP caches searches in memory and preserves detail snapshots and project IDs across restart", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "anishelf-bangumi-"));
 	cleanup.push(() => rm(dir, { recursive: true, force: true }));
 	const fetcher = transport();
@@ -542,11 +542,13 @@ test("HTTP independent searches and details use isolated persistent snapshots an
 		metadata = await module();
 		const cached = await metadata.get(work.reference, { cachedOnly: true });
 		expect(cached.snapshotId).toBe(details.json().snapshotId);
-		expect(
-			(await metadata.search({ query: "Frieren" }, { cachedOnly: true })).data
-				.items[0]?.reference,
-		).toEqual(work.reference);
+		await expect(
+			metadata.search({ query: "Frieren" }, { cachedOnly: true }),
+		).rejects.toMatchObject({ failure: { code: "not-found" } });
 		expect(fetcher).toHaveBeenCalledTimes(2);
+		const refreshed = await metadata.search({ query: "Frieren" });
+		expect(refreshed.data.items[0]?.reference).toEqual(work.reference);
+		expect(fetcher).toHaveBeenCalledTimes(3);
 	} finally {
 		await metadata.close();
 		database.close();

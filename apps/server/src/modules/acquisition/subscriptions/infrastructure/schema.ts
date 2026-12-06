@@ -57,6 +57,10 @@ export const acquisitionSubscriptions = sqliteTable(
 export const acquisitionCandidates = sqliteTable(
 	"acquisition_candidates",
 	{
+		recordedAt: integer("recorded_at")
+			.notNull()
+			.default(0)
+			.$defaultFn(Date.now),
 		chosen: integer("chosen", { mode: "boolean" }),
 		selection: text("selection", { mode: "json" }).$type<
 			Candidate["selection"]

@@ -3,6 +3,10 @@ import { MediaTools } from "@anishelf/media-tools";
 import { createSystemModule } from "../../modules/system/create.js";
 import type { Environment } from "../../platform/environment.js";
 import { ApplicationLogging } from "../../platform/logging/index.js";
+import {
+	initializeCacheDirectory,
+	validateCacheSeparation,
+} from "../../platform/storage-layout.js";
 import { DomainError } from "../../shared/errors.js";
 import { openDatabase } from "./database.js";
 import type { createHttpApp } from "./http.js";
@@ -15,6 +19,7 @@ interface BackendOptions {
 	/** Desktop can request an ephemeral socket without changing the deployment config contract. */
 	listenPort?: number;
 	localDeviceToken?: string;
+	protectedStoragePaths?: readonly string[];
 }
 
 interface RunningBackend {
@@ -26,6 +31,7 @@ export async function startBackend({
 	env,
 	listenPort,
 	localDeviceToken,
+	protectedStoragePaths = [],
 }: BackendOptions): Promise<RunningBackend> {
 	let logging: ApplicationLogging | undefined;
 	let app: HttpApp | undefined;
@@ -34,6 +40,21 @@ export async function startBackend({
 		const config = configuration.deployment;
 		logging = ApplicationLogging.create(config.logging);
 		const logger = logging.logger;
+		await validateCacheSeparation(config.cacheDir, protectedStoragePaths);
+		const cacheReady = await initializeCacheDirectory(config)
+			.then(() => true)
+			.catch((error: unknown) => {
+				if (error instanceof DomainError) throw error;
+				logger.warn(
+					{
+						event: "storage.cache_directory_unavailable",
+						cacheDir: config.cacheDir,
+						err: error,
+					},
+					"Could not initialize the cache directory.",
+				);
+				return false;
+			});
 		if (configuration.transcodeProfileIssue)
 			logger.warn(
 				{
@@ -46,6 +67,7 @@ export async function startBackend({
 			{
 				event: "application.starting",
 				dataDir: config.dataDir,
+				cacheDir: config.cacheDir,
 				logLevel: config.logging.level,
 				logDestination: config.logging.destination,
 				resourceRootCount: configuration.settings.resourceRoots.length,
@@ -60,9 +82,15 @@ export async function startBackend({
 			configuration.environment.executableSearch,
 			logger,
 		);
-		const database = openDatabase(config.dataDir, logger);
+		const database = openDatabase(
+			config.dataDir,
+			logger,
+			undefined,
+			cacheReady ? config.cacheDir : null,
+		);
 		app = await createServer(configuration, logger, database, tools, {
 			localDeviceToken,
+			cacheReady,
 		});
 		const origin = await app.listen({
 			host: config.host,

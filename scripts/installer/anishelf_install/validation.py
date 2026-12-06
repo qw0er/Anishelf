@@ -107,6 +107,7 @@ _KNOWN_UNITS = frozenset(
         "anishelf.network",
         "anishelf.target",
         "anishelf-app.volume",
+        "anishelf-cache.volume",
         "anishelf-media.volume",
         "anishelf-qbittorrent-connection.volume",
         "anishelf-qbittorrent-config.volume",
@@ -136,6 +137,7 @@ def unit_order(qbit: bool, jackett: bool, web: bool = True) -> list[str]:
     units = [
         "anishelf.network",
         "anishelf-app.volume",
+        "anishelf-cache.volume",
         "anishelf-media.volume",
         "anishelf-backend.container",
         "anishelf.target",

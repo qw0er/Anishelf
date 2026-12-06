@@ -18,7 +18,7 @@ export const metadataDefaults = {
 	maximumPending: 100,
 	requestTimeoutMs: 8000,
 	artworkMaximumBytes: 5 * 1024 * 1024,
-	artworkBudgetBytes: 128 * 1024 * 1024,
+	artworkBudgetBytes: 256 * 1024 * 1024,
 } as const;
 
 export function detailFreshnessMs(status: string | null): number {

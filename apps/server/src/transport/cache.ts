@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 /** Strong validator wrapped in the quotes HTTP requires. */
@@ -27,14 +28,33 @@ export function sendCachedAsset(
 	request: Pick<FastifyRequest, "headers">,
 	reply: FastifyReply,
 	asset: { id: string; mimeType: string; bytes: Uint8Array },
-	options: { maxAgeSeconds: number },
+	options: { maxAgeSeconds: number; immutable?: boolean },
 ) {
 	const etag = entityTag(asset.id);
 	reply
-		.header("Cache-Control", `private, max-age=${options.maxAgeSeconds}`)
+		.header(
+			"Cache-Control",
+			`private, max-age=${options.maxAgeSeconds}${options.immutable ? ", immutable" : ""}`,
+		)
 		.header("ETag", etag)
 		.header("X-Content-Type-Options", "nosniff");
 	if (matchesEntityTag(request.headers["if-none-match"], etag))
 		return reply.code(304).send();
 	return reply.type(asset.mimeType).send(Buffer.from(asset.bytes));
+}
+
+export function sendRevalidatedJson(
+	request: Pick<FastifyRequest, "headers">,
+	reply: FastifyReply,
+	body: unknown,
+) {
+	const revision = entityTag(
+		createHash("sha256").update(JSON.stringify(body)).digest("hex"),
+	);
+	reply
+		.header("Cache-Control", "private, no-cache")
+		.header("ETag", `W/${revision}`);
+	if (matchesEntityTag(request.headers["if-none-match"], revision))
+		return reply.code(304).send();
+	return reply.send(body);
 }

@@ -74,10 +74,12 @@ test("HTTP exposes normalized cache envelopes, refresh, artwork and safe failure
 			url: `/api/metadata/artwork/${artworkId}`,
 		});
 		expect(image.statusCode).toBe(200);
-		expect(image.headers["content-type"]).toBe("image/png");
-		expect(image.headers["cache-control"]).toBe("private, max-age=604800");
+		expect(image.headers["content-type"]).toBe("image/webp");
+		expect(image.headers["cache-control"]).toBe(
+			"private, max-age=31536000, immutable",
+		);
 		expect(image.headers.etag).toBe(`"${artworkId}"`);
-		expect(image.rawPayload).toEqual(png);
+		expect(image.rawPayload.toString("ascii", 8, 12)).toBe("WEBP");
 		const revalidated = await app.inject({
 			url: `/api/metadata/artwork/${artworkId}`,
 			headers: { "if-none-match": image.headers.etag as string },
@@ -89,10 +91,10 @@ test("HTTP exposes normalized cache envelopes, refresh, artwork and safe failure
 			url: `/api/metadata/${publicMetadata.resolveReference("154587").id}/artwork/cover/image`,
 		});
 		expect(proxied.statusCode).toBe(200);
-		expect(proxied.headers["content-type"]).toBe("image/png");
+		expect(proxied.headers["content-type"]).toBe("image/webp");
 		expect(proxied.headers["cache-control"]).toBe("private, max-age=3600");
 		expect(proxied.headers.etag).toBe(`"${artworkId}"`);
-		expect(proxied.rawPayload).toEqual(png);
+		expect(proxied.rawPayload).toEqual(image.rawPayload);
 		expect(
 			(
 				await app.inject({

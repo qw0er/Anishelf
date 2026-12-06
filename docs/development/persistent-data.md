@@ -1,6 +1,6 @@
 # Persistent Data and Cache Architecture (O24 Specification)
 
-This document catalogs all data that persists to disk across Anishelf—covering the server filesystem, the SQLite database, the Electron desktop client, and browser storage—and specifies the decided target architecture, retention policies, caching strategies, and migration plan for [O24 (Separate disposable cache from persistent application data)](../requirements.md#disposable-cache-and-persistent-data-o24).
+This document catalogs all data that persists to disk across Anishelf—covering the server filesystem, the SQLite database, the Electron desktop client, and browser storage—and specifies the decided target architecture, retention policies, caching strategies, and migration plan for [O24 (Separate disposable cache from persistent application data)](../implemented-requirements.md#disposable-cache-and-persistent-data-o24).
 
 ## 1. Current Server Local Filesystem
 
@@ -57,7 +57,7 @@ The primary database (`anishelf.sqlite`, WAL mode) currently contains 76 busines
 | Domain | Tables | Retention / Growth Policy |
 | --- | --- | --- |
 | **Authentication** | `auth_sessions`, `auth_device_sessions` | Startup + daily scheduled expiration sweeps; lazy cleanup on write; 60s in-memory read-through LRU cache |
-| **External playback links** | `media_access_links` | Preserve issued links across restarts until expiry or revocation. A bounded read-through cache may serve repeated Range requests. Limit each hit to the stored expiry and invalidate it on revocation or credential reset. |
+| **External playback links** | `media_access_links` | Preserve issued links across restarts until expiry or revocation. A bounded read-through cache serves repeated Range requests. Limit each hit to the stored expiry and invalidate it on revocation or credential reset. |
 | **Resource identities** | `resource_roots`, `media_sources` | Permanent (scales with library) |
 | **Catalog & review** | `catalog_works`, `catalog_provider_links`, `catalog_episodes`, `catalog_associations`, `catalog_associations_raw_numbers` | Permanent (scales with library) |
 | **Catalog reviews & operations** | `catalog_reviews` (+ 20 child tables), `catalog_operations`, `catalog_operations_result_review_ids` | Pending reviews kept indefinitely; resolved/dismissed reviews older than **30 days** prune `proposals_*` child tables; `catalog_operations*` retain latest **90 days** (cap **2,000 rows**) |
@@ -74,15 +74,15 @@ RSS polling sends conditional headers only when the matching local snapshot is a
 
 | Tables | Retention & Notes |
 | --- | --- |
-| `media_inspections` | Snapshot-based orphan cleanup + safety-net LRU cap of **50,000 rows**. One-time `ATTACH DATABASE` copy from `anishelf.sqlite` during upgrade before dropping the old table. |
+| `media_inspections` | Snapshot-based orphan cleanup + safety-net LRU cap of **50,000 rows**. One-time `ATTACH DATABASE` copy from `anishelf.sqlite` during upgrade before dropping the old table. When the disk cache is unavailable, import into the temporary cache for that process. |
 | `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, max 600px width, **256 MiB** LRU budget). LRU order maintained purely in memory (seeded from file `mtime` on startup); `accessed_at` is no longer written on reads. |
 
 ### 2.3 Move to Pure In-Memory Storage (Drop Tables)
 
 | Tables | Runtime Strategy |
 | --- | --- |
-| `metadata_snapshots` (`search` and `airing` kinds) | In-memory LRU caches with TTL: `search` max **250** entries, `airing` max **100** entries. |
-| `tracking_list_cache`, `tracking_list_cache_entries` | In-memory per-account snapshot; re-fetched on demand after restart. |
+| `metadata_snapshots` (`search` and `airing` kinds) | In-memory LRU caches retain **250** search entries up to **16 MiB** for seven days and **100** airing entries up to **8 MiB** for one hour. Each entry is limited to **1 MiB**. Existing provider freshness rules still determine refresh timing. |
+| `tracking_list_cache`, `tracking_list_cache_entries` | In-memory snapshots for up to **16** accounts with a **32 MiB** total budget and an **8 MiB** per-account limit. Refetch on demand after restart. |
 
 ### 2.4 Drop Retired Legacy Tables
 
@@ -105,7 +105,7 @@ The Electron profile directory (`profileDir`) is resolved from `--user-data-dir`
 | `<profileDir>/backend/` | Directory | Bundled local server `ANISHELF_DATA_DIR` | Keep in `userData`; bundled backend's `cacheDir` resolves to `<desktopCacheDir>/backend/` |
 | `<profileDir>/offline-cache/` (`index.sqlite`, `media/`, `staging/`) | Directory + SQLite | User-managed offline videos, sidecar subtitles, and `positionMs` | **Keep in `userData/offline-cache/`**; enable SQLite `WAL` + `busy_timeout` on `index.sqlite` |
 | `<profileDir>/logs/desktop-failure.log` | File | Overwritten crash diagnostic dump | Keep in `userData/logs/` |
-| **Chromium disk cache** | Chromium cache | HTTP/media/code disk caches | **Redirect only Chromium's disk cache directory** to the platform cache dir (`userCacheDir("anishelf")/desktop` for user-level, or `/var/cache/anishelf/desktop` when running as root), keeping `Local Storage` inside `userData` so renderer preferences remain intact |
+| **Chromium disk cache** | Chromium cache | HTTP/media/code disk caches | **Redirect only Chromium's disk cache directory** to the `chromium/` subdirectory below `userCacheDir("anishelf-desktop", false)`, keeping `Local Storage` inside `userData` so renderer preferences remain intact |
 
 ---
 
@@ -164,7 +164,7 @@ Centralize all path resolution in `platform/` (`StorageLayout`) and inject exact
 
 > Note: O24 is an operator/infrastructure layout separation only; no user-facing cache-size dashboard or in-app cache-clear UI is included.
 
-Reserve a dedicated directory for disposable server cache. Before migration or cleanup, resolve physical paths (including existing ancestors) and reject a cache root that overlaps durable application storage, configured media roots, or desktop offline storage. Refuse to adopt a nonempty cache root of unknown ownership. Treat the fixed prepared-media directory as application-owned and reject a symlink at that path. Automatic cleanup acts only on recognized Anishelf files and job directories, preserves unknown entries, and never follows symlinks during traversal.
+Reserve a dedicated directory for disposable server cache. Windows uses the platform cache location for `anishelf-cache` so the cache root sits outside the default data directory. A custom data directory without a cache override gets a separate cache keyed by its resolved path. A custom Desktop profile gets a per-profile subdirectory in the Desktop cache root. Before migration or cleanup, resolve physical paths (including existing ancestors) and reject a cache root that overlaps durable application storage, configured media roots, or desktop offline storage. Refuse to adopt a nonempty cache root of unknown ownership. Treat the fixed prepared-media directory as application-owned and reject a symlink at that path. Automatic cleanup acts only on recognized Anishelf files and job directories, preserves unknown entries, and never follows symlinks during traversal.
 
 Operators can clear the entire server cache after stopping the backend and waiting for workers and SQLite connections to close. On restart, recreate the cache database and rebuild artwork and inspections on demand. Live media-processing workspaces belong to active jobs until shutdown or recovery.
 
@@ -205,7 +205,7 @@ Moving the main database to `synchronous = NORMAL` under WAL can lose recently a
 ### 6.3 Artwork Compression Policy
 
 - On download (max input **5 MiB**), resize cached provider artwork to a maximum width of **600px** (never upscale) and encode as **WebP** before writing to `<cacheDir>/metadata-artwork/`.
-- Check dimensions and decoded pixel count before allocating the image buffer. Bound concurrent decodes and the waiting queue. Choose the pixel and concurrency limits from the peak-memory measurements in Phase 0.
+- Check dimensions and decoded pixel count before allocating the image buffer. Bound concurrent decodes and the waiting queue. Limit inputs to **16 megapixels** and use the existing four download slots to bound concurrent decoding and encoding.
 - Enforce a **256 MiB** total LRU disk budget.
 
 ---
@@ -255,3 +255,35 @@ The following items are intentionally excluded from the current O24 implementati
 - **Online database hot backup** ([O27](../requirements.md#online-database-hot-backup-o27)): Exporting consistent `anishelf.sqlite` snapshots via `db.backup()` without stopping Backend.
 - **Persistent client query cache via IndexedDB** ([WI21](../requirements.md#persistent-client-query-cache-wi21)): Allowlisted TanStack Query + IndexedDB persistence for read-only library/detail views on slow/WAN networks.
 - **In-memory hot-read LRU caches for inspections and artwork bytes** ([WI22](../requirements.md#hot-read-in-memory-lru-caches-wi22)): Bounded server memory LRU for deserialized `media_inspections` and hot artwork buffers if profiling shows a need.
+
+## 9. Local Baseline and Comparison
+
+Build Backend with `npm run build --workspace @anishelf/backend` and run
+`npm run benchmark:persistence --workspace @anishelf/backend`. The benchmark uses
+a temporary data directory, 5,000 library files, 12 concurrent synthetic cover
+requests, and 240 playback heartbeats spaced 15 seconds apart in simulated playback
+time. Its JSON includes elapsed time, peak and sampled RSS, heap and external buffers,
+artwork bytes, transaction count and WAL growth. To compare with another checkout,
+set `ANISHELF_BENCHMARK_BACKEND_DIR` to its built Backend `dist` directory and keep
+that checkout's migrations alongside the build.
+
+A local comparison on Linux with Node 26 used the same inputs on the pre-O24 and O24
+builds. The results describe this fixture and process run.
+
+| Scenario | Before | O24 |
+| --- | ---: | ---: |
+| Backend ready | 1,137 ms | 1,147 ms |
+| Cold scan complete | 1,427 ms | 1,431 ms |
+| Cold scan peak RSS | 282 MiB | 288 MiB |
+| Single-file index update | 2 ms | 2 ms |
+| Concurrent cover workload | 30 ms | 76 ms |
+| Concurrent cover peak RSS | 265 MiB | 303 MiB |
+| Cached cover data | 171,228 bytes | 6,144 bytes |
+| Playback transactions | 240 | 240 |
+| Playback WAL growth | 1,977,600 bytes | 1,977,600 bytes |
+
+WebP trades decode and encode time and native memory for smaller cache files. The
+workload uses a flat 1,200 × 800 test image, so the size ratio depends on real cover
+content. The main database retains `synchronous = FULL` and SQLite's default pager
+and temporary storage settings. Playback progress still commits each accepted
+heartbeat directly.

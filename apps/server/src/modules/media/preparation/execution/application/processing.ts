@@ -65,6 +65,7 @@ function selectStream(
 /** Explicit operations for future planners; no automatic conversion or compatibility claims. */
 export class MediaProcessingApplication implements MediaProcessingApi {
 	private readonly files: MediaProcessingFiles;
+	private readonly workspace: MediaProcessingFiles;
 	private readonly policy: DeepReadonly<MediaProcessingPolicy>;
 	private readonly controller = new AbortController();
 	private readonly active = new Set<Promise<ProcessedMedia>>();
@@ -78,7 +79,8 @@ export class MediaProcessingApplication implements MediaProcessingApi {
 			inspection: MediaInspectionApi;
 			tools: ProcessingTools;
 			executor: MediaExecutionAdapter;
-			dataDir: string;
+			processingDir: string;
+			outputDir?: string;
 			policy?: DeepReadonly<MediaProcessingPolicy>;
 			logger?: Logger;
 		},
@@ -86,7 +88,14 @@ export class MediaProcessingApplication implements MediaProcessingApi {
 		const policy = options.policy ?? mediaProcessingPolicy;
 		validateMediaProcessingPolicy(policy);
 		this.policy = freeze(structuredClone(policy));
-		this.files = new MediaProcessingFiles(options.dataDir, options.logger);
+		this.workspace = new MediaProcessingFiles(
+			options.processingDir,
+			options.logger,
+		);
+		this.files =
+			options.outputDir && options.outputDir !== options.processingDir
+				? new MediaProcessingFiles(options.outputDir, options.logger)
+				: this.workspace;
 	}
 	start(request: MediaExecutionRequest): MediaExecutionHandle {
 		return this.launch(validateExecutionRequest(request));
@@ -315,6 +324,13 @@ export class MediaProcessingApplication implements MediaProcessingApi {
 		if (this.active.size || this.outputs.size)
 			throw new Error("Processing has already started.");
 		await this.files.initialize();
+		if (this.workspace !== this.files)
+			await this.workspace.initialize().catch((err: unknown) => {
+				this.options.logger?.warn(
+					{ event: "media.processing_workspace_unavailable", err },
+					"Scratch workspace is unavailable. Prepared output uses its own filesystem.",
+				);
+			});
 	}
 	async close(): Promise<void> {
 		this.controller.abort();

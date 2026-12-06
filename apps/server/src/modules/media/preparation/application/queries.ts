@@ -64,7 +64,7 @@ export class PreparationQueries {
 			context.sources.assertAccessRevision(epoch);
 			return {
 				tasks: tasks.map((task) => ({
-					task,
+					task: context.withLiveProgress(task),
 					artifact:
 						context.repository.artifact(task.spec.executionPlanId) ?? null,
 					availability: "unknown" as const,

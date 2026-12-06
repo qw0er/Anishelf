@@ -121,7 +121,14 @@ test("detail and lightweight status remain independent during a metadata outage"
 			url: `/api/anime/details/works/${encodeURIComponent(key)}`,
 		});
 		expect(response.statusCode).toBe(200);
-		expect(response.headers["cache-control"]).toBe("no-store");
+		expect(response.headers["cache-control"]).toBe("private, no-cache");
+		const revalidated = await app.inject({
+			method: "GET",
+			headers: { host: "127.0.0.1", "if-none-match": response.headers.etag },
+			url: `/api/anime/details/works/${encodeURIComponent(key)}`,
+		});
+		expect(revalidated.statusCode).toBe(304);
+		expect(revalidated.body).toBe("");
 		expect(response.json()).toMatchObject({
 			reference,
 			displayTitle: key,
@@ -162,7 +169,7 @@ test("detail and lightweight status remain independent during a metadata outage"
 		expect(invalid.statusCode).toBe(400);
 		expect(downloads.summary).toHaveBeenCalledExactlyOnceWith(key);
 		expect(f.getLocalWorkDetail).not.toHaveBeenCalled();
-		expect(f.get).toHaveBeenCalledTimes(2);
+		expect(f.get).toHaveBeenCalledTimes(3);
 	} finally {
 		await app.close();
 	}

@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 
 const parent = process.parentPort;
-const [, , backendPath, dataDir] = process.argv;
+const [, , backendPath, dataDir, cacheDir] = process.argv;
 if (!parent || !backendPath || !dataDir)
 	throw new Error("Missing desktop backend process configuration.");
 
@@ -26,7 +26,7 @@ parent.on("message", ({ data }) => {
 
 try {
 	const { startDesktopBackend } = await import(pathToFileURL(backendPath).href);
-	backend = await startDesktopBackend({ dataDir });
+	backend = await startDesktopBackend({ dataDir, cacheDir });
 	if (stopping) await stop();
 	else {
 		parent.postMessage({

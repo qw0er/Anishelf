@@ -1,8 +1,9 @@
 import type { LibmediaPlaybackPreferences } from "libmedia-react-player";
 import type { ClientStorage } from "../../../shared/platform.js";
+import { clientStorageKeys } from "../../../shared/storage-keys.js";
 
-const rateKey = "anishelf:playback-rate";
-const subtitleKey = "anishelf:playback-subtitles";
+const rateKey = clientStorageKeys.playbackRate;
+const subtitleKey = clientStorageKeys.playbackSubtitles;
 
 export function readPlaybackPreferences(
 	storage: ClientStorage,

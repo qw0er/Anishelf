@@ -9,6 +9,7 @@ import { Type } from "typebox";
 import type { AcquisitionApi } from "../modules/acquisition/public.js";
 import type { AnimeApi } from "../modules/anime/public.js";
 import { DomainError } from "../shared/errors.js";
+import { sendRevalidatedJson } from "../transport/cache.js";
 import type { HttpInstance } from "../transport/instance.js";
 
 /** The application is the only read owner that combines Anime and Acquisition. */
@@ -104,6 +105,7 @@ export function registerAnimeDetailRoutes(
 	app.get(
 		"/api/anime/details/local/:id",
 		{
+			compress: { threshold: 1024 },
 			schema: {
 				params: Type.Object({
 					id: Type.String({ minLength: 1, maxLength: 200 }),
@@ -112,13 +114,17 @@ export function registerAnimeDetailRoutes(
 			},
 		},
 		async (request, reply) => {
-			reply.header("Cache-Control", "no-store");
-			return read({ localWorkId: request.params.id });
+			return sendRevalidatedJson(
+				request,
+				reply,
+				await read({ localWorkId: request.params.id }),
+			);
 		},
 	);
 	app.get(
 		"/api/anime/details/works/:key",
 		{
+			compress: { threshold: 1024 },
 			schema: {
 				params: Type.Object({
 					key: Type.String({ minLength: 1, maxLength: 1024 }),
@@ -127,21 +133,28 @@ export function registerAnimeDetailRoutes(
 			},
 		},
 		async (request, reply) => {
-			reply.header("Cache-Control", "no-store");
-			return read({ key: request.params.key });
+			return sendRevalidatedJson(
+				request,
+				reply,
+				await read({ key: request.params.key }),
+			);
 		},
 	);
 	app.get(
 		"/api/anime/details/metadata/:id",
 		{
+			compress: { threshold: 1024 },
 			schema: {
 				params: MetadataReferenceParamsSchema,
 				response: { 200: AnimeDetailSchema },
 			},
 		},
 		async (request, reply) => {
-			reply.header("Cache-Control", "no-store");
-			return read({ metadataId: request.params.id });
+			return sendRevalidatedJson(
+				request,
+				reply,
+				await read({ metadataId: request.params.id }),
+			);
 		},
 	);
 }

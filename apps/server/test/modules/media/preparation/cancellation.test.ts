@@ -163,7 +163,7 @@ test("cancellation is visible during publication and only finishes after tempora
 	expect(f.database.preparation.artifacts()).toEqual([]);
 	const key = required(f.database.preparation.get(id)).spec.executionPlanId;
 	await expect(
-		readFile(join(f.dataDir, "cache", "prepared-media", `${key}.media`)),
+		readFile(join(f.dataDir, "prepared-media", `${key}.media`)),
 	).rejects.toMatchObject({ code: "ENOENT" });
 	const row = required(f.database.preparation.get(id));
 	expect(row.state.status).toBe("cancelled");

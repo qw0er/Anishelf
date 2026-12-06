@@ -80,7 +80,7 @@ export interface MetadataStore {
 	prune(searchLimit: number, snapshotLimit: number): void;
 	artworks(): ArtworkRecord[];
 	artwork(id: string): ArtworkRecord | null;
-	artworkByKey(key: string): ArtworkRecord | null;
+	artworkByKey(key: string, url?: string): ArtworkRecord | null;
 	saveArtwork(record: ArtworkRecord): void;
 	removeArtwork(id: string): void;
 }

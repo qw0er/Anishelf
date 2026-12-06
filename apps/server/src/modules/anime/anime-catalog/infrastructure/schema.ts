@@ -112,6 +112,10 @@ export const catalogAssociationsRawNumbers = sqliteTable(
 export const catalogReviews = sqliteTable(
 	"catalog_reviews",
 	{
+		decisionAt: integer("decision_at")
+			.notNull()
+			.default(0)
+			.$defaultFn(Date.now),
 		id: text("id")
 			.primaryKey()
 			.notNull()
@@ -773,6 +777,7 @@ export const catalogReviewsResultUnresolved = sqliteTable(
 export const catalogOperations = sqliteTable(
 	"catalog_operations",
 	{
+		createdAt: integer("created_at").notNull().default(0).$defaultFn(Date.now),
 		key: text("key").primaryKey().notNull(),
 		fingerprint: text("fingerprint").notNull(),
 		resultWorkId: text("result_work_id").notNull(),

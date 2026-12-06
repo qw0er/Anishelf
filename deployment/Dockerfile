@@ -53,13 +53,14 @@ ENV NODE_ENV=production \
     ANISHELF_HOST=0.0.0.0 \
     ANISHELF_PORT=3000 \
     ANISHELF_DATA_DIR=/var/lib/anishelf \
+    ANISHELF_CACHE_DIR=/var/cache/anishelf \
     ANISHELF_FFMPEG_PATH=/usr/bin/ffmpeg \
     ANISHELF_FFPROBE_PATH=/usr/bin/ffprobe
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /var/lib/anishelf /data/media \
-    && chown -R node:node /var/lib/anishelf /data
+    && mkdir -p /var/lib/anishelf /var/cache/anishelf /data/media \
+    && chown -R node:node /var/lib/anishelf /var/cache/anishelf /data
 COPY --from=backend-build /app/node_modules ./node_modules
 COPY --from=backend-build /app/packages/anime-identification ./packages/anime-identification
 COPY --from=backend-build /app/packages/contracts ./packages/contracts

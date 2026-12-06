@@ -224,22 +224,7 @@ test("upgrades normalized metadata without losing ordered payloads, failures, pi
 						],
 					},
 				});
-				expect(db.metadata.find("search")?.data).toMatchObject({
-					page: 2,
-					perPage: 5,
-					hasNextPage: true,
-					items: [
-						{
-							reference: {
-								provider: "other",
-								mediaType: "anime",
-								id: "opaque",
-							},
-							titles: [{ value: "Search" }],
-							unavailableFields: ["year"],
-						},
-					],
-				});
+				expect(db.metadata.find("search")).toBeNull();
 				expect(db.metadata.find("relations")?.data).toMatchObject({
 					items: [
 						{
@@ -252,15 +237,7 @@ test("upgrades normalized metadata without losing ordered payloads, failures, pi
 						},
 					],
 				});
-				expect(db.metadata.find("airing")?.data).toEqual({
-					items: [
-						{ id: "first", episode: 1, airingAt: 100 },
-						{ id: "second", episode: 2, airingAt: 200 },
-					],
-					page: 2,
-					perPage: 5,
-					hasNextPage: true,
-				});
+				expect(db.metadata.find("airing")).toBeNull();
 			} finally {
 				db.close();
 			}

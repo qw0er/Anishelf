@@ -198,7 +198,8 @@ export function registerMetadataRoutes(
 			const asset = await metadata.readArtwork(request.params.id);
 			// The id is the content hash, so a cached copy can never go stale.
 			return sendCachedAsset(request, reply, asset, {
-				maxAgeSeconds: 7 * 24 * 60 * 60,
+				maxAgeSeconds: 365 * 24 * 60 * 60,
+				immutable: true,
 			});
 		},
 	);

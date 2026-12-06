@@ -1,3 +1,4 @@
+import { clientStorageKeys } from "../../shared/storage-keys.js";
 export type ClientPlatform =
 	| "macos"
 	| "linux"
@@ -16,7 +17,7 @@ export const maximumPlayerTemplateLength = 2048;
 
 /** Browser handoff compatibility; this does not detect installed applications. */
 export const externalPlayerPolicy = {
-	storageKey: "anishelf.external-players.v1",
+	storageKey: clientStorageKeys.externalPlayers,
 	maximumCustomPlayers: 30,
 	maximumNameLength: 80,
 	maximumTemplateLength: maximumPlayerTemplateLength,

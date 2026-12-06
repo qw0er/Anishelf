@@ -1,4 +1,3 @@
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { MediaTools } from "@anishelf/media-tools";
 import {
@@ -7,6 +6,7 @@ import {
 	validateMediaToolPolicy,
 } from "@anishelf/media-tools/policy";
 import type { Logger } from "pino";
+import { cleanupLegacyCaches } from "../../platform/legacy-cache.js";
 import { defaultSortingPolicy } from "../../shared/sorting.js";
 import type { ResourcesApi } from "../resources/public.js";
 import type { SystemApi } from "../system/public.js";
@@ -50,6 +50,7 @@ export async function createMediaModule(options: {
 	database: MediaPersistence;
 	tools: MediaTools;
 	logger: Logger;
+	cacheReady?: boolean;
 	policy?: import("../../shared/policy.js").DeepReadonly<
 		Partial<MediaModulePolicy>
 	>;
@@ -126,8 +127,13 @@ export async function createMediaModule(options: {
 		refreshProfiles:
 			configuration.refreshTranscodeValidation?.bind(configuration),
 	});
+	const outputDir = join(configuration.deployment.preparedMediaDir, ".staging");
 	const processing = createMediaProcessingModule({
-		dataDir: configuration.deployment.dataDir,
+		processingDir:
+			options.cacheReady === false
+				? outputDir
+				: configuration.deployment.processingDir,
+		outputDir,
 		sources: library.sources,
 		inspection,
 		tools,
@@ -140,29 +146,24 @@ export async function createMediaModule(options: {
 		sources: library.sources,
 		repository: database.preparation,
 		profiles: () => configuration.transcodeProfiles,
-		dataDir: configuration.deployment.dataDir,
+		preparedMediaDir: configuration.deployment.preparedMediaDir,
+		legacyPreparedMediaDir: join(
+			configuration.deployment.dataDir,
+			"cache",
+			"prepared-media",
+		),
 		planning,
 		processing,
 		logger,
 		policy: policy.preparation,
 	});
-	for (const segments of [["cache", "subtitles"], ["subtitle-fonts"]]) {
-		await rm(join(configuration.deployment.dataDir, ...segments), {
-			recursive: true,
-			force: true,
-		}).catch((err) =>
-			logger.warn(
-				{ event: "media.retired_cache_cleanup_deferred", err },
-				"Retired subtitle cache cleanup deferred.",
-			),
-		);
-	}
 	const subtitles = createSubtitleApplication({
 		sources: library.sources,
 		logger,
 		policy: { subtitles: policy.subtitles, library: policy.library },
 	});
-	await initializePreparationModule(preparation, logger);
+	if (await initializePreparationModule(preparation, logger))
+		await cleanupLegacyCaches(configuration.deployment.dataDir, logger);
 	const assets = new MediaAssetsApplication({
 		inspection,
 		preparation,

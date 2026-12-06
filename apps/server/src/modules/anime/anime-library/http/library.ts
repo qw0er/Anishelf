@@ -2,6 +2,7 @@ import {
 	AnimeLibraryQuerySchema,
 	AnimeLibrarySchema,
 } from "@anishelf/contracts/schemas/anime-library";
+import { sendRevalidatedJson } from "../../../../transport/cache.js";
 import type { HttpInstance } from "../../../../transport/instance.js";
 import type { LibraryCard } from "../domain/model.js";
 import type { AnimeLibraryApi } from "../public.js";
@@ -18,12 +19,13 @@ export function registerAnimeLibraryRoutes(
 	app.get(
 		"/api/anime/library",
 		{
+			compress: { threshold: 1024 },
 			schema: {
 				querystring: AnimeLibraryQuerySchema,
 				response: { 200: AnimeLibrarySchema },
 			},
 		},
-		async (request) => {
+		async (request, reply) => {
 			const { generation, includeTracking, page, perPage, year, ...filters } =
 				request.query;
 			const result = await library.list(
@@ -36,7 +38,7 @@ export function registerAnimeLibraryRoutes(
 				},
 				generation,
 			);
-			return {
+			return sendRevalidatedJson(request, reply, {
 				...result,
 				items: await Promise.all(
 					result.items.map(
@@ -50,7 +52,7 @@ export function registerAnimeLibraryRoutes(
 						}),
 					),
 				),
-			};
+			});
 		},
 	);
 }

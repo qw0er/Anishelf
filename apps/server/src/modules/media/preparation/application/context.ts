@@ -1,4 +1,4 @@
-import type { MediaInfo } from "@anishelf/media-tools";
+import type { MediaExecutionProgress, MediaInfo } from "@anishelf/media-tools";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
 import type { DeepReadonly } from "../../../../shared/policy.js";
@@ -14,6 +14,7 @@ import { preparationFailure } from "./failures.js";
 /** Per-application dependencies and shutdown guard; no shared global registry. */
 export class PreparationContext {
 	closed = false;
+	readonly liveProgress = new Map<string, MediaExecutionProgress>();
 	failure = preparationFailure;
 	constructor(
 		readonly repository: PreparationStore,
@@ -41,7 +42,12 @@ export class PreparationContext {
 				"RESOURCE_NOT_FOUND",
 				"Preparation task not found.",
 			);
-		return task;
+		return this.withLiveProgress(task);
+	}
+	withLiveProgress(task: PreparationTask): PreparationTask {
+		const progress = this.liveProgress.get(task.id);
+		if (!progress || task.state.status !== "processing") return task;
+		return { ...task, state: { ...task.state, progress: { ...progress } } };
 	}
 	get profiles(): DeepReadonly<TranscodeProfile[]> {
 		return typeof this.profileSource === "function"

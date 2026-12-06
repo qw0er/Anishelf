@@ -1,16 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+	lstat,
 	mkdir,
 	readdir,
 	readFile,
 	rename,
 	rm,
-	stat,
 	writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileTypeFromBuffer } from "file-type";
 import type { Logger } from "pino";
+import sharp from "sharp";
 import { abortable } from "../../../../../shared/abortable.js";
 import { metadataDefaults as policy } from "../defaults.js";
 import {
@@ -32,9 +33,13 @@ export class MetadataArtworkCache {
 	private activeDownloads = 0;
 	private readonly waitingSlots: (() => void)[] = [];
 	private readonly directory: string;
+	private ready = false;
+	private readonly recency = new Map<string, number>();
 	constructor(
 		private readonly options: {
 			dataDir: string;
+			directory?: string;
+			disabled?: boolean;
 			hosts: readonly string[];
 			store: MetadataStore;
 			logger?: Logger;
@@ -43,27 +48,37 @@ export class MetadataArtworkCache {
 			maximumBytes?: number;
 		},
 	) {
-		this.directory = join(options.dataDir, "cache", "metadata-artwork");
+		this.directory =
+			options.directory ?? join(options.dataDir, "cache", "metadata-artwork");
 	}
 	async initialize(): Promise<void> {
+		if (this.options.disabled) return;
 		await mkdir(this.directory, { recursive: true, mode: 0o700 });
+		if (!(await lstat(this.directory)).isDirectory())
+			throw new Error("Invalid artwork cache directory.");
 		const known = new Set<string>();
+		this.recency.clear();
 		for (const asset of this.options.store.artworks()) {
 			try {
 				if (!validId.test(asset.id))
 					throw new Error("Invalid artwork identity.");
-				const info = await stat(join(this.directory, asset.id));
+				const info = await lstat(join(this.directory, asset.id));
 				if (!info.isFile() || info.size !== asset.sizeBytes)
 					throw new Error("Missing artwork.");
 				known.add(asset.id);
+				this.recency.set(asset.id, info.mtimeMs);
 			} catch {
 				this.options.store.removeArtwork(asset.id);
 			}
 		}
 		for (const name of await readdir(this.directory))
-			if (!known.has(name) && (validId.test(name) || name.endsWith(".pending")))
+			if (
+				!known.has(name) &&
+				(validId.test(name) || /^[a-f0-9-]{36}\.pending$/.test(name))
+			)
 				await rm(join(this.directory, name), { force: true });
 		await this.prune();
+		this.ready = true;
 	}
 	private url(value: string): URL {
 		const url = new URL(value);
@@ -88,14 +103,12 @@ export class MetadataArtworkCache {
 	): Promise<ArtworkStatus> {
 		this.lifetime.signal.throwIfAborted();
 		options.signal?.throwIfAborted();
-		if (!url) return { id: null, status: "missing", failure: null };
-		const records = this.options.store.artworks();
-		const existing = records
-			.filter((record) => record.key === key && record.url === url)
-			.at(-1);
-		const fallback = records.filter((record) => record.key === key).at(-1);
+		if (!url || !this.ready)
+			return { id: null, status: "missing", failure: null };
+		const existing = this.options.store.artworkByKey(key, url);
+		const fallback = existing ?? this.options.store.artworkByKey(key);
 		const usable = async (
-			asset: ArtworkRecord | undefined,
+			asset: ArtworkRecord | null,
 		): Promise<ArtworkStatus | null> => {
 			if (!asset) return null;
 			try {
@@ -163,12 +176,12 @@ export class MetadataArtworkCache {
 							target = this.url(new URL(location, target).href);
 						}
 						if (!response?.ok) throw new Error("Artwork request failed.");
-						const bytes = await boundedBody(
+						const input = await boundedBody(
 							response,
 							this.options.maximumBytes ?? policy.artworkMaximumBytes,
 							signal,
 						);
-						const type = await fileTypeFromBuffer(bytes);
+						const type = await fileTypeFromBuffer(input);
 						if (
 							!type ||
 							![
@@ -184,6 +197,13 @@ export class MetadataArtworkCache {
 								message: "Provider artwork is not a supported image.",
 								retryAt: null,
 							});
+						const bytes = await sharp(input, {
+							limitInputPixels: 16 * 1024 ** 2,
+						})
+							.autoOrient()
+							.resize({ width: 600, withoutEnlargement: true })
+							.webp()
+							.toBuffer();
 						signal.throwIfAborted();
 						if (
 							bytes.byteLength >
@@ -200,10 +220,11 @@ export class MetadataArtworkCache {
 							id,
 							key,
 							url,
-							mimeType: type.mime,
+							mimeType: "image/webp",
 							sizeBytes: bytes.byteLength,
 							accessedAt: Date.now(),
 						});
+						this.recency.set(id, Date.now());
 						await this.prune(id);
 						this.options.logger?.debug(
 							{
@@ -282,11 +303,13 @@ export class MetadataArtworkCache {
 	async cached(key: string): Promise<string | null> {
 		this.lifetime.signal.throwIfAborted();
 		// Records are reconciled with the disk at startup and on read/evict failures.
-		return this.options.store.artworkByKey(key)?.id ?? null;
+		return this.ready
+			? (this.options.store.artworkByKey(key)?.id ?? null)
+			: null;
 	}
 	async read(id: string): Promise<ArtworkAsset> {
 		this.lifetime.signal.throwIfAborted();
-		if (!validId.test(id))
+		if (!this.ready || !validId.test(id))
 			throw new MetadataError({
 				code: "not-found",
 				message: "Artwork was not found.",
@@ -300,13 +323,17 @@ export class MetadataArtworkCache {
 				retryAt: null,
 			});
 		try {
-			const bytes = await readFile(join(this.directory, id));
+			const pathname = join(this.directory, id);
+			if (!(await lstat(pathname)).isFile())
+				throw new Error("Invalid artwork cache file.");
+			const bytes = await readFile(pathname);
 			if (bytes.length !== asset.sizeBytes)
 				throw new Error("Artwork size changed.");
-			this.options.store.saveArtwork({ ...asset, accessedAt: Date.now() });
+			this.recency.set(asset.id, Date.now());
 			return { id, bytes, mimeType: asset.mimeType };
 		} catch (cause) {
 			this.options.store.removeArtwork(id);
+			this.recency.delete(id);
 			throw new MetadataError(
 				{
 					code: "not-found",
@@ -319,7 +346,13 @@ export class MetadataArtworkCache {
 		}
 	}
 	private async prune(protect?: string): Promise<void> {
-		const assets = this.options.store.artworks();
+		const assets = this.options.store
+			.artworks()
+			.sort(
+				(a, b) =>
+					(this.recency.get(a.id) ?? a.accessedAt) -
+					(this.recency.get(b.id) ?? b.accessedAt),
+			);
 		let size = assets.reduce((sum, asset) => sum + asset.sizeBytes, 0);
 		for (const asset of assets) {
 			if (size <= (this.options.budgetBytes ?? policy.artworkBudgetBytes))
@@ -327,6 +360,7 @@ export class MetadataArtworkCache {
 			if (asset.id === protect) continue;
 			await rm(join(this.directory, asset.id), { force: true });
 			this.options.store.removeArtwork(asset.id);
+			this.recency.delete(asset.id);
 			this.options.logger?.debug(
 				{
 					event: "metadata.artwork_evicted",

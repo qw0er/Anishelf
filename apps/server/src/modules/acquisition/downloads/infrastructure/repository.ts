@@ -9,6 +9,7 @@ import {
 	lte,
 	ne,
 	notInArray,
+	or,
 	sql,
 } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
@@ -32,8 +33,10 @@ import {
 	acquisitionRequestCommands as commands,
 	acquisitionDestination as destination,
 	acquisitionDirectories as directories,
+	acquisitionTransferFiles as files,
 	acquisitionManualEpisodeSources as manualSources,
 	acquisitionRequests as requests,
+	acquisitionTransferFileTargets as targets,
 	acquisitionTransfers as transfers,
 } from "./schema.js";
 
@@ -414,9 +417,75 @@ export class DownloadRepository implements DownloadStore {
 						),
 					)
 					.run();
+				this.pruneFinishedRequests(store, before);
 			},
 			{ behavior: "immediate" },
 		);
+	}
+
+	private pruneFinishedRequests(store: Store, before: number) {
+		const expired = store
+			.select({ id: requests.id })
+			.from(requests)
+			.where(
+				and(
+					lt(requests.updatedAt, before),
+					inArray(requests.state, ["available", "missing"]),
+					eq(requests.source, ""),
+					sql`NOT EXISTS (
+				SELECT 1 FROM acquisition_episode_claims
+				WHERE request_id = ${requests.id} AND live = 1
+			)`,
+					sql`NOT EXISTS (
+				SELECT 1 FROM acquisition_manual_episode_sources AS member
+				WHERE json_extract(member.plan, '$.sourceRequestId') = ${requests.id}
+			)`,
+					sql`NOT EXISTS (
+				SELECT 1 FROM acquisition_transfers AS transfer
+				WHERE transfer.request_id = ${requests.id}
+					AND (transfer.pending_selection IS NOT NULL
+						OR (${requests.state} <> 'missing' AND coalesce(transfer.progress, 0) < 1)
+						OR EXISTS (
+							SELECT 1 FROM acquisition_episode_claims AS claim
+							WHERE claim.transfer_id = transfer.id AND claim.request_id <> ${requests.id}
+						))
+			)`,
+				),
+			)
+			.limit(250)
+			.all();
+		for (const { id } of expired) {
+			const ownedTransfers = store
+				.select({ id: transfers.id })
+				.from(transfers)
+				.where(eq(transfers.requestId, id));
+			const claimIds = store
+				.select({ id: claims.id })
+				.from(claims)
+				.where(eq(claims.requestId, id));
+			const fileIds = store
+				.select({ id: files.id })
+				.from(files)
+				.where(inArray(files.transferId, ownedTransfers));
+			store
+				.delete(targets)
+				.where(
+					or(
+						inArray(targets.claimId, claimIds),
+						inArray(targets.fileId, fileIds),
+					),
+				)
+				.run();
+			store.delete(claims).where(eq(claims.requestId, id)).run();
+			store
+				.delete(files)
+				.where(inArray(files.transferId, ownedTransfers))
+				.run();
+			store.delete(transfers).where(eq(transfers.requestId, id)).run();
+			store.delete(commands).where(eq(commands.requestId, id)).run();
+			store.delete(manualSources).where(eq(manualSources.requestId, id)).run();
+			store.delete(requests).where(eq(requests.id, id)).run();
+		}
 	}
 
 	private project(store: Store) {

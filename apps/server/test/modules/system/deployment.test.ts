@@ -8,7 +8,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { userDataDir, userLogDir } from "platformdirs";
+import { userCacheDir, userDataDir, userLogDir } from "platformdirs";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { parse } from "yaml";
 import {
@@ -42,11 +42,19 @@ afterEach(async () => {
 });
 
 test("starts with defaults without application environment variables", () => {
+	const cacheDir = userCacheDir(
+		process.platform === "win32" ? "anishelf-cache" : "anishelf",
+		false,
+	);
 	expect(parseDeploymentConfig({})).toEqual({
 		host: "127.0.0.1",
 		port: 3000,
 		allowedHosts: [],
 		dataDir: userDataDir("anishelf", false),
+		cacheDir,
+		preparedMediaDir: join(userDataDir("anishelf", false), "prepared-media"),
+		processingDir: join(cacheDir, "media-processing"),
+		artworkDir: join(cacheDir, "metadata-artwork"),
 		logging: { level: "info", destination: "stdout" },
 		mediaTools: { ffmpegPath: "ffmpeg", ffprobePath: "ffprobe" },
 	});

@@ -57,7 +57,7 @@ test("inventory lists artifacts beyond task limits with stable paging, filtering
 			sizeBytes: index + 1,
 		});
 		await writeFile(
-			join(f.dataDir, "cache", "prepared-media", `${id}.media`),
+			join(f.dataDir, "prepared-media", `${id}.media`),
 			"x".repeat(index + 1),
 		);
 	}
@@ -90,7 +90,7 @@ test("inventory lists artifacts beyond task limits with stable paging, filtering
 test("inventory is non-destructive when the output/source is missing or unverified and never probes", async () => {
 	const { f, artifactId } = await ready();
 	f.probe.mockClear();
-	await rm(join(f.dataDir, "cache", "prepared-media", `${artifactId}.media`));
+	await rm(join(f.dataDir, "prepared-media", `${artifactId}.media`));
 	const listing = await inventory(f, "?status=unavailable");
 	expect(listing.items[0]?.status).toBe("unavailable");
 	expect(f.database.preparation.artifact(artifactId)).toBeDefined();

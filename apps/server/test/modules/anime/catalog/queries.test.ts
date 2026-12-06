@@ -131,7 +131,7 @@ test("literal wildcard provider titles remain literal local search text", async 
 
 test("poster artwork uses retained snapshots, delivers cached images offline and enforces active-root access", async () => {
 	const png = Buffer.from(
-		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=",
+		"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNQdk0HAAFeANCsw6s4AAAAAElFTkSuQmCC",
 		"base64",
 	);
 	const fetchArtwork = vi.fn<typeof fetch>(async () => new Response(png));
@@ -157,10 +157,10 @@ test("poster artwork uses retained snapshots, delivers cached images offline and
 	expect(fetchArtwork).not.toHaveBeenCalled();
 	const image = await app.inject({ url: cover });
 	expect(image.statusCode).toBe(200);
-	expect(image.headers["content-type"]).toBe("image/png");
+	expect(image.headers["content-type"]).toBe("image/webp");
 	expect(image.headers["x-content-type-options"]).toBe("nosniff");
 	expect(image.headers["cache-control"]).toBe("private, max-age=3600");
-	expect(image.rawPayload).toEqual(png);
+	expect(image.rawPayload.toString("ascii", 8, 12)).toBe("WEBP");
 	const etag = image.headers.etag;
 	expect(etag).toMatch(/^"[a-f0-9]{64}"$/);
 	const revalidated = await app.inject({

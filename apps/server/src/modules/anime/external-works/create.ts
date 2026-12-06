@@ -16,6 +16,7 @@ export async function createExternalWorks(options: {
 	system: SystemApi;
 	database: AnimePersistence;
 	logger: Logger;
+	cacheReady?: boolean;
 }) {
 	const { system, database, logger } = options;
 	const requests = new AniListWrapper({ logger });
@@ -34,6 +35,8 @@ export async function createExternalWorks(options: {
 	try {
 		metadata = await createMetadataModule({
 			dataDir: system.deployment.dataDir,
+			artworkDir: system.deployment.artworkDir,
+			artworkDisabled: options.cacheReady === false,
 			store: database.metadata,
 			...metadataSources,
 			trackingProviders: tracking.status().providers?.map(({ key }) => key) ?? [

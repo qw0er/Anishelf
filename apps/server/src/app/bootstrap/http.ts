@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { desktopOrigin } from "@anishelf/contracts/defaults";
 import { HealthResponseSchema } from "@anishelf/contracts/schemas";
+import compress from "@fastify/compress";
 import cors, { type FastifyCorsOptions } from "@fastify/cors";
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import Fastify, {
@@ -144,6 +145,19 @@ export function createHttpApp(options: {
 					isDesktopApiRequest(request) ? desktopCors : { origin: false },
 				);
 			},
+		});
+		await http.register(compress, {
+			global: false,
+			globalDecompression: false,
+			encodings: ["br", "gzip"],
+		});
+		http.addHook("onSend", async (request, reply, payload) => {
+			if (
+				/^\/api(?:[/?]|$)/.test(request.url) &&
+				!reply.hasHeader("Cache-Control")
+			)
+				reply.header("Cache-Control", "no-store");
+			return payload;
 		});
 		http.get(
 			"/api/health",

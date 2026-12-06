@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inspect } from "node:util";
 import { app, dialog } from "electron";
-import { userDataDir } from "platformdirs";
+import { userCacheDir, userDataDir } from "platformdirs";
 import { DesktopApplication } from "./application.js";
 import { LAUNCH_AT_LOGIN_FLAG } from "./native/login-item.js";
 import { registerRendererScheme } from "./protocol.js";
@@ -14,6 +15,15 @@ const profileOverride = app.commandLine.getSwitchValue("user-data-dir");
 const profileDir = profileOverride
 	? resolve(profileOverride)
 	: join(userDataDir("anishelf", false), "desktop");
+const cacheBase = userCacheDir("anishelf-desktop", false);
+const cacheDir = profileOverride
+	? join(
+			cacheBase,
+			"profiles",
+			createHash("sha256").update(profileDir).digest("hex"),
+		)
+	: cacheBase;
+app.commandLine.appendSwitch("disk-cache-dir", join(cacheDir, "chromium"));
 mkdirSync(profileDir, { recursive: true, mode: 0o700 });
 app.setPath("userData", profileDir);
 app.setPath("sessionData", profileDir);
@@ -74,7 +84,7 @@ function startApplication() {
 
 	function startLocalBackend() {
 		if (quitting || backend) throw new Error("Local backend is unavailable.");
-		backend = new LocalBackend(profileDir, (error) => {
+		backend = new LocalBackend(profileDir, cacheDir, (error) => {
 			void recover(error);
 		});
 		return backend.start();

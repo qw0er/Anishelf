@@ -26,14 +26,10 @@ import {
 } from "../../../src/modules/anime/anime-catalog/infrastructure/records.js";
 import { writeCatalogReviews } from "../../../src/modules/anime/anime-catalog/infrastructure/review-records.js";
 import { MetadataRepository } from "../../../src/modules/anime/external-works/metadata/infrastructure/repository.js";
-import {
-	writeTrackingListCache,
-	writeTrackingOperations,
-} from "../../../src/modules/anime/external-works/tracking/infrastructure/records.js";
+import { writeTrackingOperations } from "../../../src/modules/anime/external-works/tracking/infrastructure/records.js";
 import { writePreparationTasks } from "../../../src/modules/media/preparation/infrastructure/records.js";
 import { writePlaybackCompletions } from "../../../src/modules/playback/progress/infrastructure/records.js";
 import { writeAuthSessions } from "../../../src/modules/system/authentication/infrastructure/records.js";
-import { writeSubtitleFontSets } from "../../support/legacy-subtitle-records.js";
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {
@@ -168,7 +164,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 			id: "list-entry",
 			mediaId: "fixture:anime:media",
 			progress: 1,
-			status: "watching",
+			status: "watching" as const,
 			updatedAt: null,
 			titles: ["B", "A", "B"],
 			format: null,
@@ -305,12 +301,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		store,
 		operation as Parameters<typeof writeTrackingOperations>[1],
 	);
-	writeTrackingListCache(store, {
-		accountId: "account",
-		invalidated: false,
-		fetchedAt: 5,
-		entries,
-	} as Parameters<typeof writeTrackingListCache>[1]);
 	const metadataRepository = new MetadataRepository(store);
 	const metadataId = metadataRepository.identify({
 		provider: "fixture",
@@ -327,6 +317,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		accessedAt: 2,
 		failure: { code: "busy", message: "retry", retryAt: 20 },
 	});
+	metadataRepository.retain("snapshot", "test-fixture");
 	writeCatalogWorks(store, {
 		id: "work",
 		providerTitle: "Title",
@@ -393,12 +384,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		createdAtMs: 1,
 		updatedAtMs: 2,
 	} as Parameters<typeof writePreparationTasks>[1]);
-	writeSubtitleFontSets(store, {
-		id: "fonts",
-		sourceId: "source",
-		status: "degraded",
-		warnings: ["first", "second"],
-	});
 	writePlaybackCompletions(store, {
 		id: "completion",
 		sourceId: "source",
@@ -436,16 +421,8 @@ test("persists all normalized aggregates, preserves ordered children and survive
 			expect(
 				db.trackingOperations.list("account")[0]?.desired,
 			).not.toHaveProperty("status");
-			expect(db.trackingLists.read("account")?.entries).toEqual(
-				entries.map((entry) => ({
-					...entry,
-					titleVariants: [
-						{ value: "B", kind: "native", language: null },
-						{ value: "A", kind: "native", language: null },
-						{ value: "B", kind: "native", language: null },
-					],
-				})),
-			);
+			expect(db.trackingLists.read("account")).toBeUndefined();
+			db.trackingLists.replace({ accountId: "account", fetchedAt: 5, entries });
 			const cached = db.trackingLists.read("account");
 			if (!cached) throw new Error("Missing account snapshot.");
 			expect(() =>
@@ -558,7 +535,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 					"acquisition_sources",
 					"acquisition_source_downloads",
 					"metadata_works",
-					"media_inspections",
 					"prepared_artifacts",
 					"preparation_tasks", // Versioned immutable execution snapshots; lifecycle and demand fields stay relational.
 					"acquisition_candidates",
@@ -632,11 +608,6 @@ test("database constraints reject invalid state, singleton duplicates, negative 
 		).toThrow();
 		expect(() =>
 			inspected.exec("INSERT INTO tracking_commands VALUES ('a','c','o',-1)"),
-		).toThrow();
-		expect(() =>
-			inspected.exec(
-				"INSERT INTO metadata_artwork VALUES ('a','k','u','image/png',-1,0)",
-			),
 		).toThrow();
 	} finally {
 		inspected.close();

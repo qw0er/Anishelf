@@ -14,8 +14,10 @@ export class FeedReader {
 	) {}
 	async fetch(feed: FeedRecord): Promise<FeedRecord> {
 		this.context.open();
+		const unconditional = { etag: null, lastModified: null };
+		const validators = feed.checkedAt === null ? unconditional : feed;
 		const fetch = () =>
-			this.options.transport.fetch(feed.url, feed, this.context.signal);
+			this.options.transport.fetch(feed.url, validators, this.context.signal);
 		const response = await (this.options.gate &&
 		this.options.transport.requestGate !== this.options.gate
 			? this.options.gate.run(null, this.context.signal, fetch)

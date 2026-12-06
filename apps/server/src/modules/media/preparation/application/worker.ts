@@ -17,7 +17,6 @@ export class PreparationWorker {
 	async run(task: PreparationTask, signal: AbortSignal): Promise<void> {
 		let processed: ProcessedMedia | undefined;
 		let progress: MediaExecutionProgress | null = null;
-		let lastProgressSave = 0;
 		let failure: PreparationFailureReason | undefined;
 		try {
 			signal.throwIfAborted();
@@ -52,22 +51,7 @@ export class PreparationWorker {
 				onEvent: (event) => {
 					if (event.type !== "progress" || signal.aborted) return;
 					progress = event.progress;
-					if (
-						Date.now() - lastProgressSave <
-							this.context.policy.progressSaveMs &&
-						!progress.ended
-					)
-						return;
-					lastProgressSave = Date.now();
-					const current = this.context.required(task.id);
-					if (current.state.status !== "processing") return;
-					current.state = {
-						status: "processing",
-						progress: { ...progress },
-						failureReason: null,
-						updatedAtMs: Date.now(),
-					};
-					this.context.repository.save(current);
+					this.context.liveProgress.set(task.id, progress);
 				},
 			});
 			processed = await execution.completion;
@@ -82,7 +66,12 @@ export class PreparationWorker {
 			failure = this.context.closed ? "interrupted" : preparationFailure(error);
 		}
 		// Never acknowledge cancellation before the processor's temporary ownership is released.
-		if (processed) await this.context.processing.release(processed.id);
-		if (failure) await this.artifacts.finishFailure(task.id, failure, progress);
+		try {
+			if (processed) await this.context.processing.release(processed.id);
+			if (failure)
+				await this.artifacts.finishFailure(task.id, failure, progress);
+		} finally {
+			this.context.liveProgress.delete(task.id);
+		}
 	}
 }

@@ -20,14 +20,18 @@ export class LocalBackend {
 	private running = false;
 	private stderr = "";
 
-	constructor(profileDir: string, onExit: (error: Error) => void) {
+	constructor(
+		profileDir: string,
+		cacheDir: string,
+		onExit: (error: Error) => void,
+	) {
 		const appPath = app.getAppPath();
 		const backendPath = app.isPackaged
 			? join(appPath, "dist/backend/app/bootstrap/desktop.js")
 			: join(appPath, "../server/dist/desktop.js");
 		this.child = utilityProcess.fork(
 			join(appPath, "backend-process.mjs"),
-			[backendPath, join(profileDir, "backend")],
+			[backendPath, join(profileDir, "backend"), join(cacheDir, "backend")],
 			{ serviceName: "Anishelf Backend", stdio: ["ignore", "pipe", "pipe"] },
 		);
 		this.child.stdout?.pipe(process.stdout, { end: false });

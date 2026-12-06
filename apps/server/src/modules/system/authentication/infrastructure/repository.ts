@@ -1,4 +1,5 @@
 import { and, eq, gt, lte, ne, or, sql } from "drizzle-orm";
+import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../platform/database/store.js";
 import type { AuthenticationStore } from "../ports.js";
 import {
@@ -9,14 +10,22 @@ import {
 import { authSessions, deviceSessions, mediaAccessLinks } from "./schema.js";
 import type { SessionRecord } from "./session-record.js";
 
-const deviceFields = {
-	id: deviceSessions.id,
-	name: deviceSessions.name,
-	createdAt: deviceSessions.createdAt,
-	expiresAt: deviceSessions.expiresAt,
-};
+const lookupPolicy = { max: 1024, ttl: 60_000 };
 
 export class AuthenticationRepository implements AuthenticationStore {
+	private readonly sessions = new LRUCache<
+		string,
+		{ data: string; expiresAt: number }
+	>(lookupPolicy);
+	private readonly devices = new LRUCache<
+		string,
+		typeof deviceSessions.$inferSelect
+	>(lookupPolicy);
+	private readonly links = new LRUCache<
+		string,
+		typeof mediaAccessLinks.$inferSelect
+	>(lookupPolicy);
+
 	constructor(private readonly store: Store) {}
 
 	saveSession(id: string, data: string, expiresAt: number) {
@@ -26,6 +35,7 @@ export class AuthenticationRepository implements AuthenticationStore {
 			.run();
 		const value = JSON.parse(data) as Omit<SessionRecord, "id" | "expiresAt">;
 		writeAuthSessions(this.store, { ...value, id, expiresAt });
+		this.sessions.delete(id);
 	}
 
 	compareAndSetSession(
@@ -49,10 +59,13 @@ export class AuthenticationRepository implements AuthenticationStore {
 				),
 			)
 			.run();
+		this.sessions.delete(id);
 		return result.changes > 0;
 	}
 
 	readSession(id: string, now: number) {
+		const cached = this.sessions.get(id);
+		if (cached && cached.expiresAt > now) return cached.data;
 		const row = this.store
 			.select()
 			.from(authSessions)
@@ -64,11 +77,14 @@ export class AuthenticationRepository implements AuthenticationStore {
 			expiresAt: _expiresAt,
 			...value
 		} = readAuthSessions(this.store, row);
-		return JSON.stringify(value);
+		const data = JSON.stringify(value);
+		this.sessions.set(id, { data, expiresAt: row.expiresAt });
+		return data;
 	}
 
 	deleteSession(id: string) {
 		this.store.delete(authSessions).where(eq(authSessions.id, id)).run();
+		this.sessions.delete(id);
 	}
 	clear() {
 		this.store.transaction((tx) => {
@@ -76,6 +92,9 @@ export class AuthenticationRepository implements AuthenticationStore {
 			tx.delete(deviceSessions).run();
 			tx.delete(mediaAccessLinks).run();
 		});
+		this.sessions.clear();
+		this.devices.clear();
+		this.links.clear();
 	}
 	saveDeviceSession(
 		session: Parameters<AuthenticationStore["saveDeviceSession"]>[0],
@@ -91,21 +110,34 @@ export class AuthenticationRepository implements AuthenticationStore {
 				.run();
 			tx.insert(deviceSessions).values(session).run();
 		});
+		this.devices.clear();
 	}
 	readDeviceSession(tokenHash: string, fingerprint: string, now: number) {
-		return this.store
-			.select(deviceFields)
-			.from(deviceSessions)
-			.where(
-				and(
-					eq(deviceSessions.tokenHash, tokenHash),
-					eq(deviceSessions.fingerprint, fingerprint),
-					gt(deviceSessions.expiresAt, now),
-				),
-			)
-			.get();
+		let device = this.devices.get(tokenHash);
+		if (
+			!device ||
+			device.fingerprint !== fingerprint ||
+			device.expiresAt <= now
+		) {
+			device = this.store
+				.select()
+				.from(deviceSessions)
+				.where(
+					and(
+						eq(deviceSessions.tokenHash, tokenHash),
+						eq(deviceSessions.fingerprint, fingerprint),
+						gt(deviceSessions.expiresAt, now),
+					),
+				)
+				.get();
+			if (!device) return undefined;
+			this.devices.set(tokenHash, device);
+		}
+		const { id, name, createdAt, expiresAt } = device;
+		return { id, name, createdAt, expiresAt };
 	}
 	deleteDeviceSession(id: string) {
+		this.devices.clear();
 		return (
 			this.store.delete(deviceSessions).where(eq(deviceSessions.id, id)).run()
 				.changes > 0
@@ -119,7 +151,9 @@ export class AuthenticationRepository implements AuthenticationStore {
 		this.store.insert(mediaAccessLinks).values(link).run();
 	}
 	readLink(tokenHash: string, now: number) {
-		return this.store
+		const cached = this.links.get(tokenHash);
+		if (cached && cached.expiresAt > now) return { ...cached };
+		const link = this.store
 			.select()
 			.from(mediaAccessLinks)
 			.where(
@@ -129,5 +163,7 @@ export class AuthenticationRepository implements AuthenticationStore {
 				),
 			)
 			.get();
+		if (link) this.links.set(tokenHash, link);
+		return link;
 	}
 }

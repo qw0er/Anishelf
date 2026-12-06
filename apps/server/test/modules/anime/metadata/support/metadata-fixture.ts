@@ -177,7 +177,7 @@ export async function failure(task: Promise<unknown>, code: string) {
 }
 
 export const png = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a9sAAAAASUVORK5CYII=",
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNQdk0HAAFeANCsw6s4AAAAAElFTkSuQmCC",
 	"base64",
 );
 

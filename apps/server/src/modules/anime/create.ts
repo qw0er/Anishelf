@@ -19,10 +19,11 @@ export async function createAnimeModule(options: {
 	resources: ResourcesApi;
 	database: AnimePersistence;
 	logger: Logger;
+	cacheReady?: boolean;
 	latestResume?: () => Promise<PlaybackResumeTarget | null>;
 }) {
 	const { system, resources: library, database, logger } = options;
-	const externalWorks = await createExternalWorks({ system, database, logger });
+	const externalWorks = await createExternalWorks(options);
 	const { metadata, tracking } = externalWorks;
 	const titleDisplayPreference = () =>
 		system.snapshot.settings.titleDisplayPreference ?? "native";

@@ -10,7 +10,6 @@ import { expect, test } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { SourceContent } from "../../../../src/modules/acquisition/sources/application/content.js";
 import { writeAcquisitionFeeds } from "../../../../src/modules/acquisition/sources/infrastructure/records.js";
-import { writeAcquisitionCandidates } from "../../../../src/modules/acquisition/subscriptions/infrastructure/records.js";
 
 test("upgrades the previous lifecycle schema without losing subscriptions, candidates, validators or accepted URL intents", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "anishelf-source-upgrade-"));
@@ -79,18 +78,9 @@ test("upgrades the previous lifecycle schema without losing subscriptions, candi
 			)
 			.run("anilist:anime:1", "feed", 1, 1, "subscription", 0);
 
-		writeAcquisitionCandidates(store, {
-			id: "candidate",
-			workKey: "anilist:anime:1",
-			entryId: "entry",
-			title: "Frieren - 03",
-			episode: 3,
-			status: "selected",
-			reasons: [],
-			version: "1",
-			snapshotId: "snapshot",
-			publishedAt: 1000,
-		});
+		raw.exec(`INSERT INTO acquisition_candidates
+			(id, work_key, entry_id, title, episode, status, version, snapshot_id, published_at)
+			VALUES ('candidate', 'anilist:anime:1', 'entry', 'Frieren - 03', 3, 'selected', '1', 'snapshot', 1000)`);
 		for (const [id, source] of [
 			["magnet-intent", magnet],
 			["torrent-intent", "https://example.org/private.torrent?key=secret"],

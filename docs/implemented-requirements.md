@@ -818,6 +818,7 @@ AniList is the viewing-state authority. The delivered scope includes account con
 | O19 | In-app YAML editor for custom profiles | Complete | — | [Configuration file editor](#configuration-file-editor-o19) | Unreleased |
 | O21 | Remote deployment without a repository checkout | Complete | — | [Flag-driven Docker/Podman deployment without checkout](#delivery-notes-o) | 1.0.0 |
 | O22 | View the changelog within the application | Complete | — | [Offline bundled release notes](#in-app-changelog-o22) | 1.4.2 |
+| O24 | Separate disposable cache from persistent application data | Complete | — | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | Unreleased |
 | WI06 | Show qBittorrent and Jackett connection status below section titles | Complete | — | [Connection status placement](#connection-status-placement-wi06) | 1.4.2 |
 
 #### Connection Status Placement (WI06)
@@ -834,6 +835,16 @@ web version and earlier bundled releases. The display identifies the web version
 indicates when its notes are unavailable. The project's changelog is bundled with
 the web build and available offline. The existing update check discovers newer releases.
 **Release record:** 1.4.2.
+
+#### Disposable Cache and Persistent Data (O24)
+
+After Backend stops, operators can clear its dedicated cache directory independently.
+The next startup recreates the cache database and regenerates artwork and media
+inspections on demand. Configuration, credentials, catalog associations, playback
+history, pending operations and prepared copies live in persistent storage.
+The Desktop renderer retains its preferences and offline downloads in the profile.
+See [Persistent Data and Cache Architecture](development/persistent-data.md) and
+[SQLite maintenance](guide/operations.md#disposable-cache-and-sqlite-maintenance).
 
 #### Delivery Notes (O)
 

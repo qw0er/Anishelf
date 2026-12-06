@@ -3,6 +3,8 @@ import type { ExternalWorkReference } from "@anishelf/contracts/references";
 import { workKey } from "@anishelf/contracts/references";
 import { and, asc, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { LRUCache } from "lru-cache";
+import type { Logger } from "pino";
 import type { Store } from "../../../../../platform/database/store.js";
 import { metadataDefaults } from "../defaults.js";
 import type { MetadataTitle } from "../domain/model.js";
@@ -23,7 +25,34 @@ import {
 } from "./schema.js";
 import { saveWorkSummary } from "./works.js";
 export class MetadataRepository implements MetadataStore {
-	constructor(private readonly store: Store) {}
+	private readonly search = this.transientCache(
+		250,
+		16 * 1024 ** 2,
+		7 * 86_400_000,
+	);
+	private readonly airing = this.transientCache(100, 8 * 1024 ** 2, 3_600_000);
+	private readonly accessed = new Map<string, number>();
+	private flushTimer?: NodeJS.Timeout | undefined;
+
+	constructor(
+		private readonly store: Store,
+		private readonly artworkStore: Store = store,
+		private readonly logger?: Logger,
+	) {}
+
+	private transientCache(max: number, maxSize: number, ttl: number) {
+		return new LRUCache<string, CacheEntry>({
+			max,
+			maxSize,
+			maxEntrySize: 1024 ** 2,
+			ttl,
+			sizeCalculation: (entry) => Buffer.byteLength(JSON.stringify(entry)),
+		});
+	}
+	private transientById(id: string): CacheEntry | undefined {
+		for (const cache of [this.search, this.airing])
+			for (const entry of cache.values()) if (entry.id === id) return entry;
+	}
 	titles(
 		references: readonly ExternalWorkReference[],
 	): ReadonlyMap<string, readonly MetadataTitle[]> {
@@ -193,6 +222,8 @@ export class MetadataRepository implements MetadataStore {
 		return row ? this.decode(row.snapshot) : null;
 	}
 	find(key: string): CacheEntry | null {
+		const entry = this.search.get(key) ?? this.airing.get(key);
+		if (entry) return entry;
 		const row = this.store
 			.select()
 			.from(metadataSnapshots)
@@ -205,6 +236,8 @@ export class MetadataRepository implements MetadataStore {
 		return row ? this.decode(row) : null;
 	}
 	get(id: string): CacheEntry | null {
+		const entry = this.transientById(id);
+		if (entry) return entry;
 		const row = this.store
 			.select()
 			.from(metadataSnapshots)
@@ -213,6 +246,22 @@ export class MetadataRepository implements MetadataStore {
 		return row ? this.decode(row) : null;
 	}
 	save(entry: CacheEntry): void {
+		if (entry.kind === "search") {
+			if (!entry.key.startsWith("project:"))
+				this.store.transaction((store) => {
+					for (const work of (entry.data as Page<WorkSummary>).items)
+						saveWorkSummary(store, work, entry.fetchedAt);
+				});
+			this.search.set(entry.key, entry);
+			return;
+		}
+		if (entry.kind === "airing") {
+			this.airing.set(entry.key, entry);
+			return;
+		}
+		this.saveDurable(entry);
+	}
+	private saveDurable(entry: CacheEntry): void {
 		const { failure, ...value } = entry;
 		const row = {
 			...value,
@@ -270,9 +319,6 @@ export class MetadataRepository implements MetadataStore {
 					true,
 					entry.id,
 				);
-			if (entry.kind === "search")
-				for (const work of (entry.data as Page<WorkSummary>).items)
-					saveWorkSummary(store, work, entry.fetchedAt);
 			if (entry.kind === "relations")
 				for (const relation of (entry.data as Page<WorkRelation>).items)
 					if ("work" in relation)
@@ -280,6 +326,11 @@ export class MetadataRepository implements MetadataStore {
 		});
 	}
 	fail(id: string, failure: MetadataFailure): void {
+		const entry = this.transientById(id);
+		if (entry) {
+			entry.failure = failure;
+			return;
+		}
 		this.store
 			.update(metadataSnapshots)
 			.set({
@@ -292,13 +343,49 @@ export class MetadataRepository implements MetadataStore {
 			.run();
 	}
 	touch(id: string, now: number): void {
-		this.store
-			.update(metadataSnapshots)
-			.set({ accessedAt: now })
-			.where(eq(metadataSnapshots.id, id))
-			.run();
+		const entry = this.transientById(id);
+		if (entry) {
+			const cache = entry.kind === "search" ? this.search : this.airing;
+			cache.get(entry.key);
+			return;
+		}
+		this.accessed.set(id, Math.max(now, this.accessed.get(id) ?? 0));
+		if (this.accessed.size >= 2_000) this.flushAccess();
+		this.scheduleAccessFlush();
+	}
+	private scheduleAccessFlush(): void {
+		if (!this.accessed.size || this.flushTimer) return;
+		this.flushTimer = setTimeout(() => {
+			try {
+				this.flushAccess();
+			} catch (err) {
+				this.logger?.warn(
+					{ event: "metadata.access_flush_failed", err },
+					"Could not persist metadata access times.",
+				);
+				this.scheduleAccessFlush();
+			}
+		}, 300_000).unref();
+	}
+	flushAccess(): void {
+		clearTimeout(this.flushTimer);
+		this.flushTimer = undefined;
+		if (!this.accessed.size) return;
+		this.store.transaction((store) => {
+			for (const [id, accessedAt] of this.accessed)
+				store
+					.update(metadataSnapshots)
+					.set({
+						accessedAt: sql`max(${metadataSnapshots.accessedAt}, ${accessedAt})`,
+					})
+					.where(eq(metadataSnapshots.id, id))
+					.run();
+		});
+		this.accessed.clear();
 	}
 	retain(id: string, owner: string): void {
+		const entry = this.transientById(id);
+		if (entry) this.saveDurable(entry);
 		this.store
 			.insert(metadataPins)
 			.values({ snapshotId: id, ownerId: owner })
@@ -314,6 +401,8 @@ export class MetadataRepository implements MetadataStore {
 			.run();
 	}
 	prune(searchLimit: number, snapshotLimit: number): void {
+		while (this.search.size > searchLimit) this.search.pop();
+		this.flushAccess();
 		this.store.transaction(() => {
 			const pinned = this.store
 				.select({ id: metadataPins.snapshotId })
@@ -349,39 +438,47 @@ export class MetadataRepository implements MetadataStore {
 	}
 	artwork(id: string): ArtworkRecord | null {
 		return (
-			this.store
+			this.artworkStore
 				.select()
 				.from(metadataArtwork)
 				.where(eq(metadataArtwork.id, id))
 				.get() ?? null
 		);
 	}
-	artworkByKey(key: string): ArtworkRecord | null {
+	artworkByKey(key: string, url?: string): ArtworkRecord | null {
 		return (
-			this.store
+			this.artworkStore
 				.select()
 				.from(metadataArtwork)
-				.where(eq(metadataArtwork.key, key))
+				.where(
+					and(
+						eq(metadataArtwork.key, key),
+						url === undefined ? undefined : eq(metadataArtwork.url, url),
+					),
+				)
 				.orderBy(desc(metadataArtwork.accessedAt))
 				.limit(1)
 				.get() ?? null
 		);
 	}
 	artworks(): ArtworkRecord[] {
-		return this.store
+		return this.artworkStore
 			.select()
 			.from(metadataArtwork)
 			.orderBy(asc(metadataArtwork.accessedAt))
 			.all();
 	}
 	saveArtwork(record: ArtworkRecord): void {
-		this.store
+		this.artworkStore
 			.insert(metadataArtwork)
 			.values(record)
 			.onConflictDoUpdate({ target: metadataArtwork.id, set: record })
 			.run();
 	}
 	removeArtwork(id: string): void {
-		this.store.delete(metadataArtwork).where(eq(metadataArtwork.id, id)).run();
+		this.artworkStore
+			.delete(metadataArtwork)
+			.where(eq(metadataArtwork.id, id))
+			.run();
 	}
 }

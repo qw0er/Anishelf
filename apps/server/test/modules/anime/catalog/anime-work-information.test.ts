@@ -202,9 +202,7 @@ test("the supported upgrade moves summaries and preserves opaque identities, sna
 					label: "My correction",
 					provenance: "confirmed",
 				});
-				expect(
-					database.trackingLists.read("account")?.entries[0],
-				).toMatchObject({ mediaId: key, progress: 3, titles: ["Canonical"] });
+				expect(database.trackingLists.read("account")).toBeUndefined();
 				expect(database.metadata.get("detail")?.data).toEqual(details());
 			} finally {
 				database.close();

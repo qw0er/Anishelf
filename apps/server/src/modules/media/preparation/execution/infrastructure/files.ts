@@ -17,13 +17,10 @@ export interface ProcessingWorkspace {
 
 /** Private, uniquely allocated files; callers never provide an output filename. */
 export class MediaProcessingFiles {
-	private readonly root: string;
 	constructor(
-		dataDir: string,
+		private readonly root: string,
 		private readonly logger?: Logger,
-	) {
-		this.root = join(dataDir, "cache", "media-processing");
-	}
+	) {}
 	async initialize(): Promise<void> {
 		await mkdir(this.root, {
 			recursive: true,
@@ -32,7 +29,10 @@ export class MediaProcessingFiles {
 		const root = await lstat(this.root);
 		if (!root.isDirectory() || root.isSymbolicLink())
 			throw new Error("Invalid media processing directory.");
-		for (const name of await readdir(this.root)) {
+		for (const entry of await readdir(this.root, { withFileTypes: true })) {
+			if (!entry.isDirectory() || !/^job-[a-zA-Z0-9]{6}$/.test(entry.name))
+				continue;
+			const name = entry.name;
 			try {
 				await removeFile(join(this.root, name), {
 					recursive: true,

@@ -235,18 +235,9 @@ the planned scope.
 | --- | --- | --- | --- | --- | --- |
 | O03 | Dashboard for continued viewing, new episodes, downloads, and exceptions | Not started | Optional | — | — |
 | O09 | Support multiple users and permissions | Not started | Optional | — | — |
-| O24 | Separate disposable cache from persistent application data | Not started | Deferred | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | — |
 | O25 | Configure a storage limit for prepared copies | Removed | Archived | [Removed in 1.6.3](#prepared-copy-storage-limit-o25) | 0.2.6 |
 | O26 | Configure the regular source refresh interval in Web Settings | Removed | Archived | [Removed in 1.6.3](#source-refresh-interval-o26) | 1.0.0 |
 | O27 | Online database hot backup without stopping Backend | Not started | Optional | [Online database hot backup](#online-database-hot-backup-o27) | — |
-
-#### Disposable Cache and Persistent Data (O24)
-
-Separate disposable, rebuildable cache from persistent state in the application
-data layout. Make the cache location identifiable and safe to clear
-independently. Clearing it preserves configuration, credentials, library
-associations, viewing history and pending operations. Classify data by whether
-it can be regenerated without losing user state. See [Persistent Data and Cache Architecture](development/persistent-data.md) for the concrete storage layout, retention rules and migration plan.
 
 #### Online Database Hot Backup (O27)
 

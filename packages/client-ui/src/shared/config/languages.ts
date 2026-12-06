@@ -1,4 +1,5 @@
 import type { ClientStorage } from "../platform.js";
+import { clientStorageKeys } from "../storage-keys.js";
 
 export const defaultLanguage = "en";
 
@@ -16,7 +17,7 @@ export const supportedLanguages = [
 
 export type LanguageCode = (typeof supportedLanguages)[number]["code"];
 
-export const languageStorageKey = "anishelf:language";
+export const languageStorageKey = clientStorageKeys.language;
 
 export function isSupportedLanguage(
 	value: string | null | undefined,

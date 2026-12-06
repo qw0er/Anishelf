@@ -98,7 +98,7 @@ test("real prepared media supports HTTP seeking, playback selection and restart 
 			inspection,
 			tools,
 			executor: new FfmpegExecutionAdapter(() => tools.toolStatus("ffmpeg")),
-			dataDir,
+			processingDir: join(dataDir, "cache", "media-processing"),
 		});
 		preparation = createPreparationApplication({
 			probe: tools.probe.bind(tools),
@@ -118,7 +118,8 @@ test("real prepared media supports HTTP seeking, playback selection and restart 
 						filters: encodeStreams ? ["anull"] : [],
 					},
 				})),
-			dataDir,
+			preparedMediaDir: join(dataDir, "prepared-media"),
+			legacyPreparedMediaDir: join(dataDir, "prepared-media"),
 			logger,
 		});
 		await preparation.initialize();

@@ -10,6 +10,7 @@ import {
 } from "../../../../platform/paths.js";
 import { writeStateFile } from "../../../../platform/state-file.js";
 import { storageRules } from "../../../../platform/storage.js";
+import { validateCacheSeparation } from "../../../../platform/storage-layout.js";
 import { DomainError } from "../../../../shared/errors.js";
 import type { PersistentSettings } from "../domain/model.js";
 
@@ -125,6 +126,7 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 async function loadPersistentSettings(
 	dataDir: string,
 	initialResourceRoots?: readonly string[],
+	cacheDir?: string,
 ): Promise<PersistentSettings> {
 	const path = join(dataDir, storageRules.settingsFile);
 	let source: string;
@@ -137,6 +139,8 @@ async function loadPersistentSettings(
 				resourceRoots: [...initialResourceRoots],
 			});
 			await validateResourceDirectories(dataDir, settings.resourceRoots);
+			if (cacheDir)
+				await validateCacheSeparation(cacheDir, settings.resourceRoots);
 			try {
 				for (const root of settings.resourceRoots) {
 					if (!(await stat(root)).isDirectory())
@@ -153,7 +157,7 @@ async function loadPersistentSettings(
 			if (await writePersistentSettings(dataDir, settings, true))
 				return settings;
 			// Another initializer created settings first; preserve and load its result.
-			return loadPersistentSettings(dataDir);
+			return loadPersistentSettings(dataDir, undefined, cacheDir);
 		}
 		throw new DomainError(
 			"CONFIG_INVALID",
@@ -162,6 +166,7 @@ async function loadPersistentSettings(
 	}
 	const settings = parsePersistentSettings(source);
 	await validateResourceDirectories(dataDir, settings.resourceRoots);
+	if (cacheDir) await validateCacheSeparation(cacheDir, settings.resourceRoots);
 	return settings;
 }
 
@@ -207,7 +212,11 @@ export class PersistentConfiguration {
 	private readonly dataDir: string;
 	private current: PersistentSettings;
 
-	private constructor(dataDir: string, current: PersistentSettings) {
+	private constructor(
+		dataDir: string,
+		current: PersistentSettings,
+		private readonly cacheDir?: string,
+	) {
 		this.dataDir = dataDir;
 		this.current = current;
 	}
@@ -215,10 +224,12 @@ export class PersistentConfiguration {
 	static async load(
 		dataDir: string,
 		initialResourceRoots?: readonly string[],
+		cacheDir?: string,
 	): Promise<PersistentConfiguration> {
 		return new PersistentConfiguration(
 			dataDir,
-			await loadPersistentSettings(dataDir, initialResourceRoots),
+			await loadPersistentSettings(dataDir, initialResourceRoots, cacheDir),
+			cacheDir,
 		);
 	}
 
@@ -239,6 +250,8 @@ export class PersistentConfiguration {
 		}
 		const result = this.pendingWrite.then(async () => {
 			await validateResourceDirectories(this.dataDir, next.resourceRoots);
+			if (this.cacheDir)
+				await validateCacheSeparation(this.cacheDir, next.resourceRoots);
 			await writePersistentSettings(this.dataDir, next);
 			this.current = next;
 			return this.settings;

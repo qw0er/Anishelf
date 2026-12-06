@@ -113,17 +113,8 @@ test("worker queries use bounded cursors, release terminal claims and redact exp
 		),
 	).toBe(false);
 	f.db.acquisitionDownloads.prune(original.updatedAt + 1);
-	expect(f.db.acquisitionDownloads.intent("!batch-1")).toMatchObject({
-		source: "",
-		title: "",
-		transfer: null,
-		error: null,
-		state: "available",
-	});
-	expect(f.db.acquisitionDownloads.intent("!batch-4")).toMatchObject({
-		source: "",
-		state: "missing",
-	});
+	expect(f.db.acquisitionDownloads.intent("!batch-1")).toBeNull();
+	expect(f.db.acquisitionDownloads.intent("!batch-4")).toBeNull();
 	expect(f.db.acquisitionDownloads.intent("!batch-5")?.source).toBe(
 		original.source,
 	);
@@ -139,7 +130,7 @@ test("worker queries use bounded cursors, release terminal claims and redact exp
 	expect(f.db.acquisitionDownloads.episodeIntent(key, 104)?.id).toBe(
 		"replacement",
 	);
-	expect(f.db.acquisitionDownloads.intent("!batch-4")?.state).toBe("missing");
+	expect(f.db.acquisitionDownloads.intent("!batch-4")).toBeNull();
 });
 
 test("Activity keeps older active work on the first page instead of burying it under completed history", async () => {

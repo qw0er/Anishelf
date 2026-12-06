@@ -42,6 +42,7 @@ templates for container wiring.
 | `ANISHELF_ALLOWED_HOSTS` | Unset | Optional Backend exact hostname/IP allowlist, comma-separated, without ports or wildcards; blank accepts any valid Host |
 | `ANISHELF_WEB_TRUSTED_PROXIES` | `127.0.0.1/32 ::1/128` | Advanced automatic/multi-origin HTTPS or original client IP: Web external proxy IPs/CIDRs, space-separated; use the source address seen by Web |
 | `ANISHELF_TRUSTED_PROXIES` | `loopback` | Trusted proxy IPs/CIDRs; packaged containers also trust `uniquelocal` |
+| `ANISHELF_CACHE_DIR` | OS user cache directory or `/var/cache/anishelf` for containers and Linux system services | Dedicated disposable cache directory. Stop Backend before clearing it. |
 | `ANISHELF_DATA_DIR` | OS user data directory; `/var/lib/anishelf` for a Linux systemd system service in `system.slice` | Persistent app state |
 | `ANISHELF_INITIAL_RESOURCE_ROOTS` | Unset | Up to 64 media paths separated by the host path delimiter. Initializes missing settings only. |
 | `ANISHELF_QBITTORRENT_API_URL` | Unset | API form hint; does not save credentials or connect |
@@ -151,6 +152,20 @@ credentials and ownership.
 [Deployment storage/recovery](deployment.md#backup-and-recovery) lists volumes
 and password reset commands. Restore matching app/database versions for rollback;
 reverting an image alone does not undo migrations.
+
+### Disposable cache and SQLite maintenance
+
+Stop Backend before clearing `ANISHELF_CACHE_DIR`. Startup logs report the resolved
+`cacheDir` and `dataDir`. The next startup recreates the cache database and the
+application rebuilds artwork and inspection results on demand. Include
+`<dataDir>/prepared-media/` in backups that should retain prepared copies.
+For rollback, restore the matching app data backup together with the older executable.
+
+New main databases use SQLite incremental auto-vacuum. For an existing main
+database that reports `PRAGMA auto_vacuum = 0`, schedule an offline maintenance
+window and back up the app data first. Confirm enough free space for the rebuild,
+then run `PRAGMA auto_vacuum = INCREMENTAL; VACUUM;` on `anishelf.sqlite` using
+the SQLite CLI. Verify that `PRAGMA auto_vacuum` now reports `2` before restarting.
 
 ## Troubleshooting
 

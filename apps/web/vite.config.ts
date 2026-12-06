@@ -84,7 +84,19 @@ export default defineConfig({
 						handler: "NetworkFirst",
 						options: {
 							cacheName: "anishelf-pages",
+							expiration: { maxEntries: 50, maxAgeSeconds: 7 * 24 * 60 * 60 },
 							precacheFallback: { fallbackURL: "/index.html" },
+						},
+					},
+					{
+						urlPattern: ({ sameOrigin, url }) =>
+							sameOrigin &&
+							/^\/assets\/libmedia-player-[^/]+\.js$/.test(url.pathname),
+						handler: "CacheFirst",
+						options: {
+							cacheName: "anishelf-player",
+							expiration: { maxEntries: 12, maxAgeSeconds: 30 * 24 * 60 * 60 },
+							cacheableResponse: { statuses: [200] },
 						},
 					},
 				],

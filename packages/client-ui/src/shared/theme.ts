@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { getClientRuntime } from "./api/connection.js";
 import type { ClientPlatform, ClientStorage } from "./platform.js";
+import { clientStorageKeys } from "./storage-keys.js";
 
-export const themeStorageKey = "anishelf:theme";
+export const themeStorageKey = clientStorageKeys.theme;
 export type ThemePreference = "system" | "light" | "dark";
 
 type ResolvedTheme = "light" | "dark";

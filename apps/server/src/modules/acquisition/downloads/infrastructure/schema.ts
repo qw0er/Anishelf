@@ -229,6 +229,7 @@ export const acquisitionEpisodeClaims = sqliteTable(
 export const acquisitionRequestCommands = sqliteTable(
 	"acquisition_request_commands",
 	{
+		createdAt: integer("created_at").notNull().default(0).$defaultFn(Date.now),
 		id: text("id").primaryKey().notNull(),
 		fingerprint: text("fingerprint"),
 		requestId: text("request_id")

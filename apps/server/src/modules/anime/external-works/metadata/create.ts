@@ -20,6 +20,8 @@ import type { MetadataModule } from "./public.js";
 
 export async function createMetadataModule(options: {
 	dataDir: string;
+	artworkDir?: string;
+	artworkDisabled?: boolean;
 	store: MetadataStore;
 	logger: Logger;
 	fetch?: typeof fetch;
@@ -33,11 +35,20 @@ export async function createMetadataModule(options: {
 	const artwork = new MetadataArtworkCache({
 		hosts: options.artworkHosts,
 		dataDir: options.dataDir,
+		...(options.artworkDir ? { directory: options.artworkDir } : {}),
+		...(options.artworkDisabled ? { disabled: true } : {}),
 		store: options.store,
 		logger: options.logger,
 		...(options.fetch ? { fetch: options.fetch } : {}),
 	});
-	await artwork.initialize();
+	await artwork
+		.initialize()
+		.catch((err: unknown) =>
+			options.logger?.warn(
+				{ event: "metadata.artwork_directory_unavailable", err },
+				"Artwork caching is unavailable.",
+			),
+		);
 	const source = new SourceMetadataApplication({
 		defaultProvider: options.defaultProvider,
 		store: options.store,

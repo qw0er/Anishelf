@@ -99,7 +99,7 @@ async function fixture(block = false) {
 			probe: outputProbe,
 		},
 		executor: { execute: executeMedia },
-		dataDir: root,
+		processingDir: join(root, "cache", "media-processing"),
 	});
 	cleanup.push(async () => {
 		await application.close();

@@ -56,6 +56,7 @@ export const trackingIntentVersions = sqliteTable(
 export const trackingCommands = sqliteTable(
 	"tracking_commands",
 	{
+		createdAt: integer("created_at").notNull().default(0).$defaultFn(Date.now),
 		accountId: text("account_id").notNull(),
 		commandId: text("command_id").notNull(),
 		operationId: text("operation_id").notNull(),
@@ -272,63 +273,6 @@ export const trackingOperations = sqliteTable(
 			table.accountId,
 			table.state,
 			table.retryAt,
-		),
-	],
-);
-export const trackingListCache = sqliteTable(
-	"tracking_list_cache",
-	{
-		invalidated: integer("invalidated", { mode: "boolean" }),
-		accountId: text("account_id").primaryKey().notNull(),
-		fetchedAt: integer("fetched_at").notNull(),
-	},
-	(table) => [
-		check(
-			"tracking_list_cache_invalidated_0",
-			sql`${table.invalidated} IN (0, 1)`,
-		),
-	],
-);
-export const trackingListCacheEntries = sqliteTable(
-	"tracking_list_cache_entries",
-	{
-		rowId: text("row_id").primaryKey(),
-		parentId: text("parent_id")
-			.notNull()
-			.references(() => trackingListCache.accountId, { onDelete: "cascade" }),
-		ordinalIndex: integer("ordinal_index").notNull(),
-		id: text("id").notNull(),
-		mediaId: text("media_id").notNull(),
-		progress: integer("progress").notNull(),
-		status: text("status", {
-			enum: [
-				"watching",
-				"planned",
-				"completed",
-				"paused",
-				"dropped",
-				"rewatching",
-			],
-		}).notNull(),
-		updatedAt: integer("updated_at"),
-	},
-	(table) => [
-		check(
-			"tracking_list_cache_entries_ordinal",
-			sql`${table.ordinalIndex} >= 0`,
-		),
-		check(
-			"tracking_list_cache_entries_progress_0",
-			sql`${table.progress} >= 0`,
-		),
-		check(
-			"tracking_list_cache_entries_status_0",
-			sql`${table.status} IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')`,
-		),
-		uniqueIndex("tracking_list_entry_media").on(table.parentId, table.mediaId),
-		uniqueIndex("tracking_list_cache_entries_order").on(
-			table.parentId,
-			table.ordinalIndex,
 		),
 	],
 );

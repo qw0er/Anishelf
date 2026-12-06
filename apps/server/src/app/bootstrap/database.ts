@@ -33,6 +33,8 @@ import { storageRules } from "../../platform/storage.js";
 import type { DeepReadonly } from "../../shared/policy.js";
 
 import * as schema from "../schema.js";
+import { copyLegacyInspections, openCacheDatabase } from "./cache-database.js";
+import { startRetention } from "./retention.js";
 
 const databaseBusyTimeoutMs = 5000;
 
@@ -49,17 +51,23 @@ export class ApplicationDatabase {
 	readonly playback: PlaybackPersistence["playback"];
 	readonly inspections: MediaPersistence["inspections"];
 	readonly preparation: MediaPersistence["preparation"];
+	private readonly flushMetadataAccess: () => void;
+	private retention?: NodeJS.Timeout;
 	private constructor(
 		private readonly connection: Database.Database,
+		private readonly cacheConnection: Database.Database,
 		store: Store,
 		playbackPolicy?: DeepReadonly<PlaybackPolicy>,
+		logger?: Logger,
 	) {
 		this.authentication = createAuthenticationPersistence(store);
 		this.acquisition = createAcquisitionPersistence(store);
 		this.acquisitionDownloads = createDownloadPersistence(store);
 		const { sources } = createResourcesPersistence(store);
-		const anime = createAnimePersistence(store, sources);
-		const media = createMediaPersistence(store, sources);
+		const cache = drizzle(cacheConnection);
+		const anime = createAnimePersistence(store, sources, cache, logger);
+		this.flushMetadataAccess = anime.metadata.flushAccess.bind(anime.metadata);
+		const media = createMediaPersistence(store, sources, cache);
 		const playback = createPlaybackPersistence(store, sources, playbackPolicy);
 		this.catalog = anime.catalog;
 		this.tracking = anime.tracking;
@@ -75,12 +83,14 @@ export class ApplicationDatabase {
 		dataDir: string,
 		playbackPolicy?: DeepReadonly<PlaybackPolicy>,
 		logger?: Logger,
+		cacheDir: string | null = dataDir,
 	): ApplicationDatabase {
 		mkdirSync(dataDir, { recursive: true, mode: storageRules.directoryMode });
 		return ApplicationDatabase.initialize(
 			new Database(join(dataDir, storageRules.databaseFile)),
 			playbackPolicy,
 			logger,
+			cacheDir ?? undefined,
 		);
 	}
 
@@ -98,7 +108,9 @@ export class ApplicationDatabase {
 		connection: Database.Database,
 		playbackPolicy?: DeepReadonly<PlaybackPolicy>,
 		logger?: Logger,
+		cacheDir?: string,
 	): ApplicationDatabase {
+		let cache: Database.Database | undefined;
 		try {
 			const schemaVersion = connection.pragma("user_version", { simple: true });
 			const existingTables = connection
@@ -113,6 +125,8 @@ export class ApplicationDatabase {
 				throw new Error(
 					"Unsupported database format. This application requires a new relational database; existing files were preserved.",
 				);
+			if (existingTables.count === 0)
+				connection.pragma("auto_vacuum = INCREMENTAL");
 			connection.pragma("foreign_keys = ON");
 			connection.pragma(`busy_timeout = ${databaseBusyTimeoutMs}`);
 			connection.pragma("journal_mode = WAL");
@@ -148,6 +162,18 @@ export class ApplicationDatabase {
 					return 1;
 				},
 			);
+			cache = openCacheDatabase(cacheDir, logger);
+			try {
+				copyLegacyInspections(cache, connection, logger);
+			} catch (error) {
+				cache.close();
+				cache = openCacheDatabase(undefined, logger);
+				logger?.warn(
+					{ event: "database.inspections_copy_deferred", err: error },
+					"The disk cache could not import its legacy inspections.",
+				);
+				copyLegacyInspections(cache, connection, logger);
+			}
 			connection.pragma("foreign_keys = OFF");
 			migrate(store, {
 				migrationsFolder: fileURLToPath(
@@ -171,15 +197,39 @@ export class ApplicationDatabase {
 					{ event: "acquisition.claims_migrated", ...acquisitionBackfill },
 					"Historical downloads migrated to episode claims and managed transfers.",
 				);
-			return new ApplicationDatabase(connection, store, playbackPolicy);
+			return new ApplicationDatabase(
+				connection,
+				cache,
+				store,
+				playbackPolicy,
+				logger,
+			);
 		} catch (error) {
+			cache?.close();
 			connection.close();
 			throw error;
 		}
 	}
 
+	startMaintenance(logger: Logger): void {
+		this.retention ??= startRetention(this.connection, logger);
+	}
 	close(): void {
-		this.connection.close();
+		if (!this.connection.open) return;
+		clearInterval(this.retention);
+		try {
+			this.flushMetadataAccess();
+			if (!this.connection.memory) {
+				this.connection.pragma("optimize");
+				this.connection.pragma("wal_checkpoint(TRUNCATE)");
+			}
+		} finally {
+			try {
+				this.connection.close();
+			} finally {
+				this.cacheConnection.close();
+			}
+		}
 	}
 }
 
@@ -187,9 +237,15 @@ export function openDatabase(
 	dataDir: string,
 	logger: Logger,
 	playbackPolicy?: DeepReadonly<PlaybackPolicy>,
+	cacheDir?: string | null,
 ): ApplicationDatabase {
 	try {
-		const database = ApplicationDatabase.open(dataDir, playbackPolicy, logger);
+		const database = ApplicationDatabase.open(
+			dataDir,
+			playbackPolicy,
+			logger,
+			cacheDir,
+		);
 		logger.info(
 			{
 				event: "database.ready",
@@ -198,6 +254,7 @@ export function openDatabase(
 			},
 			"Relational database is ready.",
 		);
+		database.startMaintenance(logger);
 		return database;
 	} catch (err) {
 		logger.error(

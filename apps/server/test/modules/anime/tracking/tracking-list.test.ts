@@ -173,7 +173,7 @@ function readerFixture() {
 		},
 	};
 }
-test("refresh coalesces, preserves the full previous snapshot on failure and survives restart", async () => {
+test("refresh coalesces and retains the previous snapshot on failure until restart", async () => {
 	const f = readerFixture();
 	await Promise.all([f.reader.refresh(), f.reader.refresh()]);
 	expect(f.read).toHaveBeenCalledTimes(1);
@@ -196,11 +196,9 @@ test("refresh coalesces, preserves the full previous snapshot on failure and sur
 		first.close();
 		const second = ApplicationDatabase.open(dir);
 		try {
+			expect(second.trackingLists.read("anilist:7")).toBeUndefined();
+			second.trackingLists.replace({ ...saved, invalidated: false });
 			expect(second.trackingLists.read("anilist:7")?.entries).toEqual([item()]);
-			expect(second.trackingLists.read("anilist:7")?.invalidated).toBe(true);
-			expect(second.trackingLists.read("anilist:7")?.fetchedAt).toBe(
-				saved.fetchedAt,
-			);
 			expect(second.trackingLists.read("anilist:8")).toBeUndefined();
 		} finally {
 			second.close();

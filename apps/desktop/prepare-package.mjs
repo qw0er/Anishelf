@@ -137,7 +137,7 @@ await writeFile(
 					"!assets/app-icon.*",
 					"!assets/linux-icon.png",
 				],
-				asarUnpack: ["**/*.node"],
+				asarUnpack: ["**/*.node", "**/node_modules/@img/**"],
 				linux: {
 					target: ["AppImage", "deb", "rpm"],
 					category: "AudioVideo",

@@ -7,10 +7,10 @@ export class PreparationRecovery {
 		private readonly artifacts: PreparationArtifacts,
 	) {}
 	async run(): Promise<void> {
-		await this.context.processing.initialize();
 		const valid = await this.context.files.initialize(
 			this.context.repository.artifacts(),
 		);
+		await this.context.processing.initialize();
 		for (const task of this.context.repository.list()) {
 			if (["queued", "processing", "cancelling"].includes(task.state.status))
 				await this.artifacts.invalidate(

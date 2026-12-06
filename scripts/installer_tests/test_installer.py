@@ -291,7 +291,7 @@ class RenderTests(unittest.TestCase):
                         )
                         service_text, volume_text = rendered.split("\nvolumes:\n")
                         expected_services = {"backend", "web"}
-                        expected_volumes = {"anishelf-app", "anishelf-media"}
+                        expected_volumes = {"anishelf-app", "anishelf-cache", "anishelf-media"}
                         if qbit:
                             expected_services.update({"qbittorrent", "qbittorrent-init"})
                             expected_volumes.update({

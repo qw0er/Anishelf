@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { PreparedMediaFiles } from "../../../../src/modules/media/artifacts/files.js";
@@ -20,7 +20,7 @@ setupTestLifecycle();
 
 test("publication moves the validated output into the prepared cache", async () => {
 	const f = await fixture();
-	const files = new PreparedMediaFiles(f.dataDir);
+	const files = new PreparedMediaFiles(join(f.dataDir, "prepared-media"));
 	await files.initialize([]);
 	const output = join(f.dataDir, "validated-output");
 	await writeFile(output, "video", { flush: true });
@@ -30,7 +30,7 @@ test("publication moves the validated output into the prepared cache", async () 
 	expect(await readFile(files.path(id), "utf8")).toBe("video");
 });
 
-test("restart marks interrupted jobs retryable and cleans incomplete output", async () => {
+test("restart marks interrupted jobs retryable and preserves unknown files", async () => {
 	let blocked = true;
 	const f = await fixture({
 		beforeOutput: async (request) => {
@@ -42,7 +42,7 @@ test("restart marks interrupted jobs retryable and cleans incomplete output", as
 		expect((await f.preparation.get(id)).status).toBe("processing"),
 	);
 	await writeFile(
-		join(f.dataDir, "cache", "prepared-media", "orphan.pending"),
+		join(f.dataDir, "prepared-media", "orphan.pending"),
 		"partial",
 	);
 	await f.restart();
@@ -51,8 +51,8 @@ test("restart marks interrupted jobs retryable and cleans incomplete output", as
 	expect(interrupted.failureReason).toBe("interrupted");
 	expect(interrupted.resource).toBeNull();
 	await expect(
-		readFile(join(f.dataDir, "cache", "prepared-media", "orphan.pending")),
-	).rejects.toMatchObject({ code: "ENOENT" });
+		readFile(join(f.dataDir, "prepared-media", "orphan.pending")),
+	).resolves.toEqual(Buffer.from("partial"));
 	blocked = false;
 	const { fileId: _fileId, ...retry } = await f.input();
 	await f.preparation.retry(id, retry);
@@ -88,12 +88,7 @@ test("periodic cleanup removes missing sources even after the catalog forgets th
 		f,
 		await taskId(f.preparation.create(await f.input())),
 	);
-	const path = join(
-		f.dataDir,
-		"cache",
-		"prepared-media",
-		`${ready.artifactId}.media`,
-	);
+	const path = join(f.dataDir, "prepared-media", `${ready.artifactId}.media`);
 	await rm(f.sourcePath);
 	await f.library.startScan();
 	await f.library.waitForCompletion();
@@ -161,12 +156,7 @@ test("periodic cleanup retains borrowed bytes until release and stops on close",
 	await f.restart();
 	const handle = await f.preparation.openArtifact(required(ready.artifactId));
 	cleanup.push(() => handle.release());
-	const path = join(
-		f.dataDir,
-		"cache",
-		"prepared-media",
-		`${ready.artifactId}.media`,
-	);
+	const path = join(f.dataDir, "prepared-media", `${ready.artifactId}.media`);
 	await rm(f.sourcePath);
 	await vi.advanceTimersByTimeAsync(preparationPolicy.cleanupIntervalMs);
 	await expect
@@ -241,4 +231,32 @@ test("periodic cleanup preserves copies on file access errors and skips an unini
 	vi.spyOn(f.library.sources, "hasSnapshot", "get").mockReturnValue(false);
 	await vi.advanceTimersByTimeAsync(preparationPolicy.cleanupIntervalMs);
 	expect(open).not.toHaveBeenCalled();
+});
+
+test("migrates registered legacy copies and preserves unrelated files", async () => {
+	const f = await fixture();
+	const ready = await completed(
+		f,
+		await taskId(f.preparation.create(await f.input())),
+	);
+	const artifactId = required(ready.artifactId);
+	const directory = join(f.dataDir, "prepared-media");
+	const previous = join(f.dataDir, "cache", "prepared-media");
+	await mkdir(previous, { recursive: true });
+	await rename(
+		join(directory, `${artifactId}.media`),
+		join(previous, `${artifactId}.media`),
+	);
+	await writeFile(join(previous, "keep.txt"), "keep");
+
+	await f.restart();
+	expect((await f.preparation.get(ready.id)).playbackAvailability).toBe(
+		"ready",
+	);
+	await expect(
+		readFile(join(previous, `${artifactId}.media`)),
+	).rejects.toMatchObject({ code: "ENOENT" });
+	await expect(readFile(join(previous, "keep.txt"), "utf8")).resolves.toBe(
+		"keep",
+	);
 });

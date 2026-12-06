@@ -13,7 +13,8 @@ export function createMediaProcessingModule(options: {
 	sources: ResourceAccessApi;
 	inspection: MediaInspectionApi;
 	tools: MediaTools;
-	dataDir: string;
+	processingDir: string;
+	outputDir: string;
 	logger?: Logger;
 	toolPolicy?: MediaToolPolicy;
 	policy?: MediaProcessingPolicy;
@@ -28,7 +29,8 @@ export function createMediaProcessingModule(options: {
 			options.toolPolicy ?? mediaToolPolicy,
 			options.logger,
 		),
-		dataDir: options.dataDir,
+		processingDir: options.processingDir,
+		outputDir: options.outputDir,
 		policy: options.policy ?? mediaProcessingPolicy,
 		...(options.logger ? { logger: options.logger } : {}),
 	});

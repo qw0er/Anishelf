@@ -140,7 +140,7 @@ test("real two-audio FFmpeg completes all four processing branches, preserves tr
 			inspection,
 			tools,
 			executor: adapter,
-			dataDir: root,
+			processingDir: join(root, "cache", "media-processing"),
 		});
 		async function compile() {
 			if (!file || !profile) throw new Error("Missing source or profile");

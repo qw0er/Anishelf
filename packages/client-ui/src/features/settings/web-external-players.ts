@@ -6,6 +6,7 @@ import type {
 	PlayerMedia,
 	UrlTemplatePlayer,
 } from "../../shared/platform.js";
+import { legacyExternalPlayersKey } from "../../shared/storage-keys.js";
 import {
 	detectClientPlatform,
 	externalPlayerPolicy,
@@ -184,9 +185,10 @@ export function buildPlayerUrl(
 }
 
 export function readCustomPlayers(
-	storage: Pick<Storage, "getItem">,
+	storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ): CustomExternalPlayer[] {
-	const raw = storage.getItem(externalPlayerPolicy.storageKey);
+	const current = storage.getItem(externalPlayerPolicy.storageKey);
+	const raw = current ?? storage.getItem(legacyExternalPlayersKey);
 	if (raw === null) return [];
 	const data: unknown = JSON.parse(raw);
 	if (
@@ -195,7 +197,7 @@ export function readCustomPlayers(
 	)
 		throw new Error("Invalid external-player settings");
 	const seen = new Set<string>();
-	return data.map((entry: unknown) => {
+	const players = data.map((entry: unknown) => {
 		if (!entry || typeof entry !== "object")
 			throw new Error("Invalid external-player settings");
 		const item = entry as Record<string, unknown>;
@@ -213,4 +215,13 @@ export function readCustomPlayers(
 		seen.add(item.id);
 		return { id: item.id, name: item.name, template: item.template };
 	});
+	if (current === null) {
+		try {
+			storage.setItem(externalPlayerPolicy.storageKey, raw);
+			storage.removeItem(legacyExternalPlayersKey);
+		} catch {
+			// Preserve access in browsers that allow reading but block writes.
+		}
+	}
+	return players;
 }

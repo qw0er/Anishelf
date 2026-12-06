@@ -11,6 +11,7 @@ import {
 import { PageHeader } from "../../../../shared/components/page-header.js";
 import { Button } from "../../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
+import { clientStorageKeys } from "../../../../shared/storage-keys.js";
 import { TrackingFeedback } from "../../tracking/public.js";
 import { activeLibraryFilters, libraryFilters, librarySearch } from "../api.js";
 import { useLibraryData } from "../use-library-data.js";
@@ -19,7 +20,7 @@ import { LibraryPagination } from "./library-pagination.js";
 import { LibraryResults } from "./library-results.js";
 import { LibraryTrackingAction } from "./library-tracking-action.js";
 
-const libraryFilterSessionKey = "anishelf:anime-library:filters";
+const libraryFilterSessionKey = clientStorageKeys.libraryFilters;
 
 function readLibraryFilterSession() {
 	try {

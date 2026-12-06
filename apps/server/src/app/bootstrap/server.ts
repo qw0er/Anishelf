@@ -21,7 +21,10 @@ export async function createServer(
 	logger: Logger,
 	database: ApplicationDatabase,
 	tools: MediaTools,
-	{ localDeviceToken }: { localDeviceToken: string | undefined },
+	{
+		localDeviceToken,
+		cacheReady,
+	}: { localDeviceToken: string | undefined; cacheReady: boolean },
 ) {
 	const localOnly = localDeviceToken !== undefined;
 	const owners: Parameters<typeof closeModules>[0] = { database };
@@ -44,6 +47,7 @@ export async function createServer(
 		owners.resources = resources;
 		const media = await createMediaModule({
 			system,
+			cacheReady,
 			resources: resources.api,
 			database,
 			tools,
@@ -52,6 +56,7 @@ export async function createServer(
 		owners.media = media;
 		const anime = await createAnimeModule({
 			system,
+			cacheReady,
 			resources: resources.api,
 			database,
 			logger,

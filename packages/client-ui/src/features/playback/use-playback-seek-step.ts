@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { getClientRuntime } from "../../shared/api/connection.js";
+import { clientStorageKeys } from "../../shared/storage-keys.js";
 
-const seekStepKey = "anishelf:playback-seek-step-ms";
+const seekStepKey = clientStorageKeys.playbackSeekStep;
 
 export function usePlaybackSeekStep() {
 	const { preferences } = getClientRuntime().platform;
