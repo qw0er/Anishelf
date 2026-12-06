@@ -5,10 +5,12 @@ import {
 	type JackettScan,
 	type SourceEntry,
 	SourceError,
+	sourcePolicy,
 } from "../domain/model.js";
-import type { SourceRequestGate } from "../infrastructure/request-gate.js";
+import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import { pageFingerprint, readHistory } from "./history.js";
 import type { JackettCapabilities, SearchCoverage } from "./model.js";
+import { jackettPolicy } from "./policy.js";
 import { JackettQueryCache } from "./query-cache.js";
 import type { JackettTransport } from "./transport.js";
 import { indexerId, titleQueries } from "./validation.js";
@@ -20,7 +22,6 @@ export class JackettClient {
 	private readonly now: () => number;
 	constructor(
 		private readonly transport: JackettTransport,
-		private readonly gate: SourceRequestGate,
 		private readonly options: { now?: () => number; logger?: Logger } = {},
 	) {
 		this.now = options.now ?? Date.now;
@@ -44,7 +45,7 @@ export class JackettClient {
 		const result = await this.caps.read(id, signal, async (shared) => ({
 			value: (await this.response(id, { t: "caps" }, shared, capabilities))
 				.value,
-			ttlMs: 15 * 60_000,
+			ttlMs: jackettPolicy.capabilitiesTtlMs,
 			weight: 1,
 		}));
 		this.cacheLog(id, "capabilities", result.cache);
@@ -56,30 +57,16 @@ export class JackettClient {
 		signal: AbortSignal,
 		parse: (xml: string) => T,
 	): Promise<{ value: T; durationMs: number }> {
-		const keys = this.transport.requestKeys(id);
-		const operation = async () => {
-			const response = await this.transport.api(id, parameters, signal);
-			return { value: parse(response.xml), durationMs: response.durationMs };
-		};
-		try {
-			return this.transport.requestGate
-				? await operation()
-				: await this.gate.runMany(keys, signal, operation);
-		} catch (error) {
-			// Torznab can report a rate limit inside an HTTP 200 XML response.
-			if (error instanceof SourceError && error.code === "rate_limited") {
-				const gate = this.transport.requestGate ?? this.gate;
-				for (const key of keys)
-					gate.cooldown(key, error.retryAt ?? this.now() + 60_000);
-			}
-			throw error;
-		}
+		const response = await this.transport.api(id, parameters, signal);
+		return { value: parse(response.xml), durationMs: response.durationMs };
 	}
 	private cacheLog(
 		id: string,
 		operation: string,
 		cache: "hit" | "shared" | "miss",
 	) {
+		const observation = sourceRequestObservation.getStore();
+		if (observation && cache !== "miss") observation.cacheHits++;
 		this.options.logger?.debug(
 			{
 				event: "acquisition.jackett_query_cache",
@@ -130,7 +117,8 @@ export class JackettClient {
 					},
 				);
 				const observedAt = this.now();
-				const level = durationMs >= 30_000 ? "info" : "debug";
+				const level =
+					durationMs >= jackettPolicy.slowSearchMs ? "info" : "debug";
 				this.options.logger?.[level](
 					{
 						event: "acquisition.jackett_search_request_completed",
@@ -153,7 +141,9 @@ export class JackettClient {
 							seedersObservedAt: entry.seeders == null ? null : observedAt,
 						})),
 					},
-					ttlMs: parsed.count ? 10 * 60_000 : 5 * 60_000,
+					ttlMs: parsed.count
+						? jackettPolicy.pageTtlMs
+						: jackettPolicy.emptyPageTtlMs,
 					weight,
 				};
 			},
@@ -197,7 +187,7 @@ export class JackettClient {
 			coverage.queries++;
 			let offset = 0;
 			const seen = new Set<string>();
-			for (let page = 0; page < 3; page++) {
+			for (let page = 0; page < jackettPolicy.maximumPagesPerKeyword; page++) {
 				const result = await this.page(id, title, caps.limit, offset, signal);
 				coverage.pages++;
 				const fingerprint = pageFingerprint(result);
@@ -208,7 +198,7 @@ export class JackettClient {
 				}
 				seen.add(fingerprint);
 				for (const entry of result.entries) {
-					if (++itemCount > 1000) {
+					if (++itemCount > sourcePolicy.maximumItems) {
 						coverage.limited = true;
 						coverage.reason = "item_limit";
 						break outer;
@@ -231,7 +221,7 @@ export class JackettClient {
 					coverage.reason = "missing_pagination";
 					break;
 				}
-				if (page === 2) {
+				if (page + 1 === jackettPolicy.maximumPagesPerKeyword) {
 					coverage.limited = true;
 					coverage.reason = "page_limit";
 				}

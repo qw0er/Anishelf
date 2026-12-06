@@ -8,15 +8,14 @@ import {
 	jackettIndexerKey,
 	sourceOriginKey,
 } from "../infrastructure/request-keys.js";
+import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import { discardBody } from "../infrastructure/response-body.js";
 import { sourceRetryAt } from "../infrastructure/retry-after.js";
 import { RssTransport, rssUrl } from "../rss/transport.js";
 import type { TorrentRead } from "./model.js";
+import { jackettPolicy } from "./policy.js";
 import { indexerId, jackettUrl } from "./validation.js";
 import { document } from "./xml.js";
-
-const defaultTimeoutMs = 30_000;
-const searchTimeoutMs = 90_000;
 
 /** Transport failures carry platform codes such as `ECONNREFUSED` or `UND_ERR_SOCKET`. */
 function causeCode(error: unknown): string {
@@ -34,9 +33,9 @@ export class JackettTransport {
 		private readonly apiKey: string,
 		readonly generation: string,
 		private readonly logger: Logger,
+		private readonly requestGate: SourceRequestGate,
 		dispatcher?: Dispatcher,
 		publicTransport?: RssTransport,
-		readonly requestGate?: SourceRequestGate,
 	) {
 		this.base = jackettUrl(url);
 		this.agent =
@@ -45,7 +44,7 @@ export class JackettTransport {
 		this.publicTransport =
 			publicTransport ?? new RssTransport(undefined, requestGate);
 	}
-	requestKeys(indexer: string | null): string[] {
+	private requestKeys(indexer: string | null): string[] {
 		return [
 			sourceOriginKey(this.base),
 			jackettConnectionKey(this.base),
@@ -90,7 +89,9 @@ export class JackettTransport {
 			{
 				validateXml: true,
 				timeoutMs:
-					parameters.t === "search" ? searchTimeoutMs : defaultTimeoutMs,
+					parameters.t === "search"
+						? jackettPolicy.searchTimeoutMs
+						: jackettPolicy.requestTimeoutMs,
 			},
 		);
 		if (response.redirect) throw new SourceError("redirect_rejected");
@@ -257,22 +258,30 @@ export class JackettTransport {
 		options: { validateXml?: boolean; timeoutMs?: number } = {},
 	) {
 		const combined = AbortSignal.any([signal, this.shutdown.signal]);
+		const queuedAt = performance.now();
+		const observation = sourceRequestObservation.getStore();
 		const exchange = async () => {
+			const started = performance.now();
+			if (observation) {
+				observation.httpRequests++;
+				if (url.searchParams.get("t") === "search") observation.pageRequests++;
+				observation.queueWaitMs += Math.round(started - queuedAt);
+			}
 			const response = await this.exchange(
 				url,
 				maximumBytes,
 				combined,
-				options.timeoutMs ?? defaultTimeoutMs,
-			);
-			// Torznab can report throttling in HTTP 200 XML. Publish its cooldown
-			// before releasing admission to another request on the connection.
+				options.timeoutMs ?? jackettPolicy.requestTimeoutMs,
+			).finally(() => {
+				if (observation)
+					observation.httpDurationMs += Math.round(performance.now() - started);
+			});
+			// Publish XML throttling before releasing the request budget.
 			if (options.validateXml && !response.redirect)
 				document(Buffer.from(response.bytes).toString("utf8"));
 			return response;
 		};
-		return this.requestGate
-			? this.requestGate.runMany(keys, combined, exchange)
-			: exchange();
+		return this.requestGate.runMany(keys, combined, exchange);
 	}
 	private async exchange(
 		url: URL,

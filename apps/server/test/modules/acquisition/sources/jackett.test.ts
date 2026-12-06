@@ -46,6 +46,7 @@ function wire(options: { now?: () => number; logger?: typeof logger } = {}) {
 		secret,
 		"generation",
 		logger,
+		new SourceRequestGate(0),
 		agent,
 	);
 	cleanup.push(() => transport.close());
@@ -62,7 +63,7 @@ function wire(options: { now?: () => number; logger?: typeof logger } = {}) {
 		pool,
 		transport,
 		api,
-		client: new JackettClient(transport, new SourceRequestGate(0), options),
+		client: new JackettClient(transport, options),
 	};
 }
 const plan = {
@@ -408,6 +409,7 @@ test("public torrent redirects use RSS transport without Jackett credentials", a
 		secret,
 		"generation",
 		logger,
+		new SourceRequestGate(0),
 		agent,
 		new RssTransport(publicAgent),
 	);
@@ -485,9 +487,9 @@ test("private config survives restart; generations fence stale queries and unifi
 					secret,
 					generation,
 					logger,
+					new SourceRequestGate(0),
 					f.agent,
 				),
-				new SourceRequestGate(0),
 			);
 		},
 		logger,
@@ -643,9 +645,9 @@ test("generation rotation cancels a request waiting for indexer spacing", async 
 					secret,
 					configuration.generation,
 					logger,
+					gate,
 					f.agent,
 				),
-				gate,
 			),
 		pino({ level: "silent" }),
 	);
@@ -814,6 +816,7 @@ test("error and redirect responses release their bodies without an unhandled str
 		secret,
 		"generation",
 		pino({ level: "warn" }, { write: (line) => logs.push(JSON.parse(line)) }),
+		new SourceRequestGate(0),
 	);
 	cleanup.push(() => transport.close());
 	const search = (q: string) =>
@@ -831,11 +834,15 @@ test("error and redirect responses release their bodies without an unhandled str
 	await expect(search("unauthorized")).rejects.toMatchObject({
 		code: "authentication_failed",
 	});
+	await expect(search("encoded")).rejects.toMatchObject({
+		code: "upstream_failure",
+	});
 	await expect(search("limited")).rejects.toMatchObject({
 		code: "rate_limited",
 	});
-	await expect(search("encoded")).rejects.toMatchObject({
-		code: "upstream_failure",
+	await expect(search("failure")).rejects.toMatchObject({
+		code: "rate_limited",
+		retryAt: expect.any(Number),
 	});
 	// The discarded body reports its abort on a later tick; crashing here fails the run.
 	await new Promise((resolve) => setTimeout(resolve, 50));
@@ -843,8 +850,8 @@ test("error and redirect responses release their bodies without an unhandled str
 		logs
 			.filter((entry) => entry.event === "acquisition.upstream_status")
 			.map((entry) => entry.statusCode),
-	).toEqual([502, 401, 429, 200]);
-	expect(logs.at(-1)).toMatchObject({
+	).toEqual([502, 401, 200, 429]);
+	expect(logs.find((entry) => entry.statusCode === 200)).toMatchObject({
 		code: "upstream_failure",
 		contentType: null,
 	});

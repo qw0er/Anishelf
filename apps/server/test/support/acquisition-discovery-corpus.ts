@@ -118,9 +118,10 @@ export async function evaluateDiscoveryCorpus(corpus: Corpus) {
 			secret,
 			"fixture",
 			pino({ level: "silent" }),
+			new SourceRequestGate(0),
 			agent,
 		);
-		const client = new JackettClient(transport, new SourceRequestGate(0));
+		const client = new JackettClient(transport);
 		const requests: { query: string; offset: number }[] = [];
 		const api = transport.api.bind(transport);
 		transport.api = async (id, parameters, signal) => {

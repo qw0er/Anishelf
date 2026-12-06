@@ -4,6 +4,7 @@ import type { SourceRead } from "../domain/adapter.js";
 import { SourceError } from "../domain/model.js";
 import type { SourceReference } from "../domain/reference.js";
 import { SourceEvidence } from "../infrastructure/evidence.js";
+import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import type { SourceLifecycleStore } from "../infrastructure/store.js";
 import { JackettSource } from "../jackett/application.js";
 import type { JackettConnection } from "../jackett/connection.js";
@@ -293,14 +294,47 @@ export class SourcesApplication {
 		if (current) return current;
 		if (this.fetching.size >= 32) throw new SourceError("source_busy");
 		const previousRevision = this.evidence.read(reference.id)?.revision ?? null;
-		const task = (async () => {
-			const read = await (query
-				? this.query.refresh(reference, history)
-				: this.rss.refresh(reference));
-			this.context.open();
-			this.remember(read, previousRevision, history);
-			return this.prepare(read, previousRevision);
-		})();
+		const attemptId = randomUUID();
+		const observation = {
+			httpRequests: 0,
+			pageRequests: 0,
+			cacheHits: 0,
+			queueWaitMs: 0,
+			httpDurationMs: 0,
+		};
+		const task = sourceRequestObservation.run(observation, async () => {
+			let outcome: string = "source_conflict";
+			let record: SourceRead["record"] | undefined;
+			try {
+				const read = await (query
+					? this.query.refresh(reference, history)
+					: this.rss.refresh(reference));
+				this.context.open();
+				record = read.record;
+				outcome = record.error ?? record.outcome ?? "success";
+				const observed = { ...read, attemptId };
+				this.remember(observed, previousRevision, history);
+				return this.prepare(observed, previousRevision);
+			} catch (error) {
+				outcome =
+					error instanceof SourceError ? error.code : "upstream_failure";
+				throw error;
+			} finally {
+				this.options.logger.info(
+					{
+						event: "acquisition.source_refresh_completed",
+						attemptId,
+						sourceId: reference.id,
+						provider: query ? "jackett" : "rss",
+						...observation,
+						outcome,
+						coverage: record?.coverage,
+						nextAttemptAt: record?.nextAttemptAt,
+					},
+					"Source refresh finished.",
+				);
+			}
+		});
 		this.fetching.set(key, task);
 		void task.finally(() => this.fetching.delete(key)).catch(() => {});
 		return task;
@@ -378,6 +412,9 @@ export class SourcesApplication {
 			if (!prepared) throw new SourceError("source_conflict");
 			return Object.freeze({
 				snapshot: result,
+				...(prepared.read.attemptId
+					? { attemptId: prepared.read.attemptId }
+					: {}),
 				content: this.downloads.publication(prepared.read.record, () =>
 					this.isCurrent(result),
 				),

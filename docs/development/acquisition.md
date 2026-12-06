@@ -2,6 +2,8 @@
 
 [Architecture](architecture.md) · [Watching automation](../guide/watching-automation.md) · [Acquisition profiles](../guide/acquisition-profiles.md) · [Jackett setup](../guide/jackett-setup.md)
 
+For the proposed changes to outbound requests, partial search results and subscription recovery, see the [Jackett and subscription request refactor plan](jackett-request-refactor.md).
+
 ## Acquisition business ownership
 
 | Owner | Responsibility |

@@ -220,7 +220,23 @@ export class SubscriptionWorker {
 				{
 					event: "acquisition.subscription_refreshed",
 					feedId: feed.id,
+					attemptId: publication.attemptId,
+					trigger: manual ? "manual" : "scheduled",
 					entries: updated.entries.length,
+					targets: results.map(({ subscription, candidates, error }) => ({
+						workKey: subscription.workKey,
+						episode: byWork.get(subscription.workKey)
+							? this.context.options.store.subscription(subscription.workKey)
+									?.schedule?.episode
+							: undefined,
+						selected: candidates
+							.filter((candidate) => candidate.status === "selected")
+							.map(({ id, episode }) => ({ id, episode })),
+						error,
+						nextCheckAt: this.context.options.store.subscription(
+							subscription.workKey,
+						)?.schedule?.nextCheckAt,
+					})),
 				},
 				"Subscription source and candidates published.",
 			);

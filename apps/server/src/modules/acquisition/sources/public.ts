@@ -41,6 +41,7 @@ export interface SourceFetchOptions {
 /** Source evidence and candidate writes share one synchronous transaction. */
 export interface SourcePublication {
 	readonly snapshot: SourceSnapshot;
+	readonly attemptId?: string;
 	/** Scoped access to this snapshot's locators without publishing evidence. */
 	readonly content?: Pick<SourcesApi, "readContent" | "isContentCurrent">;
 	commit(writeCandidates: () => void): void;

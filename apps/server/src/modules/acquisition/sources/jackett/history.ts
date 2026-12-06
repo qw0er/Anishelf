@@ -6,6 +6,7 @@ import {
 	sourcePolicy,
 } from "../domain/model.js";
 import type { SearchCoverage } from "./model.js";
+import { jackettPolicy } from "./policy.js";
 import type { releases } from "./xml.js";
 
 type Page = ReturnType<typeof releases>;
@@ -110,7 +111,11 @@ export async function readHistory(
 	const order = titles.map(
 		(_, index) => (index + firstKeyword) % titles.length,
 	);
-	history: for (let pass = 0; pass < 2; pass++) {
+	history: for (
+		let pass = 0;
+		pass < jackettPolicy.historyPagesPerKeyword;
+		pass++
+	) {
 		for (const index of order) {
 			const cursor = keywords[index];
 			const offset = offsets[index];

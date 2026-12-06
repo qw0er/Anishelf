@@ -230,6 +230,7 @@ export class DownloadPlanning {
 							? items[0] && options.store.intent(items[0].id)?.transferId
 							: undefined,
 					episodes: items.map(({ episode }) => episode),
+					candidateIds: items.map(({ candidateId }) => candidateId),
 					code: result === "planned" ? null : result,
 				},
 				"Evaluated download reservations under the subscription.",

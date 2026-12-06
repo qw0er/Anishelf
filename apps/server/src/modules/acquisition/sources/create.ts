@@ -12,6 +12,7 @@ import { BundledJackett } from "./jackett/bundled.js";
 import { JackettClient } from "./jackett/client.js";
 import { JackettConfigurationFile } from "./jackett/configuration.js";
 import { JackettConnection } from "./jackett/connection.js";
+import { jackettPolicy } from "./jackett/policy.js";
 import { JackettTransport } from "./jackett/transport.js";
 import type { SourceConnectorApi, SourcesApi } from "./public.js";
 import { parseRss } from "./rss/parser.js";
@@ -70,7 +71,7 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 		{
 			minimumIntervalForKey: (key) =>
 				key.startsWith("jackett:") || key.startsWith("jackett-indexer:")
-					? sourcePolicy.jackettRequestIntervalMs
+					? jackettPolicy.requestIntervalMs
 					: sourcePolicy.requestIntervalMs,
 			logger: options.logger,
 			cooldowns,
@@ -88,11 +89,8 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 					saved.apiKey,
 					configuration.generation,
 					options.logger,
-					undefined,
-					undefined,
 					gate,
 				),
-				gate,
 				{ logger: options.logger },
 			);
 		},

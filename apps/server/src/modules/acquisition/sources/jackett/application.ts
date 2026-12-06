@@ -12,6 +12,7 @@ import type { SourceLifecycleStore } from "../infrastructure/store.js";
 import type { SourceFetchOptions } from "../public.js";
 import type { JackettConnection } from "./connection.js";
 import { hasMoreHistory } from "./history.js";
+import { jackettPolicy } from "./policy.js";
 
 /** Private query adapter. It owns plans and connection validity, not the consumer API. */
 export class JackettSource {
@@ -100,7 +101,7 @@ export class JackettSource {
 					? saved.nextAttemptAt
 					: checkedAt +
 						(jackettHistory?.active
-							? sourcePolicy.historyIntervalMs
+							? jackettPolicy.historyIntervalMs
 							: this.context.refreshIntervalMs()),
 			error: null,
 			coverage: Object.freeze(result.coverage),

@@ -1,4 +1,5 @@
 import { SourceError } from "../domain/model.js";
+import { jackettPolicy } from "./policy.js";
 
 export function jackettUrl(input: string): string {
 	try {
@@ -27,7 +28,7 @@ export function indexerId(input: string): string {
 export function titleQueries(values: readonly string[]): string[] {
 	if (
 		!values.length ||
-		values.length > 4 ||
+		values.length > jackettPolicy.maximumKeywords ||
 		values.some((value) => /[\r\n\0]/.test(value))
 	)
 		throw new SourceError("invalid_query");

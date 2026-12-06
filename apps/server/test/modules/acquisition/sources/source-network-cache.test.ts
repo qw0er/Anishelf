@@ -109,9 +109,8 @@ test("Jackett torrent rate limits cool down search and other indexers on the sam
 		"private-key",
 		"g",
 		logger,
-		agent,
-		undefined,
 		gate,
+		agent,
 	);
 	cleanup.push(() => transport.close());
 	agent
@@ -144,9 +143,9 @@ test("public Jackett torrent redirects preserve connection cooldown ownership", 
 		"private-key",
 		"g",
 		logger,
+		gate,
 		privateAgent,
 		publicTransport,
-		gate,
 	);
 	cleanup.push(() => transport.close());
 	privateAgent
@@ -185,9 +184,9 @@ test("Jackett applies per-hop budgets to an injected public transport without ne
 		"private-key",
 		"g",
 		logger,
+		gate,
 		privateAgent,
 		publicTransport,
-		gate,
 	);
 	cleanup.push(() => transport.close());
 	gate.cooldown(
@@ -226,9 +225,8 @@ test("Torznab HTTP 200 throttle responses stop already queued requests before ad
 		"private-key",
 		"g",
 		logger,
-		agent,
-		undefined,
 		gate,
+		agent,
 	);
 	cleanup.push(() => transport.close());
 	agent
@@ -256,9 +254,8 @@ test.each(["login", "config"])(
 			"private-key",
 			"g",
 			logger,
-			agent,
-			undefined,
 			gate,
+			agent,
 		);
 		cleanup.push(() => transport.close());
 		const beforeWrite = vi.fn(async () => {});

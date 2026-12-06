@@ -5,6 +5,7 @@ import { Agent, type Dispatcher, request } from "undici";
 import { sourcePolicy as policy, SourceError } from "../domain/model.js";
 import type { SourceRequestGate } from "../infrastructure/request-gate.js";
 import { sourceOriginKey } from "../infrastructure/request-keys.js";
+import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import { discardBody } from "../infrastructure/response-body.js";
 import { sourceRetryAt } from "../infrastructure/retry-after.js";
 import type { FeedTransport } from "./ports.js";
@@ -129,8 +130,29 @@ export class RssTransport implements FeedTransport {
 		const origin = new URL(url).origin;
 		try {
 			for (let redirects = 0; redirects <= 3; redirects++) {
-				const exchange = () =>
-					this.exchange(url, origin, validators, combined, maximumBytes);
+				const queuedAt = performance.now();
+				const observation = sourceRequestObservation.getStore();
+				const exchange = async () => {
+					const started = performance.now();
+					if (observation) {
+						observation.httpRequests++;
+						observation.queueWaitMs += Math.round(started - queuedAt);
+					}
+					try {
+						return await this.exchange(
+							url,
+							origin,
+							validators,
+							combined,
+							maximumBytes,
+						);
+					} finally {
+						if (observation)
+							observation.httpDurationMs += Math.round(
+								performance.now() - started,
+							);
+					}
+				};
 				const response = requestGate
 					? await requestGate.runMany(
 							[sourceOriginKey(url), ...additionalKeys],
