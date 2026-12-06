@@ -12,7 +12,6 @@ import type {
 import { abortable } from "../../../../shared/abortable.js";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
-import { matchVideoSidecars } from "../../../../shared/video-sidecars.js";
 import { getVideoMimeType } from "../../../resources/public.js";
 import { validateManifest } from "../../manifest-preview.js";
 import type { DownloadContent } from "../../sources/public.js";
@@ -28,7 +27,15 @@ import {
 } from "../domain/model.js";
 import { workDirectory } from "../domain/paths.js";
 import { inspectTorrentContent } from "../infrastructure/torrent.js";
-import { conflict, type DownloadApplicationContext } from "./context.js";
+import {
+	conflict,
+	type DownloadApplicationContext,
+	type DownloadApplicationOptions,
+} from "./context.js";
+import {
+	type ManualVideo,
+	mapManualPreview,
+} from "./manual-preview-mapping.js";
 
 const previewTtlMs = 5 * 60_000;
 const maximumPreviews = 32;
@@ -38,10 +45,36 @@ type ManualTarget = {
 	episodes: number[];
 	task?: ManualEpisodePreviewInput["task"];
 };
-type ManualVideo = Extract<
-	ManualBatchPreviewResult,
-	{ code: null }
->["videos"][number];
+type ManualDownloadContext = Pick<
+	DownloadApplicationContext,
+	"now" | "planSelection" | "save" | "signal" | "tracked"
+> & {
+	options: Pick<
+		DownloadApplicationOptions,
+		"anime" | "connectionGeneration" | "logger" | "withClient"
+	> & {
+		ingestion: Pick<DownloadApplicationOptions["ingestion"], "retainTarget">;
+		store: Pick<
+			DownloadApplicationOptions["store"],
+			| "destination"
+			| "directory"
+			| "episodeCommand"
+			| "episodeCommandFingerprint"
+			| "episodeIntent"
+			| "fileSelection"
+			| "intent"
+			| "manualEpisodePlan"
+			| "planFileSelection"
+			| "reserve"
+			| "reservedEpisode"
+			| "saveDirectory"
+			| "saveEpisodeCommand"
+			| "saveIntent"
+			| "saveManualEpisode"
+			| "transaction"
+		>;
+	};
+};
 
 interface SavedPreview {
 	target: ManualTarget;
@@ -106,7 +139,7 @@ export function canSupplyManualSource(item: DownloadIntent) {
 export class ManualEpisodeDownloads {
 	private readonly previews = new Map<string, SavedPreview>();
 	private inspecting = 0;
-	constructor(private readonly context: DownloadApplicationContext) {}
+	constructor(private readonly context: ManualDownloadContext) {}
 
 	async preview(
 		input: ManualEpisodePreviewInput,
@@ -210,59 +243,22 @@ export class ManualEpisodeDownloads {
 				);
 				bounded.throwIfAborted();
 				if (this.destination()?.revision !== destination.revision) conflict();
-				const available = manifest.files.filter(({ path }) =>
+				const videoFiles = manifest.files.filter(({ path }) =>
 					getVideoMimeType(path),
 				);
-				if (!available.length) throw new DownloadError("manual_no_video");
-				const subtitles = matchVideoSidecars(manifest.files, available);
+				if (!videoFiles.length) throw new DownloadError("manual_no_video");
 				const episodes = scope.episodes.filter(
 					(episode) =>
 						!target.availableEpisodes.includes(episode) &&
 						!this.context.options.store.reservedEpisode(workKey, episode),
 				);
 				if (!episodes.length) conflict();
-				const requested = new Set(episodes);
-				const roots = new Set(
-					manifest.files.map(({ path }) => path.split("/")[0]),
-				);
-				const [root] = roots;
-				const mapped =
-					root && roots.size === 1
-						? this.context.options.anime.mapReleaseFiles?.(
-								root,
-								target,
-								manifest.files,
-							)
-						: undefined;
-				const mappedEpisodes = new Map(
-					mapped?.videos.flatMap((video) =>
-						video.episodes.length === 1
-							? [[video.index, video.episodes[0]] as const]
-							: [],
-					),
-				);
-				const videos = available.map(({ index, path, sizeBytes }) => {
-					const assessment = this.context.options.anime.assessReleaseTitle(
-						posix.basename(path),
-						target,
-					);
-					const mappedEpisode =
-						mappedEpisodes.get(index) ??
-						(assessment.eligible ? assessment.episode : null);
-					const suggestedEpisode =
-						mappedEpisode && requested.has(mappedEpisode)
-							? mappedEpisode
-							: null;
-					return {
-						index,
-						path,
-						sizeBytes,
-						suggested: suggestedEpisode !== null,
-						suggestedEpisode,
-						subtitles: (subtitles.get(index) ?? []).map(
-							(sidecar) => manifest.files[sidecar]?.path ?? "",
-						),
-					};
+				const { videos, subtitles } = mapManualPreview({
+					manifest,
+					videoFiles,
+					episodes,
+					target,
+					assessment: this.context.options.anime,
 				});
 				const previewId = randomUUID();
 				const expiresAt = this.context.now() + previewTtlMs;
@@ -282,6 +278,8 @@ export class ManualEpisodeDownloads {
 						event: "acquisition.manual_episode_previewed",
 						episodes,
 						videoCount: videos.length,
+						suggestedVideoCount: videos.filter(({ suggested }) => suggested)
+							.length,
 						sourceKind: source.kind,
 					},
 					"Prepared a manual episode download preview.",
@@ -383,6 +381,7 @@ export class ManualEpisodeDownloads {
 						}
 					: null;
 			};
+			// An accepted command can be replayed after its preview has expired or been removed.
 			const previous = replay();
 			if (previous) return previous;
 			this.prune();
@@ -423,6 +422,7 @@ export class ManualEpisodeDownloads {
 			)
 				conflict();
 			const result = store.transaction(() => {
+				// A competing request may have accepted this command during target lookup.
 				const repeated = replay();
 				if (repeated) return repeated;
 				if (this.previews.get(input.previewId) !== preview) conflict();

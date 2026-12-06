@@ -279,6 +279,41 @@ test("expired previews reserve nothing and competing commands join the same epis
 	expect(f.worker.activity(key).items).toHaveLength(1);
 });
 
+test("the same command replays during concurrent acceptance and after preview expiry", async () => {
+	const { f, preview } = await setup();
+	const { previewId } = await preview();
+	const command = { previewId, videoIndex: 0, commandId: randomUUID() };
+	const resolveTarget = f.anime.target.getMockImplementation();
+	if (!resolveTarget) throw new Error("Missing target fixture.");
+	const entered = Promise.withResolvers<void>();
+	const resume = Promise.withResolvers<void>();
+	f.anime.target.mockImplementationOnce(async () => {
+		entered.resolve();
+		await resume.promise;
+		return resolveTarget();
+	});
+	const first = f.worker.requestManualEpisode(command);
+	await entered.promise;
+	try {
+		expect(await f.worker.requestManualEpisode(command)).toEqual({
+			accepted: true,
+			intentId: command.commandId,
+			existing: false,
+		});
+	} finally {
+		resume.resolve();
+	}
+	const replay = {
+		accepted: true,
+		intentId: command.commandId,
+		existing: true,
+	};
+	expect(await first).toEqual(replay);
+	f.advance();
+	expect(await f.worker.requestManualEpisode(command)).toEqual(replay);
+	expect(f.worker.activity(key).items).toHaveLength(1);
+});
+
 test.each(["manifest changed", "external task"] as const)(
 	"a manual selection stops before submission when the %s conflicts",
 	async (scenario) => {

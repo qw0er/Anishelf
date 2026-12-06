@@ -17,6 +17,26 @@ async function lockStateFile(path: string) {
 	}
 }
 
+/** Publish private state by rename, leaving the previous file in place on failure. */
+export async function replaceStateFile(
+	path: string,
+	content: string,
+	beforeReplace?: () => Promise<void>,
+): Promise<void> {
+	const temporary = `${path}.${randomUUID()}${storageRules.pendingSuffix}`;
+	try {
+		await writeFile(temporary, content, {
+			flag: "wx",
+			mode: storageRules.fileMode,
+			flush: true,
+		});
+		await beforeReplace?.();
+		await renameFile(temporary, path);
+	} finally {
+		await removeFile(temporary, { force: true }).catch(() => {});
+	}
+}
+
 /** Serialize writers and publish complete state by rename. Readers need no lock. */
 export async function writeStateFile(
 	path: string,
@@ -27,7 +47,6 @@ export async function writeStateFile(
 	}: { createOnly?: boolean; beforeReplace?: () => Promise<void> } = {},
 ): Promise<boolean> {
 	const release = await lockStateFile(path);
-	const temporary = `${path}.${randomUUID()}.pending`;
 	try {
 		if (createOnly) {
 			const existing = await lstat(path).catch(
@@ -37,16 +56,9 @@ export async function writeStateFile(
 			);
 			if (existing) return false;
 		}
-		await writeFile(temporary, content, {
-			flag: "wx",
-			mode: storageRules.fileMode,
-			flush: true,
-		});
-		await beforeReplace?.();
-		await renameFile(temporary, path);
+		await replaceStateFile(path, content, beforeReplace);
 		return true;
 	} finally {
-		await removeFile(temporary, { force: true }).catch(() => {});
 		await release().catch(() =>
 			process.emitWarning("Could not release a state file lock.", {
 				code: "STATE_FILE_LOCK_RELEASE_FAILED",

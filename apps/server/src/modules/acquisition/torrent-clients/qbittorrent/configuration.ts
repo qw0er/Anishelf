@@ -1,16 +1,11 @@
-import { randomUUID } from "node:crypto";
-import {
-	chmod,
-	mkdir,
-	open,
-	readFile,
-	rename,
-	rm,
-	stat,
-} from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
+import {
+	readPrivateConfiguration,
+	writePrivateConfiguration,
+} from "../../../../platform/private-configuration-file.js";
 import { DomainError } from "../../../../shared/errors.js";
 import type { SavedConnection } from "./model.js";
 
@@ -59,55 +54,30 @@ export async function readBundledConnection(
 
 /** Private plaintext credentials, like tracker tokens; never part of settings.json. */
 export class QbittorrentConfigurationFile {
-	private readonly directory: string;
 	private readonly path: string;
 	constructor(dataDir: string) {
-		this.directory = join(dataDir, "acquisition");
-		this.path = join(this.directory, "qbittorrent.json");
+		this.path = join(dataDir, "acquisition", "qbittorrent.json");
 	}
-	async read(): Promise<SavedConnection | null> {
-		try {
-			if ((await stat(this.path)).size > 64 * 1024)
-				throw new Error("Invalid configuration.");
-			await chmod(this.directory, 0o700);
-			await chmod(this.path, 0o600);
-			const value: unknown = JSON.parse(await readFile(this.path, "utf8"));
-			if (!Check(valueSchema, value)) throw new Error("Invalid configuration.");
-			return value;
-		} catch (error) {
-			if (
-				error &&
-				typeof error === "object" &&
-				"code" in error &&
-				error.code === "ENOENT"
-			)
-				return null;
-			throw new DomainError(
-				"ACQUISITION_UNAVAILABLE",
-				"qBittorrent configuration could not be read.",
-			);
-		}
+	read(): Promise<SavedConnection | null> {
+		return readPrivateConfiguration(
+			this.path,
+			(value): value is SavedConnection => Check(valueSchema, value),
+			() =>
+				new DomainError(
+					"ACQUISITION_UNAVAILABLE",
+					"qBittorrent configuration could not be read.",
+				),
+		);
 	}
-	async write(value: SavedConnection): Promise<void> {
-		const temporary = join(this.directory, `.${randomUUID()}.pending`);
-		try {
-			await mkdir(this.directory, { recursive: true, mode: 0o700 });
-			await chmod(this.directory, 0o700);
-			const handle = await open(temporary, "wx", 0o600);
-			try {
-				await handle.writeFile(JSON.stringify(value));
-				await handle.sync();
-			} finally {
-				await handle.close();
-			}
-			await rename(temporary, this.path);
-		} catch {
-			throw new DomainError(
-				"ACQUISITION_UNAVAILABLE",
-				"qBittorrent configuration could not be saved.",
-			);
-		} finally {
-			await rm(temporary, { force: true }).catch(() => {});
-		}
+	write(value: SavedConnection): Promise<void> {
+		return writePrivateConfiguration(
+			this.path,
+			value,
+			() =>
+				new DomainError(
+					"ACQUISITION_UNAVAILABLE",
+					"qBittorrent configuration could not be saved.",
+				),
+		);
 	}
 }
