@@ -2,7 +2,7 @@
 
 This document owns design principles and the reasoning behind interface decisions.
 [Requirements](../requirements.md) owns product behavior and scope;
-[Architecture](architecture.md#frontend-ownership) owns data and module boundaries;
+[Architecture](architecture.md#frontend-and-desktop-ownership) owns data and module boundaries;
 [History](../history.md) records delivered iterations. This document defines semantic
 roles, usage rules and baseline visual scales. Component APIs, library wiring and
 exact responsive layout values belong in implementation.
@@ -437,7 +437,7 @@ use the same surface roles, controls remain visibly associated with their conten
 and supporting regions remain distinct from hover, selection and feedback states.
 
 Preserve navigation context, cancellation, drafts and accessibility. Follow
-[frontend ownership](architecture.md#frontend-ownership) and
+[frontend ownership](architecture.md#frontend-and-desktop-ownership) and
 [logging conventions](README.md#logging-choice) for changed business behavior.
 Visual-only changes must not add payload or credential logging.
 

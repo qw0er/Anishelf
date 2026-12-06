@@ -5,7 +5,7 @@ and the Electron desktop app share a React UI that talks to the backend over
 HTTP; business modules collaborate through in-process public contracts. SQLite
 stores durable state, and Resources confines access to original media.
 
-[Development](README.md) · [Clients](clients.md) · [Database](database-design.md) · [UI design](design-system.md) · [Deployment](../guide/deployment.md)
+[Development](README.md) · [Clients](clients.md) · [Database](database-design.md) · [Playback](playback.md) · [Acquisition](acquisition.md) · [UI design](design-system.md) · [Deployment](../guide/deployment.md)
 
 ## Document responsibility
 
@@ -289,6 +289,29 @@ Consumers use bounded directory reads and source capabilities rather than rebuil
 absolute paths. Durable identities omit process-local access revisions so restart
 recovery can revalidate them. Network-mount watcher behavior needs deployment checks.
 
+### Confirmed resource operations
+
+Resources owns file/folder move and permanent recursive deletion. HTTP accepts
+opaque indexed IDs, an action and an existing destination directory ID; it never
+accepts a filesystem path or a replacement name. One authenticated command follows
+the dialog confirmation; there is no preview endpoint or browser confirmation token.
+Under the scan/settings/publication gate, execution validates the source and
+existing destination directory, rejects indexed media whose version changed,
+and rejects resource-root operations, traversal, symbolic-link paths, special
+source files, self/subtree moves and destinations that already exist.
+
+Node filesystem APIs perform same-filesystem moves with `rename` and recursive
+deletion with `rm`. Nested symlinks are removed without following their targets.
+There is no recursive fingerprint, descriptor pinning, isolation rename or rollback.
+The destination existence check precedes rename; external concurrent changes
+between validation and mutation are outside the command's guarantees. Moves across
+filesystems fail without copying. No external filesystem tool is required.
+Affected roots are reconciled before releasing the gate, including after failures.
+Reconciliation failure degrades monitoring and returns explicit rescan feedback.
+Commands log start/completion/failure without touching Catalog decisions,
+playback history, Tracking, generated media or download-client tasks. A moved path
+receives ordinary identification rather than an identity-preserving source relink.
+
 ## Delivered anime-library workflow
 
 ```mermaid
@@ -473,330 +496,19 @@ See [WI10 delivery and validation](../implemented-requirements.md#library-and-de
 
 ## Media and playback collaboration
 
-Media compiles and executes explicit manual preparation commands; Playback binds
-existing bytes and owns source-level viewing progress. `libmedia-react-player`
-(with its bundled WebAssembly SIMD decoding fallback) handles browser demuxing,
-decoding, controls, persisted playback preferences (audio, subtitle and playback
-rate) and embedded subtitles—including styled ASS/SSA with attached fonts as
-well as PGS, VobSub and DVB subtitles in Matroska. Media owns version-bound
-discovery and delivery of external text and bitmap sidecars (including PGS,
-VobSub, `.mks` and DVB-SUB). Playback and manual preparation run independently.
-
-`@anishelf/media-tools` owns FFmpeg/FFprobe discovery, runtime capability
-inspection and media processing execution as a standalone workspace. Media
-organizes inspection, preparation/planning, preparation/execution, artifacts,
-subtitles and the asset catalog separately. Tasks own execution snapshots;
-completed assets describe inspected output independently of mutable profiles.
-Resources fences original-file access. Artifacts retains atomic publication,
-reader leases, source invalidation and deletion. All new preparation preserves
-subtitles/fonts/chapters; the default output is Matroska.
-
-The frontend adapter exposes milliseconds and lifecycle events without requiring a
-video element. Explicit file/version selection, audio source/output mapping, source
-time, progress retry/order and completion observations remain application behavior.
-Runtime failures retain the selected resource; users retry or choose another file.
-See the [playback design and validation scope](playback.md#runtime-distribution-and-validation).
-
-## Playback Completion Observation
-
-Playback records eligible normal-play completion observations durably alongside
-progress (default policy: 87% completion ratio and at least 30 seconds of normal
-play). A handoff worker sends them to Tracking; seeking alone does not establish
-completion. Playback sessions and monotonically ordered saves fence stale writes.
-
-## Tracking Persistence and Submission
-
-```mermaid
-flowchart LR
-    Manual[Manual viewing command] --> Intent[Durable revisioned intent]
-    Auto[Playback observation] --> Intent
-    Intent --> Read[Read remote baseline]
-    Read --> Compare{Already applied or changed?}
-    Compare -->|already applied| Done[Confirmed]
-    Compare -->|conflict| Choice[User decision]
-    Compare -->|safe to submit| Write[Absolute provider update]
-    Write --> Reconcile[Confirm or reconcile uncertain result]
-    Reconcile --> Done
-    Choice --> Intent
-```
-
-| Stored state | Purpose |
-| --- | --- |
-| Account generation | Fences credentials, reads and in-flight delivery after account changes |
-| Manual intent version and command receipts | Preserve user ordering and deduplication across restart/pruning |
-| Baseline, desired fields, immutable attempt | Retry or reconcile without replacing unrelated remote fields |
-| Confirmed list and pending intent | Keep remote truth separate from requested changes in the UI |
-
-Targets must resolve to confirmed, unambiguous Catalog mappings matching the
-connected provider (AniList or Bangumi). Automatic observations also capture
-account/manual versions. Bangumi Tracking connects via a personal access token
-and maps subject collections plus regular-episode collections: automatic
-completions advance a continuous main-episode sequence, while manual progress
-edits update the main-episode range and preserve special-episode marks (Bangumi
-does not support `rewatching`). A remote write already accepted cannot be
-recalled; neither AniList nor Bangumi provides atomic conditional mutations, so
-concurrent remote edits between read and write remain possible.
+Resources owns original-file access and source versions. Media owns inspection,
+explicit preparation, subtitle discovery and published assets. Playback binds
+the requested asset, owns source-level progress and delivers eligible completion
+observations to Tracking. The shared frontend binds `libmedia-react-player` to
+the selected asset and progress session. See [Playback design](playback.md) and
+[Tracking persistence and submission](database-design.md#tracking-persistence-and-submission).
 
 ## Acquisition
 
-### Acquisition business ownership
-
-| Owner | Responsibility |
-| --- | --- |
-| Watching | Opt-in automatic subscription group, current Watching membership, account-bound permissions and exclusions |
-| Subscriptions | Saved intent, pending discovery, pinned site/feed, starting episode, profile, accepted scope and candidate selection |
-| Sources | RSS/Jackett configuration, transport, cached evidence, backoff, opaque download references |
-| Downloads | Destination, stable directories, reservations, submission, observation, recovery, completion policy and verified import |
-| TorrentClients | Provider-neutral torrent contracts, connection generations, client acquisition/probing and shutdown; private provider adapters |
-| TorrentClients / qBittorrent | Private account configuration and storage, SDK authentication, protocol translation and HTTP configuration endpoints |
-
-```mermaid
-flowchart LR
-    Watching[Watching opt-in] -->|create missing| Sub[Subscriptions]
-    Manual[Manual subscribe] --> Sub
-    Sub -->|discover / collect| Sources[Sources: RSS and Jackett]
-    Sources -->|release evidence| Select[Anime assessment and profile selection]
-    Select -->|atomic source/candidate publication| Sub
-    Sub -->|selection and accepted permission| Downloads[Downloads]
-    Sources -->|opaque content reference| Downloads
-    Downloads --> Clients[TorrentClients]
-    Clients --> QB[qBittorrent adapter]
-    QB -->|normalized task and files| Downloads
-    Downloads -->|completed files| Verify[Resources verification]
-    Verify --> Ingest[Anime ingestion and association]
-    Ingest --> Library[Local Library or Review]
-```
-
-### Torrent client boundary
-
-`torrent-clients/public.ts` owns `TorrentClient`, `TorrentConnection` and the
-provider-neutral task/file/submission/probe models from `torrent-clients/domain/model.ts`.
-Downloads imports only this public contract. TorrentClients never imports Downloads,
-Subscriptions, Sources, Anime or Resources. Its `ownerKey` is opaque; it knows nothing
-about subscription permissions, episode reservations or download intent state.
-
-`torrent-clients/create.ts` selects the provider, binds configuration and runtime
-capabilities, and registers the provider's HTTP routes. Acquisition composes this
-submodule through its factory and public API, without importing provider internals.
-The qBittorrent implementation lives entirely in `torrent-clients/qbittorrent/`.
-Its configuration adapter owns private credentials, serialized saves, bundled setup
-and account validation. The shared `application/connection.ts` depends on a
-configuration port, owns client reuse, generation fences, connection checks, active
-hash snapshots and shutdown, and does not import a provider implementation.
-Configuration publication invalidates and drains the previous client. Shutdown stops
-configuration writes and drains the client; late reads cannot acknowledge an old
-connection generation. Lifecycle logs use `torrent_clients.*`; provider protocol and
-credential events retain `qbittorrent.*` without logging secrets.
-
-Downloads' worker pulls accepted selections from Subscriptions; Subscriptions does
-not submit tasks. Downloads also accepts durable one-off episode requests through
-`POST /api/acquisition/downloads/episodes`. These reserve the episode before source
-discovery and carry their own authorization, independent of subscription lifecycle.
-Shared pure release ranking preserves subscription wait periods; one-off discovery
-queries all configured sites for exactly one episode, bypasses waiting and rejects
-suspected season packs. Missing or unavailable releases stop until an explicit
-retry. Configuration revisions fence new submissions, while uncertain submissions
-reconcile their accepted identity. `downloads/transfers/` is isolated from Anime,
-Resources and Subscriptions and manages torrent submission, reconciliation and
-selective file transfers. Downloads retains planning, admission, reservations,
-episode claims, uncertain submission recovery, completion policy
-(`downloads/domain/completion.ts`) and verified ingestion. Changing an
-account/client generation still fences old tasks and requires explicit recovery.
-
-### Selective season-pack downloads
-
-Subscriptions support coverage-based selective season-pack downloads when the
-configured downloader supports metadata preview and add-time file priorities
-(qBittorrent 5.2.0 or later):
-
-- **Manifest preview and coverage planning:** Subscriptions shortlist candidate
-  packs from release evidence and inspect their torrent file manifests through
-  the downloader. Coverage planning selects missing episodes at or after the
-  subscription's `startEpisode` along with matching external subtitles, reusing
-  compatible managed torrents when available.
-- **Episode claims and managed transfers:** Downloads persists episode claims
-  and managed file-selection transfers (`ManagedFileSelection`). One persisted
-  operation owns the writer slot per managed torrent so newly needed episodes
-  can extend an existing managed torrent's selected files without re-adding or
-  corrupting concurrent priority updates.
-- **Independent file import:** `ManifestDownloadIngestion` verifies and imports
-  each planned video file and its sidecars independently once completed,
-  rechecking downloader generation, ownership, selection currency and local file
-  size/version before handing off to Anime ingestion.
-
-Single-video and season-pack imports both reuse the work, episode and release
-accepted at submission time after verifying task ownership and file version;
-manual Catalog decisions, conflicting targets and ambiguous layouts still route
-to Review.
-
-Adapters normalize transfer states and errors rather than exposing protocol strings.
-Only known stable states with progress 1 and zero remaining bytes allow import;
-checking, moving, metadata, error, missing and unknown states block it. The same
-completion and ownership checks run again before ingestion. Files expose `selected`
-instead of protocol-specific priorities. Probes expose a staging directory or null;
-Downloads verifies isolation from the destination and Resources roots.
-
-A submission carries the durable intent ID as `ownerKey`. Each adapter must persist
-and verify this identity; matching a torrent hash alone never proves ownership.
-qBittorrent translates it to category `anishelf` plus tag `anishelf-<intent-id>`.
-Foreign categories, missing tags and multiple distinct ownership tags return null.
-An adapter without durable ownership or isolated staging support must fail safely,
-rather than claim those guarantees. Existing qBittorrent tasks keep their markers.
-
-`TorrentError` preserves read, not-sent, rejected and unknown outcomes. Unknown
-submissions are reconciled and never automatically resent. qBittorrent retains
-SDK authentication, protocol validation, request cancellation/draining and sanitized
-adapter logs; submission requests log `acquisition.submission_requested`. New unknown
-protocol states log `qbittorrent.unknown_state` once per client without raw payloads.
-
-The current connection UI, credential storage and deployment still configure one
-qBittorrent instance. A new downloader supplies a `TorrentClient` implementation,
-its configuration adapter and TorrentClients composition wiring; it does not change
-Downloads planning, reservations, submission recovery or verified import.
-
-### Subscription Ownership and Completion
-
-| Stage | Behavior |
-| --- | --- |
-| Save | Persist intent before searching; automatic discovery can remain pending without a fabricated feed |
-| Resolve | Use ordered sites and eligible releases; pin the first successful site; explicit RSS is also supported |
-| Select | Apply episode bounds, recognition, profile priority/wait windows, local availability and reservations |
-| Fence | Recheck subscription revision and account/source/profile/destination scope before binding permission |
-| Pause/remove | Fence late discovery; submitted tasks/imports continue independently |
-| Watching | Default off; manages automatic subscriptions together, skips manual subscriptions and pauses works outside the current Watching/Rewatching active group |
-| Unsubscribe | Records recreation exclusions so Watching cannot immediately recreate the subscription |
-
-Tracking owns the shared active-viewing predicate used by Library aggregation and
-Watching previews, limits and reconciliation. Both `watching` and `rewatching` are
-active; exact Rewatching filtering, display and provider writes retain the original
-status. Switching within this group preserves subscriptions and saved configuration.
-
-Disabling Watching or leaving both active statuses stops automatic acquisition while
-manual subscriptions remain independent. Account/scope changes require renewed confirmation. Starting episode is fixed at creation. Check updates can retry pending
-discovery immediately, subject to source limits. Watching-created subscriptions
-follow the current global subscription-default release profile rather than freezing
-the profile saved at creation: changing the default re-evaluates unreserved choices
-without requiring another activation preview, while reserved and submitted downloads
-keep their selection and an unavailable default blocks new selections with an
-actionable message. The work editor explicitly converts automatic ownership to manual.
-Manual and automatic subscriptions also schedule checks around known airing
-information (`airing-schedule.ts`), planning the next check 15 minutes after a
-scheduled airing rather than polling repeatedly during the pre-airing window, and
-falling back to bounded regular checks when airing data is missing, stale or
-unreliable.
-Both ownership types become completed after full verified local coverage of their known
-episode range. Completed records retain history and stop source polling; metadata checks
-can reopen expanded ranges, while explicit resume overrides completion of the same range. [Operator behavior](../guide/watching-automation.md)
-and [selection profiles](../guide/acquisition-profiles.md) cover configuration.
-
-### Sources API and lifecycle
-
-| Public operation | Purpose |
-| --- | --- |
-| `snapshot` | Read saved evidence or describe a pending definition without network writes |
-| `fetch` | Reuse fresh evidence or collect it, then return a snapshot plus synchronous commit capability |
-| `readContent` / `isContentCurrent` | Resolve accepted magnet/torrent content and validate its reference |
-| `test` | Diagnose a source without publishing candidates or permission |
-| `connector` | Configure connection, selected providers and capability probes |
-
-Subscriptions evaluates prepared evidence, then commits source evidence, accepted
-download references and candidates in one SQLite transaction. Stale revisions or
-candidate-write failures roll back publication. Sources owns collection errors and
-backoff; Subscriptions owns assessment errors. Only enabled subscriptions drive
-recurring collection. Pausing/removing them retains existing evidence/references.
-
-RSS and Jackett adapters, credentials, raw locators and runtime scheduling remain
-private to Sources. Downloads and Subscriptions share one `SourcesApi`. Connector
-changes fence old search bindings and unsent references. Existing submitted tasks
-can reconcile without a live source service.
-
-### Outbound collection budgets and reuse
-
-Sources uses the platform outbound scheduler (`p-queue`) with two global network
-slots, bounded waiting and keyed serialization. RSS uses a five-second minimum
-dispatch interval per origin. Jackett uses a ten-second connection and site budget
-across search, capability probes, torrent retrieval and bundled management. Redirects
-are admitted independently; public torrent redirects retain their Jackett budgets.
-A permit covers the response body, not merely its headers. Queued requests recheck
-cancellation and remote cooldown before dispatch. AniList retains its separate SDK
-limiter and service-specific response-header policy.
-
-HTTP 429, retryable 503 and Torznab XML throttle responses apply `Retry-After`
-cooldown to the applicable buckets. `acquisition/source-cooldowns.json` persists
-only opaque bucket hashes and deadlines, so reconnecting or restarting does not
-reset a known upstream cooldown. Expired records are removed; unreadable state
-briefly defers collection. Local queue pressure and consumer assessment failures
-do not increase a source's upstream failure counter. Normal source refresh and
-explicit checks share freshness/cooldown admission; checks can reevaluate cached
-evidence without sending a new upstream request.
-
-Prepared and published evidence is reused for the configured refresh interval
-(default 30 minutes); empty results are reusable for at most five minutes. Prepared
-reuse is bounded to 64 sources / 10,000 entries and preserves source revision and
-connection fences. Diagnostics and interactive discovery leave evidence uncommitted.
-Saved subscriptions also checkpoint source evidence while waiting to bind a site.
-Every cache hit still runs the consumer's current local/profile assessment and
-permission checks.
-
-Jackett raw pages have bounded, connection-scoped caches (10 minutes for matches,
-five for empty pages, at most 128 pages / 10 MiB); capability results last 15 minutes.
-Identical in-flight requests coalesce, and canceling one reader leaves other
-readers running. All consumers search each configured title keyword and merge
-results by release ID before business assessment. Eligible results never stop later
-keywords or pages. Pagination and item limits still bound collection and expose
-partial coverage. Subscriptions with aired gaps check every five minutes while
-older pages remain. Each round refreshes every keyword's homepage and advances
-private per-keyword positions within the existing page budget. The source
-snapshot stores those positions and up to 2,000 deduplicated release observations.
-Source publication fences positions and observations together, and
-`acquisition.jackett_history` records progress transitions. RSS continues
-conditional ETag/Last-Modified requests and retains evidence on 304.
-Torrent contents share a separate bounded 10-minute cache (64 entries / 32 MiB),
-with connection/authorization validation before reuse and independent cancellation.
-
-Structured `network.request_*`, `acquisition.source_cache_hit` and
-`acquisition.jackett_query_cache` events distinguish queueing, dispatch, cooldown
-and reuse without logging credentials or private locators.
-
-### Task execution and recovery
-
-| Stage | Required guarantee |
-| --- | --- |
-| Reserve | Durable episode/hash identities prevent duplicate work across restart |
-| Submit | Persist submitting state before remote add; recheck permission, source, destination and local availability |
-| Own | Adapter-verified `ownerKey` identifies the durable intent; a matching hash alone is insufficient |
-| Reconcile | Unknown submissions are queried before action; absence does not cause automatic resend |
-| Observe | Outages mean stale status; external pauses/removals require respecting user actions |
-| Import | Require safe completed files, targeted Resources refresh, matching size/version and Anime verification |
-| Retry | Import retry never resubmits or transcodes; revision/command checks fence late results |
-
-Task submission, transfer and import states remain separate. A global destination
-maps a downloader POSIX prefix to a Resources root; incomplete files stay outside
-watched roots. Work directories retain stable identities when titles change.
-Activity exposes status/recovery; qBittorrent owns transfer controls and deletion.
-
-### Confirmed resource operations
-
-Resources owns file/folder move and permanent recursive deletion. HTTP accepts
-opaque indexed IDs, an action and an existing destination directory ID; it never
-accepts a filesystem path or a replacement name. One authenticated command follows
-the dialog confirmation; there is no preview endpoint or browser confirmation token.
-Under the scan/settings/publication gate, execution validates the source and
-existing destination directory, rejects indexed media whose version changed,
-and rejects resource-root operations, traversal, symbolic-link paths, special
-source files, self/subtree moves and destinations that already exist.
-
-Node filesystem APIs perform same-filesystem moves with `rename` and recursive
-deletion with `rm`. Nested symlinks are removed without following their targets.
-There is no recursive fingerprint, descriptor pinning, isolation rename or rollback.
-The destination existence check precedes rename; external concurrent changes
-between validation and mutation are outside the command's guarantees. Moves across
-filesystems fail without copying. No external filesystem tool is required.
-Affected roots are reconciled before releasing the gate, including after failures.
-Reconciliation failure degrades monitoring and returns explicit rescan feedback.
-Commands log start/completion/failure without touching Catalog decisions,
-playback history, Tracking, generated media or download-client tasks. A moved path
-receives ordinary identification rather than an identity-preserving source relink.
+Acquisition owns its Watching, Sources, Subscriptions, Downloads and TorrentClients
+workflows. Anime supplies release assessment and verifies imports. Resources
+supplies confined file access and targeted refresh. Torrent clients own remote transfer
+operations. See [Acquisition design](acquisition.md).
 
 ## Authentication boundary
 
@@ -915,23 +627,6 @@ replace the configured optional services. Pulls must succeed before replacement.
 Application bootstrap owns settings and credentials. Exact fields, routes and
 defaults remain defined by source contracts and policy.
 
-Bundled Jackett starts after a one-shot initializer. Only an empty config volume
-receives `/config/.anishelf-bootstrap.json` authorizing first-run Nyaa.si setup.
-Backend reads this marker beside the native `Jackett/ServerConfig.json`; observing
-a missing native file does not grant initialization permission. Backend can start
-before or after Jackett without changing the decision. Existing volumes without
-the marker remain manual, and saved external connections/disconnects are preserved.
-The application-data journal fences completed setup, so deleting a site does not
-cause it to be recreated on restart. Back up the journal and config volume together.
-
-Before each authorized attempt, Backend lists configured sites. An uncertain write
-is reconciled by listing again before any retry, including after restart; setup
-completes only after the configured site is observed. Connection revisions and
-shutdown signals fence management requests. The authenticated, CSRF-protected
-bundled connector command accepts `initializeSite: true` as explicit permission to
-retry manual setup; selecting the bundled connection alone does not grant it.
-An administrator password still requires site setup in Jackett management.
-
 ### Title presentation preference
 
 System configuration owns the persistent `titleDisplayPreference` setting
@@ -1022,15 +717,3 @@ access tokens using subject and regular-episode collections; airing schedules
 and a canonical cross-source episode catalog remain unavailable.
 Source-specific capabilities are handled inside the project Metadata and Tracking
 boundaries.
-
-### Acquisition search title selection
-
-Release assessment prepares `AcquisitionTarget.searchTitles` from typed metadata names.
-Subscription discovery and one-off downloads use this list rather than the first four
-arbitrary aliases. Selection orders romaji, English, native and Chinese names, skips
-missing categories, prefers Simplified Chinese, rejects invalid queries and deduplicates
-normalized case-insensitive values. Verified supplemental names from the optional
-cross-provider name merge can supply these categories; that merge remains names-only
-evidence and never establishes cross-source identity. The full title list continues to
-drive release identity assessment. Confirmed subscription source definitions retain
-their captured keywords until the user rediscovers and confirms a source.

@@ -3,7 +3,6 @@
 	"workspaces": {
 		".": {
 			"entry": [
-				"docs/design-review2/demo/demo.js",
 				"scripts/collect-title-enrichment.mjs",
 				"scripts/manual-tests/*"
 			]

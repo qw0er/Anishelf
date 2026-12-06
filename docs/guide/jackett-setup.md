@@ -87,7 +87,7 @@ Settings diagnostics when setup stalls.
 
 Preserve native configuration and app state. Follow [deployment updates](deployment.md#updates)
 for backups and image handling. Internal contracts and historical verification are in
-[Architecture](../development/architecture.md#sources-api-and-lifecycle) and
+[Acquisition design](../development/acquisition.md#sources-api-and-lifecycle) and
 [History](../history.md#automatic-acquisition-archive-notes).
 
 ## Anime search names

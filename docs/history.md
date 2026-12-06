@@ -3632,9 +3632,9 @@ No release number is assigned. Use one selected subscription source per anime an
 qBittorrent instance.
 
 Jackett connection/search and [shared source evidence persistence and recurring
-collection](development/architecture.md#sources-api-and-lifecycle) are implemented. Source consumers now use opaque evidence/download references and a common reader;
+collection](development/acquisition.md#sources-api-and-lifecycle) are implemented. Source consumers now use opaque evidence/download references and a common reader;
 feed and query definitions share the subscription-save contract. The
-[manual search subscription workflow](development/architecture.md#unified-subscriptions-and-watching-creation), including
+[manual search subscription workflow](development/acquisition.md#subscription-ownership-and-completion), including
 ordered indexer discovery and source pinning, is implemented. Manual end-to-end playback acceptance was reported by the user; this is separate
 from the automated fixtures and pending live Watching acceptance. [Stage 3 setup](guide/jackett-setup.md) provides
 connector/site settings, diagnostics,
@@ -3687,7 +3687,7 @@ global Downloads page or duplicate transfer-management interface in Anishelf.
   preserves old pins/scope, pauses previously managed subscriptions and requires
   explicit save/resume under the unified model. Existing manual permissions remain.
 
-See [current architecture](development/architecture.md#unified-subscriptions-and-watching-creation),
+See [current architecture](development/acquisition.md#subscription-ownership-and-completion),
 [the interaction delivery record](history.md#subscription-interaction-design) and
 [Watching setup](guide/watching-automation.md).
 
@@ -3778,7 +3778,7 @@ supports one selected episode video; season-pack ingestion remains deferred.
 Manual release approval/dismissal, ranking across multiple sources, season packs,
 quality upgrades, multiple clients, seeding/bandwidth/storage policy,
 per-anime destination selection and automatic file renaming remain outside this
-iteration. See [current architecture](development/architecture.md#acquisition) for implementation.
+iteration. See [current architecture](development/acquisition.md) for implementation.
 
 The in-app editor for hand-written configuration files (including custom acquisition
 and transcode profile YAML) is deferred under [O19](implemented-requirements.md#configuration-file-editor-o19).
@@ -3838,7 +3838,7 @@ implemented, including opt-in Watching reconciliation, ordered source discovery 
 search subscriptions. Automated checks, user-reported manual pipeline acceptance
 and pending live Watching acceptance are separate. See
 [current requirements](history.md#automatic-acquisition-requirements) and the
-[refactor decisions](development/architecture.md#acquisition-business-ownership).
+[refactor decisions](development/acquisition.md#acquisition-business-ownership).
 
 ### Business ownership
 
@@ -4027,7 +4027,7 @@ not establish real Jackett/RSS/qBittorrent/shared-media/browser playback accepta
 Implementation status (2026-10-24): manually requested and Watching-created
 subscriptions use the same persisted model, editor and execution path. See
 [subscription interaction](history.md#subscription-interaction-design), [Watching setup](guide/watching-automation.md)
-and [shared Sources lifecycle](development/architecture.md#sources-api-and-lifecycle).
+and [shared Sources lifecycle](development/acquisition.md#sources-api-and-lifecycle).
 
 Saving an automatic-source subscription persists user intent before searching:
 `feed_id` is null, `automatic` stores the accepted source generation, profile

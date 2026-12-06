@@ -8,14 +8,17 @@ Resources owns original-file identities, source versions and confined reads. Med
 inspection, explicit preparation commands and published files. Playback owns the
 selected resource binding, source-level progress, sessions and completion observations.
 `libmedia-react-player` owns client decoding, rendering, track selection and
-player controls.
+player controls. It supports bundled WebAssembly SIMD decoding and reports playback
+events and positions in milliseconds without requiring a video element.
 
 Media contains `inspection`, `preparation/planning`, `preparation/execution`,
 `artifacts`, `subtitles` and a catalog read model. Planning compiles user intent; it
 never queries browser capabilities or decides whether a file needs preparation.
 Execution remains a private preparation collaborator. Artifacts owns publication,
 reader leases and deletion; tasks retain the source/plan provenance needed to validate
-those files. Existing queue, recovery and free-space safeguards are retained.
+those files. `@anishelf/media-tools` owns FFmpeg and FFprobe discovery, capability
+inspection and process execution. Existing queue, recovery and free-space
+safeguards are retained.
 
 ## Resource binding
 
@@ -67,6 +70,20 @@ Writes remain serialized with generation/sequence checks, bounded requests and
 exponential retries. Closing a page while offline can lose unsynchronized progress.
 Only natural source completion can mark the whole source watched.
 
+## Progress history and resume
+
+The playback history query revalidates file identities against the current
+Resources revision and can enrich valid entries with Anime context. The library
+resume shortcut checks the newest history record first. An invalid, finished
+or near-end newest record clears the shortcut without looking for an older one.
+
+## Playback Completion Observation
+
+Playback records eligible normal-play completion observations durably alongside
+progress (default policy: 87% completion ratio and at least 30 seconds of normal
+play). A handoff worker sends them to Tracking; seeking alone does not establish
+completion. Playback sessions and monotonically ordered saves fence stale writes.
+
 ## Subtitles
 
 The player reads embedded tracks from the selected media asset. It renders
@@ -76,8 +93,8 @@ reader with the same media credentials. The player caches the result for the
 current session. JASSUB failures leave the selected ASS/SSA track available
 through the player's basic subtitle renderer.
 
-Anishelf reads matching SRT, WebVTT, ASS and SSA sidecars through the existing
-version-bound subtitle API. It passes each complete file as a Blob and applies
+Anishelf discovers matching text and bitmap sidecars through the version-bound
+subtitle API. These include SRT, WebVTT, ASS, SSA, PGS, VobSub, MKS and DVB-SUB. It passes each complete file as a Blob and applies
 the asset's media origin minus the source origin as the subtitle offset. A
 failed or timed-out sidecar read leaves the other tracks available.
 

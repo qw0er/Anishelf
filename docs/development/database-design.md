@@ -147,6 +147,39 @@ existing records are preserved. `database.ready` logs readiness and
 Back up a stopped installation before upgrading. Older executables require their
 matching database backup. See [Database Migrations and Backups](../guide/operations.md#database-migrations-and-backups).
 
+## Tracking Persistence and Submission
+
+```mermaid
+flowchart LR
+    Manual[Manual viewing command] --> Intent[Durable revisioned intent]
+    Auto[Playback observation] --> Intent
+    Intent --> Read[Read remote baseline]
+    Read --> Compare{Already applied or changed?}
+    Compare -->|already applied| Done[Confirmed]
+    Compare -->|conflict| Choice[User decision]
+    Compare -->|safe to submit| Write[Absolute provider update]
+    Write --> Reconcile[Confirm or reconcile uncertain result]
+    Reconcile --> Done
+    Choice --> Intent
+```
+
+| Stored state | Purpose |
+| --- | --- |
+| Account generation | Fences credentials, reads and in-flight delivery after account changes |
+| Manual intent version and command receipts | Preserve user ordering and deduplication across restart/pruning |
+| Baseline, desired fields, immutable attempt | Retry or reconcile without replacing unrelated remote fields |
+| Confirmed list and pending intent | Keep remote truth separate from requested changes in the UI |
+
+Targets must resolve to confirmed, unambiguous Catalog mappings matching the
+connected provider (AniList or Bangumi). Automatic observations also capture
+account/manual versions. Bangumi Tracking connects via a personal access token
+and maps subject collections plus regular-episode collections: automatic
+completions advance a continuous main-episode sequence, while manual progress
+edits update the main-episode range and preserve special-episode marks (Bangumi
+does not support `rewatching`). A remote write already accepted cannot be
+recalled; neither AniList nor Bangumi provides atomic conditional mutations, so
+concurrent remote edits between read and write remain possible.
+
 ## Verification
 
 `database-normalization.test.ts` exercises all normalized record families and
