@@ -230,14 +230,15 @@ export class SubscriptionWorker {
 				(error instanceof SourceError && error.code === "source_conflict")
 			)
 				return;
-			this.context.options.logger.warn(
+			const isSourceFailure = error instanceof SourceError;
+			const log = isSourceFailure
+				? this.context.options.logger.debug.bind(this.context.options.logger)
+				: this.context.options.logger.warn.bind(this.context.options.logger);
+			log(
 				{
 					event: "acquisition.subscription_refresh_failed",
 					sourceId: feed.id,
-					code:
-						error instanceof SourceError
-							? error.code
-							: "assessment_unavailable",
+					code: isSourceFailure ? error.code : "assessment_unavailable",
 				},
 				"Subscription refresh will retry; source failures are owned by Sources.",
 			);

@@ -92,6 +92,11 @@ export class PreparationArtifacts {
 	/** Inspect persisted paths so a refreshed catalog cannot hide deleted sources. */
 	async cleanupMissingSources(): Promise<void> {
 		if (this.context.closed || !this.context.sources.hasSnapshot) return;
+		const deferred: Array<{
+			artifactId: string;
+			errorName: string;
+			errorCode: string | null;
+		}> = [];
 		for (const artifact of this.context.repository.artifacts()) {
 			if (this.context.closed) break;
 			try {
@@ -132,15 +137,37 @@ export class PreparationArtifacts {
 					}
 				});
 			} catch (error) {
-				this.context.logger.warn(
+				const errorName = error instanceof Error ? error.name : "unknown";
+				const errorCode = error instanceof DomainError ? error.code : null;
+				deferred.push({ artifactId: artifact.id, errorName, errorCode });
+				this.context.logger.debug(
 					{
 						event: "preparation.cleanup_deferred",
 						artifactId: artifact.id,
-						errorName: error instanceof Error ? error.name : "unknown",
+						errorName,
+						errorCode,
 					},
 					"Prepared copy cleanup could not complete.",
 				);
 			}
+		}
+		if (deferred.length > 0) {
+			const errorCounts: Record<string, number> = {};
+			for (const item of deferred) {
+				const key = item.errorCode ?? item.errorName;
+				errorCounts[key] = (errorCounts[key] ?? 0) + 1;
+			}
+			this.context.logger.warn(
+				{
+					event: "preparation.cleanup_deferred_summary",
+					count: deferred.length,
+					errors: errorCounts,
+					sampleArtifactIds: deferred
+						.slice(0, 5)
+						.map((item) => item.artifactId),
+				},
+				"Prepared copy cleanup deferred for one or more artifacts.",
+			);
 		}
 	}
 	private async validate(task: PreparationTask): Promise<PreparationTask> {

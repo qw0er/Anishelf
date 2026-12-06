@@ -188,7 +188,7 @@ export class BangumiClient implements BangumiMetadataApi {
 					return result;
 				} catch (cause) {
 					combined.throwIfAborted();
-					this.options.logger.warn(
+					this.options.logger.debug(
 						{
 							event: "bangumi.request_failed",
 							code:

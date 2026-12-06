@@ -33,7 +33,7 @@ export class TrackingListReader {
 	private mutationRevision = 0;
 	private readonly logger: Logger | undefined;
 	constructor(private readonly options: TrackingListReaderOptions) {
-		this.logger = options.logger?.child({ module: "tracking-list" });
+		this.logger = options.logger?.child({ component: "tracking-list" });
 	}
 	private now() {
 		return (this.options.now ?? Date.now)();
@@ -124,7 +124,7 @@ export class TrackingListReader {
 				entries,
 				fetchedAt: this.now(),
 			});
-			this.logger?.info(
+			this.logger?.debug(
 				{
 					event: "tracking.list_refresh_completed",
 					accountId: lease.accountId,

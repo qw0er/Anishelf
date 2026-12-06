@@ -332,7 +332,7 @@ export class JackettTransport {
 			if (reason === "request_cancelled")
 				this.logger.debug(fields, "Source request cancelled.");
 			else
-				this.logger.warn(
+				this.logger.debug(
 					fields,
 					"Source request failed before a response arrived.",
 				);

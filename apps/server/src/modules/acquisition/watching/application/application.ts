@@ -135,8 +135,15 @@ export class WatchingApplication implements WatchingApi {
 		const viewingStatus =
 			this.snapshot().entries.find((entry) => entry.workKey === row.workKey)
 				?.status ?? null;
-		if (this.member(row.accountId, row.workKey)?.reason !== row.reason)
-			this.options.logger.info(
+		const previousReason = this.member(row.accountId, row.workKey)?.reason;
+		if (previousReason !== row.reason) {
+			const transientTrackingFlap =
+				row.reason === "tracking_unavailable" ||
+				previousReason === "tracking_unavailable";
+			const log = transientTrackingFlap
+				? this.options.logger.debug.bind(this.options.logger)
+				: this.options.logger.info.bind(this.options.logger);
+			log(
 				{
 					event: "acquisition.watching_decision",
 					viewingStatus,
@@ -147,6 +154,7 @@ export class WatchingApplication implements WatchingApi {
 				},
 				"Watching eligibility changed.",
 			);
+		}
 		this.options.store.saveMember({ ...row, revision: randomUUID() });
 	}
 	private make(accountId: string, key: string, title: string): WatchingMember {

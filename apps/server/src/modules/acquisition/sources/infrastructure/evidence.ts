@@ -58,7 +58,13 @@ export class SourceEvidence {
 				snapshot: { ...source.snapshot, ...update },
 			});
 		this.context.options.logger.warn(
-			{ event: "acquisition.source_retry", sourceId: previous.id, code },
+			{
+				event: "acquisition.source_retry",
+				sourceId: previous.id,
+				code,
+				failures,
+				nextAttemptAt: update.nextAttemptAt,
+			},
 			"Source refresh failed; previous evidence retained.",
 		);
 	}

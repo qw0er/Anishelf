@@ -730,3 +730,29 @@ test("file priorities become selection flags at the adapter boundary", async () 
 		true,
 	]);
 });
+
+test("consecutive identical read failures are throttled to a single warn until a read succeeds", async () => {
+	let failReads = true;
+	const { client, logs } = await fixture((request) => {
+		if (failReads && request.path.includes("/torrents/info")) {
+			return { statusCode: 500, body: "boom" };
+		}
+		return false;
+	});
+	const failedLevels = () =>
+		logs
+			.map((line) => JSON.parse(line) as { level: number; event?: string })
+			.filter((record) => record.event === "qbittorrent.failed")
+			.map((record) => record.level);
+
+	await expect(client.tasks()).rejects.toThrow();
+	await expect(client.tasks()).rejects.toThrow();
+	expect(failedLevels()).toEqual([40, 20]);
+
+	failReads = false;
+	await client.tasks();
+
+	failReads = true;
+	await expect(client.tasks()).rejects.toThrow();
+	expect(failedLevels()).toEqual([40, 20, 40]);
+});

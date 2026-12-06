@@ -268,7 +268,7 @@ export class JackettConnection {
 			const result = await this.run(plan.generation, (client, signal) =>
 				client.search(plan, signal, scan),
 			);
-			this.logger.info(
+			this.logger.debug(
 				{
 					event: "acquisition.search_completed",
 					indexerId: plan.indexerId,
@@ -282,7 +282,7 @@ export class JackettConnection {
 			);
 			return result;
 		} catch (error) {
-			this.logger.warn(
+			this.logger.debug(
 				{
 					event: "acquisition.search_failed",
 					indexerId: plan.indexerId,

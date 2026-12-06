@@ -271,7 +271,7 @@ export class MetadataCacheReader {
 							retryAt: failure.retryAt,
 							retained: Boolean(cached),
 							elapsedMs: Math.round(performance.now() - started),
-							err: cause,
+							errorMessage: cause instanceof Error ? cause.message : undefined,
 						},
 						"Metadata refresh failed; usable snapshots are retained.",
 					);

@@ -29,7 +29,7 @@ export function createQbittorrentClient(
 export async function createTorrentClientsModule(
 	options: TorrentClientsModuleOptions,
 ) {
-	const logger = options.logger.child({ module: "torrent-clients" });
+	const logger = options.logger.child({ component: "torrent-clients" });
 	const configuration = new QbittorrentConfiguration(
 		new QbittorrentConfigurationFile(options.dataDir),
 		options.createClient ?? createQbittorrentClient,

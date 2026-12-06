@@ -39,18 +39,25 @@ export class SubscriptionScheduling {
 				current.workKey,
 				current.revision,
 				schedule,
-			) &&
-			(current.schedule?.reason !== schedule.reason ||
-				current.schedule?.nextCheckAt !== schedule.nextCheckAt)
-		)
-			this.context.options.logger.info(
-				{
-					event: "acquisition.subscription_scheduled",
-					workKey: sub.workKey,
-					...schedule,
-				},
-				"Subscription search timing updated; airing does not prove resource availability.",
-			);
+			)
+		) {
+			const reasonChanged = current.schedule?.reason !== schedule.reason;
+			const nextCheckChanged =
+				current.schedule?.nextCheckAt !== schedule.nextCheckAt;
+			if (reasonChanged || nextCheckChanged) {
+				const log = reasonChanged
+					? this.context.options.logger.info.bind(this.context.options.logger)
+					: this.context.options.logger.debug.bind(this.context.options.logger);
+				log(
+					{
+						event: "acquisition.subscription_scheduled",
+						workKey: sub.workKey,
+						...schedule,
+					},
+					"Subscription search timing updated; airing does not prove resource availability.",
+				);
+			}
+		}
 	}
 	async ensure(sub: Subscription): Promise<void> {
 		await this.read(sub);
@@ -123,7 +130,10 @@ export class SubscriptionScheduling {
 			current.revision,
 			schedule,
 		);
-		this.context.options.logger.info(
+		const log = manual
+			? this.context.options.logger.info.bind(this.context.options.logger)
+			: this.context.options.logger.debug.bind(this.context.options.logger);
+		log(
 			{
 				event: "acquisition.subscription_search_requested",
 				workKey: sub.workKey,

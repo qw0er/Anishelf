@@ -4,7 +4,7 @@ import {
 	type selectCandidates,
 } from "../../release-selection.js";
 import type { SourcePublication } from "../../sources/public.js";
-import type { Subscription } from "../domain/model.js";
+import type { Candidate, Subscription } from "../domain/model.js";
 import {
 	builtinAcquisitionProfiles,
 	defaultAcquisitionProfileId,
@@ -12,6 +12,19 @@ import {
 import type { SubscriptionsContext, SubscriptionsOptions } from "./context.js";
 import { inspectCoverage, shortlistPacks } from "./coverage.js";
 import { checkFallback } from "./fallback.js";
+
+export function decisionKey(candidate: Candidate): string {
+	return JSON.stringify({
+		status: candidate.status,
+		episode: candidate.episode,
+		reasons: candidate.reasons,
+		profileId: candidate.selection?.profileId ?? null,
+		profileLevel: candidate.selection?.level ?? null,
+		eligibleAt: candidate.selection?.eligibleAt ?? null,
+		videoIndex: candidate.selection?.file?.videoIndex ?? null,
+		fileEpisodes: candidate.selection?.file?.episodes ?? null,
+	});
+}
 
 export async function evaluateCandidates(
 	context: SubscriptionsContext,
@@ -82,8 +95,12 @@ export async function evaluateCandidates(
 		)
 			candidate.selection.policyRevision = context.profileScope(subscription);
 		const prior = previous.get(candidate.id);
-		if (JSON.stringify(prior) !== JSON.stringify(candidate))
-			options.logger.info(
+		if ((prior ? decisionKey(prior) : null) !== decisionKey(candidate)) {
+			const log =
+				candidate.status === "selected"
+					? options.logger.info.bind(options.logger)
+					: options.logger.debug.bind(options.logger);
+			log(
 				{
 					event: "acquisition.release_decided",
 					workKey: subscription.workKey,
@@ -92,13 +109,14 @@ export async function evaluateCandidates(
 					status: candidate.status,
 					reasons: candidate.reasons,
 					profileId: candidate.selection?.profileId,
-					level: candidate.selection?.level,
+					profileLevel: candidate.selection?.level,
 					eligibleAt: candidate.selection?.eligibleAt,
 					videoIndex: candidate.selection?.file?.videoIndex,
 					fileEpisodes: candidate.selection?.file?.episodes,
 				},
 				"Release selection evaluated.",
 			);
+		}
 	}
 	return result;
 }

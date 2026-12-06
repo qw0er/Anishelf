@@ -31,6 +31,7 @@ export class QbittorrentClient implements TorrentClient {
 	private readonly pending = new Set<Promise<unknown>>();
 	private authentication: Promise<void> | undefined;
 	private metadataCapability: Promise<boolean> | undefined;
+	private lastReadFailureCode: TorrentFailureCode | null = null;
 	private readonly logger;
 
 	constructor(options: QbittorrentOptions) {
@@ -40,7 +41,7 @@ export class QbittorrentClient implements TorrentClient {
 			password: options.password,
 			timeout: options.timeoutMs ?? 30_000,
 		});
-		this.logger = options.logger.child({ module: "qbittorrent" });
+		this.logger = options.logger.child({ adapter: "qbittorrent" });
 		this.logger.debug(
 			{ event: "qbittorrent.configured" },
 			"qBittorrent adapter configured.",
@@ -257,6 +258,7 @@ export class QbittorrentClient implements TorrentClient {
 				actionStarted = true;
 				const result = await action(cancellation);
 				cancellation.throwIfAborted();
+				if (!write) this.lastReadFailureCode = null;
 				this.logger.debug(
 					{ event: "qbittorrent.succeeded", operation },
 					"qBittorrent operation succeeded.",
@@ -292,8 +294,14 @@ export class QbittorrentClient implements TorrentClient {
 							? "rejected"
 							: "unknown";
 				const failure = new TorrentError(code, outcome);
+				const suppressRepeatedRead =
+					!write && this.lastReadFailureCode === code;
+				if (!write) this.lastReadFailureCode = code;
+				const log = suppressRepeatedRead
+					? this.logger.debug.bind(this.logger)
+					: this.logger.warn.bind(this.logger);
 				// SDK errors, URLs, bodies and causes can contain credentials. Retain none.
-				this.logger.warn(
+				log(
 					{ event: "qbittorrent.failed", operation, code, outcome },
 					"qBittorrent operation failed.",
 				);

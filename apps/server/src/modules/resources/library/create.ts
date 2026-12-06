@@ -42,7 +42,7 @@ export function createLibraryModule(options: {
 	});
 	const scans = new ScanRunner({
 		roots,
-		scanner: new LibraryScanner(logger.child({ module: "scanner" }), policy),
+		scanner: new LibraryScanner(logger.child({ component: "scanner" }), policy),
 		logger,
 		warningMessageLimit: policy.library.warningMessageLimit,
 	});
