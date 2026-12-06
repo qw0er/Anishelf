@@ -7,6 +7,10 @@ import {
 import { needsHistory, waitingForAiring } from "../domain/airing-schedule.js";
 import type { Candidate, Subscription } from "../domain/model.js";
 import type { SubscriptionsContext } from "./context.js";
+import {
+	type EvaluatedSubscription,
+	publishSubscriptionCandidates,
+} from "./publication.js";
 export class SubscriptionWorker {
 	private readonly manualSources = new Set<string>();
 	private readonly polling = new Map<string, Promise<void>>();
@@ -111,14 +115,7 @@ export class SubscriptionWorker {
 						subscription.feedId === feed.id,
 				);
 			if (!subscriptions.length) return;
-			const results: {
-				subscription: Subscription;
-				candidates: Candidate[];
-				error: string | null;
-				discovery?: NonNullable<Subscription["discovery"]>;
-				locked: string[];
-				policyRevision: string;
-			}[] = [];
+			const results: EvaluatedSubscription[] = [];
 			for (const subscription of subscriptions) {
 				const policyRevision = this.context.profileScope(subscription);
 				const locked =
@@ -162,58 +159,7 @@ export class SubscriptionWorker {
 				}
 			}
 			this.context.open();
-			publication.commit(() => {
-				// A stopped automatic owner must not prevent a shared manual source from publishing.
-				const active = results.filter((result) => {
-					const current = this.context.options.store.subscription(
-						result.subscription.workKey,
-					);
-					return current && this.context.runnable(current);
-				});
-				if (!active.length) throw new SourceError("source_conflict");
-				// No await between final checks and all writes. Newly reserved choices invalidate this evaluation.
-				for (const result of active) {
-					const current = this.context.options.store.subscription(
-						result.subscription.workKey,
-					);
-					const locked =
-						this.context.options.lockedCandidates?.(
-							result.subscription.workKey,
-						) ?? [];
-					if (
-						current &&
-						this.context.profileScope(current) !== result.policyRevision
-					) {
-						this.context.options.logger.info(
-							{
-								event: "acquisition.selection_invalidated",
-								workKey: current.workKey,
-								reason: "profile_changed",
-							},
-							"Discarding choices prepared under an earlier profile policy.",
-						);
-						throw new SourceError("source_conflict");
-					}
-					if (
-						!current ||
-						!this.context.runnable(current) ||
-						current.revision !== result.subscription.revision ||
-						JSON.stringify(locked) !== JSON.stringify(result.locked)
-					)
-						throw new SourceError("source_conflict");
-				}
-				for (const result of active) {
-					if (
-						!this.context.options.store.updateCandidates(
-							result.subscription,
-							result.candidates,
-							result.error,
-							result.discovery,
-						)
-					)
-						throw new SourceError("source_conflict");
-				}
-			});
+			publishSubscriptionCandidates(this.context, publication, results);
 			for (const subscription of subscriptions)
 				this.context.scheduling.collected(subscription);
 			this.context.options.logger.info(

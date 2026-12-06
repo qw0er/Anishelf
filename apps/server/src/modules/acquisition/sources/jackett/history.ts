@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
 	type JackettScan,
 	type JackettScanStop,
@@ -7,27 +6,14 @@ import {
 } from "../domain/model.js";
 import type { SearchCoverage } from "./model.js";
 import { jackettPolicy } from "./policy.js";
-import type { releases } from "./xml.js";
-
-type Page = ReturnType<typeof releases>;
+import { pageFingerprint, type ReadJackettPage } from "./search.js";
 export const hasMoreHistory = (scan: JackettScan) =>
 	scan.keywords.some((cursor) => !cursor || "offset" in cursor);
-
-export function pageFingerprint(page: Page) {
-	return createHash("sha256")
-		.update(
-			page.entries
-				.map((entry) => entry.id)
-				.sort()
-				.join("\n"),
-		)
-		.digest("hex");
-}
 
 /** Run one bounded collection round, giving every title's newest page priority. */
 export async function readHistory(
 	titles: readonly string[],
-	readPage: (title: string, offset: number) => Promise<Page>,
+	readPage: ReadJackettPage,
 	previous: JackettScan,
 ) {
 	const keywords = titles.map((_, index) => previous.keywords[index] ?? null);
