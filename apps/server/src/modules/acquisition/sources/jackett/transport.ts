@@ -15,6 +15,9 @@ import type { TorrentRead } from "./model.js";
 import { indexerId, jackettUrl } from "./validation.js";
 import { document } from "./xml.js";
 
+const defaultTimeoutMs = 30_000;
+const searchTimeoutMs = 90_000;
+
 /** Transport failures carry platform codes such as `ECONNREFUSED` or `UND_ERR_SOCKET`. */
 function causeCode(error: unknown): string {
 	const code = (error as { code?: unknown } | null)?.code;
@@ -62,7 +65,7 @@ export class JackettTransport {
 		indexer: string | null,
 		parameters: Record<string, string>,
 		signal: AbortSignal,
-	): Promise<string> {
+	): Promise<{ xml: string; durationMs: number }> {
 		const id = indexer === null ? "all" : indexerId(indexer);
 		if (
 			indexer === null &&
@@ -84,10 +87,17 @@ export class JackettTransport {
 			5 * 1024 * 1024,
 			signal,
 			this.requestKeys(indexer),
-			true,
+			{
+				validateXml: true,
+				timeoutMs:
+					parameters.t === "search" ? searchTimeoutMs : defaultTimeoutMs,
+			},
 		);
 		if (response.redirect) throw new SourceError("redirect_rejected");
-		return Buffer.from(response.bytes).toString("utf8");
+		return {
+			xml: Buffer.from(response.bytes).toString("utf8"),
+			durationMs: response.durationMs,
+		};
 	}
 	download(input: string, indexer: string): ReleaseDownload {
 		try {
@@ -244,14 +254,19 @@ export class JackettTransport {
 		maximumBytes: number,
 		signal: AbortSignal,
 		keys: string[],
-		validateXml = false,
+		options: { validateXml?: boolean; timeoutMs?: number } = {},
 	) {
 		const combined = AbortSignal.any([signal, this.shutdown.signal]);
 		const exchange = async () => {
-			const response = await this.exchange(url, maximumBytes, combined);
+			const response = await this.exchange(
+				url,
+				maximumBytes,
+				combined,
+				options.timeoutMs ?? defaultTimeoutMs,
+			);
 			// Torznab can report throttling in HTTP 200 XML. Publish its cooldown
 			// before releasing admission to another request on the connection.
-			if (validateXml && !response.redirect)
+			if (options.validateXml && !response.redirect)
 				document(Buffer.from(response.bytes).toString("utf8"));
 			return response;
 		};
@@ -259,12 +274,15 @@ export class JackettTransport {
 			? this.requestGate.runMany(keys, combined, exchange)
 			: exchange();
 	}
-	private async exchange(url: URL, maximumBytes: number, signal: AbortSignal) {
-		const combined = AbortSignal.any([
-			signal,
-			this.shutdown.signal,
-			AbortSignal.timeout(30000),
-		]);
+	private async exchange(
+		url: URL,
+		maximumBytes: number,
+		signal: AbortSignal,
+		timeoutMs: number,
+	) {
+		const started = performance.now();
+		const timeout = AbortSignal.timeout(timeoutMs);
+		const combined = AbortSignal.any([signal, timeout]);
 		try {
 			const response = await request(url, {
 				dispatcher: this.agent,
@@ -279,7 +297,11 @@ export class JackettTransport {
 				await discardBody(response);
 				if (typeof response.headers.location !== "string")
 					throw new SourceError("redirect_rejected");
-				return { bytes: new Uint8Array(), redirect: response.headers.location };
+				return {
+					bytes: new Uint8Array(),
+					redirect: response.headers.location,
+					durationMs: Math.round(performance.now() - started),
+				};
 			}
 			if (status === 401 || status === 403) {
 				this.reportStatus(url, response, "authentication_failed");
@@ -314,20 +336,25 @@ export class JackettTransport {
 				}
 				chunks.push(Buffer.from(chunk));
 			}
-			return { bytes: new Uint8Array(Buffer.concat(chunks)), redirect: null };
+			return {
+				bytes: new Uint8Array(Buffer.concat(chunks)),
+				redirect: null,
+				durationMs: Math.round(performance.now() - started),
+			};
 		} catch (error) {
 			if (error instanceof SourceError) throw error;
-			const reason = combined.aborted
-				? signal.aborted || this.shutdown.signal.aborted
-					? "request_cancelled"
-					: "request_timeout"
-				: "upstream_failure";
+			let reason: "request_cancelled" | "request_timeout" | "upstream_failure" =
+				"upstream_failure";
+			if (signal.aborted) reason = "request_cancelled";
+			else if (timeout.aborted) reason = "request_timeout";
 			const fields = {
 				event: "acquisition.transport_failed",
 				host: url.host,
 				endpoint: url.pathname,
 				reason,
 				cause: causeCode(error),
+				durationMs: Math.round(performance.now() - started),
+				timeoutMs,
 			};
 			if (reason === "request_cancelled")
 				this.logger.debug(fields, "Source request cancelled.");

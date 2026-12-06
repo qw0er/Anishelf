@@ -38,7 +38,7 @@ const page = (
 	response = '<torznab:response offset="0" total="1"/>',
 ) =>
 	`<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>${response}${items}</channel></rss>`;
-function wire(options: { now?: () => number } = {}) {
+function wire(options: { now?: () => number; logger?: typeof logger } = {}) {
 	const agent = new MockAgent();
 	agent.disableNetConnect();
 	const transport = new JackettTransport(
@@ -145,6 +145,46 @@ test("bounded pagination de-duplicates aliases and detects a repeated page", asy
 	});
 	f.agent.assertNoPendingInterceptors();
 });
+
+test("Jackett allows slow search pages and logs each successful HTTP request once", async () => {
+	const logs: Record<string, unknown>[] = [];
+	const f = wire({
+		logger: pino(
+			{ level: "debug" },
+			{ write: (line) => logs.push(JSON.parse(line)) },
+		),
+	});
+	f.api({ t: "caps" }, caps);
+	f.api(
+		{ t: "search", q: "Example Season 2", limit: "2", offset: "0" },
+		page(item("one")),
+	);
+	const deadline = vi.spyOn(AbortSignal, "timeout");
+	try {
+		await f.client.capabilities("example", signal());
+		expect(deadline).toHaveBeenCalledExactlyOnceWith(30_000);
+		deadline.mockClear();
+
+		const result = await f.client.search(plan, signal());
+		expect(result.entries).toHaveLength(1);
+		expect(await f.client.search(plan, signal())).toEqual(result);
+		expect(deadline).toHaveBeenCalledExactlyOnceWith(90_000);
+	} finally {
+		deadline.mockRestore();
+	}
+	const completed = logs.filter(
+		(entry) => entry.event === "acquisition.jackett_search_request_completed",
+	);
+	expect(completed).toHaveLength(1);
+	expect(completed[0]).toMatchObject({
+		indexerId: "example",
+		durationMs: expect.any(Number),
+		count: 1,
+		offset: 0,
+	});
+	f.agent.assertNoPendingInterceptors();
+});
+
 test("empty search is cached briefly; missing pagination remains limited after expiry", async () => {
 	let now = 1000;
 	const f = wire({ now: () => now });

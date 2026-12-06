@@ -28,7 +28,7 @@ export class JackettClient {
 		this.pages = new JackettQueryCache(128, 10 * 1024 * 1024, this.now);
 	}
 	async indexers(signal: AbortSignal) {
-		const rows = await this.response(
+		const { value: rows } = await this.response(
 			null,
 			{ t: "indexers", configured: "true" },
 			signal,
@@ -42,7 +42,8 @@ export class JackettClient {
 	async capabilities(id: string, signal: AbortSignal) {
 		indexerId(id);
 		const result = await this.caps.read(id, signal, async (shared) => ({
-			value: await this.response(id, { t: "caps" }, shared, capabilities),
+			value: (await this.response(id, { t: "caps" }, shared, capabilities))
+				.value,
 			ttlMs: 15 * 60_000,
 			weight: 1,
 		}));
@@ -54,10 +55,12 @@ export class JackettClient {
 		parameters: Record<string, string>,
 		signal: AbortSignal,
 		parse: (xml: string) => T,
-	): Promise<T> {
+	): Promise<{ value: T; durationMs: number }> {
 		const keys = this.transport.requestKeys(id);
-		const operation = async () =>
-			parse(await this.transport.api(id, parameters, signal));
+		const operation = async () => {
+			const response = await this.transport.api(id, parameters, signal);
+			return { value: parse(response.xml), durationMs: response.durationMs };
+		};
 		try {
 			return this.transport.requestGate
 				? await operation()
@@ -108,7 +111,7 @@ export class JackettClient {
 			signal,
 			async (shared) => {
 				let weight = 0;
-				const parsed = await this.response(
+				const { value: parsed, durationMs } = await this.response(
 					id,
 					{
 						t: "search",
@@ -127,6 +130,18 @@ export class JackettClient {
 					},
 				);
 				const observedAt = this.now();
+				const level = durationMs >= 30_000 ? "info" : "debug";
+				this.options.logger?.[level](
+					{
+						event: "acquisition.jackett_search_request_completed",
+						indexerId: id,
+						generation: this.transport.generation,
+						durationMs,
+						count: parsed.count,
+						offset,
+					},
+					"Jackett returned a search page.",
+				);
 				return {
 					value: {
 						...parsed,
