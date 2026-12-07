@@ -68,9 +68,13 @@ the playback menu. You can also cache episodes or videos for offline playback;
 see the [desktop guide](../../apps/desktop/README.md).
 
 In **History**, choose **Resume** to continue from a saved position or
-**Rewatch** to start a completed video from the beginning. **Continue Watching**
-shows unfinished videos with a saved position. The Library resume shortcut
-appears when your most recent playback record can be resumed.
+**Rewatch** to start a completed video from the beginning. Use the page controls
+to browse older entries. Each page shows up to 20 available entries, with the
+most recently viewed first. The server keeps saved positions for the 10,000 most
+recently viewed sources across all library roots.
+
+**Continue Watching** shows unfinished videos with a saved position. The Library
+resume shortcut appears when your most recent playback record can be resumed.
 
 ## Bangumi viewing progress
 

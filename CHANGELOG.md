@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.0.4
+
+### Changed
+
+- Show playback history in pages of up to 20 available entries. The server keeps
+  saved playback positions for the 10,000 most recently viewed sources across
+  all library roots.
+- Show a status message when a manual magnet preview is still waiting for
+  torrent metadata, and let users cancel an in-progress preview.
+- Report a slow server response separately from an unreachable server when
+  checking a connection in the desktop app.
+
+### Fixed
+
+- Give slow acquisition requests more time to complete, including Jackett
+  searches, RSS refreshes and qBittorrent requests.
+- Improve loading over slow connections for provider artwork, system media
+  artwork, external subtitles and desktop offline downloads.
+
+See [Upgrading to 3.0.4](docs/guide/deployment.md#upgrading-to-304) for the
+playback history retention change and backup instructions.
+
 ## 3.0.3
 
 ### Changed

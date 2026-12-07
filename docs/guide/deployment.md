@@ -278,6 +278,17 @@ systemctl --user restart anishelf-backend.service anishelf-web.service
 
 [Back up](#backup-and-recovery) before updating. Always pull all selected images before replacing or restarting services, and keep Web and Backend on matching tags. Moving tags (`latest`, `testing`) resolve to new builds; pinned release tags stay pinned. Image updates do not upgrade deployment templates—use a newer installer and `reconfigure` when a release requires template changes.
 
+#### Upgrading to 3.0.4
+
+Stop the backend and [back up app data](#backup-and-recovery) before updating.
+If you use the bundled desktop backend, fully quit Anishelf and back up its
+desktop profile.
+
+On startup, the backend keeps saved playback positions for the 10,000 most
+recently viewed sources across all library roots and removes older positions.
+Restore the pre-update backup with the previous version if you need to recover
+positions removed during the upgrade.
+
 #### Upgrading from 2.3.3 to 3.0.0
 
 1. Stop the backend and [back up the complete app data](#backup-and-recovery),
