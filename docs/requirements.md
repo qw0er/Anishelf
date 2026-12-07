@@ -28,8 +28,7 @@ and the [Design system](development/design-system.md).
 
 Requirements describe outcomes rather than prescribing implementation. When code and
 documentation disagree, verify the intended behavior and update the affected documents.
-The current release is 3.0.0. See the [changelog](../CHANGELOG.md#300) for its
-changes.
+See the [changelog](../CHANGELOG.md) for changes by release.
 
 ## 2. Feature Inventory and Version Tracking
 

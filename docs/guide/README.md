@@ -60,6 +60,11 @@ In the desktop app, **Download video** saves the original and shows progress in
 the playback menu. You can also cache episodes or videos for offline playback;
 see the [desktop guide](../../apps/desktop/README.md).
 
+In **History**, choose **Resume** to continue from a saved position or
+**Rewatch** to start a completed video from the beginning. **Continue Watching**
+shows unfinished videos with a saved position. The Library resume shortcut
+appears when your most recent playback record can be resumed.
+
 ## Bangumi viewing progress
 
 Set Bangumi as the default metadata source in Library settings, then create a

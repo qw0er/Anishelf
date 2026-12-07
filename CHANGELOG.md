@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.2
+
+### Changed
+
+- Fade content below the desktop title bar as the page scrolls.
+
+### Fixed
+
+- Use saved playback completion to choose **Resume** or **Rewatch** in History
+  and keep completed videos out of **Continue Watching** and the Library resume
+  shortcut.
+- Restore download and tracking actions on detail pages when using the Web
+  client over HTTP on a local network.
+- Keep mobile navigation links visible above the translucent tab bar on iOS.
+- Prevent a white flash when the desktop app starts in dark mode.
+
+The backend migrates the playback database automatically on startup. Back up
+your app data before updating and use matching Web and Backend versions.
+
 ## 3.0.1
 
 ### Changed
