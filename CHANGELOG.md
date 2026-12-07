@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.1
+
+### Changed
+
+- Cache anime banners as WebP at up to 1,440 pixels wide. Refresh previously
+  cached banners from the provider on demand.
+- Refine the desktop app's main scrollbar for light and dark themes and keep
+  the vertical scrollbar clear of the title bar.
+
 ## 3.0.0
 
 See [Upgrading from 2.3.3 to 3.0.0](docs/guide/deployment.md#upgrading-from-233-to-300)
