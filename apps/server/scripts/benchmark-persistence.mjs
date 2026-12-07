@@ -6,6 +6,7 @@ import { join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
+import { compareSqlite } from "./benchmark-sqlite.mjs";
 
 const backend = process.env.ANISHELF_BENCHMARK_BACKEND_DIR
 	? pathToFileURL(resolve(process.env.ANISHELF_BENCHMARK_BACKEND_DIR) + sep)
@@ -152,12 +153,15 @@ async function hotPaths(root) {
 		.toBuffer();
 	const directory = join(root, "hot-paths");
 	const db = ApplicationDatabase.open(directory);
+	let coverRequests = 0;
 	const art = new MetadataArtworkCache({
 		dataDir: directory,
 		store: db.metadata,
 		hosts: ["example.test"],
-		fetch: async () =>
-			new Response(image, { headers: { "Content-Type": "image/png" } }),
+		fetch: async () => {
+			coverRequests++;
+			return new Response(image, { headers: { "Content-Type": "image/png" } });
+		},
 	});
 	try {
 		await art.initialize();
@@ -180,6 +184,24 @@ async function hotPaths(root) {
 			bytes: db.metadata
 				.artworks()
 				.reduce((total, asset) => total + asset.sizeBytes, 0),
+		};
+
+		const warm = measurement();
+		warm.sample();
+		const requestsBefore = coverRequests;
+		const warmStatuses = await Promise.all(
+			Array.from({ length: coverCount }, (_, id) =>
+				art.get(`cover-${id}`, `https://example.test/${id}.png`, {}),
+			),
+		);
+		if (
+			warmStatuses.some((entry) => entry.status !== "ready") ||
+			coverRequests !== requestsBefore
+		)
+			throw new Error("Warm cover requests did not reuse cached bytes.");
+		const warmCovers = {
+			...warm.report(),
+			upstreamRequests: coverRequests - requestsBefore,
 		};
 
 		const startedAt = Date.now();
@@ -206,6 +228,7 @@ async function hotPaths(root) {
 		return {
 			singleFileUpdate,
 			concurrentCovers,
+			warmCovers,
 			playback: {
 				...playback.report(),
 				transactions: heartbeats,
@@ -218,18 +241,29 @@ async function hotPaths(root) {
 	}
 }
 
-const root = await mkdtemp(join(tmpdir(), "anishelf-persistence-benchmark-"));
+const root = await mkdtemp(
+	join(
+		process.env.ANISHELF_BENCHMARK_WORK_DIR ?? tmpdir(),
+		"anishelf-persistence-benchmark-",
+	),
+);
 try {
 	console.log(
 		JSON.stringify(
-			{
-				node: process.version,
-				platform: process.platform,
-				fileCount,
-				coverCount,
-				cold: await scan(root),
-				...(await hotPaths(root)),
-			},
+			process.argv.includes("--sqlite")
+				? {
+						node: process.version,
+						platform: process.platform,
+						sqlite: await compareSqlite(root, backend),
+					}
+				: {
+						node: process.version,
+						platform: process.platform,
+						fileCount,
+						coverCount,
+						cold: await scan(root),
+						...(await hotPaths(root)),
+					},
 			null,
 			2,
 		),

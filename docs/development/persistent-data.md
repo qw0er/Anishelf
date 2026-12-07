@@ -65,7 +65,7 @@ The primary database (`anishelf.sqlite`, WAL mode) currently contains 76 busines
 | **Tracking state & intents** | `tracking_connection`, `tracking_intent_versions`, `tracking_operations`, `tracking_commands` | `tracking_operations` capped at **1,000 rows** (max 100 pending); `tracking_commands` retains latest **90 days** (cap **2,000 rows**); connection and intent versions permanent |
 | **Metadata identities & pinned/detail snapshots** | `metadata_references`, `metadata_works`, `metadata_pins`, `metadata_snapshots` (`detail` and `relations` kinds only) | `metadata_references` and pinned/referenced snapshots are permanent; unpinned `detail`/`relations` snapshots capped at **2,000 rows** LRU; `accessed_at` flushed every **5 min** + shutdown |
 | **Acquisition & downloads** | `acquisition_sources`, `acquisition_source_downloads`, `acquisition_feeds`, `acquisition_feeds_entries`, `acquisition_subscriptions`, `acquisition_authorizations`, `acquisition_watching_policy`, `acquisition_watching_members`, `acquisition_destination`, `acquisition_directories`, `acquisition_manual_episode_sources` | Retain feed entries with their validators across restarts, including entries that have rolled off the upstream feed. Preserve download inputs referenced by pending work. Active entities permanent; `acquisition_manual_episode_sources` pruned after **90 days** once unreferenced |
-| **Acquisition history & candidates** | `acquisition_candidates`, `acquisition_candidates_reasons`, `acquisition_requests`, `acquisition_request_commands`, `acquisition_episode_claims`, `acquisition_transfers`, `acquisition_transfer_files`, `acquisition_transfer_file_targets` | `acquisition_candidates*`: per active subscription retain skipped/expired candidates from latest **90 days or 500 rows**; completed (`available`/`missing`) `acquisition_requests` and related transfers/claims older than **90 days** with no active claims/transfers are deleted; `acquisition_request_commands` retained for **30 days** |
+| **Acquisition history & candidates** | `acquisition_candidates`, `acquisition_candidates_reasons`, `acquisition_requests`, `acquisition_request_commands`, `acquisition_episode_claims`, `acquisition_transfers`, `acquisition_transfer_files`, `acquisition_transfer_file_targets` | Retire replaced candidates and exclude them from active selection. Keep skipped or retired candidates and their reasons for up to **90 days**, capped at **500 rows** per subscription, and preserve candidates referenced by download requests. Prune completed (`available`/`missing`) requests older than **90 days** once their claims and transfers are inactive. Retain command receipts for **30 days** after creation and preserve receipts for active requests. |
 | **Preparation** | `prepared_artifacts`, `preparation_tasks` (+ 3 snapshot child tables) | `prepared_artifacts` reconciled with disk and missing sources every 2h; `preparation_tasks` retains active tasks, tasks linked to existing artifacts, and latest **30 days or 200** terminal tasks; live progress kept strictly in memory |
 
 RSS polling sends conditional headers only when the matching local snapshot is available. A cache miss loads the durable snapshot or triggers an unconditional fetch. If a conditional response has no body and the snapshot is unavailable, retry without validators before marking the feed checked. Merge a fresh response with retained entries under the existing retention policy.
@@ -284,6 +284,24 @@ builds. The results describe this fixture and process run.
 
 WebP trades decode and encode time and native memory for smaller cache files. The
 workload uses a flat 1,200 × 800 test image, so the size ratio depends on real cover
-content. The main database retains `synchronous = FULL` and SQLite's default pager
-and temporary storage settings. Playback progress still commits each accepted
-heartbeat directly.
+content. In a separate warm-cache comparison, 12 requests completed in 4 ms before
+O24 and 6 ms with O24, with zero upstream requests in both cases. An unchanged
+projected detail schedules a recency touch without saving or pruning snapshots.
+
+Run `npm run benchmark:persistence --workspace @anishelf/backend -- --sqlite`
+to compare SQLite settings independently. Set `ANISHELF_BENCHMARK_WORK_DIR` to
+a directory on the volume being measured. Each trial uses a fresh copy of the
+same main database with 12,000 metadata snapshots, 20 read and sort samples, and
+240 direct playback commits. Each row changes one setting from the baseline.
+
+| SQLite setting on Btrfs | Point reads, median | Sort, median / p95 | Total commit time | Sampled RSS increase |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 4.99 ms | 17.78 / 22.78 ms | 824.58 ms | 22.6 MiB |
+| `cache_size = -32000` | 4.83 ms | 17.34 / 22.90 ms | 801.20 ms | 22.8 MiB |
+| `temp_store = MEMORY` | 4.79 ms | 17.54 / 22.39 ms | 851.79 ms | 22.6 MiB |
+| `synchronous = NORMAL` | 4.83 ms | 17.63 / 21.78 ms | 20.39 ms | 22.9 MiB |
+
+All four trials grew the WAL by 1,977,632 bytes. The observed read savings were
+small enough to retain the existing pager and temporary storage settings. The
+main database keeps `synchronous = FULL` for durability and commits each accepted
+playback heartbeat directly.

@@ -1,13 +1,20 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
-import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
+import {
+	SourceError,
+	sourcePolicy,
+} from "../../../../src/modules/acquisition/sources/domain/model.js";
 import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
-import type { SourceInput } from "../../../../src/modules/acquisition/sources/public.js";
+import type {
+	SourceInput,
+	SourcesApi,
+} from "../../../../src/modules/acquisition/sources/public.js";
+import type { FeedTransport } from "../../../../src/modules/acquisition/sources/rss/ports.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -15,6 +22,76 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 });
 const hash = "a".repeat(40);
+
+test("RSS reloads validators and retains entries that rolled off upstream after cache clearing", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "anishelf-rss-storage-"));
+	cleanup.push(() => rm(directory, { recursive: true, force: true }));
+	const dataDir = join(directory, "data");
+	const cacheDir = join(directory, "cache");
+	const input = { kind: "feed" as const, url: "https://example.org/feed" };
+	const logger = pino({ level: "silent" });
+	let clock = 1000;
+	const xml = (episode: number, btih: string) =>
+		`<rss version="2.0"><channel><item><title>Example - ${episode}</title><guid>${episode}</guid><enclosure type="application/x-bittorrent" url="magnet:?xt=urn:btih:${btih}"/></item></channel></rss>`;
+	const fetch = vi.fn<FeedTransport["fetch"]>();
+	const withSources = async (run: (api: SourcesApi) => Promise<void>) => {
+		await mkdir(cacheDir);
+		const database = ApplicationDatabase.open(
+			dataDir,
+			undefined,
+			logger,
+			cacheDir,
+		);
+		try {
+			const module = await createSourcesModule({
+				dataDir,
+				store: database.acquisition,
+				logger,
+				transport: { fetch, close: async () => {} },
+				now: () => clock,
+			});
+			try {
+				await run(module.api);
+			} finally {
+				await module.runtime.close();
+			}
+		} finally {
+			database.close();
+		}
+	};
+	const lastModified = "Tue, 20 Oct 2026 10:00:00 GMT";
+	fetch.mockResolvedValueOnce({ xml: xml(3, hash), etag: "old", lastModified });
+	await withSources(async (api) => (await api.fetch(input)).commit(() => {}));
+	await rm(cacheDir, { recursive: true });
+	clock += sourcePolicy.refreshIntervalMs;
+	fetch
+		.mockResolvedValueOnce({ xml: null, etag: "old", lastModified })
+		.mockResolvedValueOnce({
+			xml: xml(4, "b".repeat(40)),
+			etag: "new",
+			lastModified: null,
+		});
+	await withSources(async (api) => {
+		const cached = await api.fetch(input);
+		expect(fetch).toHaveBeenLastCalledWith(
+			input.url,
+			expect.objectContaining({ etag: "old", lastModified }),
+			expect.any(AbortSignal),
+		);
+		expect(cached.snapshot.entries.map((entry) => entry.title)).toEqual([
+			"Example - 3",
+		]);
+		cached.commit(() => {});
+		clock += sourcePolicy.refreshIntervalMs;
+		const fresh = await api.fetch(input);
+		fresh.commit(() => {});
+		expect(api.snapshot(input)?.entries.map((entry) => entry.title)).toEqual([
+			"Example - 3",
+			"Example - 4",
+		]);
+	});
+});
+
 async function fixture() {
 	const directory = await mkdtemp(join(tmpdir(), "anishelf-source-boundary-"));
 	cleanup.push(() => rm(directory, { recursive: true, force: true }));

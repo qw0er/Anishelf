@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
+import pino from "pino";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ApplicationDatabase } from "../../../src/app/bootstrap/database.js";
 
@@ -70,6 +71,77 @@ it("updates legacy web sessions and rejects writes after rotation, expiry, or de
 		sessions.compareAndSetSession(id, generation, rotated, expiresAt),
 	).toBe(false);
 	expect(sessions.readSession(id, now)).toBeUndefined();
+});
+
+it("keeps recently retired candidates and prunes expired history without changing the active set", () => {
+	const subscription = {
+		workKey: "work",
+		feedId: null,
+		startEpisode: 1,
+		enabled: true,
+		revision: "subscription",
+	};
+	const candidate = {
+		id: "first",
+		workKey: subscription.workKey,
+		entryId: "entry",
+		title: "Old selection",
+		episode: 1,
+		status: "selected" as const,
+		reasons: ["fixture"],
+		version: "v1",
+		snapshotId: "snapshot",
+		publishedAt: null,
+	};
+	database.acquisition.saveSubscription(subscription, [candidate]);
+	const replacement = {
+		...candidate,
+		id: "latest",
+		title: "Current selection",
+	};
+	expect(
+		database.acquisition.updateCandidates(subscription, [replacement]),
+	).toBe(true);
+	expect(database.acquisition.candidates(subscription.workKey)).toEqual([
+		replacement,
+	]);
+
+	const raw = new Database(join(directory, "anishelf.sqlite"));
+	try {
+		const retired = raw
+			.prepare("SELECT retired_at FROM acquisition_candidates WHERE id = ?")
+			.get(candidate.id);
+		expect(retired).toEqual({ retired_at: expect.any(Number) });
+		expect(
+			raw
+				.prepare(
+					"SELECT value FROM acquisition_candidates_reasons WHERE parent_id = ?",
+				)
+				.pluck()
+				.get(candidate.id),
+		).toBe("fixture");
+		raw
+			.prepare("UPDATE acquisition_candidates SET retired_at = ? WHERE id = ?")
+			.run(Date.now() - 91 * 86_400_000, candidate.id);
+		database.startMaintenance(pino({ enabled: false }));
+		expect(
+			raw
+				.prepare("SELECT id FROM acquisition_candidates WHERE id = ?")
+				.get(candidate.id),
+		).toBeUndefined();
+		expect(
+			raw
+				.prepare(
+					"SELECT value FROM acquisition_candidates_reasons WHERE parent_id = ?",
+				)
+				.get(candidate.id),
+		).toBeUndefined();
+		expect(database.acquisition.candidates(subscription.workKey)).toEqual([
+			replacement,
+		]);
+	} finally {
+		raw.close();
+	}
 });
 
 describe("playback persistence", () => {

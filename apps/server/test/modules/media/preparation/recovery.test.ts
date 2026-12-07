@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { PreparedMediaFiles } from "../../../../src/modules/media/artifacts/files.js";
 import { preparationPolicy } from "../../../../src/modules/media/preparation/policy.js";
+import * as filesystem from "../../../../src/platform/filesystem.js";
 import { DomainError } from "../../../../src/shared/errors.js";
 
 import {
@@ -21,7 +22,7 @@ setupTestLifecycle();
 test("publication moves the validated output into the prepared cache", async () => {
 	const f = await fixture();
 	const files = new PreparedMediaFiles(join(f.dataDir, "prepared-media"));
-	await files.initialize([]);
+	await files.initialize([], preparationPolicy.minimumFreeBytes);
 	const output = join(f.dataDir, "validated-output");
 	await writeFile(output, "video", { flush: true });
 	const id = "a".repeat(64);
@@ -107,6 +108,41 @@ test("periodic cleanup removes missing sources even after the catalog forgets th
 	await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
+test.each(["missing", "wrong size"])(
+	"periodic reconciliation invalidates a published copy with a %s file",
+	async (problem) => {
+		const f = await fixture();
+		const ready = await completed(
+			f,
+			await taskId(f.preparation.create(await f.input())),
+		);
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		await f.restart();
+		const path = join(f.dataDir, "prepared-media", `${ready.artifactId}.media`);
+		if (problem === "missing") await rm(path);
+		else await writeFile(path, "truncated");
+		const snapshot = vi
+			.spyOn(f.library.sources, "hasSnapshot", "get")
+			.mockReturnValue(false);
+		try {
+			await vi.advanceTimersByTimeAsync(preparationPolicy.cleanupIntervalMs);
+			await expect
+				.poll(() => f.database.preparation.get(ready.id)?.state)
+				.toMatchObject({
+					status: "failed",
+					failureReason: "cache-missing",
+				});
+			expect(
+				f.database.preparation.artifact(required(ready.artifactId)),
+			).toBeUndefined();
+			await expect(readFile(path)).rejects.toMatchObject({ code: "ENOENT" });
+			await expect(readFile(f.sourcePath)).resolves.toBeInstanceOf(Buffer);
+		} finally {
+			snapshot.mockRestore();
+		}
+	},
+);
+
 test("periodic cleanup preserves valid copies and retries unavailable roots", async () => {
 	const f = await fixture();
 	const ready = await completed(
@@ -188,7 +224,7 @@ test("periodic cleanup never overlaps and shutdown waits for an in-flight sweep"
 			return original(expected);
 		});
 	await vi.advanceTimersByTimeAsync(preparationPolicy.cleanupIntervalMs * 3);
-	expect(open).toHaveBeenCalledTimes(1);
+	await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
 	let closed = false;
 	const closing = f.application.close().then(() => {
 		closed = true;
@@ -223,7 +259,7 @@ test("periodic cleanup preserves copies on file access errors and skips an unini
 			return resources;
 		});
 	await vi.advanceTimersByTimeAsync(preparationPolicy.cleanupIntervalMs);
-	expect(open).toHaveBeenCalled();
+	await vi.waitFor(() => expect(open).toHaveBeenCalled());
 	expect(
 		f.database.preparation.artifact(required(ready.artifactId)),
 	).toBeDefined();
@@ -259,4 +295,60 @@ test("migrates registered legacy copies and preserves unrelated files", async ()
 	await expect(readFile(join(previous, "keep.txt"), "utf8")).resolves.toBe(
 		"keep",
 	);
+});
+
+test("cross-device migration preserves the disk reserve and recovers interrupted copies", async () => {
+	const f = await fixture();
+	const ready = await completed(
+		f,
+		await taskId(f.preparation.create(await f.input())),
+	);
+	const id = required(ready.artifactId);
+	const artifact = required(f.database.preparation.artifact(id));
+	const legacy = join(f.dataDir, "cache", "legacy-migration");
+	const files = new PreparedMediaFiles(
+		join(f.dataDir, "migration-target"),
+		undefined,
+		legacy,
+	);
+	const destination = files.path(id);
+	const pending = `${destination}.migration-pending`;
+	const source = join(legacy, `${id}.media`);
+	const contents = await readFile(
+		join(f.dataDir, "prepared-media", `${id}.media`),
+	);
+	await mkdir(legacy, { recursive: true });
+	await writeFile(source, contents);
+	const move = filesystem.renameFile;
+	vi.spyOn(filesystem, "renameFile").mockImplementation(async (from, to) => {
+		if (from === source)
+			throw Object.assign(new Error("Cross-device rename"), { code: "EXDEV" });
+		await move(from, to);
+	});
+	const reserve = 1024;
+	const free = vi
+		.spyOn(files, "availableBytes")
+		.mockResolvedValue(artifact.sizeBytes + reserve - 1);
+	await expect(files.initialize([artifact], reserve)).rejects.toThrow(
+		"Insufficient space",
+	);
+	expect(await readFile(source)).toEqual(contents);
+	await expect(readFile(destination)).rejects.toMatchObject({ code: "ENOENT" });
+
+	await writeFile(pending, "partial copy");
+	free.mockResolvedValue(artifact.sizeBytes + reserve);
+	await expect(files.initialize([artifact], reserve)).resolves.toEqual(
+		new Set([id]),
+	);
+	expect(await readFile(destination)).toEqual(contents);
+	await expect(readFile(source)).rejects.toMatchObject({ code: "ENOENT" });
+	await expect(readFile(pending)).rejects.toMatchObject({ code: "ENOENT" });
+
+	await writeFile(source, contents);
+	free.mockResolvedValue(0);
+	await expect(files.initialize([artifact], reserve)).resolves.toEqual(
+		new Set([id]),
+	);
+	expect(await readFile(destination)).toEqual(contents);
+	await expect(readFile(source)).rejects.toMatchObject({ code: "ENOENT" });
 });

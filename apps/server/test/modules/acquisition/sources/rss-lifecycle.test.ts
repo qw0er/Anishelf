@@ -43,6 +43,34 @@ test("unchanged feeds reuse parsed evidence; failures retain candidates, validat
 	expect(f.logs.join("")).not.toContain("private-feed-token");
 });
 
+test("a bodyless response without a snapshot retries unconditionally and publishes only the recovered feed", async () => {
+	const f = await fixture();
+	f.fetch
+		.mockResolvedValueOnce({
+			xml: null,
+			etag: "unsolicited",
+			lastModified: null,
+		})
+		.mockResolvedValueOnce({
+			xml: feed(),
+			etag: "recovered",
+			lastModified: null,
+		});
+	const saved = await f.subscribe();
+	const binding = saved.subscription;
+	if (!binding?.feedId) throw new Error("Missing fixture subscription");
+	expect(f.fetch).toHaveBeenCalledTimes(2);
+	for (const [, validators] of f.fetch.mock.calls)
+		expect(validators).toEqual({ etag: null, lastModified: null });
+	expect(f.database.acquisition.feed(binding.feedId)).toMatchObject({
+		etag: "recovered",
+		entries: [
+			expect.objectContaining({ title: "[Group] Frieren - 03 [1080p]" }),
+		],
+	});
+	expect(f.logs.join("")).toContain("acquisition.rss_retry_without_snapshot");
+});
+
 test("saving is local, rejects stale revisions and persists initial source failures for retry", async () => {
 	const f = await fixture();
 	const input = {

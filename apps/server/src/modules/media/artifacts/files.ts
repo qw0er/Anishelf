@@ -33,7 +33,10 @@ export class PreparedMediaFiles {
 			throw new Error("Invalid prepared artifact identity.");
 		return join(this.root, `${id}.media`);
 	}
-	async initialize(artifacts: PreparedArtifact[]): Promise<Set<string>> {
+	async initialize(
+		artifacts: PreparedArtifact[],
+		minimumFreeBytes: number,
+	): Promise<Set<string>> {
 		await mkdir(this.root, {
 			recursive: true,
 			mode: storageRules.directoryMode,
@@ -41,7 +44,7 @@ export class PreparedMediaFiles {
 		const root = await lstat(this.root);
 		if (!root.isDirectory() || root.isSymbolicLink())
 			throw new Error("Invalid prepared media directory.");
-		await this.migrate(artifacts);
+		await this.migrate(artifacts, minimumFreeBytes);
 		const keep = new Set(artifacts.map((artifact) => `${artifact.id}.media`));
 		for (const entry of await readdir(this.root, { withFileTypes: true })) {
 			const { name } = entry;
@@ -83,7 +86,10 @@ export class PreparedMediaFiles {
 		}
 		return valid;
 	}
-	private async migrate(artifacts: PreparedArtifact[]): Promise<void> {
+	private async migrate(
+		artifacts: PreparedArtifact[],
+		minimumFreeBytes: number,
+	): Promise<void> {
 		if (!this.legacyRoot || this.legacyRoot === this.root || !artifacts.length)
 			return;
 		const legacy = this.legacyRoot;
@@ -99,11 +105,13 @@ export class PreparedMediaFiles {
 			const destination = this.path(artifact.id);
 			const source = join(legacy, `${artifact.id}.media`);
 			const pending = `${destination}.migration-pending`;
+			let stage = "verify-source";
 			try {
 				const sourceInfo = await lstat(source).catch(missingFile);
 				if (!sourceInfo) continue;
 				const handle = await this.openAt(source, artifact.sizeBytes);
 				await handle.close();
+				stage = "verify-destination";
 				const existing = await lstat(destination).catch(missingFile);
 				if (existing) {
 					if (
@@ -115,24 +123,33 @@ export class PreparedMediaFiles {
 							"Existing prepared copy conflicts with the legacy copy.",
 						);
 				} else {
+					stage = "rename";
 					try {
 						await renameFile(source, destination);
 					} catch (error) {
 						if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+						stage = "copy-cross-device";
 						await this.copyLegacy(
 							source,
 							pending,
 							destination,
 							artifact.sizeBytes,
+							minimumFreeBytes,
 						);
 					}
 				}
+				stage = "sync-destination";
 				await syncDirectory(this.root);
+				stage = "cleanup-legacy";
 				await removeFile(source, { force: true });
 				await removeFile(pending, { force: true });
 				await syncDirectory(legacy);
 				this.logger?.info(
-					{ event: "preparation.artifact_migrated", artifactId: artifact.id },
+					{
+						event: "preparation.artifact_migrated",
+						artifactId: artifact.id,
+						stage: "complete",
+					},
 					"Prepared media migrated.",
 				);
 			} catch (err) {
@@ -140,6 +157,7 @@ export class PreparedMediaFiles {
 					{
 						event: "preparation.artifact_migration_deferred",
 						artifactId: artifact.id,
+						stage,
 						err,
 					},
 					"Prepared media migration requires a retry.",
@@ -153,10 +171,11 @@ export class PreparedMediaFiles {
 		pending: string,
 		destination: string,
 		sizeBytes: number,
+		minimumFreeBytes: number,
 	) {
-		if ((await this.availableBytes()) < sizeBytes)
-			throw new Error("Insufficient space to migrate the prepared copy.");
 		await removeFile(pending, { force: true });
+		if ((await this.availableBytes()) - sizeBytes < minimumFreeBytes)
+			throw new Error("Insufficient space to migrate the prepared copy.");
 		await copyFile(source, pending, constants.COPYFILE_EXCL);
 		const target = await open(pending, constants.O_RDWR | constants.O_NOFOLLOW);
 		try {

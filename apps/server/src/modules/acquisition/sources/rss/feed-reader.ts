@@ -15,14 +15,19 @@ export class FeedReader {
 	async fetch(feed: FeedRecord): Promise<FeedRecord> {
 		this.context.open();
 		const unconditional = { etag: null, lastModified: null };
-		const validators = feed.checkedAt === null ? unconditional : feed;
-		const fetch = () =>
-			this.options.transport.fetch(feed.url, validators, this.context.signal);
-		const response = await (this.options.gate &&
-		this.options.transport.requestGate !== this.options.gate
-			? this.options.gate.run(null, this.context.signal, fetch)
-			: fetch());
-		if (response.xml === null && feed.checkedAt === null)
+		const hasSnapshot = feed.checkedAt !== null;
+		let response = await this.request(
+			feed.url,
+			hasSnapshot ? feed : unconditional,
+		);
+		if (response.xml === null && !hasSnapshot) {
+			this.options.logger.debug(
+				{ event: "acquisition.rss_retry_without_snapshot", feedId: feed.id },
+				"Feed returned no body without a local snapshot. Retrying without validators.",
+			);
+			response = await this.request(feed.url, unconditional);
+		}
+		if (response.xml === null && !hasSnapshot)
 			throw new SourceError("invalid_response");
 		const entries =
 			response.xml === null ? feed.entries : this.options.parse(response.xml);
@@ -51,5 +56,15 @@ export class FeedReader {
 			failures: 0,
 			error: null,
 		};
+	}
+	private request(
+		url: string,
+		validators: Pick<FeedRecord, "etag" | "lastModified">,
+	) {
+		const { gate, transport } = this.options;
+		const fetch = () => transport.fetch(url, validators, this.context.signal);
+		return gate && transport.requestGate !== gate
+			? gate.run(null, this.context.signal, fetch)
+			: fetch();
 	}
 }

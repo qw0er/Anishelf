@@ -201,11 +201,12 @@ test("the playback catalog includes ready copies when original inspection is bus
 	]);
 });
 
-test("cleanupMissingSources aggregates deferred cleanup errors into one warn summary", async () => {
+test("reconcileArtifacts aggregates deferred cleanup errors into one warn summary", async () => {
 	const warn = vi.fn();
 	const debug = vi.fn();
 	const artifacts = new PreparationArtifacts({
 		closed: false,
+		files: { open: async () => ({ close: async () => {} }) },
 		sources: {
 			hasSnapshot: true,
 			accessRevision: "rev-1",
@@ -235,7 +236,7 @@ test("cleanupMissingSources aggregates deferred cleanup errors into one warn sum
 		logger: { info: vi.fn(), warn, debug },
 	} as unknown as ConstructorParameters<typeof PreparationArtifacts>[0]);
 
-	await artifacts.cleanupMissingSources();
+	await artifacts.reconcileArtifacts();
 
 	expect(debug).toHaveBeenCalledTimes(2);
 	expect(warn).toHaveBeenCalledTimes(1);

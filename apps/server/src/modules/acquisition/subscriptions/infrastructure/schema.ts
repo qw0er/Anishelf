@@ -57,6 +57,7 @@ export const acquisitionSubscriptions = sqliteTable(
 export const acquisitionCandidates = sqliteTable(
 	"acquisition_candidates",
 	{
+		retiredAt: integer("retired_at"),
 		recordedAt: integer("recorded_at")
 			.notNull()
 			.default(0)
@@ -85,7 +86,7 @@ export const acquisitionCandidates = sqliteTable(
 			"acquisition_candidates_status_0",
 			sql`${table.status} IN ('selected', 'skipped')`,
 		),
-		index("acquisition_candidates_work").on(table.workKey),
+		index("acquisition_candidates_work").on(table.workKey, table.retiredAt),
 	],
 );
 export const acquisitionCandidatesReasons = sqliteTable(

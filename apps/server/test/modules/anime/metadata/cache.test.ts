@@ -64,6 +64,32 @@ test("fresh cache survives database restart and returned values are independent"
 	expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
+test("warm projected details keep access writes buffered until maintenance", async () => {
+	const { publicMetadata, database, fetcher } = await setup();
+	const work = publicMetadata.resolveReference("154587");
+	const first = await publicMetadata.get(work);
+	const storedTime = database.metadata.get(first.snapshotId)?.accessedAt;
+	const save = vi.spyOn(database.metadata, "save");
+	const prune = vi.spyOn(database.metadata, "prune");
+	const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 30_000);
+	try {
+		expect(await publicMetadata.get(work)).toEqual(first);
+		expect(fetcher).toHaveBeenCalledTimes(1);
+		expect(save).not.toHaveBeenCalled();
+		expect(prune).not.toHaveBeenCalled();
+		expect(database.metadata.get(first.snapshotId)?.accessedAt).toBe(
+			storedTime,
+		);
+		database.metadata.prune(
+			metadataDefaults.searchKeys,
+			metadataDefaults.snapshots,
+		);
+		expect(database.metadata.get(first.snapshotId)?.accessedAt).toBe(now());
+	} finally {
+		now.mockRestore();
+	}
+});
+
 test("stale snapshots return immediately, coalesce refresh and expose failures", async () => {
 	const warn = vi.spyOn(logger, "warn");
 	const debug = vi.spyOn(logger, "debug");

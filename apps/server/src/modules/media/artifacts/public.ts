@@ -21,7 +21,10 @@ export class InvalidPreparedMediaError extends Error {
 }
 export interface PreparedMediaFiles {
 	path(id: string): string;
-	initialize(artifacts: PreparedArtifact[]): Promise<Set<string>>;
+	initialize(
+		artifacts: PreparedArtifact[],
+		minimumFreeBytes: number,
+	): Promise<Set<string>>;
 	availableBytes(): Promise<number>;
 	publish(id: string, processedPath: string, sizeBytes: number): Promise<void>;
 	open(artifact: PreparedArtifact): Promise<FileHandle>;
@@ -50,7 +53,7 @@ export interface PreparationArtifacts {
 		task: PreparationTask,
 		reason: PreparationFailureReason,
 	): Promise<void>;
-	cleanupMissingSources(): Promise<void>;
+	reconcileArtifacts(): Promise<void>;
 	inspect(id: string): Promise<PreparationView>;
 	open(id: string): Promise<{
 		path: string;

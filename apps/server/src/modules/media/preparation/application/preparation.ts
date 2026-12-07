@@ -84,7 +84,7 @@ export class PreparationApplication implements PreparationApi {
 		this.policy = options.policy;
 		this.cleanup = new PreparationCleanup(
 			options.policy.cleanupIntervalMs,
-			() => options.services.artifacts.cleanupMissingSources(),
+			() => options.services.artifacts.reconcileArtifacts(),
 			options.services.context.logger,
 		);
 	}

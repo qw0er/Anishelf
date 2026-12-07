@@ -45,11 +45,11 @@ export function startRetention(
 			[
 				`DELETE FROM acquisition_candidates WHERE id IN (
 				SELECT id FROM (
-					SELECT id, recorded_at, row_number() OVER (
-						PARTITION BY work_key ORDER BY recorded_at DESC, rowid DESC
+					SELECT id, coalesce(retired_at, recorded_at) AS last_seen, row_number() OVER (
+						PARTITION BY work_key ORDER BY coalesce(retired_at, recorded_at) DESC, rowid DESC
 					) AS position
-					FROM acquisition_candidates WHERE status = 'skipped'
-				) WHERE recorded_at < ? OR position > 500
+					FROM acquisition_candidates WHERE status = 'skipped' OR retired_at IS NOT NULL
+				) WHERE last_seen < ? OR position > 500
 			) AND NOT EXISTS (SELECT 1 FROM acquisition_requests WHERE candidate_id = acquisition_candidates.id)
 			`,
 				now - 90 * day,

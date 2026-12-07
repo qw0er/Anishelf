@@ -14,8 +14,14 @@ import type {
 	PreparedArtifact,
 } from "../preparation/public.js";
 import type { ArtifactContext } from "./public.js";
-
 import { InvalidPreparedMediaError } from "./public.js";
+
+function isMissingArtifact(error: unknown): boolean {
+	return (
+		error instanceof InvalidPreparedMediaError ||
+		(error instanceof Error && "code" in error && error.code === "ENOENT")
+	);
+}
 
 /** Only operations on the same artifact serialize. Planning and task control never acquire this gate. */
 export class PreparationArtifacts {
@@ -89,9 +95,9 @@ export class PreparationArtifacts {
 			this.discard(this.context.required(task.id), reason),
 		);
 	}
-	/** Inspect persisted paths so a refreshed catalog cannot hide deleted sources. */
-	async cleanupMissingSources(): Promise<void> {
-		if (this.context.closed || !this.context.sources.hasSnapshot) return;
+	/** Check published copies and their persisted source paths independently of catalog scans. */
+	async reconcileArtifacts(): Promise<void> {
+		if (this.context.closed) return;
 		const deferred: Array<{
 			artifactId: string;
 			errorName: string;
@@ -108,6 +114,23 @@ export class PreparationArtifacts {
 						return;
 					const task = this.context.required(artifact.taskId);
 					if (task.state.status !== "ready") return;
+					try {
+						const file = await this.context.files.open(artifact);
+						await file.close();
+					} catch (error) {
+						if (!isMissingArtifact(error)) throw error;
+						if (this.context.closed) return;
+						await this.discard(task, "cache-missing");
+						this.context.logger.info(
+							{
+								event: "preparation.artifact_missing",
+								artifactId: artifact.id,
+							},
+							"Prepared copy invalidated because its published file is missing or invalid.",
+						);
+						return;
+					}
+					if (this.context.closed || !this.context.sources.hasSnapshot) return;
 					const expected = {
 						identity: task.spec.source,
 						accessRevision: this.context.sources.accessRevision,
@@ -216,11 +239,7 @@ export class PreparationArtifacts {
 					},
 					"Existing prepared media retained until output inspection is available.",
 				);
-			} else if (
-				!(error instanceof InvalidPreparedMediaError) &&
-				!(error instanceof Error && "code" in error && error.code === "ENOENT")
-			)
-				throw error;
+			} else if (!isMissingArtifact(error)) throw error;
 			else await this.discard(task, "cache-missing");
 		}
 		if (task.state.status === "ready" && source) {

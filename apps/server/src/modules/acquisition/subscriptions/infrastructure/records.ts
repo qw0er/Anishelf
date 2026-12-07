@@ -98,9 +98,12 @@ export function readAcquisitionCandidates(
 export function writeAcquisitionCandidates(
 	connection: Store,
 	value: Candidate,
+	recordedAt = Date.now(),
 ): void {
 	connection.transaction((store) => {
 		const row0 = {
+			retiredAt: null,
+			recordedAt,
 			chosen: value?.chosen ?? null,
 			selection: value.selection ?? null,
 			id: value?.id,

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { metadataDefaults } from "../defaults.js";
@@ -127,6 +128,18 @@ export class MetadataSnapshots {
 			)
 			.digest("hex")}`;
 		const result = { ...value, snapshotId: id };
+		const previous = this.document(id);
+		if (
+			previous?.project.fetchedAt === result.fetchedAt &&
+			previous.project.stale === result.stale &&
+			previous.project.refreshing === result.refreshing &&
+			isDeepStrictEqual(previous.project.refreshError, result.refreshError) &&
+			isDeepStrictEqual(previous.nameEvidence, nameEvidence)
+		) {
+			// The ID covers the payload. Check stored proof too because older rows can lack verified names.
+			this.storage(() => this.store.touch(id, Date.now()));
+			return result;
+		}
 		const sourceIds = [
 			...new Set([
 				...value.snapshotId.split(":").filter(Boolean),

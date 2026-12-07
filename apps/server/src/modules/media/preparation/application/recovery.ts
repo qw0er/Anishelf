@@ -9,6 +9,7 @@ export class PreparationRecovery {
 	async run(): Promise<void> {
 		const valid = await this.context.files.initialize(
 			this.context.repository.artifacts(),
+			this.context.policy.minimumFreeBytes,
 		);
 		await this.context.processing.initialize();
 		for (const task of this.context.repository.list()) {

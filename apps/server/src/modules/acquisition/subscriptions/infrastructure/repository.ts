@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
 import type {
 	Candidate,
@@ -62,7 +62,7 @@ export class SubscriptionRepository implements SubscriptionStore {
 		return this.store
 			.select()
 			.from(candidates)
-			.where(eq(candidates.workKey, workKey))
+			.where(and(eq(candidates.workKey, workKey), isNull(candidates.retiredAt)))
 			.all()
 			.map((row) => readAcquisitionCandidates(this.store, row));
 	}
@@ -93,9 +93,14 @@ export class SubscriptionRepository implements SubscriptionStore {
 		});
 	}
 	private replaceCandidates(workKey: string, result: Candidate[]) {
-		this.store.delete(candidates).where(eq(candidates.workKey, workKey)).run();
+		const now = Date.now();
+		this.store
+			.update(candidates)
+			.set({ retiredAt: now })
+			.where(and(eq(candidates.workKey, workKey), isNull(candidates.retiredAt)))
+			.run();
 		for (const candidate of result)
-			writeAcquisitionCandidates(this.store, candidate);
+			writeAcquisitionCandidates(this.store, candidate, now);
 	}
 	updateCandidates(
 		subscription: Subscription,
