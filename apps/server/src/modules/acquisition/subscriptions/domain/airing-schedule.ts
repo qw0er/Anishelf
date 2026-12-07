@@ -3,7 +3,9 @@ import type { Subscription } from "./model.js";
 
 export const airingPolicy = {
 	releaseDelayMs: 15 * 60_000,
-	metadataIntervalMs: 6 * 60 * 60_000,
+	followUpDelayMs: 30 * 60_000,
+	metadataNearIntervalMs: 6 * 60 * 60_000,
+	metadataFarIntervalMs: 24 * 60 * 60_000,
 	retryMs: 5 * 60_000,
 } as const;
 export interface AiringSchedule {
@@ -23,6 +25,7 @@ export interface AiringSchedule {
 	assessedAt: number;
 	lastAttemptAt: number | null;
 	wakeAt: number | null;
+	followUpAt?: number | null;
 }
 export function waitingForAiring(schedule: AiringSchedule) {
 	return [
@@ -45,6 +48,14 @@ export function needsHistory(
 		!waitingForAiring(schedule)
 	);
 }
+export function airingMetadataInterval(airingAt: number | null, now: number) {
+	return airingAt !== null &&
+		airingAt >= now &&
+		airingAt - now <= airingPolicy.metadataFarIntervalMs
+		? airingPolicy.metadataNearIntervalMs
+		: airingPolicy.metadataFarIntervalMs;
+}
+
 /** Airing is a search hint, never release eligibility or download authorization. All times are epoch milliseconds. */
 export function scheduleAiring(
 	sub: Pick<Subscription, "startEpisode" | "schedule">,
@@ -54,6 +65,8 @@ export function scheduleAiring(
 ): AiringSchedule {
 	const previous = sub.schedule;
 	const info = target?.airing;
+	const next = info?.nextEpisode;
+	const metadataInterval = airingMetadataInterval(next?.airingAt ?? null, now);
 	let episode = sub.startEpisode;
 	const available = new Set(target?.availableEpisodes ?? []);
 	while (episode <= 10000 && available.has(episode)) episode++;
@@ -62,7 +75,7 @@ export function scheduleAiring(
 		episode: episode <= 10000 ? episode : null,
 		airingAt: null,
 		nextCheckAt: normalDue,
-		metadataCheckAt: now + airingPolicy.metadataIntervalMs,
+		metadataCheckAt: now + metadataInterval,
 		metadataFetchedAt: info?.fetchedAt ?? null,
 		metadataFresh: false,
 		assessedAt: now,
@@ -78,15 +91,20 @@ export function scheduleAiring(
 		validFetchedAt &&
 			!info?.stale &&
 			!info?.refreshError &&
-			now - info.fetchedAt < airingPolicy.metadataIntervalMs,
+			now - info.fetchedAt < metadataInterval,
 	);
 	result.metadataFresh = fresh;
-	if (validFetchedAt)
+	if (validFetchedAt) {
 		result.metadataCheckAt = Math.max(
-			now + 30_000,
-			info.fetchedAt + airingPolicy.metadataIntervalMs,
+			now + (info.refreshing && !info.refreshError ? 30_000 : 15 * 60_000),
+			info.fetchedAt + metadataInterval,
 		);
-	const next = info?.nextEpisode;
+		if (next && next.airingAt - now > airingPolicy.metadataFarIntervalMs)
+			result.metadataCheckAt = Math.min(
+				result.metadataCheckAt,
+				next.airingAt - airingPolicy.metadataFarIntervalMs,
+			);
+	}
 	const validNext =
 		next &&
 		Number.isSafeInteger(next.episode) &&
@@ -116,10 +134,6 @@ export function scheduleAiring(
 					result.airingAt == null
 						? null
 						: result.airingAt + airingPolicy.releaseDelayMs;
-				result.metadataCheckAt = Math.min(
-					result.metadataCheckAt,
-					Math.max(now + 30_000, next.airingAt),
-				);
 			} else if (
 				next.episode === episode &&
 				now < next.airingAt + airingPolicy.releaseDelayMs
@@ -128,6 +142,7 @@ export function scheduleAiring(
 				result.airingAt = next.airingAt;
 				result.nextCheckAt = next.airingAt + airingPolicy.releaseDelayMs;
 			} else {
+				if (next.episode === episode) result.airingAt = next.airingAt;
 				result.reason =
 					next.episode > episode
 						? "backlog"
@@ -135,54 +150,42 @@ export function scheduleAiring(
 							? "due"
 							: "fallback";
 			}
-		} else if (info?.status === "NOT_YET_RELEASED") {
-			result.reason = "waiting_for_premiere";
-			result.nextCheckAt = null;
 		}
 	} else if (fresh && info?.status === "FINISHED" && !next)
 		result.reason = "backlog";
-	// Retain the known release allowance when a fresh provider response rolls to the next episode.
+	// A provider can roll to the next episode or fail during the release window.
+	const knownAiring = previous?.episode === episode ? previous.airingAt : null;
 	if (
-		fresh &&
-		info?.status === "RELEASING" &&
-		previous?.episode === episode &&
-		previous.airingAt != null &&
-		previous.airingAt <= now &&
-		now < previous.airingAt + airingPolicy.releaseDelayMs &&
-		validNext &&
-		next &&
-		next.episode > episode
+		knownAiring != null &&
+		(!fresh || (validNext && next.episode > episode)) &&
+		now < knownAiring + airingPolicy.followUpDelayMs
 	) {
-		result.reason = "release_delay";
-		result.airingAt = previous.airingAt;
-		result.nextCheckAt = previous.airingAt + airingPolicy.releaseDelayMs;
+		result.airingAt = knownAiring;
+		if (now < knownAiring + airingPolicy.releaseDelayMs) {
+			result.reason =
+				now < knownAiring ? "waiting_for_episode" : "release_delay";
+			result.nextCheckAt = knownAiring + airingPolicy.releaseDelayMs;
+		}
 	}
-	// Cache expiry at an airing boundary initiates a provider refresh. Keep the known
-	// deadline during that bounded refresh, but a failed refresh immediately falls back.
 	if (
-		!fresh &&
-		validFetchedAt &&
-		info.refreshing &&
-		!info.refreshError &&
-		previous &&
-		waitingForAiring(previous) &&
-		previous.metadataFetchedAt === info.fetchedAt &&
-		(now < info.fetchedAt + airingPolicy.metadataIntervalMs + 30_000 ||
-			(previous.airingAt !== null &&
-				previous.airingAt <= now &&
-				now < previous.airingAt + airingPolicy.releaseDelayMs))
+		previous?.episode === episode &&
+		result.airingAt === null &&
+		knownAiring != null
+	)
+		result.airingAt = knownAiring;
+
+	if (
+		previous?.episode === episode &&
+		previous.followUpAt != null &&
+		result.airingAt === knownAiring
 	) {
-		result.reason =
-			previous.airingAt !== null && previous.airingAt <= now
-				? "release_delay"
-				: previous.reason;
-		result.airingAt = previous.airingAt;
-		result.nextCheckAt = previous.nextCheckAt;
-		result.metadataCheckAt = now + 30_000;
+		result.followUpAt = previous.followUpAt;
+		result.nextCheckAt = Math.min(normalDue, result.followUpAt);
 	}
 
 	if (!waitingForAiring(result)) {
-		if (previous && waitingForAiring(previous)) result.wakeAt = now;
+		if (previous && waitingForAiring(previous))
+			result.wakeAt = Math.min(now, previous.nextCheckAt ?? now);
 		if (
 			result.wakeAt != null &&
 			(result.lastAttemptAt == null || result.lastAttemptAt < result.wakeAt)

@@ -1,6 +1,6 @@
 import { sep } from "node:path";
 import type { IdentificationResult } from "@anishelf/anime-identification";
-import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
@@ -350,23 +350,6 @@ export class CatalogRepository implements CatalogStore {
 					},
 				}
 			: null;
-	}
-	refreshWorks(afterId: string, limit: number): LocalWork[] {
-		const associated = this.store
-			.select({ id: catalogEpisodes.workId })
-			.from(catalogEpisodes)
-			.innerJoin(
-				catalogAssociations,
-				eq(catalogAssociations.episodeId, catalogEpisodes.id),
-			);
-		return this.workQuery()
-			.where(
-				and(gt(catalogWorks.id, afterId), inArray(catalogWorks.id, associated)),
-			)
-			.orderBy(asc(catalogWorks.id))
-			.limit(limit)
-			.all()
-			.map((row) => readCatalogWorks(row.work, row.info));
 	}
 	findWork(reference: MetadataLink["reference"]): LocalWork | null {
 		const row = this.workQuery()

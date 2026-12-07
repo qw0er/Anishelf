@@ -417,6 +417,11 @@ export class SubscriptionsApplication implements SubscriptionsApi {
 		return this.options.store
 			.subscriptions()
 			.filter((sub) => this.context.runnable(sub) && sub.feedId !== null)
+			.sort(
+				(left, right) =>
+					this.context.scheduling.releasePriority(right) -
+					this.context.scheduling.releasePriority(left),
+			)
 			.map((sub) => sub.feedId)
 			.filter((id): id is string => id !== null);
 	}

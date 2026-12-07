@@ -145,10 +145,11 @@ without requiring another activation preview, while reserved and submitted downl
 keep their selection and an unavailable default blocks new selections with an
 actionable message. The work editor explicitly converts automatic ownership to manual.
 Manual and automatic subscriptions also schedule checks around known airing
-information (`airing-schedule.ts`), planning the next check 15 minutes after a
-scheduled airing rather than polling repeatedly during the pre-airing window, and
-falling back to bounded regular checks when airing data is missing, stale or
-unreliable.
+information (`airing-schedule.ts`). A known airing schedules a check after 15
+minutes and, after a complete miss, one bound-source follow-up at 30 minutes.
+That follow-up bypasses Jackett first-page caches within the ordinary transport
+budget. Regular checks cover missing or unreliable airing times. Due new releases
+are queued ahead of historical scans.
 Both ownership types become completed after full verified local coverage of their known
 episode range. Completed records retain history and stop source polling; metadata checks
 can reopen expanded ranges, while explicit resume overrides completion of the same range. [Operator behavior](../guide/watching-automation.md)
@@ -209,7 +210,7 @@ Identical in-flight requests coalesce, and canceling one reader leaves other
 readers running. All consumers search each configured title keyword and merge
 results by release ID before business assessment. Eligible results never stop later
 keywords or pages. Pagination and item limits still bound collection and expose
-partial coverage. Subscriptions with aired gaps check every five minutes while
+partial coverage. Subscriptions with aired gaps check every 15 minutes while
 older pages remain. Each round refreshes every keyword's homepage and advances
 private per-keyword positions within the existing page budget. The source
 snapshot stores those positions and up to 2,000 deduplicated release observations.

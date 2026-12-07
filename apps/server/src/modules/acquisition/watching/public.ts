@@ -5,6 +5,7 @@ export interface WatchingSnapshot {
 	revision: string | null;
 	complete: boolean;
 	fresh: boolean;
+	refreshAt?: number | null;
 	refreshAllowed: boolean;
 	retryAt: number | null;
 	entries: {

@@ -68,7 +68,8 @@ const emptySnapshot: WatchingSnapshot = {
 	entries: [],
 };
 export class WatchingApplication implements WatchingApi {
-	private timer: ReturnType<typeof setInterval> | undefined;
+	private timer: ReturnType<typeof setTimeout> | undefined;
+	private started = false;
 	private running: Promise<void> | undefined;
 	private readonly shutdown = new AbortController();
 	private readonly previews = new Map<
@@ -563,6 +564,7 @@ export class WatchingApplication implements WatchingApi {
 			);
 		});
 		this.previews.delete(id);
+		if (this.started) void this.tick();
 		this.options.logger.info(
 			{ event: "acquisition.watching_enabled", grantId: policy.grant?.id },
 			"Watching automation explicitly enabled.",
@@ -577,6 +579,7 @@ export class WatchingApplication implements WatchingApi {
 			revision: randomUUID(),
 		});
 		this.previews.clear();
+		this.schedule();
 		this.options.logger.info(
 			{ event: "acquisition.watching_disabled" },
 			"New managed acquisitions stopped; existing transfers continue.",
@@ -712,18 +715,30 @@ export class WatchingApplication implements WatchingApi {
 		this.running = task;
 		void task.finally(() => {
 			this.running = undefined;
+			this.schedule();
 		});
 		return task;
 	}
 	start() {
-		if (this.timer || this.shutdown.signal.aborted) return;
-		this.timer = setInterval(() => void this.tick(), 30000);
-		this.timer.unref();
+		if (this.started || this.shutdown.signal.aborted) return;
+		this.started = true;
 		void this.tick();
+	}
+	private schedule() {
+		clearTimeout(this.timer);
+		if (!this.started || this.shutdown.signal.aborted || !this.policy().enabled)
+			return;
+		const snapshot = this.snapshot();
+		const now = this.now();
+		const retryAt = Math.max(now + 15 * 60_000, snapshot.retryAt ?? 0);
+		const due = snapshot.fresh ? (snapshot.refreshAt ?? retryAt) : retryAt;
+		const delay = Math.max(1000, Math.min(due - now, 2_147_483_647));
+		this.timer = setTimeout(() => void this.tick(), delay);
+		this.timer.unref();
 	}
 	stop() {
 		this.shutdown.abort();
-		if (this.timer) clearInterval(this.timer);
+		clearTimeout(this.timer);
 		this.previews.clear();
 	}
 	async close() {

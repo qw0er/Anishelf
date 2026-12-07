@@ -49,6 +49,7 @@ export class JackettSource {
 	async refresh(
 		reference: SourceReference,
 		mode: SourceFetchOptions["history"],
+		freshLatest = false,
 	): Promise<SourceRead> {
 		const plan = this.references.get(reference);
 		if (!plan) throw new SourceError("invalid_source_reference");
@@ -61,22 +62,27 @@ export class JackettSource {
 			firstKeyword: 0,
 		};
 		const result =
-			scan.interrupted ||
-			(!saved?.jackettSearchResume &&
-				mode === "continue" &&
-				hasMoreHistory(scan))
+			!freshLatest &&
+			(scan.interrupted ||
+				(!saved?.jackettSearchResume &&
+					mode === "continue" &&
+					hasMoreHistory(scan)))
 				? await this.connection.search(plan, scan)
 				: await this.connection.search(
 						plan,
 						undefined,
-						saved?.jackettSearchResume,
+						freshLatest ? undefined : saved?.jackettSearchResume,
+						freshLatest,
 					);
 		this.context.open();
 		if (!this.current(plan.generation))
 			throw new SourceError("source_conflict");
 		const jackettHistory = result.scan
 			? { scan: result.scan, active: hasMoreHistory(result.scan) }
-			: history && (mode === "hold" ? { ...history, active: false } : history);
+			: history &&
+				(mode === "hold" && !freshLatest
+					? { ...history, active: false }
+					: history);
 		const entries = new Map(result.entries.map((entry) => [entry.id, entry]));
 		if (jackettHistory || saved?.jackettSearchResume || result.resume) {
 			for (const entry of saved?.entries ?? []) {

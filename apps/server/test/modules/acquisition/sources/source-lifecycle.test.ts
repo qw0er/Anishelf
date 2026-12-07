@@ -227,7 +227,7 @@ test("history progress and evidence are published atomically and ordinary fetche
 	latest.commit(() => {});
 	expect(f.database.acquisition.source(id)?.snapshot).toMatchObject({
 		jackettHistory: { scan: nextScan, active: true },
-		nextAttemptAt: 601_000,
+		nextAttemptAt: 1_201_000,
 	});
 	expect(f.search.mock.calls[3]?.[1]).toBeUndefined();
 

@@ -36,6 +36,7 @@ export interface ReleaseAssessmentApi {
 		key: string,
 		signal?: AbortSignal,
 		trigger?: "subscription_schedule" | "subscription_evaluation",
+		maximumAgeMs?: number,
 	): Promise<AcquisitionTarget>;
 	assessReleaseTitle(
 		title: string,

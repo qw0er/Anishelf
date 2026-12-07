@@ -23,6 +23,8 @@ export class SubscriptionWorker {
 			fallback: boolean,
 		) => Promise<{
 			candidates: Candidate[];
+			activeEpisodes?: ReadonlySet<number>;
+			downloadStateKnown?: boolean;
 			error: string | null;
 			discovery?: NonNullable<Subscription["discovery"]>;
 		}>,
@@ -76,9 +78,17 @@ export class SubscriptionWorker {
 					: [];
 			});
 			manual ||= this.manualSources.has(feed.id);
-			const due = currentOwners.find(
-				(sub) => initial || manual || this.context.scheduling.maySearch(sub),
-			);
+			const followUpOwner =
+				!manual && !initial
+					? currentOwners.find((sub) =>
+							this.context.scheduling.followUpDue(sub),
+						)
+					: undefined;
+			const due =
+				followUpOwner ??
+				currentOwners.find(
+					(sub) => initial || manual || this.context.scheduling.maySearch(sub),
+				);
 			// A new owner of a shared source can assess its saved evidence immediately.
 			const owner =
 				due ??
@@ -91,9 +101,16 @@ export class SubscriptionWorker {
 			if (!owner) return;
 			for (const sub of currentOwners)
 				this.context.scheduling.attempted(sub, manual);
-			const scan = currentOwners.some((sub) =>
-				needsHistory(sub, byWork.get(sub.workKey) ?? null, this.context.now()),
-			);
+			const followUp = followUpOwner !== undefined;
+			const scan =
+				!followUp &&
+				currentOwners.some((sub) =>
+					needsHistory(
+						sub,
+						byWork.get(sub.workKey) ?? null,
+						this.context.now(),
+					),
+				);
 			const publication =
 				initial ??
 				(await this.context.options.sources.fetch(
@@ -102,6 +119,7 @@ export class SubscriptionWorker {
 						? {
 								refresh: feed.checkedAt !== null,
 								history: scan ? "continue" : "hold",
+								...(followUp ? { freshLatest: true } : {}),
 							}
 						: {},
 				));
@@ -130,7 +148,7 @@ export class SubscriptionWorker {
 						subscription,
 						publication,
 						target,
-						!initial,
+						!initial && !followUp,
 					);
 					results.push({
 						subscription,
@@ -160,15 +178,17 @@ export class SubscriptionWorker {
 				}
 			}
 			this.context.open();
-			publishSubscriptionCandidates(this.context, publication, results);
-			for (const subscription of subscriptions)
-				this.context.scheduling.collected(subscription);
+			publishSubscriptionCandidates(this.context, publication, results, manual);
 			this.context.options.logger.info(
 				{
 					event: "acquisition.subscription_refreshed",
 					feedId: feed.id,
 					attemptId: publication.attemptId,
-					trigger: manual ? "manual" : "scheduled",
+					trigger: manual
+						? "manual"
+						: followUp
+							? "release_follow_up"
+							: "scheduled",
 					entries: updated.entries.length,
 					targets: results.map(({ subscription, candidates, error }) => ({
 						workKey: subscription.workKey,

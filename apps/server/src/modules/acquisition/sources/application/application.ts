@@ -226,6 +226,7 @@ export class SourcesApplication {
 		reference: SourceReference,
 		refresh = false,
 		history?: SourceFetchOptions["history"],
+		freshLatest = false,
 	): Promise<SourceSnapshot> {
 		this.context.open();
 		const plan = this.query.plan(reference);
@@ -235,7 +236,8 @@ export class SourcesApplication {
 		const unavailable = saved?.error ?? saved?.coverage?.interruption;
 		if (saved && unavailable && saved.nextAttemptAt > this.context.now())
 			throw new SourceError(unavailable, saved.nextAttemptAt);
-		if (refresh) return this.refresh(reference, mode);
+		if (refresh || freshLatest)
+			return this.refresh(reference, mode, freshLatest);
 		const cached = this.reusable.get(reference.id);
 		const cachedCurrent =
 			cached &&
@@ -291,12 +293,13 @@ export class SourcesApplication {
 	async refresh(
 		reference: SourceReference,
 		history?: SourceFetchOptions["history"],
+		freshLatest = false,
 	): Promise<SourceSnapshot> {
 		this.context.open();
 		// Validate provenance before coalescing: another instance cannot borrow an in-flight reference.
 		const query = Boolean(this.query.plan(reference));
 		if (!query) this.rss.configuration(reference);
-		const key = history ? `${reference.id}:${history}` : reference.id;
+		const key = JSON.stringify([reference.id, history, freshLatest]);
 		const current = this.fetching.get(key);
 		if (current) return current;
 		if (this.fetching.size >= 32) throw new SourceError("source_busy");
@@ -315,7 +318,7 @@ export class SourcesApplication {
 			let record: SourceRead["record"] | undefined;
 			try {
 				const read = await (query
-					? this.query.refresh(reference, history)
+					? this.query.refresh(reference, history, freshLatest)
 					: this.rss.refresh(reference));
 				this.context.open();
 				record = read.record;
@@ -418,6 +421,7 @@ export class SourcesApplication {
 				reference,
 				options.refresh,
 				options.history,
+				options.freshLatest,
 			);
 			const prepared = this.prepared.get(result);
 			if (!prepared) throw new SourceError("source_conflict");

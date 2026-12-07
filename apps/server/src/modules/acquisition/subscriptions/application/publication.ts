@@ -5,6 +5,8 @@ import type { SubscriptionsContext } from "./context.js";
 export interface EvaluatedSubscription {
 	subscription: Subscription;
 	candidates: Candidate[];
+	activeEpisodes?: ReadonlySet<number>;
+	downloadStateKnown?: boolean;
 	error: string | null;
 	discovery?: NonNullable<Subscription["discovery"]>;
 	locked: string[];
@@ -15,6 +17,7 @@ export function publishSubscriptionCandidates(
 	context: SubscriptionsContext,
 	publication: SourcePublication,
 	results: readonly EvaluatedSubscription[],
+	manual: boolean,
 ) {
 	publication.commit(() => {
 		// A stopped automatic owner must not prevent a shared manual source from publishing.
@@ -61,6 +64,7 @@ export function publishSubscriptionCandidates(
 				)
 			)
 				throw new SourceError("source_conflict");
+			context.scheduling.collected(result, publication.snapshot, manual);
 		}
 	});
 }

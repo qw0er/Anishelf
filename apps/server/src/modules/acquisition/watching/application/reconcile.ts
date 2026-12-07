@@ -56,6 +56,11 @@ export class WatchingReconciliation {
 		if (!policy.enabled || !policy.grant || !this.options.tracking) return;
 		let snapshot = this.options.snapshot();
 		if (
+			snapshot.accountId !== policy.grant.accountId ||
+			snapshot.generation !== policy.grant.trackingGeneration
+		)
+			return;
+		if (
 			!snapshot.fresh &&
 			snapshot.refreshAllowed &&
 			(snapshot.retryAt === null || snapshot.retryAt <= this.options.now())

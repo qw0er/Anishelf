@@ -9,6 +9,8 @@ import type {
 	TrackingListStore,
 } from "../ports.js";
 
+const acquisitionFreshMs = 15 * 60_000;
+
 interface Active {
 	generation: string;
 	controller: AbortController;
@@ -216,6 +218,7 @@ export class TrackingListReader {
 			? this.options.store.read(value.accountId)
 			: undefined;
 		const complete = Boolean(cache && !cache.invalidated);
+		const refreshAt = cache ? cache.fetchedAt + acquisitionFreshMs : null;
 		return {
 			accountId: value.accountId,
 			generation: value.generation,
@@ -234,10 +237,12 @@ export class TrackingListReader {
 						.digest("hex")
 				: null,
 			complete,
+			refreshAt,
 			fresh:
 				complete &&
 				value.state === "connected" &&
-				!value.stale &&
+				refreshAt !== null &&
+				refreshAt > this.now() &&
 				!value.refreshing &&
 				!value.error,
 			refreshAllowed:

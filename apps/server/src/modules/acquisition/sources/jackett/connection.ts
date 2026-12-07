@@ -255,12 +255,13 @@ export class JackettConnection {
 		input: SourceQuery,
 		scan?: Parameters<JackettClient["search"]>[2],
 		resume?: Parameters<JackettClient["search"]>[3],
+		freshLatest = false,
 	) {
 		const plan = this.plan(input),
 			started = Date.now();
 		try {
 			const result = await this.run(plan.generation, (client, signal) =>
-				client.search(plan, signal, scan, resume),
+				client.search(plan, signal, scan, resume, freshLatest),
 			);
 			this.logger.debug(
 				{

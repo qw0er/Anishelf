@@ -582,14 +582,14 @@ still require a new preview. **Release record:** 1.6.1.
 
 Manual and Watching subscriptions wait when fresh, consistent metadata shows that the
 first uncovered episode in the accepted range has not aired. A known airing instant
-plans the next resource check for 15 minutes after it, with no periodic pre-airing
-searches; a date-only or unknown airing time plans no check. Metadata is re-evaluated
-from cache every 30 seconds and refreshed at least every six hours while waiting.
-Already-aired gaps and backlogs keep normal discovery. Check updates can search before
-airing and bypasses the ordinary collection-cache reuse while retaining source
-cooldowns, rate limits and download authorization. Missing, stale, contradictory or
-unavailable airing data falls back to bounded ordinary retries, and diagnostics
-distinguish that fallback from a confirmed wait. Migration
+plans the next resource check for 15 minutes after it, followed by one check at
+30 minutes on the bound source after a complete miss. Date-only or unknown airtimes
+use ordinary discovery. Waiting subscriptions revalidate airing metadata daily, or
+every six hours within 24 hours of airing. A temporary metadata failure preserves the
+last known deadline. Already-aired gaps and backlogs keep normal discovery. Check
+updates can search before airing while retaining source cooldowns, rate limits and
+download authorization. Diagnostics distinguish ordinary polling from a confirmed
+wait. Migration
 `0022_subscription_airing_schedule` adds nullable advisory timing without changing
 subscription revisions, accepted scope, ownership, pause or completion state, or
 candidate history; restarts preserve the deadline. All comparisons use epoch

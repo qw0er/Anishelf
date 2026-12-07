@@ -85,7 +85,7 @@ export class JackettClient {
 		limit: number,
 		offset: number,
 		signal: AbortSignal,
-		refresh = false,
+		options: { refresh?: boolean; bypassJackettCache?: boolean } = {},
 	) {
 		const key = JSON.stringify([
 			this.transport.generation,
@@ -106,6 +106,7 @@ export class JackettClient {
 						q: title,
 						limit: String(limit),
 						offset: String(offset),
+						...(options.bypassJackettCache ? { cache: "false" } : {}),
 					},
 					shared,
 					(xml) => {
@@ -148,7 +149,7 @@ export class JackettClient {
 					weight,
 				};
 			},
-			{ refresh },
+			{ refresh: options.refresh ?? false },
 		);
 		this.cacheLog(id, "search_page", result.cache);
 		return result.value;
@@ -158,6 +159,7 @@ export class JackettClient {
 		signal: AbortSignal,
 		scan?: JackettScan,
 		resume?: JackettSearchResume,
+		freshLatest = false,
 	): Promise<{
 		entries: SourceEntry[];
 		coverage: SearchCoverage;
@@ -176,19 +178,20 @@ export class JackettClient {
 			return readHistory(
 				titles,
 				(title, offset) =>
-					this.page(
-						id,
-						title,
-						caps.limit,
-						offset,
-						signal,
-						offset === 0 && !scan.interrupted,
-					),
+					this.page(id, title, caps.limit, offset, signal, {
+						refresh: offset === 0 && !scan.interrupted,
+					}),
 				scan,
 			);
 		return readSearch(
 			titles,
-			(title, offset) => this.page(id, title, caps.limit, offset, signal),
+			(title, offset) => {
+				const freshPage = freshLatest && offset === 0;
+				return this.page(id, title, caps.limit, offset, signal, {
+					refresh: freshPage,
+					bypassJackettCache: freshPage,
+				});
+			},
 			resume,
 		);
 	}

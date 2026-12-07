@@ -29,7 +29,7 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 	async target(
 		...args: Parameters<ReleaseAssessmentApi["target"]>
 	): Promise<AcquisitionTarget> {
-		const [key, signal, trigger] = args;
+		const [key, signal, trigger, maximumAgeMs] = args;
 		let reference: ReturnType<typeof workReference>;
 		try {
 			reference = workReference(key);
@@ -40,6 +40,7 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 			this.identities.referenceForExternal(reference),
 			{
 				...(signal ? { signal } : {}),
+				...(maximumAgeMs === undefined ? {} : { maximumAgeMs }),
 			},
 		);
 		const data = snapshot.data;

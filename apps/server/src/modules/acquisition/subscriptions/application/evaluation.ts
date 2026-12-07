@@ -128,5 +128,10 @@ export async function evaluateCandidates(
 			);
 		}
 	}
-	return { ...result, error: result.error ?? interruption ?? null };
+	return {
+		...result,
+		activeEpisodes: active.episodes,
+		downloadStateKnown: tasks !== null,
+		error: result.error ?? interruption ?? null,
+	};
 }

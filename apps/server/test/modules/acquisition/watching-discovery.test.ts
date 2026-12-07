@@ -95,7 +95,7 @@ test.each(["bound", "pending"] as const)(
 		expect(saved.snapshot?.jackettHistory?.scan.keywords).toMatchObject([
 			{ offset: 3 },
 		]);
-		expect(saved.snapshot?.nextAttemptAt).toBe(1_300_000);
+		expect(saved.snapshot?.nextAttemptAt).toBe(1_900_000);
 		expect(f.db.acquisition.subscription(workKey)?.feedId).toBe(
 			state === "bound" ? saved.id : null,
 		);
@@ -115,7 +115,7 @@ test.each(["bound", "pending"] as const)(
 			state === "bound"
 				? reopened.subscriptions.refreshSource(saved.id)
 				: reopened.subscriptions.resolvePending();
-		f.advanceBy(299_999);
+		f.advanceBy(899_999);
 		await check();
 		expect(calls).toEqual([0, 1, 2]);
 		f.advanceBy(1);
@@ -141,7 +141,7 @@ test.each(["bound", "pending"] as const)(
 		await reopened.subscriptions.refresh(workKey, revision);
 		expect(reopened.db.acquisition.source(saved.id)?.snapshot).toMatchObject({
 			jackettHistory: { active: false, scan: { keywords: [{ offset: 5 }] } },
-			nextAttemptAt: 3_100_000,
+			nextAttemptAt: 3_700_000,
 		});
 		expect(calls).toHaveLength(6);
 	},

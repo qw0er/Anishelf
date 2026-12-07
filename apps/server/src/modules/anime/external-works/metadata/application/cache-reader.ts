@@ -109,7 +109,10 @@ export class MetadataCacheReader {
 		}
 		if (cached && !options.refresh) {
 			if (
-				this.expiresAt(cached) <= this.now() &&
+				Math.min(
+					this.expiresAt(cached),
+					cached.fetchedAt + (options.maximumAgeMs ?? Infinity),
+				) <= this.now() &&
 				(!cached.failure?.retryAt || cached.failure.retryAt <= this.now())
 			) {
 				void this.subscribe(
@@ -154,15 +157,9 @@ export class MetadataCacheReader {
 		if (entry.kind !== "detail") return entry.expiresAt;
 		// Older snapshots need one refresh to backfill aired progress from nextAiringEpisode.
 		if (!("nextAiringEpisode" in (entry.data as WorkDetails))) return 0;
-		// Apply shorter policy intervals to snapshots persisted before a policy change.
-		const data = entry.data as WorkDetails;
-		const airingAt = data.nextAiringEpisode
-			? data.nextAiringEpisode.airingAt * 1000
-			: Infinity;
 		return Math.min(
 			entry.expiresAt,
-			entry.fetchedAt + detailFreshnessMs(data.status),
-			airingAt > entry.fetchedAt ? airingAt : Infinity,
+			entry.fetchedAt + detailFreshnessMs((entry.data as WorkDetails).status),
 		);
 	}
 	private envelope<T>(entry: CacheEntry): CachedMetadata<T> {

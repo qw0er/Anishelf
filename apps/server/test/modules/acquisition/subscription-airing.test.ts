@@ -60,6 +60,49 @@ test.each(["manual", "watching"])(
 		expect(f.db.acquisition.authorization(workKey)?.startEpisode).toBe(3);
 	},
 );
+test("one complete miss after airing schedules a fresh bound-site follow-up", async () => {
+	const f = await fixture();
+	upcoming(f);
+	await f.subscriptions.save({
+		workKey,
+		revision: null,
+		startEpisode: 3,
+		profileId: "custom:instant",
+		target: null,
+		source: {
+			kind: "search",
+			providerId: "nyaasi",
+			connectionRevision: f.sources.api.connector.settings().generation,
+			titles: f.target.searchTitles,
+		},
+	});
+	const feedId = required(
+		required(f.db.acquisition.subscription(workKey)).feedId,
+	);
+	const noMatch = {
+		entries: [],
+		outcome: "no_match" as const,
+		coverage: { limited: false, reason: null, pages: 1, queries: 1 },
+	};
+	f.search.mockResolvedValue(noMatch);
+	f.advanceBy(4_500_000);
+	await f.subscriptions.refreshSource(feedId);
+	expect(f.search).toHaveBeenCalledTimes(1);
+	expect(f.db.acquisition.subscription(workKey)?.schedule?.followUpAt).toBe(
+		now + 5_400_000,
+	);
+	f.advanceBy(899_999);
+	await f.subscriptions.refreshSource(feedId);
+	expect(f.search).toHaveBeenCalledTimes(1);
+	f.advanceBy(1);
+	await f.subscriptions.refreshSource(feedId);
+	expect(f.search).toHaveBeenCalledTimes(2);
+	expect(f.search.mock.calls[1]?.[3]).toBe(true);
+	expect(f.db.acquisition.subscription(workKey)?.schedule).toMatchObject({
+		followUpAt: null,
+		nextCheckAt: now + 7_200_000,
+	});
+});
 test("manual checks search before airing, bypass collection cache and preserve the background wait", async () => {
 	const f = await fixture();
 	upcoming(f);
@@ -77,25 +120,17 @@ test("manual checks search before airing, bypass collection cache and preserve t
 	await f.subscriptions.refreshSource(required(saved.feedId));
 	expect(f.search).toHaveBeenCalledTimes(2);
 });
-test("unknown premiere time only checks metadata; stale and unavailable information restores bounded search", async () => {
+test("unknown premiere time uses ordinary resource polling", async () => {
 	const f = await fixture();
 	upcoming(f);
 	required(f.target.airing).status = "NOT_YET_RELEASED";
 	required(f.target.airing).nextEpisode = null;
 	await manual(f);
 	await f.subscriptions.resolvePending();
-	expect(f.search).not.toHaveBeenCalled();
-	expect(f.subscriptions.get(workKey).subscription?.schedule).toMatchObject({
-		reason: "waiting_for_premiere",
-		nextCheckAt: null,
-	});
-	required(f.target.airing).stale = true;
-	await f.subscriptions.resolvePending();
 	expect(f.search).toHaveBeenCalledTimes(1);
-	expect(f.subscriptions.get(workKey).subscription?.schedule).toMatchObject({
-		reason: "fallback",
-		metadataFresh: false,
-	});
+	expect(f.subscriptions.get(workKey).subscription?.schedule?.reason).toBe(
+		"fallback",
+	);
 });
 test("schedule changes and restarts cannot move an already-due check into the future", async () => {
 	const f = await fixture();

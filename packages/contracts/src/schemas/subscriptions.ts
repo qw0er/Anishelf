@@ -84,6 +84,7 @@ const AiringScheduleSchema = Type.Object({
 	assessedAt: Type.Number(),
 	lastAttemptAt: nullableNumber,
 	wakeAt: nullableNumber,
+	followUpAt: Type.Optional(nullableNumber),
 });
 export const SubscriptionViewSchema = Type.Object({
 	discovery: Type.Optional(

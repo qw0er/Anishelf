@@ -60,7 +60,6 @@ export interface CatalogStore extends SourceRegistry {
 	): ReviewGroupCandidate[];
 	work(id: string): LocalWork | null;
 	/** Associated works across saved roots, paged by stable ID for background work. */
-	refreshWorks(afterId: string, limit: number): LocalWork[];
 	link(workId: string): MetadataLink | null;
 	findWork(reference: MetadataLink["reference"]): LocalWork | null;
 	list(

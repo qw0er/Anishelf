@@ -208,6 +208,30 @@ test("empty search is cached briefly; missing pagination remains limited after e
 	f.agent.assertNoPendingInterceptors();
 });
 
+test("a release follow-up bypasses both first-page caches", async () => {
+	const f = wire();
+	f.api({ t: "caps" }, caps);
+	f.api(
+		{ t: "search", q: "Example Season 2", limit: "2", offset: "0" },
+		page("", ""),
+	);
+	expect((await f.client.search(plan, signal())).entries).toHaveLength(0);
+	f.api(
+		{
+			t: "search",
+			q: "Example Season 2",
+			limit: "2",
+			offset: "0",
+			cache: "false",
+		},
+		page(item("new")),
+	);
+	expect(
+		(await f.client.search(plan, signal(), undefined, undefined, true)).entries,
+	).toHaveLength(1);
+	f.agent.assertNoPendingInterceptors();
+});
+
 test("concurrent equivalent searches share capabilities and pages without renewing observations", async () => {
 	let now = 1000;
 	const f = wire({ now: () => now });

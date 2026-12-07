@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import {
 	config,
@@ -9,6 +9,30 @@ import {
 } from "./support/watching-automation-fixture.js";
 
 setupTestLifecycle();
+
+test("Watching only schedules list refreshes while enabled", async () => {
+	const f = await fixture();
+	const interval = 15 * 60_000;
+	vi.useFakeTimers();
+	try {
+		f.watching.start();
+		await vi.advanceTimersByTimeAsync(interval);
+		expect(f.refresh).not.toHaveBeenCalled();
+		await f.enable();
+		expect(f.refresh).toHaveBeenCalledTimes(1);
+		f.snapshot.fresh = false;
+		await vi.advanceTimersByTimeAsync(interval - 1);
+		expect(f.refresh).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(f.refresh).toHaveBeenCalledTimes(2);
+		f.watching.disable(f.watching.status().revision);
+		await vi.advanceTimersByTimeAsync(interval);
+		expect(f.refresh).toHaveBeenCalledTimes(2);
+	} finally {
+		await f.watching.close();
+		vi.useRealTimers();
+	}
+});
 
 test("Watching group gates existing subscriptions while manual takeover and pause remain independent", async () => {
 	const f = await fixture();

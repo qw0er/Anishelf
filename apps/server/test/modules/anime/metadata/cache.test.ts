@@ -281,8 +281,8 @@ test("snapshot cache keys distinguish pagination, provider versions and referenc
 });
 
 test.each([
-	["RELEASING", 6 * 60 * 60_000],
-	["NOT_YET_RELEASED", 6 * 60 * 60_000],
+	["RELEASING", 24 * 60 * 60_000],
+	["NOT_YET_RELEASED", 24 * 60 * 60_000],
 	["HIATUS", 24 * 60 * 60_000],
 	["CANCELLED", 24 * 60 * 60_000],
 	[null, 24 * 60 * 60_000],
@@ -331,36 +331,24 @@ test("legacy detail snapshots missing nextAiringEpisode refresh to backfill aire
 	expect(refreshed.data.nextAiringEpisode).toBeNull();
 });
 
-test("persisted releasing snapshots with the former 24-hour expiry use the new six-hour policy", async () => {
+test("a subscription can request earlier metadata revalidation without expiring the display cache", async () => {
 	let now = 1000;
 	const fetcher = vi.fn<typeof fetch>(async () =>
 		Response.json({ data: { Media: { ...media(), status: "RELEASING" } } }),
 	);
-	const { application, database } = await setup(fetcher, () => now);
+	const { application } = await setup(fetcher, () => now);
 	const first = await application.get(reference);
-	const entry = database.metadata.get(first.snapshotId);
-	if (!entry) throw new Error("Missing cached detail");
-	database.metadata.save({
-		...entry,
-		expiresAt: first.fetchedAt + 24 * 60 * 60_000,
+	const sixHours = 6 * 60 * 60_000;
+	now = first.fetchedAt + sixHours;
+	expect((await application.get(reference)).stale).toBe(false);
+	const requested = await application.get(reference, {
+		maximumAgeMs: sixHours,
 	});
-	now = first.fetchedAt + 6 * 60 * 60_000;
-	expect(application.snapshot(first.snapshotId).stale).toBe(true);
-	expect((await application.get(reference, { cachedOnly: true })).stale).toBe(
-		true,
-	);
-	expect(fetcher).toHaveBeenCalledTimes(1);
-	await application.get(reference);
-	await vi.waitFor(() =>
-		expect(application.snapshot(first.snapshotId).stale).toBe(false),
-	);
-	expect(fetcher).toHaveBeenCalledTimes(2);
-	expect(database.metadata.get(first.snapshotId)?.expiresAt).toBe(
-		now + 6 * 60 * 60_000,
-	);
+	expect(requested).toMatchObject({ stale: false, refreshing: true });
+	await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
 });
 
-test("detail cache becomes stale at the next known airtime so open details can refresh episode visibility", async () => {
+test("airtime alone does not invalidate the display detail cache", async () => {
 	let now = 1_000_000;
 	const fetcher = transport();
 	fetcher.mockResolvedValueOnce(
@@ -379,6 +367,6 @@ test("detail cache becomes stale at the next known airtime so open details can r
 	expect(snapshot.stale).toBe(false);
 	now = 1_010_000;
 	const due = await application.get(reference, { cachedOnly: true });
-	expect(due.stale).toBe(true);
+	expect(due.stale).toBe(false);
 	expect(due.fetchedAt).toBe(snapshot.fetchedAt);
 });

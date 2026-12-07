@@ -59,16 +59,33 @@ test("future episodes wait through a fifteen-minute release allowance without ea
 		now + 3600_000 + airingPolicy.releaseDelayMs,
 	);
 });
-test("fresh premiere status without a precise time only schedules metadata checks", () => {
+test("premiere status without a precise time keeps the ordinary resource schedule", () => {
 	const value = target("NOT_YET_RELEASED", 1);
 	if (!value.airing) throw Error();
 	value.airing.nextEpisode = null;
 	expect(scheduleAiring({ startEpisode: 1 }, value, now, 0)).toMatchObject({
-		reason: "waiting_for_premiere",
+		reason: "fallback",
 		airingAt: null,
-		nextCheckAt: null,
-		metadataCheckAt: now + airingPolicy.metadataIntervalMs,
+		nextCheckAt: 0,
+		metadataCheckAt: now + airingPolicy.metadataFarIntervalMs,
 	});
+});
+test("airing metadata checks switch from daily to six-hour freshness near airtime", () => {
+	const hour = 60 * 60_000;
+	const distant = scheduleAiring(
+		{ startEpisode: 3 },
+		target("RELEASING", 3, now + 72 * hour),
+		now,
+		0,
+	);
+	const approaching = scheduleAiring(
+		{ startEpisode: 3 },
+		target("RELEASING", 3, now + 23 * hour),
+		now,
+		0,
+	);
+	expect(distant.metadataCheckAt).toBe(now + 24 * hour);
+	expect(approaching.metadataCheckAt).toBe(now + 6 * hour);
 });
 test("backlogs and noncontiguous local coverage use the first missing accepted episode", () => {
 	expect(scheduleAiring({ startEpisode: 2 }, target(), now, 42)).toMatchObject({
@@ -110,7 +127,7 @@ test.each([
 		value.airing.nextEpisode = { episode: 3, airingAt: NaN };
 	if (kind === "contradiction") value.airing.status = "NOT_YET_RELEASED";
 	if (kind === "old")
-		value.airing.fetchedAt = now - airingPolicy.metadataIntervalMs;
+		value.airing.fetchedAt = now - airingPolicy.metadataFarIntervalMs;
 	expect(
 		scheduleAiring(
 			{ startEpisode: 3 },
@@ -159,7 +176,7 @@ test("absolute instants stay distinct across repeated local hours at the DST bou
 	}
 });
 
-test("cache revalidation at airtime retains the known deadline, while a provider failure uses fallback", () => {
+test("revalidation and provider failure both retain a known release deadline", () => {
 	const initial = scheduleAiring({ startEpisode: 3 }, target(), now, 0);
 	const value = target();
 	if (!value.airing) throw Error();
@@ -192,7 +209,7 @@ test("cache revalidation at airtime retains the known deadline, while a provider
 			now + 3630_000,
 			0,
 		),
-	).toMatchObject({ reason: "fallback", nextCheckAt: 0 });
+	).toMatchObject({ reason: "release_delay", nextCheckAt: now + 4500_000 });
 });
 test("a past next episode cannot prove a later accepted episode is still unaired", () => {
 	expect(

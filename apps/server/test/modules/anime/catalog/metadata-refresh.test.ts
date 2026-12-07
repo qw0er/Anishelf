@@ -1,5 +1,4 @@
 import { expect, test, vi } from "vitest";
-import { catalogDefaults } from "../../../../src/modules/anime/anime-catalog/defaults.js";
 import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
 
@@ -122,55 +121,25 @@ test("expired details return retained data immediately and coalesce automatic up
 	);
 });
 
-test("startup refreshes expired releasing works without a detail request and skips finished works", async () => {
-	const f = await fixture(
-		["Anime - 01.mkv", "Anime - 02.mkv"],
-		undefined,
-		true,
-	);
+test("startup leaves expired works alone until their details are opened", async () => {
+	const f = await fixture(undefined, undefined, true);
 	f.setData({ ...details(), status: "RELEASING" });
-	const selected = await rows(f);
-	const releasing = await confirm(f, Promise.resolve([required(selected[0])]));
-	f.setData(details("2"));
-	const finished = await confirm(
-		f,
-		Promise.resolve([required(selected[1])]),
-		"2",
-	);
-	expect(f.database.catalog.refreshWorks("", 50)).toHaveLength(2);
-	const link = required(f.database.catalog.link(releasing.workId) ?? undefined);
-	const finishedLink = required(
-		f.database.catalog.link(finished.workId) ?? undefined,
-	);
-	const fetchedAt = f.publicMetadata.snapshot(link.snapshotId).fetchedAt;
+	const result = await confirm(f);
+	const detail = await f.catalog.getLocalWorkDetail(result.workId);
 	vi.useFakeTimers();
-	vi.setSystemTime(fetchedAt + 6 * 60 * 60_000 - 5001);
-	f.setData({
-		...details(),
-		status: "FINISHED",
-		description: "Series completed",
-	});
+	vi.setSystemTime(detail.metadata.fetchedAt + 23 * 60 * 60_000);
 	await f.restart();
 	f.get.mockClear();
-	await vi.advanceTimersByTimeAsync(5000);
+	expect(
+		(await f.catalog.getLocalWorkDetail(result.workId)).metadata.stale,
+	).toBe(false);
+	await vi.advanceTimersByTimeAsync(2 * 60 * 60_000);
 	expect(f.get).not.toHaveBeenCalled();
-	await vi.advanceTimersByTimeAsync(catalogDefaults.refreshIntervalMs - 1);
-	expect(f.get).not.toHaveBeenCalled();
-	await vi.advanceTimersByTimeAsync(1);
-	expect(f.get).toHaveBeenCalledTimes(1);
-	expect(f.publicMetadata.current(link.reference)?.snapshotId).not.toBe(
-		link.snapshotId,
-	);
-	expect(f.publicMetadata.current(finishedLink.reference)?.snapshotId).toBe(
-		finishedLink.snapshotId,
-	);
-	vi.setSystemTime(fetchedAt + 16 * 24 * 60 * 60_000);
-	await vi.advanceTimersByTimeAsync(catalogDefaults.refreshIntervalMs);
-	expect(f.get).toHaveBeenCalledTimes(1);
-	const oldFinished = await f.catalog.getLocalWorkDetail(finished.workId);
-	expect(oldFinished.metadata.refreshing).toBe(true);
+	expect(
+		(await f.catalog.getLocalWorkDetail(result.workId)).metadata.refreshing,
+	).toBe(true);
 	await vi.advanceTimersByTimeAsync(0);
-	expect(f.get).toHaveBeenCalledTimes(2);
+	expect(f.get).toHaveBeenCalledTimes(1);
 });
 
 test("automatic failure keeps the snapshot and honors persisted retry time across restart", async () => {
@@ -246,49 +215,6 @@ test("automatic refresh yields to a concurrent correction then adopts cached met
 	);
 	expect((await f.catalog.review(removed.id)).decision).toBe("rejected");
 	expect(f.get).toHaveBeenCalledTimes(2);
-});
-
-test("background checks rotate through batches and exclude works without source associations", async () => {
-	const f = await fixture(
-		Array.from({ length: 8 }, (_, i) => `Anime - ${i + 1}.mkv`),
-		undefined,
-		true,
-	);
-	const selected = await rows(f);
-	const committed: Awaited<ReturnType<typeof confirm>>[] = [];
-	for (let index = 0; index < 8; index++) {
-		const id = String(index + 1);
-		f.setData({ ...details(id), status: "RELEASING" });
-		committed.push(
-			await confirm(f, Promise.resolve([required(selected[index])]), id),
-		);
-	}
-	const removedReview = required(
-		(await f.catalog.reviews()).items.find(
-			(item) => item.associations[0]?.workId === committed[7]?.workId,
-		),
-	);
-	await f.catalog.remove(
-		removedReview.id,
-		removedReview.revision,
-		"Remove local association",
-	);
-	expect(f.database.catalog.refreshWorks("", 50)).toHaveLength(7);
-	const link = required(
-		f.database.catalog.link(required(committed[0]).workId) ?? undefined,
-	);
-	const fetchedAt = f.publicMetadata.snapshot(link.snapshotId).fetchedAt;
-	vi.useFakeTimers();
-	vi.setSystemTime(fetchedAt + 25 * 60 * 60_000);
-	await f.restart();
-	f.get.mockClear();
-	await vi.advanceTimersByTimeAsync(5000);
-	expect(f.get).toHaveBeenCalledTimes(5);
-	await vi.advanceTimersByTimeAsync(catalogDefaults.refreshIntervalMs);
-	expect(f.get).toHaveBeenCalledTimes(7);
-	await vi.advanceTimersByTimeAsync(catalogDefaults.refreshIntervalMs);
-	expect(f.get).toHaveBeenCalledTimes(7);
-	expect(f.get.mock.calls.some(([ref]) => ref.id === "8")).toBe(false);
 });
 
 test("manual refresh joins an automatic request and accepts its already applied snapshot", async () => {

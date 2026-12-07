@@ -79,7 +79,12 @@ export class JackettTransport {
 			this.base,
 		);
 		for (const [key, value] of Object.entries(parameters)) {
-			if (!["t", "q", "limit", "offset", "configured"].includes(key))
+			const freshSearch =
+				key === "cache" && value === "false" && parameters.t === "search";
+			if (
+				!freshSearch &&
+				!["t", "q", "limit", "offset", "configured"].includes(key)
+			)
 				throw new SourceError("invalid_query");
 			url.searchParams.set(key, value);
 		}

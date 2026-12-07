@@ -117,7 +117,7 @@ independent of the default encoding profile.
 
 | Setting | Behavior |
 | --- | --- |
-| Source refresh interval | RSS and Jackett normally refresh every 30 minutes. Jackett subscriptions with aired gaps and older search results still to scan continue every five minutes. Use **Check now** in a subscription's actions to request an immediate check. |
+| Source refresh interval | RSS and Jackett normally refresh every 30 minutes. Jackett subscriptions with aired gaps and older search results still to scan continue every 15 minutes. A complete miss on a newly aired episode can trigger one follow-up 30 minutes after airing. Use **Check now** in a subscription's actions to request an immediate check. |
 | Failed-source retries | Follow source backoff and rate limits |
 | Default selection profile | Global choice with optional per-subscription override |
 | Watching creation | Optional, default off; creates ordinary subscriptions |

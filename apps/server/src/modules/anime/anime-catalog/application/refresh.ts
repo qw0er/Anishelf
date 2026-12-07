@@ -11,30 +11,10 @@ export class CatalogRefresh {
 	private readonly lifetime = new AbortController();
 	private readonly pending = new Map<string, Promise<void>>();
 	private readonly failures = new Map<string, MetadataFailure>();
-	private timer: ReturnType<typeof setTimeout> | undefined;
-	private cursor = "";
-	private scanning: Promise<void> | undefined;
 	constructor(
 		private readonly context: CatalogContext,
 		private readonly work: WorkApplication,
-	) {
-		this.schedule(policy.refreshStartupMs);
-	}
-	private schedule(delay: number): void {
-		if (this.lifetime.signal.aborted) return;
-		this.timer = setTimeout(() => {
-			this.scanning = this.scan()
-				.catch((err: unknown) => {
-					if (!this.lifetime.signal.aborted)
-						this.context.options.logger.warn(
-							{ event: "catalog.refresh_scan_failed", err },
-							"Catalog refresh check failed.",
-						);
-				})
-				.finally(() => this.schedule(policy.refreshIntervalMs));
-		}, delay);
-		this.timer.unref();
-	}
+	) {}
 	private snapshot(id: string) {
 		const link = this.context.options.store.link(id);
 		if (!link) return null;
@@ -114,46 +94,11 @@ export class CatalogRefresh {
 			if (oldest !== undefined) this.failures.delete(oldest);
 		}
 	}
-	private async scan(): Promise<void> {
-		const works = this.context.options.store.refreshWorks(
-			this.cursor,
-			policy.refreshScanSize,
-		);
-		const candidates: { id: string; fetchedAt: number }[] = [];
-		for (const work of works) {
-			this.cursor = work.id;
-			const snapshot = this.snapshot(work.id);
-			if (
-				snapshot?.data.status !== "FINISHED" &&
-				snapshot?.stale &&
-				(!snapshot.refreshError?.retryAt ||
-					snapshot.refreshError.retryAt <= Date.now())
-			) {
-				candidates.push({ id: work.id, fetchedAt: snapshot.fetchedAt });
-				if (candidates.length >= policy.maximumRefreshes) break;
-			}
-		}
-		if (
-			(works.length < policy.refreshScanSize &&
-				this.cursor === works.at(-1)?.id) ||
-			!works.length
-		)
-			this.cursor = "";
-		for (const candidate of candidates.sort(
-			(a, b) => a.fetchedAt - b.fetchedAt,
-		))
-			this.request(candidate.id);
-		await Promise.allSettled(this.pending.values());
-	}
 	close(): void {
 		this.lifetime.abort();
-		clearTimeout(this.timer);
 	}
 	async quiesce(): Promise<void> {
 		this.close();
-		await Promise.allSettled([
-			...this.pending.values(),
-			...(this.scanning ? [this.scanning] : []),
-		]);
+		await Promise.allSettled(this.pending.values());
 	}
 }

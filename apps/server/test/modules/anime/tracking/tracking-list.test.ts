@@ -168,8 +168,8 @@ function readerFixture() {
 		status,
 		cache,
 		read,
-		advance: () => {
-			now += 400000;
+		advance: (ms = 300_001) => {
+			now += ms;
 		},
 	};
 }
@@ -824,6 +824,9 @@ test("acquisition reads only complete fresh confirmed snapshots with explicit co
 		});
 		await f.reader.refresh();
 		f.advance();
+		expect(f.reader.read(undefined, false).stale).toBe(true);
+		expect(f.reader.acquisitionSnapshot().fresh).toBe(true);
+		f.advance(600_000);
 		expect(f.reader.acquisitionSnapshot()).toMatchObject({
 			complete: true,
 			fresh: false,

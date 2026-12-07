@@ -1,11 +1,14 @@
 import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { SourceSnapshot } from "../../sources/public.js";
 import {
+	airingMetadataInterval,
 	airingPolicy,
 	scheduleAiring,
 	waitingForAiring,
 } from "../domain/airing-schedule.js";
 import type { Subscription } from "../domain/model.js";
 import type { SubscriptionsContext } from "./context.js";
+import type { EvaluatedSubscription } from "./publication.js";
 
 /** Owns advisory search timing. It never grants or revokes permission. */
 export class SubscriptionScheduling {
@@ -34,6 +37,16 @@ export class SubscriptionScheduling {
 			this.context.now(),
 			this.normalDue(current),
 		);
+		if (
+			schedule.followUpAt != null &&
+			schedule.episode !== null &&
+			this.context.options
+				.reservedEpisodes?.(current.workKey)
+				.has(schedule.episode)
+		) {
+			schedule.followUpAt = null;
+			schedule.nextCheckAt = this.normalDue(current);
+		}
 		if (
 			this.context.options.store.saveSchedule(
 				current.workKey,
@@ -75,6 +88,9 @@ export class SubscriptionScheduling {
 					sub.workKey,
 					this.context.signal,
 					"subscription_schedule",
+					sub.schedule && waitingForAiring(sub.schedule)
+						? airingMetadataInterval(sub.schedule.airingAt, this.context.now())
+						: undefined,
 				);
 			} catch {
 				/* Metadata failure uses a bounded fallback, without changing subscription permission. */
@@ -145,17 +161,99 @@ export class SubscriptionScheduling {
 			"Subscription search requested under existing authorization.",
 		);
 	}
-	collected(sub: Subscription) {
-		const current = this.context.options.store.subscription(sub.workKey);
+	releasePriority(sub: Subscription): number {
+		const airingAt = sub.schedule?.airingAt;
+		const now = this.context.now();
+		return airingAt != null &&
+			now >= airingAt + airingPolicy.releaseDelayMs &&
+			now < airingAt + 2 * airingPolicy.followUpDelayMs
+			? 1
+			: 0;
+	}
+	followUpDue(sub: Subscription): boolean {
+		return (
+			sub.schedule?.followUpAt != null &&
+			sub.schedule.followUpAt <= this.context.now()
+		);
+	}
+	collected(
+		result: EvaluatedSubscription,
+		source: SourceSnapshot,
+		manual: boolean,
+	) {
+		const {
+			subscription,
+			candidates,
+			error,
+			activeEpisodes,
+			downloadStateKnown,
+		} = result;
+		const current = this.context.options.store.subscription(
+			subscription.workKey,
+		);
+		const schedule = current?.schedule;
 		if (
-			!current?.schedule ||
-			current.revision !== sub.revision ||
-			waitingForAiring(current.schedule)
+			!current ||
+			!schedule ||
+			current.revision !== subscription.revision ||
+			waitingForAiring(schedule)
 		)
 			return;
+		const now = this.context.now();
+		const followUpDeadline =
+			schedule.airingAt == null
+				? null
+				: schedule.airingAt + airingPolicy.followUpDelayMs;
+		const complete =
+			downloadStateKnown === true &&
+			!source.error &&
+			!source.coverage?.limited &&
+			!source.coverage?.interruption &&
+			!error;
+		const covered =
+			(schedule.episode !== null &&
+				(activeEpisodes?.has(schedule.episode) ||
+					this.context.options
+						.reservedEpisodes?.(current.workKey)
+						.has(schedule.episode))) ||
+			candidates.some(
+				(candidate) =>
+					candidate.episode === schedule.episode &&
+					(candidate.status === "selected" ||
+						candidate.reasons.includes("episode_downloading") ||
+						candidate.reasons.includes("existing_download")),
+			);
+		const scheduleFollowUp =
+			!manual &&
+			complete &&
+			!covered &&
+			schedule.episode !== null &&
+			schedule.airingAt !== null &&
+			followUpDeadline !== null &&
+			now >= schedule.airingAt + airingPolicy.releaseDelayMs &&
+			now < followUpDeadline;
+		const followUpAt = scheduleFollowUp
+			? followUpDeadline
+			: manual &&
+					!covered &&
+					schedule.followUpAt != null &&
+					now < schedule.followUpAt
+				? schedule.followUpAt
+				: null;
+		if (followUpAt !== null && schedule.followUpAt !== followUpAt)
+			this.context.options.logger.info(
+				{
+					event: "acquisition.subscription_release_follow_up_scheduled",
+					workKey: current.workKey,
+					episode: schedule.episode,
+					followUpAt,
+				},
+				"Scheduled one follow-up check for the newly aired episode.",
+			);
 		this.context.options.store.saveSchedule(current.workKey, current.revision, {
-			...current.schedule,
-			nextCheckAt: this.normalDue(current),
+			...schedule,
+			followUpAt,
+			nextCheckAt: followUpAt ?? this.normalDue(current),
 		});
 	}
 	async close() {

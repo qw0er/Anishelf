@@ -583,9 +583,9 @@ headers or credentials; an Origin mismatch returns actionable proxy guidance.
 | --- | --- |
 | Resources | Native events (Linux/macOS), 60-minute scheduled refresh (Windows), stability wait, manual scan and recovery reconciliation |
 | Sources | 30-second scheduler; airing-aware subscription check timing (15-minute post-airing release delay); default successful refresh every 30 minutes; bounded failure backoff |
-| Pending subscriptions / Watching | Separate 30-second workers, at most five resolutions/creations per pass; unresolved discovery retries after five minutes |
+| Pending subscriptions / Watching | Pending discovery checks due work every 30 seconds. Watching reconciles on startup and every 15 minutes while enabled. Each pass handles up to five resolutions or creations |
 | Tracking / playback handoff | Durable admission/startup wakeups and bounded failure retries |
-| Catalog metadata | Initial delayed check, then 15-minute passes; refresh only stale unfinished work |
+| Catalog metadata | On-demand detail refresh after 24 hours for unfinished works and seven days for finished works. Waiting subscriptions revalidate airing information separately |
 | Browser | Focus revalidation; faster polling while detail/tasks are active; slower idle fallback |
 
 Exact limits live in owner policy and query code. Empty Tracking/handoff queues do
@@ -704,7 +704,7 @@ follows the [upstream policy](https://github.com/bangumi/api/blob/master/docs-ra
 
 The existing source-keyed persistent cache coalesces identical requests and retains
 usable stale snapshots after failures. Successful searches stay fresh for 24 hours,
-empty searches for 15 minutes, and Bangumi details for 24 hours. Refresh failure
+empty searches for 15 minutes, and Bangumi details for 24 hours or seven days for finished works. Refresh failure
 cooldowns are retained on existing snapshots. Artwork uses the existing bounded
 cache and only allows `lain.bgm.tv` in addition to AniList's image host.
 

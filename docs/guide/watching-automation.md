@@ -58,13 +58,15 @@ and duplicate-acquisition checks.
 | Account or accepted scope changes | Stop automatic acquisition until a fresh preview is confirmed; never adopt another account’s subscriptions |
 | Full local coverage | Mark completed and stop acquisition for either subscription type; keep configuration and history |
 
-Watching and pending-source discovery each run every 30 seconds, at most five works
-per pass. Unresolved discovery retries after five minutes; **Check updates** bypasses
-that local wait and collection cache while respecting transport limits. Source refresh defaults to 30
-minutes. Limits are 64 subscriptions and 500 current Watching or Rewatching works.
+Watching reconciles on startup and every 15 minutes while enabled and authorized.
+Opening a tracking view can refresh stale tracking data even when Watching is off.
+Pending-source discovery checks for due work every 30 seconds, at most five works
+per pass. A complete miss retries after 30 minutes. **Check updates** can request
+an earlier check within the transport limits. Limits are 64 subscriptions and
+500 current Watching or Rewatching works.
 
 When aired episodes are missing and a Jackett search has more pages, the
-subscription checks every five minutes. Each check reads the newest page for
+subscription checks every 15 minutes. Each check reads the newest page for
 each title and continues from its saved position in the older results. Releases
 from earlier checks remain available for selection, up to 2,000 per source.
 Pending discovery saves progress for each site it checks, and a restart resumes
@@ -145,10 +147,13 @@ needs attention.
 Manual and Watching subscriptions both wait when fresh, consistent metadata shows
 that the first missing episode in their accepted range has not aired. With a precise
 airing instant, the planned resource check is 15 minutes after that instant. There
-are no periodic pre-airing resource searches. A fresh not-yet-released status without
-an exact time waits for updated information; a calendar date never becomes midnight
-or an assumed broadcast time. Metadata is re-evaluated every 30 seconds using its
-cache, and upcoming/releasing detail metadata is revalidated at least every six hours.
+are no periodic pre-airing resource searches when the expected time is known.
+A complete miss can schedule one follow-up on the bound source 30 minutes after
+airing. Jackett refreshes the first page against the indexer for that follow-up.
+If airtime is unknown, subscriptions use ordinary resource polling. A calendar date
+never becomes an assumed broadcast time. For a subscription waiting on an expected
+episode, airing metadata is checked daily, or every six hours within 24 hours of
+airing. A temporary metadata failure preserves the last known release deadline.
 
 **Check updates** can search before airing and bypasses ordinary collection-cache
 reuse. Source cooldowns, rate limits, coalescing and download authorization still
@@ -161,10 +166,8 @@ episode is upcoming. Only verified local episodes cover a gap; tracking progress
 reservations and incomplete downloads do not. An accepted starting episode beyond
 the known next episode does not acquire an extrapolated broadcast time.
 
-Missing, stale, contradictory or unavailable airing information restores bounded
-ordinary retries instead of suspending searches indefinitely. This deliberate fallback
-can search before the last reported broadcast time when that information is no longer
-reliable. Diagnostics distinguish fallback from a confirmed future airing window.
+Ordinary polling covers episodes without a usable airtime. Diagnostics distinguish
+ordinary polling from a scheduled release check.
 Changes to the airing time replan the deadline; restarts do not add another delay.
 All instants are compared as epoch milliseconds and displayed in the browser's local
 IANA time zone, including the zone label and daylight-saving offset.

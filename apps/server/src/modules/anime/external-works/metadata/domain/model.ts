@@ -165,6 +165,7 @@ export interface CachedMetadata<T> {
 export interface ReadOptions {
 	signal?: AbortSignal;
 	refresh?: boolean;
+	maximumAgeMs?: number;
 	/** Never contact the provider; absent snapshots return not-found. */
 	cachedOnly?: boolean;
 }

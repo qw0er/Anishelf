@@ -32,6 +32,7 @@ export class PendingSubscriptions {
 		let attempted = 0;
 		for (const sub of this.context.options.store.subscriptions()) {
 			if (!this.context.runnable(sub) || sub.feedId || !sub.automatic) continue;
+			if (this.context.scheduling.dueAt(sub) > this.context.now()) continue;
 			await this.context.scheduling.ensure(sub);
 			const current = optionsSubscription(this.context, sub);
 			if (!this.context.scheduling.maySearch(current)) continue;
@@ -88,7 +89,7 @@ export class PendingSubscriptions {
 					...(discovery ? { discovery } : {}),
 					automatic: {
 						...scope,
-						retryAt: Math.max(this.context.now() + 300000, retryAt),
+						retryAt: Math.max(this.context.now() + 5 * 60_000, retryAt),
 					},
 				},
 				[],
@@ -149,12 +150,18 @@ export class PendingSubscriptions {
 				}
 				options.store.transaction(() => {
 					checkpoint();
+					const incomplete = result.attempts.some(
+						(attempt) => attempt.outcome === "unavailable" || attempt.limited,
+					);
+					const nextSourceCheck = Math.min(
+						...collected.map(
+							({ publication }) => publication.snapshot.nextAttemptAt,
+						),
+						this.context.now() + 30 * 60_000,
+					);
 					retain(
-						result.attempts.some(
-							(attempt) => attempt.outcome === "unavailable" || attempt.limited,
-						)
-							? "discovery_unavailable"
-							: "no_eligible_source",
+						incomplete ? "discovery_unavailable" : "no_eligible_source",
+						nextSourceCheck,
 					);
 				});
 				return;
