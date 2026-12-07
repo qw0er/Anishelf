@@ -164,8 +164,17 @@ export function createHttpApp(options: {
 			{ schema: { response: { 200: HealthResponseSchema } } },
 			async () => ({ status: "ok" as const }),
 		);
-		await options.configure?.(http);
-		for (const register of options.registrations) register(http);
+		// A response to an asset request carrying a pre-login cookie must not
+		// clear the new cookie issued by the API during sign-in.
+		await http.register(async (api: HttpInstance) => {
+			await options.configure?.(api);
+			for (const register of options.registrations) register(api);
+			for (const path of options.frontendRoot ? ["/api", "/api/*"] : []) {
+				api.get(path, (request, reply) =>
+					reply.code(404).send(apiError("ROUTE_NOT_FOUND", request.id)),
+				);
+			}
+		});
 		if (options.frontendRoot)
 			await registerFrontend(http, options.frontendRoot);
 	};

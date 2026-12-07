@@ -53,12 +53,16 @@ test("resumes saved progress from history in a fresh browser session", async ({
 	const context = await browser.newContext({ baseURL, locale });
 	try {
 		const freshPage = await context.newPage();
+		const resume = freshPage.getByRole("link", {
+			name: `Resume: ${sampleName}`,
+		});
 		const [history] = await Promise.all([
 			freshPage.waitForResponse(
 				(response) =>
 					new URL(response.url()).pathname === "/api/history" && response.ok(),
 			),
 			signIn(freshPage, "/history", backend.password),
+			expect(resume).toBeVisible(),
 		]);
 		const { items }: HistoryResponse = await history.json();
 		// Closing the first page can flush a newer position than the pause save.
@@ -66,9 +70,7 @@ test("resumes saved progress from history in a fresh browser session", async ({
 			items.find(({ file }) => file.name === sampleName)?.progress.positionMs ??
 			0;
 		expect(savedAt).toBeGreaterThanOrEqual(progress.positionMs);
-		await freshPage
-			.getByRole("link", { name: `Resume: ${sampleName}` })
-			.click();
+		await resume.click();
 		await expect
 			.poll(async () =>
 				Math.abs(Number(await position(freshPage).inputValue()) - savedAt),

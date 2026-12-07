@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import {
 	hashPassword,
@@ -8,11 +10,30 @@ import {
 	application,
 	apps,
 	browser,
+	directory,
 	headers,
 	setupTestLifecycle,
 } from "./support/authentication-fixture.js";
 
 setupTestLifecycle();
+
+test("frontend requests with a rotated cookie cannot clear the new login cookie", async () => {
+	const frontendRoot = await directory();
+	await writeFile(join(frontendRoot, "index.html"), "<!doctype html>");
+	await writeFile(join(frontendRoot, "manifest.webmanifest"), "{}");
+	const { app, password } = await application("", false, undefined, {
+		frontendRoot,
+	});
+	const { anonymousCookie } = await browser(app, password ?? "");
+	for (const url of ["/history", "/manifest.webmanifest"]) {
+		const response = await app.inject({
+			url,
+			headers: { ...headers, accept: "text/html", cookie: anonymousCookie },
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.headers["set-cookie"]).toBeUndefined();
+	}
+});
 
 test("anonymous API and media requests are blocked, including HEAD and Range", async () => {
 	const { app } = await application();

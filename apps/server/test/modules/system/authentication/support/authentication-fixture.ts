@@ -23,7 +23,10 @@ export async function application(
 	dataDir = "",
 	secure = false,
 	logger = pino({ enabled: false }),
-	trustedProxies?: string[],
+	{
+		trustedProxies,
+		frontendRoot,
+	}: { trustedProxies?: string[]; frontendRoot?: string } = {},
 ) {
 	dataDir ||= await directory();
 	const database = ApplicationDatabase.open(dataDir);
@@ -43,6 +46,7 @@ export async function application(
 			...(trustedProxies ? { trustedProxies } : {}),
 		},
 		logger,
+		...(frontendRoot ? { frontendRoot } : {}),
 		configure: auth.registerHttp,
 		registrations: [
 			(scope) => {
@@ -86,20 +90,24 @@ export async function browser(
 	password: string,
 ) {
 	const preflight = await app.inject({ url: "/api/auth/session", headers });
-	let cookie = preflight.cookies
+	const anonymousCookie = preflight.cookies
 		.map((item) => `${item.name}=${encodeURIComponent(item.value)}`)
 		.join("; ");
 	const login = await app.inject({
 		url: "/api/auth/login",
 		method: "POST",
-		headers: { ...headers, cookie, "x-csrf-token": preflight.json().csrfToken },
+		headers: {
+			...headers,
+			cookie: anonymousCookie,
+			"x-csrf-token": preflight.json().csrfToken,
+		},
 		payload: { password },
 	});
 	expect(login.statusCode, login.body).toBe(200);
-	cookie = login.cookies
+	const cookie = login.cookies
 		.map((item) => `${item.name}=${encodeURIComponent(item.value)}`)
 		.join("; ");
-	return { cookie, csrf: login.json().csrfToken, login };
+	return { anonymousCookie, cookie, csrf: login.json().csrfToken, login };
 }
 
 export function setupTestLifecycle() {

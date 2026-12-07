@@ -32,7 +32,7 @@ test("configured container proxy establishes an HTTPS session and retains Origin
 		"",
 		true,
 		pino({ enabled: false }),
-		["loopback", "10.89.0.0/24"],
+		{ trustedProxies: ["loopback", "10.89.0.0/24"] },
 	);
 	const proxyHeaders = {
 		host: "example.com",
