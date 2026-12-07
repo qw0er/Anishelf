@@ -10,6 +10,7 @@ import { MetadataTitles } from "./application/titles.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
 import type { TitleDisplayPreference } from "./domain/model.js";
+import { presentBanner } from "./domain/projection.js";
 import { MetadataArtworkCache } from "./infrastructure/artwork.js";
 import type {
 	MetadataProvider,
@@ -126,15 +127,19 @@ export function createMetadataApplication(
 	return {
 		resolveReference: identities.resolveReference.bind(identities),
 		search: async (...args) => titles.page(await search.search(...args)),
-		get: async (...args) => titles.envelope(await works.get(...args)),
+		get: async (...args) =>
+			presentBanner(titles.envelope(await works.get(...args))),
 		current: (reference) => {
 			const value = works.current(reference);
-			return value ? titles.envelope(value) : null;
+			return value ? presentBanner(titles.envelope(value)) : null;
 		},
 		relations: async (...args) =>
 			titles.relations(await works.relations(...args)),
 		airing: works.airing.bind(works),
-		snapshot: (id) => titles.snapshot(snapshots.snapshot(id)),
+		snapshot: (id) => {
+			const value = titles.snapshot(snapshots.snapshot(id));
+			return value.kind === "detail" ? presentBanner(value) : value;
+		},
 		retain: source.retain.bind(source),
 		release: source.release.bind(source),
 		artwork: artwork.artwork.bind(artwork),

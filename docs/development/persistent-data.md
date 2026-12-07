@@ -33,7 +33,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 
 | Current Path (relative to `dataDir`) | Purpose | Target Disposition | Owner |
 | --- | --- | --- | --- |
-| `cache/metadata-artwork/<sha256>` | Cached provider cover artwork | Move to `<cacheDir>/metadata-artwork/` (WebP, max 600px width, 256 MiB LRU) | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
+| `cache/metadata-artwork/<sha256>` | Cached provider covers and banners | Move to `<cacheDir>/metadata-artwork/` (WebP, 600px covers, 1,440px banners, shared 256 MiB LRU) | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
 | `cache/prepared-media/<sha256>.media` | Completed prepared/transcoded media copies | Move to `<dataDir>/prepared-media/`; excluded from disposable cache | `apps/server/src/modules/media/artifacts/files.ts` |
 | `cache/media-processing/job-*/` | Active transcode staging workspaces; cleared on startup | Move to `<cacheDir>/media-processing/` | `apps/server/src/modules/media/preparation/execution/infrastructure/files.ts` |
 | `acquisition/source-cooldowns.json` | Upstream rate-limit cooldown deadlines | Keep unexpired deadlines in durable state and restore them before polling | `apps/server/src/modules/acquisition/sources/infrastructure/cooldown-file.ts` |
@@ -75,7 +75,7 @@ RSS polling sends conditional headers only when the matching local snapshot is a
 | Tables | Retention & Notes |
 | --- | --- |
 | `media_inspections` | Snapshot-based orphan cleanup + safety-net LRU cap of **50,000 rows**. One-time `ATTACH DATABASE` copy from `anishelf.sqlite` during upgrade before dropping the old table. When the disk cache is unavailable, import into the temporary cache for that process. |
-| `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, max 600px width, **256 MiB** LRU budget). LRU order maintained purely in memory (seeded from file `mtime` on startup); `accessed_at` is no longer written on reads. |
+| `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, up to 600px for covers and 1,440px for banners, shared **256 MiB** LRU budget). LRU order maintained purely in memory (seeded from file `mtime` on startup); `accessed_at` is no longer written on reads. |
 
 ### 2.3 Move to Pure In-Memory Storage (Drop Tables)
 
@@ -204,7 +204,8 @@ Moving the main database to `synchronous = NORMAL` under WAL can lose recently a
 
 ### 6.3 Artwork Compression Policy
 
-- On download (max input **5 MiB**), resize cached provider artwork to a maximum width of **600px** (never upscale) and encode as **WebP** before writing to `<cacheDir>/metadata-artwork/`.
+- On download (max input **5 MiB**), encode provider artwork as **WebP** before writing to `<cacheDir>/metadata-artwork/`. Cap cover width at **600px** and banner width at **1,440px**. Preserve the dimensions of smaller images.
+- Include the banner variant in cache keys and browser URLs. Rebuild old banners from the provider on demand. A failed rebuild can serve the previous image with immediate browser revalidation. Old content-addressed links remain readable until LRU eviction.
 - Check dimensions and decoded pixel count before allocating the image buffer. Bound concurrent decodes and the waiting queue. Limit inputs to **16 megapixels** and use the existing four download slots to bound concurrent decoding and encoding.
 - Enforce a **256 MiB** total LRU disk budget.
 

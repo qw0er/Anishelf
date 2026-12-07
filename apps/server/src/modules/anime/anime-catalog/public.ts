@@ -71,8 +71,9 @@ export interface AnimeCatalogApi {
 		kind: "cover" | "banner",
 	): Promise<
 		Awaited<ReturnType<MetadataApi["readArtwork"]>> & {
-			/** Provider artwork URL digest; clients pin it as `?v=` for long caching. */
+			/** Clients pin the artwork URL digest as `?v=` for long caching. */
 			version: string | null;
+			revalidate: boolean;
 		}
 	>;
 	source(fileId: string): Promise<{

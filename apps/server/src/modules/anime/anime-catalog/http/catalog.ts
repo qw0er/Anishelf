@@ -110,8 +110,9 @@ export function registerCatalogRoutes(
 			// A URL that still pins the current artwork can be cached far longer.
 			const pinned =
 				request.query.v !== undefined && request.query.v === asset.version;
+			const maxAgeSeconds = pinned ? 24 * 60 * 60 : 60 * 60;
 			return sendCachedAsset(request, reply, asset, {
-				maxAgeSeconds: pinned ? 24 * 60 * 60 : 60 * 60,
+				maxAgeSeconds: asset.revalidate ? 0 : maxAgeSeconds,
 			});
 		},
 	);

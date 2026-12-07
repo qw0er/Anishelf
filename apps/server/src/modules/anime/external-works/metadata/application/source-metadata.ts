@@ -236,6 +236,7 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			JSON.stringify([reference.provider, reference.id, kind]),
 			kind === "cover" ? data.coverUrl : data.bannerUrl,
 			options,
+			kind,
 		);
 	}
 	snapshotArtwork(snapshotId: string, kind: "cover" | "banner") {
@@ -249,6 +250,7 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			JSON.stringify([reference.provider, reference.id, kind]),
 			kind === "cover" ? coverUrl : bannerUrl,
 			{},
+			kind,
 		);
 	}
 	artworkEvidence(
@@ -260,6 +262,7 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			JSON.stringify([data.reference.provider, data.reference.id, kind]),
 			kind === "cover" ? data.coverUrl : data.bannerUrl,
 			options,
+			kind,
 		);
 	}
 	readArtwork(id: string) {
@@ -270,6 +273,7 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			throw this.invalid("Unknown artwork kind.");
 		return this.options.artwork.cached(
 			JSON.stringify([reference.provider, reference.id, kind]),
+			kind,
 		);
 	}
 	async close(): Promise<void> {

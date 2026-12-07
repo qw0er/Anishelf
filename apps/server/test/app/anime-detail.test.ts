@@ -11,6 +11,7 @@ import { DomainError } from "../../src/shared/errors.js";
 import {
 	fixture as catalogFixture,
 	confirm,
+	details,
 	setupTestLifecycle,
 } from "../modules/anime/catalog/support/anime-catalog-fixture.js";
 import { fixtureIdentities } from "../support/metadata-identities.js";
@@ -176,6 +177,7 @@ test("detail and lightweight status remain independent during a metadata outage"
 });
 test("the signed-out wall lists only confirmed works and both detail links read their metadata", async () => {
 	const f = await catalogFixture();
+	f.setData({ ...details(), bannerUrl: "https://s4.anilist.co/banner.png" });
 	const { workId } = await confirm(f);
 	const metadata = f.publicMetadata;
 	const cachedOnly = await metadata.get(metadata.resolveReference("2"));
@@ -222,6 +224,33 @@ test("the signed-out wall lists only confirmed works and both detail links read 
 		metadata: { snapshotId: cachedOnly.snapshotId },
 		local: null,
 	});
+	const app = createHttpApp({
+		config: { host: "127.0.0.1", port: 80 },
+		closeDependencies: async () => {},
+		logger,
+		registrations: [
+			(app) =>
+				registerAnimeDetailRoutes(
+					app,
+					{ queries, tracking: { list } },
+					{ subscriptions: { get: vi.fn() } },
+					logger,
+				),
+		],
+	});
+	try {
+		const response = await app.inject({
+			url: `/api/anime/details/local/${workId}`,
+		});
+		expect(response.statusCode).toBe(200);
+		expect(response.json().local.bannerUrl).toMatch(
+			new RegExp(
+				`^/api/catalog/works/${workId}/artwork/banner\\?v=[0-9a-f]{16}$`,
+			),
+		);
+	} finally {
+		await app.close();
+	}
 });
 test("remote detail remains usable without configured local roots and rejects malformed identities", async () => {
 	const f = fixture();

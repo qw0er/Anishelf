@@ -184,7 +184,9 @@ export function registerMetadataRoutes(
 				});
 			const asset = await metadata.readArtwork(status.id);
 			// The URL is stable per reference, so bound staleness; the ETag is the content hash.
-			return sendCachedAsset(request, reply, asset, { maxAgeSeconds: 60 * 60 });
+			return sendCachedAsset(request, reply, asset, {
+				maxAgeSeconds: status.failure ? 0 : 60 * 60,
+			});
 		},
 	);
 	app.get(

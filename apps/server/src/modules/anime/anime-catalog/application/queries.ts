@@ -218,6 +218,7 @@ export class CatalogQueries {
 		const asset = await this.context.options.metadata.readArtwork(status.id);
 		return {
 			...asset,
+			revalidate: status.failure !== null,
 			version: artworkVersion(
 				kind === "cover" ? snapshot.data.coverUrl : snapshot.data.bannerUrl,
 			),

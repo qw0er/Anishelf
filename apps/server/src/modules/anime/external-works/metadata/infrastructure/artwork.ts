@@ -13,7 +13,10 @@ import { fileTypeFromBuffer } from "file-type";
 import type { Logger } from "pino";
 import sharp from "sharp";
 import { abortable } from "../../../../../shared/abortable.js";
-import { metadataDefaults as policy } from "../defaults.js";
+import {
+	bannerArtworkVariant,
+	metadataDefaults as policy,
+} from "../defaults.js";
 import {
 	type ArtworkAsset,
 	type ArtworkStatus,
@@ -26,6 +29,9 @@ import { boundedBody } from "./transport.js";
 const validId = /^[a-f0-9]{64}$/;
 /** Parallel provider downloads; a poster wall must not serialize behind one slow host. */
 const maximumConcurrentDownloads = 4;
+function artworkCacheKey(key: string, kind: "cover" | "banner"): string {
+	return kind === "banner" ? JSON.stringify([key, bannerArtworkVariant]) : key;
+}
 /** Only provider-owned image hosts; never an arbitrary URL or filesystem proxy. */
 export class MetadataArtworkCache {
 	private readonly lifetime = new AbortController();
@@ -97,16 +103,17 @@ export class MetadataArtworkCache {
 		return url;
 	}
 	async get(
-		key: string,
+		legacyKey: string,
 		url: string | null,
 		options: ReadOptions,
+		kind: "cover" | "banner" = "cover",
 	): Promise<ArtworkStatus> {
 		this.lifetime.signal.throwIfAborted();
 		options.signal?.throwIfAborted();
 		if (!url || !this.ready)
 			return { id: null, status: "missing", failure: null };
+		const key = artworkCacheKey(legacyKey, kind);
 		const existing = this.options.store.artworkByKey(key, url);
-		const fallback = existing ?? this.options.store.artworkByKey(key);
 		const usable = async (
 			asset: ArtworkRecord | null,
 		): Promise<ArtworkStatus | null> => {
@@ -120,10 +127,19 @@ export class MetadataArtworkCache {
 		};
 		const cached = await usable(existing);
 		if (cached && !options.refresh) return cached;
+		const fallback = async () => {
+			const current =
+				cached ?? (await usable(this.options.store.artworkByKey(key)));
+			if (current || kind !== "banner") return current;
+			return (
+				(await usable(this.options.store.artworkByKey(legacyKey, url))) ??
+				usable(this.options.store.artworkByKey(legacyKey))
+			);
+		};
 		if (options.cachedOnly)
 			return (
 				cached ??
-				(await usable(fallback)) ?? {
+				(await fallback()) ?? {
 					id: null,
 					status: "missing",
 					failure: null,
@@ -135,9 +151,10 @@ export class MetadataArtworkCache {
 			if (this.pending.size >= 16) {
 				// Cached bytes stay available even when the refresh queue is full.
 				if (cached) return cached;
+				const retained = await fallback();
 				return {
-					id: null,
-					status: "failed",
+					id: retained?.id ?? null,
+					status: retained ? "ready" : "failed",
 					failure: {
 						code: "busy",
 						message: "Artwork queue is full. Retry shortly.",
@@ -201,7 +218,10 @@ export class MetadataArtworkCache {
 							limitInputPixels: 16 * 1024 ** 2,
 						})
 							.autoOrient()
-							.resize({ width: 600, withoutEnlargement: true })
+							.resize({
+								width: kind === "banner" ? policy.artworkBannerWidth : 600,
+								withoutEnlargement: true,
+							})
 							.webp()
 							.toBuffer();
 						signal.throwIfAborted();
@@ -231,6 +251,8 @@ export class MetadataArtworkCache {
 								event: "metadata.artwork_cached",
 								requestId,
 								artworkId: id,
+								kind,
+								...(kind === "banner" ? { variant: bannerArtworkVariant } : {}),
 								sizeBytes: bytes.byteLength,
 								elapsedMs: Math.round(performance.now() - started),
 							},
@@ -247,7 +269,7 @@ export class MetadataArtworkCache {
 										message: "Artwork could not be cached. Retry shortly.",
 										retryAt: null,
 									};
-						const retained = await usable(existing ?? fallback);
+						const retained = await fallback();
 						this.options.logger?.warn(
 							{
 								event: "metadata.artwork_failed",
@@ -300,11 +322,15 @@ export class MetadataArtworkCache {
 		else this.activeDownloads--;
 	}
 	/** Newest record for a key without reading bytes or contacting the provider. */
-	async cached(key: string): Promise<string | null> {
+	async cached(
+		key: string,
+		kind: "cover" | "banner" = "cover",
+	): Promise<string | null> {
 		this.lifetime.signal.throwIfAborted();
 		// Records are reconciled with the disk at startup and on read/evict failures.
 		return this.ready
-			? (this.options.store.artworkByKey(key)?.id ?? null)
+			? (this.options.store.artworkByKey(artworkCacheKey(key, kind))?.id ??
+					null)
 			: null;
 	}
 	async read(id: string): Promise<ArtworkAsset> {

@@ -1,8 +1,27 @@
-import type { WorkDetails, WorkReference, WorkSummary } from "./model.js";
+import { bannerArtworkVariant } from "../defaults.js";
+import type {
+	CachedMetadata,
+	WorkDetails,
+	WorkReference,
+	WorkSummary,
+} from "./model.js";
 import type * as Source from "./source-model.js";
 
 function artworkUrl(reference: WorkReference, kind: "cover" | "banner") {
 	return `/api/metadata/${reference.id}/artwork/${kind}/image`;
+}
+
+export function presentBanner<T extends CachedMetadata<WorkDetails>>(
+	value: T,
+): T {
+	if (!value.data.bannerUrl) return value;
+	return {
+		...value,
+		data: {
+			...value.data,
+			bannerUrl: `${value.data.bannerUrl}?v=${bannerArtworkVariant}`,
+		},
+	};
 }
 
 export function projectSummary(

@@ -28,6 +28,9 @@ export function registerAnimeDetailRoutes(
 		const detail = await anime.queries.detail(input);
 		const key = workKey(detail.reference);
 		const local = detail.local;
+		const bannerVersion = local?.bannerVersion
+			? `?v=${local.bannerVersion}`
+			: "";
 		const result = {
 			...detail,
 			local: local
@@ -40,7 +43,7 @@ export function registerAnimeDetailRoutes(
 								: null,
 						},
 						bannerUrl: local.hasBanner
-							? `/api/catalog/works/${encodeURIComponent(local.work.id)}/artwork/banner`
+							? `/api/catalog/works/${encodeURIComponent(local.work.id)}/artwork/banner${bannerVersion}`
 							: null,
 					}
 				: null,

@@ -18,7 +18,10 @@ export const metadataDefaults = {
 	requestTimeoutMs: 8000,
 	artworkMaximumBytes: 5 * 1024 * 1024,
 	artworkBudgetBytes: 256 * 1024 * 1024,
+	artworkBannerWidth: 1440,
 } as const;
+
+export const bannerArtworkVariant = `webp-${metadataDefaults.artworkBannerWidth}-v1`;
 
 export function detailFreshnessMs(status: string | null): number {
 	if (status === "FINISHED") return metadataDefaults.finishedFreshMs;

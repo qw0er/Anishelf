@@ -90,10 +90,11 @@ export interface MetadataArtwork {
 		key: string,
 		url: string | null,
 		options: ReadOptions,
+		kind: "cover" | "banner",
 	): Promise<ArtworkStatus>;
 	read(id: string): Promise<ArtworkAsset>;
 	/** Newest usable artwork for a key without contacting the provider. */
-	cached(key: string): Promise<string | null>;
+	cached(key: string, kind: "cover" | "banner"): Promise<string | null>;
 	close(): Promise<void>;
 }
 

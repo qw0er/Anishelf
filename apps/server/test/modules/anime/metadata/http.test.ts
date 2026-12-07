@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test } from "vitest";
 import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
 import { createHttpApp } from "../../../support/http.js";
@@ -5,6 +6,7 @@ import { createHttpApp } from "../../../support/http.js";
 import {
 	failure,
 	logger,
+	media,
 	png,
 	reference,
 	setup,
@@ -12,6 +14,81 @@ import {
 } from "./support/metadata-fixture.js";
 
 setupTestLifecycle();
+
+test("versioned banner URLs rebuild old banners on demand and revalidate temporary fallbacks", async () => {
+	const { artwork, publicMetadata, fetcher } = await setup();
+	const banner = "https://s4.anilist.co/banner.png";
+	const png = await sharp({
+		create: { width: 1920, height: 360, channels: 3, background: "#8ab3cf" },
+	})
+		.png()
+		.toBuffer();
+	const legacyKey = JSON.stringify([
+		reference.provider,
+		reference.id,
+		"banner",
+	]);
+	fetcher.mockImplementationOnce(async () => new Response(new Uint8Array(png)));
+	// The old banner used the same unversioned 600px encoding as covers.
+	const legacy = await artwork.get(legacyKey, banner, {});
+	expect(legacy.id).toBeTruthy();
+	fetcher.mockImplementationOnce(async () =>
+		Response.json({
+			data: { Media: { ...media(), bannerImage: banner } },
+		}),
+	);
+	const app = createHttpApp({
+		config: { host: "localhost", port: 80, publicOrigin: "http://localhost" },
+		logger,
+		metadata: publicMetadata,
+	});
+	try {
+		const id = publicMetadata.resolveReference(reference.id).id;
+		const detail = await app.inject({ url: `/api/metadata/${id}` });
+		expect(detail.statusCode).toBe(200);
+		const { bannerUrl, coverUrl } = detail.json().data;
+		expect(bannerUrl).toBe(
+			`/api/metadata/${id}/artwork/banner/image?v=webp-1440-v1`,
+		);
+		expect(coverUrl).toBe(`/api/metadata/${id}/artwork/cover/image`);
+		expect(fetcher).toHaveBeenCalledTimes(2);
+
+		fetcher.mockImplementationOnce(
+			async () => new Response(null, { status: 503 }),
+		);
+		const fallback = await app.inject({ url: bannerUrl });
+		expect(fallback.statusCode).toBe(200);
+		expect(fallback.headers["cache-control"]).toBe("private, max-age=0");
+		expect(fallback.headers.etag).toBe(`"${legacy.id}"`);
+		expect((await sharp(fallback.rawPayload).metadata()).width).toBe(600);
+
+		fetcher.mockImplementationOnce(
+			async () => new Response(new Uint8Array(png)),
+		);
+		const migrated = await app.inject({
+			url: bannerUrl,
+			headers: { "if-none-match": fallback.headers.etag },
+		});
+		expect(migrated.statusCode).toBe(200);
+		expect(migrated.headers.etag).not.toBe(fallback.headers.etag);
+		expect(migrated.headers["cache-control"]).toBe("private, max-age=3600");
+		expect(await sharp(migrated.rawPayload).metadata()).toMatchObject({
+			format: "webp",
+			width: 1440,
+		});
+		const revalidated = await app.inject({
+			url: bannerUrl,
+			headers: { "if-none-match": migrated.headers.etag },
+		});
+		expect(revalidated.statusCode).toBe(304);
+		const old = await app.inject({ url: `/api/metadata/artwork/${legacy.id}` });
+		expect(old.statusCode).toBe(200);
+		expect(old.rawPayload).toEqual(fallback.rawPayload);
+		expect(fetcher).toHaveBeenCalledTimes(4);
+	} finally {
+		await app.close();
+	}
+});
 
 test("HTTP exposes normalized cache envelopes, refresh, artwork and safe failures", async () => {
 	const { application, publicMetadata, fetcher } = await setup();
