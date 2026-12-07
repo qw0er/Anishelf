@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type {
+	EpisodeBatchResult,
+	ManualBatchPreviewResult,
+	ManualEpisodePreviewResult,
+} from "@anishelf/contracts/http";
 import { toTorrentFile } from "parse-torrent";
 import { afterEach, expect, test, vi } from "vitest";
 import { registerDownloadRoutes } from "../../../../src/modules/acquisition/downloads/http/downloads.js";
@@ -117,21 +122,25 @@ test("an uploaded torrent persists across restart and imports only the manually 
 		}),
 	);
 	const app = createHttpApp({
-		config: { host: "localhost", port: 80 },
+		config: { host: "127.0.0.1", port: 0 },
 		logger,
 	});
 	registerDownloadRoutes(app, f.worker);
 	cleanup.push(() => app.close());
-	const response = await app.inject({
-		method: "POST",
-		url: "/api/acquisition/downloads/episodes/manual/preview",
-		payload: {
-			...target,
-			source: { kind: "torrent", base64: bytes.toString("base64") },
+	const address = await app.listen({ host: "127.0.0.1", port: 0 });
+	const response = await fetch(
+		`${address}/api/acquisition/downloads/episodes/manual/preview`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				...target,
+				source: { kind: "torrent", base64: bytes.toString("base64") },
+			}),
 		},
-	});
-	expect(response.statusCode).toBe(200);
-	const preview = response.json();
+	);
+	expect(response.status).toBe(200);
+	const preview = (await response.json()) as ManualEpisodePreviewResult;
 	expect(preview).toMatchObject({
 		code: null,
 		workTitle: "Frieren",
@@ -143,6 +152,7 @@ test("an uploaded torrent persists across restart and imports only the manually 
 	});
 	expect(f.add).not.toHaveBeenCalled();
 	expect(f.worker.activity(key).items).toEqual([]);
+	if (preview.code !== null) throw new Error(preview.code);
 	const command = {
 		previewId: preview.previewId,
 		videoIndex: 0,
@@ -416,11 +426,21 @@ test("retrying a submission with an unknown outcome retains the original writer"
 
 test("manual pack mapping uses one transfer and retains the shared source for each member across restart", async () => {
 	const { f, priorities } = await setup();
-	const preview = await f.worker.previewManualBatch({
-		workKey: key,
-		episodes: [3, 4],
-		source: magnet,
+	const app = createHttpApp({
+		config: { host: "127.0.0.1", port: 0 },
+		logger,
 	});
+	registerDownloadRoutes(app, f.worker);
+	cleanup.push(() => app.close());
+	const address = await app.listen({ host: "127.0.0.1", port: 0 });
+	const batchUrl = `${address}/api/acquisition/downloads/batch/manual`;
+	const response = await fetch(`${batchUrl}/preview`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ workKey: key, episodes: [3, 4], source: magnet }),
+	});
+	expect(response.status).toBe(200);
+	const preview = (await response.json()) as ManualBatchPreviewResult;
 	if (preview.code !== null) throw new Error(preview.code);
 	expect(preview.videos).toMatchObject([
 		{ index: 0, suggestedEpisode: null },
@@ -443,7 +463,13 @@ test("manual pack mapping uses one transfer and retains the shared source for ea
 			],
 		}),
 	).rejects.toMatchObject({ code: "INVALID_REQUEST" });
-	const result = await f.worker.requestManualBatch(command);
+	const submission = await fetch(batchUrl, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(command),
+	});
+	expect(submission.status).toBe(200);
+	const result = (await submission.json()) as EpisodeBatchResult;
 	await f.restart();
 	for (const { intentId } of result.items) {
 		if (!intentId) throw new Error("Missing manual claim.");

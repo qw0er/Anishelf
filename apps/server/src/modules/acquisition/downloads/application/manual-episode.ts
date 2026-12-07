@@ -276,6 +276,7 @@ export class ManualEpisodeDownloads {
 				this.context.options.logger.info(
 					{
 						event: "acquisition.manual_episode_previewed",
+						workKey,
 						episodes,
 						videoCount: videos.length,
 						suggestedVideoCount: videos.filter(({ suggested }) => suggested)
@@ -311,6 +312,7 @@ export class ManualEpisodeDownloads {
 				this.context.options.logger.warn(
 					{
 						event: "acquisition.manual_episode_preview_failed",
+						workKey: scope.workKey,
 						episodes: scope.episodes,
 						code,
 					},

@@ -19,6 +19,7 @@ import {
 } from "@anishelf/contracts/schemas/downloads";
 import { Type } from "typebox";
 import type { HttpInstance } from "../../../../transport/instance.js";
+import { withRequestSignal } from "../../../../transport/request-signal.js";
 import type { AcquisitionDownloadsApi } from "../../public.js";
 export function registerDownloadRoutes(
 	app: HttpInstance,
@@ -44,7 +45,10 @@ export function registerDownloadRoutes(
 				response: { 200: ManualBatchPreviewResultSchema },
 			},
 		},
-		(request) => downloads.previewManualBatch(request.body, request.signal),
+		(request, reply) =>
+			withRequestSignal(request, reply, (signal) =>
+				downloads.previewManualBatch(request.body, signal),
+			),
 	);
 	app.post(
 		`${path}/batch/manual`,
@@ -66,7 +70,10 @@ export function registerDownloadRoutes(
 				response: { 200: ManualEpisodePreviewResultSchema },
 			},
 		},
-		(request) => downloads.previewManualEpisode(request.body, request.signal),
+		(request, reply) =>
+			withRequestSignal(request, reply, (signal) =>
+				downloads.previewManualEpisode(request.body, signal),
+			),
 	);
 	app.post(
 		`${path}/episodes/manual`,

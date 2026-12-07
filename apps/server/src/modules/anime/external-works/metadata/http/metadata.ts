@@ -8,10 +8,10 @@ import {
 	MetadataSearchQuerySchema,
 	MetadataSearchResponseSchema,
 } from "@anishelf/contracts/schemas/metadata";
-import type { FastifyReply, FastifyRequest } from "fastify";
 import { Type as SchemaType, Type } from "typebox";
 import { sendCachedAsset } from "../../../../../transport/cache.js";
 import type { HttpInstance } from "../../../../../transport/instance.js";
+import { withRequestSignal } from "../../../../../transport/request-signal.js";
 import {
 	type MetadataApi,
 	MetadataError,
@@ -21,26 +21,6 @@ import {
 const reference = (params: { id: string }): WorkReference => ({
 	id: params.id,
 });
-async function withSignal<T>(
-	request: FastifyRequest,
-	reply: FastifyReply,
-	operation: (signal: AbortSignal) => Promise<T>,
-): Promise<T> {
-	const controller = new AbortController();
-	const abort = () => controller.abort();
-	const closed = () => {
-		if (!reply.raw.writableEnded) abort();
-	};
-	request.raw.once("aborted", abort);
-	reply.raw.once("close", closed);
-	if (request.raw.aborted) abort();
-	try {
-		return await operation(controller.signal);
-	} finally {
-		request.raw.off("aborted", abort);
-		reply.raw.off("close", closed);
-	}
-}
 export function registerMetadataRoutes(
 	app: HttpInstance,
 	metadata: MetadataApi,
@@ -88,7 +68,7 @@ export function registerMetadataRoutes(
 		},
 		async (request, reply) => {
 			reply.header("Cache-Control", "no-store");
-			return withSignal(request, reply, (signal) =>
+			return withRequestSignal(request, reply, (signal) =>
 				metadata.search(
 					{
 						query: request.query.query,
@@ -113,7 +93,7 @@ export function registerMetadataRoutes(
 		},
 		async (request, reply) => {
 			reply.header("Cache-Control", "no-store");
-			return withSignal(request, reply, (signal) =>
+			return withRequestSignal(request, reply, (signal) =>
 				metadata.get(reference(request.params), { signal }),
 			);
 		},
@@ -129,7 +109,7 @@ export function registerMetadataRoutes(
 		},
 		async (request, reply) => {
 			reply.header("Cache-Control", "no-store");
-			return withSignal(request, reply, (signal) =>
+			return withRequestSignal(request, reply, (signal) =>
 				metadata.relations(
 					reference(request.params),
 					Number(request.query.page ?? 1),
@@ -150,7 +130,7 @@ export function registerMetadataRoutes(
 		},
 		async (request, reply) => {
 			reply.header("Cache-Control", "no-store");
-			return withSignal(request, reply, (signal) =>
+			return withRequestSignal(request, reply, (signal) =>
 				metadata.airing(
 					reference(request.params),
 					Number(request.query.page ?? 1),
