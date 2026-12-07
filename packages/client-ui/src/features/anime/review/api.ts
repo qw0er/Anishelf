@@ -13,10 +13,15 @@ import type {
 export const getReviews = (
 	decision: string,
 	page: number,
-	options?: RequestOptions,
+	{
+		includeUnavailable,
+		...options
+	}: RequestOptions & {
+		includeUnavailable: boolean;
+	},
 ): Promise<CatalogReviewResponse> =>
 	request(
-		`/api/catalog/reviews?${new URLSearchParams({ decision, page: String(page), perPage: "20", ...(decision === "pending" ? { grouped: "1" } : {}) })}`,
+		`/api/catalog/reviews?${new URLSearchParams({ decision, page: String(page), perPage: "20", ...(decision === "pending" ? { grouped: "1" } : {}), ...(includeUnavailable ? { includeUnavailable: "1" } : {}) })}`,
 		"GET",
 		options,
 	);

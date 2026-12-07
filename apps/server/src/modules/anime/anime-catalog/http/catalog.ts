@@ -176,13 +176,15 @@ export function registerCatalogRoutes(
 			},
 		},
 		async (request) => {
-			const { page, perPage, decision, workId, grouped } = request.query;
+			const { page, perPage, decision, workId, grouped, includeUnavailable } =
+				request.query;
 			return catalog.reviews({
 				...(workId ? { workId } : {}),
 				...(decision ? { decision } : {}),
 				...(page ? { page: Number(page) } : {}),
 				...(perPage ? { perPage: Number(perPage) } : {}),
 				...(grouped ? { grouped: true } : {}),
+				...(includeUnavailable ? { includeUnavailable: true } : {}),
 			});
 		},
 	);

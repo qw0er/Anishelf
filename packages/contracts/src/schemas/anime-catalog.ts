@@ -406,6 +406,7 @@ export const CatalogReviewQuerySchema = Type.Object(
 		...pagination,
 		decision: Type.Optional(decision),
 		grouped: Type.Optional(Type.Literal("1")),
+		includeUnavailable: Type.Optional(Type.Literal("1")),
 	},
 	{ additionalProperties: false },
 );

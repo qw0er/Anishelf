@@ -1,13 +1,64 @@
 import { rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
 import {
+	confirm,
 	fixture,
 	required,
+	rows,
 	setupTestLifecycle,
 } from "./support/anime-catalog-fixture.js";
 
 setupTestLifecycle();
+
+test.each(["confirmed", "rejected"] as const)(
+	"%s reviews hide unavailable sources before pagination and keep their saved decisions",
+	async (decision) => {
+		const f = await fixture(["first/Anime - 01.mkv", "second/Anime - 02.mkv"]);
+		const { items } = await f.catalog.reviews();
+		const missing = required(items[0]);
+		const available = required(items[1]);
+		if (decision === "confirmed") await confirm(f, rows(f, ["1", "2"]));
+		else
+			for (const item of items)
+				await f.catalog.reject(item.id, item.revision, "Wrong title");
+
+		const path = dirname(join(f.root, missing.relativePath));
+		const parked = join(f.base, "offline");
+		await rename(path, parked);
+
+		expect(await f.catalog.reviews({ decision, perPage: 1 })).toMatchObject({
+			items: [{ id: available.id, available: true, decision }],
+			hasNextPage: false,
+		});
+		expect(
+			await f.catalog.reviews({
+				decision,
+				perPage: 1,
+				includeUnavailable: true,
+			}),
+		).toMatchObject({
+			items: [{ id: missing.id, available: false, decision }],
+			hasNextPage: true,
+		});
+
+		await f.scan();
+		expect(
+			(await f.catalog.reviews({ decision })).items.map((item) => item.id),
+		).toEqual([available.id]);
+		expect(await f.catalog.review(missing.id)).toMatchObject({
+			available: false,
+			decision,
+		});
+
+		await rename(parked, path);
+		await f.scan();
+		expect((await f.catalog.reviews({ decision })).items).toMatchObject([
+			{ id: missing.id, available: true, decision },
+			{ id: available.id, available: true, decision },
+		]);
+	},
+);
 
 test.each(["missing", "replaced"] as const)(
 	"%s sources leave the pending queue before and after scanning without losing history",

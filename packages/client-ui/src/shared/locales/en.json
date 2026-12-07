@@ -698,6 +698,7 @@
 		"pending": "Needs review",
 		"confirmed": "Associated",
 		"rejected": "Rejected",
+		"includeUnavailable": "Show unavailable items",
 		"empty": "No resources in this review category.",
 		"correct": "Correct associations",
 		"inspect": "Inspect resource",

@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.3
+
+### Changed
+
+- Hide unavailable resources by default in the **Associated** and **Rejected**
+  Review lists. Turn on **Show unavailable items** to see their past decisions.
+- Improve keyboard navigation between work detail tabs on small screens and
+  preserve a draft rejection reason when Review evidence is collapsed.
+
+### Fixed
+
+- Keep manual download previews running long enough to resolve magnet links or
+  torrent files for single episodes and batches.
+- Fix internal navigation in the desktop app from download activity,
+  subscription setup, Watching settings, and the external player menu.
+
 ## 3.0.2
 
 ### Changed

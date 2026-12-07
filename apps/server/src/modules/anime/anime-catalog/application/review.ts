@@ -244,7 +244,8 @@ export class ReviewApplication {
 		const pagination = page(options);
 		if (options.grouped && (options.decision !== "pending" || options.workId))
 			invalid("Grouping is available for the unfiltered pending review queue.");
-		if (options.decision === "pending") {
+		const decision = options.decision;
+		if (decision && (decision === "pending" || !options.includeUnavailable)) {
 			// Availability can change after publication. Filter before paging so
 			// missing files cannot leave holes or create an empty next page.
 			const items: ReviewItem[] = [];
@@ -268,11 +269,11 @@ export class ReviewApplication {
 			batches: for (let batch = 1; !hasNextPage; batch++) {
 				const result = this.context.options.store.reviews(
 					scope.ids,
-					"pending",
+					decision,
 					batch,
 					policy.maximumPageSize,
 					reference,
-					excludedIds,
+					{ availableOnly: true, ...(excludedIds ? { excludedIds } : {}) },
 				);
 				for (const item of result.items) {
 					if (!(await this.context.available(item, scope.revision))) {
@@ -294,7 +295,8 @@ export class ReviewApplication {
 			this.context.options.sources.assertAccessRevision(scope.revision);
 			this.context.options.logger.debug(
 				{
-					event: "catalog.pending_reviews_filtered",
+					event: "catalog.reviews_filtered",
+					decision,
 					...pagination,
 					skippedUnavailable,
 					returned: items.length,
@@ -303,7 +305,7 @@ export class ReviewApplication {
 						: {}),
 					hasNextPage,
 				},
-				"Pending reviews limited to currently available sources.",
+				"Review list limited to currently available sources.",
 			);
 			return {
 				...pagination,

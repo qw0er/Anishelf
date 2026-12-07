@@ -2,11 +2,19 @@ import { queryOptions } from "@tanstack/react-query";
 import { boundedSignal } from "../../../shared/api/queries.js";
 import { getReview, getReviewGroup, getReviews } from "./api.js";
 
-export const reviewsQuery = (decision: string, page: number, scope: string) =>
+export const reviewsQuery = (
+	decision: string,
+	page: number,
+	scope: string,
+	{ includeUnavailable }: { includeUnavailable: boolean },
+) =>
 	queryOptions({
-		queryKey: ["catalog", scope, "reviews", decision, page],
+		queryKey: ["catalog", scope, "reviews", decision, page, includeUnavailable],
 		queryFn: ({ signal }) =>
-			getReviews(decision, page, { signal: boundedSignal(signal) }),
+			getReviews(decision, page, {
+				includeUnavailable,
+				signal: boundedSignal(signal),
+			}),
 	});
 export const reviewQuery = (id: string, scope: string) =>
 	queryOptions({

@@ -51,7 +51,7 @@ export interface CatalogStore extends SourceRegistry {
 		page: number,
 		perPage: number,
 		reference?: MetadataLink["reference"],
-		excludedIds?: readonly string[],
+		options?: { availableOnly?: boolean; excludedIds?: readonly string[] },
 	): Page<ReviewRecord>;
 	countPendingReviews(scopeIds: readonly string[]): number;
 	reviewGroupCandidates(

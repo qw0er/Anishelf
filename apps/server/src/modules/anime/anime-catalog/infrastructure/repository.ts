@@ -143,14 +143,14 @@ export class CatalogRepository implements CatalogStore {
 		page: number,
 		perPage: number,
 		reference?: MetadataLink["reference"],
-		excludedIds?: readonly string[],
+		{ availableOnly, excludedIds }: Parameters<CatalogStore["reviews"]>[5] = {},
 	): Page<ReviewRecord> {
 		const rows = this.reviewQuery()
 			.where(
 				and(
 					inArray(mediaSources.rootId, [...scopeIds]),
 					decision ? eq(catalogReviews.decision, decision) : undefined,
-					decision === "pending"
+					decision === "pending" || availableOnly
 						? eq(catalogReviews.available, true)
 						: undefined,
 					reference

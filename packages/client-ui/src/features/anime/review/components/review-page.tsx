@@ -17,6 +17,8 @@ export function ReviewPage() {
 	)
 		? (params.get("decision") ?? "pending")
 		: "pending";
+	const includeUnavailable =
+		decision !== "pending" && params.get("includeUnavailable") === "1";
 	const rawPage = params.get("page") ?? "1";
 	const page = /^[1-9][0-9]{0,4}$/.test(rawPage) ? Number(rawPage) : 1;
 	const rawGroupPage = params.get("groupPage") ?? "1";
@@ -26,10 +28,14 @@ export function ReviewPage() {
 	const scope = useQueryScope();
 	const { t } = useTranslation();
 	const query = useQuery({
-		...reviewsQuery(decision, page, scope),
+		...reviewsQuery(decision, page, scope, { includeUnavailable }),
 		enabled: !item && !group,
 	});
-	const listParams = { decision, page: String(page) };
+	const listParams = {
+		decision,
+		page: String(page),
+		...(includeUnavailable ? { includeUnavailable: "1" } : {}),
+	};
 	const listUrl = `/review?${new URLSearchParams(listParams)}`;
 	const groupParams = group
 		? { ...listParams, group, groupPage: String(groupPage) }
@@ -79,9 +85,20 @@ export function ReviewPage() {
 			) : (
 				<ReviewList
 					decision={decision}
+					includeUnavailable={includeUnavailable}
 					page={page}
 					query={query}
-					onPage={(page) => setParams({ decision, page: String(page) })}
+					onPage={(page) => setParams({ ...listParams, page: String(page) })}
+					onIncludeUnavailable={(checked) => {
+						console.debug("[Review] Changed unavailable resource visibility.", {
+							decision,
+							includeUnavailable: checked,
+						});
+						setParams({
+							decision,
+							...(checked ? { includeUnavailable: "1" } : {}),
+						});
+					}}
 				/>
 			)}
 		</section>

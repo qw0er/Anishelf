@@ -88,6 +88,7 @@ export interface AnimeCatalogApi {
 		page?: number;
 		perPage?: number;
 		grouped?: boolean;
+		includeUnavailable?: boolean;
 	}): Promise<ReviewPage>;
 	reviewGroup(id: string, page?: number): Promise<ReviewGroup>;
 	reviewSummary(): Promise<{ pending: number }>;

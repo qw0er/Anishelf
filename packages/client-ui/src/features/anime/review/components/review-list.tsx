@@ -23,6 +23,7 @@ import {
 } from "../../../../shared/components/ui/button.js";
 import { LoadingState } from "../../../../shared/components/ui/loading-state.js";
 import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import { Switch } from "../../../../shared/components/ui/switch.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
@@ -33,20 +34,27 @@ import { DecisionBadge } from "./decision-badge.js";
 import { ReviewGroupContext } from "./review-group-context.js";
 export function ReviewList({
 	decision,
+	includeUnavailable,
 	page,
 	query,
 	onPage,
+	onIncludeUnavailable,
 }: {
 	decision: string;
+	includeUnavailable: boolean;
 	page: number;
 	query: UseQueryResult<CatalogReviewResponse>;
 	onPage(page: number): void;
+	onIncludeUnavailable(checked: boolean): void;
 }) {
 	const { t } = useTranslation();
 	const client = useQueryClient();
 	const hasRows = Boolean(
 		query.data?.items.length || query.data?.groups?.length,
 	);
+	const availabilityParams: Record<string, string> = includeUnavailable
+		? { includeUnavailable: "1" }
+		: {};
 	const quickReject = useMutation({
 		mutationFn: (row: CatalogReviewItem) => {
 			console.info("[Review] Quick rejection from list requested.", {
@@ -68,7 +76,7 @@ export function ReviewList({
 	});
 	return (
 		<div className="surface-panel space-y-4">
-			<div className="border-b pb-4">
+			<div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
 				<nav
 					aria-label={t("review.decision")}
 					className="segmented-control w-full sm:w-auto"
@@ -76,7 +84,7 @@ export function ReviewList({
 					{["pending", "confirmed", "rejected"].map((value) => (
 						<Link
 							key={value}
-							to={`/review?decision=${value}`}
+							to={`/review?${new URLSearchParams({ decision: value, ...(value === "pending" ? {} : availabilityParams) })}`}
 							aria-current={decision === value ? "page" : undefined}
 							className={`segmented-item touch-control flex-1 sm:flex-none ${decision === value ? "segmented-item-active" : ""}`}
 						>
@@ -84,6 +92,18 @@ export function ReviewList({
 						</Link>
 					))}
 				</nav>
+				{decision !== "pending" && (
+					<div className="flex min-h-11 items-center gap-3 text-sm">
+						<label htmlFor="review-include-unavailable">
+							{t("review.includeUnavailable")}
+						</label>
+						<Switch
+							id="review-include-unavailable"
+							checked={includeUnavailable}
+							onCheckedChange={onIncludeUnavailable}
+						/>
+					</div>
+				)}
 			</div>
 			{query.isPending && !query.error && (
 				<LoadingState label={t("anime.loading")} />
@@ -225,7 +245,7 @@ export function ReviewList({
 													"shrink-0",
 													"sm",
 												)}
-												to={`/review?${new URLSearchParams({ item: row.id, decision, page: String(page) })}`}
+												to={`/review?${new URLSearchParams({ item: row.id, decision, page: String(page), ...availabilityParams })}`}
 											>
 												{t(
 													row.decision === "confirmed"

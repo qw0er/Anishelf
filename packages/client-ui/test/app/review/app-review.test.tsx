@@ -291,6 +291,59 @@ test("review status filters and editor return preserve the current list page", a
 	);
 });
 
+test("completed review lists can include unavailable items and preserve the filter when returning from an item", async () => {
+	const item = { ...mockReview(true), available: false };
+	const fallback = requiredFetch(fetcher.getMockImplementation());
+	fetcher.mockImplementation(async (input, init) => {
+		const url = String(input);
+		if (url.startsWith("/api/catalog/reviews?")) {
+			const params = new URLSearchParams(url.split("?")[1]);
+			return json({
+				items: params.has("includeUnavailable") ? [item] : [],
+				page: Number(params.get("page")),
+				perPage: 20,
+				hasNextPage: false,
+			});
+		}
+		if (url === `/api/catalog/reviews/${item.id}`) return json(item);
+		return fallback(input, init);
+	});
+
+	const { router } = renderApp("/review?decision=confirmed&page=3");
+	const availability = await screen.findByRole("switch", {
+		name: "Show unavailable items",
+		checked: false,
+	});
+	await screen.findByText("No resources in this review category.");
+	fireEvent.click(availability);
+	fireEvent.click(
+		await screen.findByRole("link", { name: "Correct associations" }),
+	);
+	const back = await screen.findByRole("link", { name: "Back to review" });
+	expect(back.getAttribute("href")).toBe(
+		"/review?decision=confirmed&page=1&includeUnavailable=1",
+	);
+	fireEvent.click(back);
+
+	fireEvent.click(await screen.findByRole("link", { name: "Rejected" }));
+	expect(router.state.location.search).toBe(
+		"?decision=rejected&includeUnavailable=1",
+	);
+	fireEvent.click(
+		await screen.findByRole("switch", {
+			name: "Show unavailable items",
+			checked: true,
+		}),
+	);
+	await screen.findByText("No resources in this review category.");
+	fireEvent.click(screen.getByRole("link", { name: "Needs review" }));
+	await waitFor(() =>
+		expect(
+			screen.queryByRole("switch", { name: "Show unavailable items" }),
+		).toBeNull(),
+	);
+});
+
 test("review removal stays separate from correction and retains explicit consent", async () => {
 	const item = mockReview(true);
 	renderApp(`/review?item=${item.id}&decision=confirmed`);

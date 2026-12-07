@@ -480,6 +480,7 @@
 		"pending": "待审核",
 		"confirmed": "已关联",
 		"rejected": "已拒绝",
+		"includeUnavailable": "显示不可用条目",
 		"empty": "此审核分类中没有资源。",
 		"correct": "修正关联",
 		"inspect": "查看资源",

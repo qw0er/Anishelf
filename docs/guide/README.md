@@ -29,6 +29,13 @@ state are independent. See [Development](../development/README.md) for contribut
 work, [Requirements](../requirements.md) for scope and [History](../history.md) for
 completed iterations.
 
+## Review
+
+Use **Needs review** to resolve uncertain matches for available files. The
+**Associated** and **Rejected** lists show available resources by default. Turn
+on **Show unavailable items** in either list to inspect past decisions for
+resources whose files are currently unavailable.
+
 ## Playback
 
 Anishelf uses libmedia-react-player on Web and desktop. It includes a
