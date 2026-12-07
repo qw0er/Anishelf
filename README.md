@@ -78,6 +78,8 @@ Jackett services, or a backend-only deployment, see the
 
 [Back up data and configuration](docs/guide/deployment.md#backup-and-recovery)
 first. Keep Web and Backend on matching tags.
+For 3.0.0, see the
+[upgrade guide](docs/guide/deployment.md#upgrading-from-233-to-300).
 
 ### Docker Compose
 

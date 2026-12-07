@@ -1,5 +1,52 @@
 # Changelog
 
+## 3.0.0
+
+See [Upgrading from 2.3.3 to 3.0.0](docs/guide/deployment.md#upgrading-from-233-to-300)
+for backup, migration and rollback instructions.
+
+### Added
+
+- Resume playback directly from a library poster. In Review, group unmatched
+  files, choose a work once and preview episode-number offsets before applying
+  the associations.
+- Search for several missing episodes in one request and combine individual
+  releases with files from season packs. Supply a magnet link or torrent file
+  and review its episode mappings to fill gaps in one-time downloads or
+  subscriptions. See [One-time downloads](docs/guide/watching-automation.md#one-time-downloads).
+- Edit custom acquisition and transcode profile YAML in Settings, validate it
+  before saving and apply it without restarting the server. See
+  [Acquisition profiles](docs/guide/acquisition-profiles.md) and
+  [Transcode profiles](docs/guide/transcode-profiles.md).
+
+### Changed
+
+- Refresh the Web and desktop interface with a neutral palette and updated
+  layouts for the library, work details, Review and Settings.
+- Prefer a ready prepared copy for built-in playback when one is available.
+  Use **Playback version** to select the original. Upgrade
+  `libmedia-react-player` to `1.7.1`.
+- Use consistent release selection for search and subscriptions. When a
+  completed search confirms gaps on the bound Jackett site, check other
+  configured sites for eligible releases while keeping the original binding.
+- Cancel automatic subscriptions and free their slots when a complete sync
+  confirms that a work has left Watching or Rewatching. Submitted downloads
+  and imports continue. A returning work can receive a new subscription.
+- Move rebuildable artwork and media inspection data to a disposable cache.
+  Migrate registered prepared copies to durable storage and retain desktop
+  offline downloads in the desktop profile.
+
+### Fixed
+
+- Keep partial Jackett search results across restarts, isolate cooldowns by
+  indexer where possible and time automatic checks around known airing times.
+
+### Removed
+
+- Remove the optional Jackett and qBittorrent WebUI links from Anishelf.
+  Their service connection settings remain available.
+- Remove unused backend API endpoints. Update Web and Backend together.
+
 ## 2.3.3
 
 ### Fixed

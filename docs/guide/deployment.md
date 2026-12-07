@@ -278,6 +278,29 @@ systemctl --user restart anishelf-backend.service anishelf-web.service
 
 [Back up](#backup-and-recovery) before updating. Always pull all selected images before replacing or restarting services, and keep Web and Backend on matching tags. Moving tags (`latest`, `testing`) resolve to new builds; pinned release tags stay pinned. Image updates do not upgrade deployment templates—use a newer installer and `reconfigure` when a release requires template changes.
 
+#### Upgrading from 2.3.3 to 3.0.0
+
+1. Stop the backend and [back up the complete app data](#backup-and-recovery),
+   including the SQLite database and any legacy `cache/prepared-media/` files.
+   For the bundled desktop backend, fully quit Anishelf and back up its desktop
+   profile. Back up optional service state if you need a full-stack rollback.
+2. Use matching Web and Backend images (the pinned image
+   tag is `3.0.0`), or install the new desktop package over the existing desktop
+   installation. To persist disposable cache across container recreation,
+   refresh the deployment with the 3.0.0 installer or merge its cache volume
+   and mount into your existing configuration. Preserve your app and media
+   volumes.
+3. Start the new version. The backend migrates its database and moves registered
+   prepared copies from `<dataDir>/cache/prepared-media/` to
+   `<dataDir>/prepared-media/`. Keep the legacy files in place until startup
+   finishes. Check the backend logs if migration fails.
+4. Verify that your library, viewing history and existing prepared copies are
+   available. On the first fresh, complete sync, Watching automation cancels
+   automatic subscriptions for works that have left Watching or Rewatching.
+
+To roll back, stop the new version and restore the pre-upgrade app data backup
+along with the matching older images or desktop package.
+
 #### Docker Compose updates
 
 Set `ANISHELF_TAG` in `.env`, then update the application only:
@@ -319,7 +342,8 @@ Stop the services that own the volumes before copying them. Preserve ownership, 
 
 | Volume | Contents |
 | --- | --- |
-| `anishelf-app` | Database, settings, credentials, and generated data |
+| `anishelf-app` | Database, settings, credentials, and prepared copies |
+| `anishelf-cache` | Rebuildable artwork and media inspections. This volume can be omitted from backups. |
 | `anishelf-media` or host media path | Original media and completed downloads |
 | `anishelf-qbittorrent-config` | Downloader settings and task state |
 | `anishelf-qbittorrent-connection` | Bundled credentials (back up together with app/downloader state) |

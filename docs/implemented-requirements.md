@@ -41,7 +41,7 @@ Original V1 delivered read-only originals, resource-root confinement, persistent
 | L13 | Move files or folders with preservation rules | Complete | — | [Confirmed same-filesystem moves; history retained](#delivery-notes-l) | 1.3.0 |
 | L19 | Delete files or folders with preservation rules | Complete | — | [Confirmed recursive deletion; history retained](#delivery-notes-l) | 1.3.0 |
 | L14 | Download an existing original media file from the Web interface to the user's device | Complete | — | — | 0.2.5 |
-| L15 | Batch Review with shared work selection and episode-number offset previews | Complete | — | [Grouped association of pending files](#batch-review-l15) | Unreleased |
+| L15 | Batch Review with shared work selection and episode-number offset previews | Complete | — | [Grouped association of pending files](#batch-review-l15) | 3.0.0 |
 | WI10 | Prevent interface flicker when adding a work | Complete | — | [Library and detail refresh continuity](#library-and-detail-refresh-continuity-wi10) | 1.5.0 |
 
 #### Delivery Notes (L)
@@ -815,10 +815,10 @@ AniList is the viewing-state authority. The delivered scope includes account con
 | O15 | Keep displayed server data responsive and consistent | Complete | — | — | 0.2.0 |
 | O17 | Unified configuration | Complete | — | Consistent defaults and validated user overrides | 0.2.0 |
 | O18 | User-editable prepared-media cache budget | Removed | — | Preparation uses available disk space with a system reserve | 0.2.6 |
-| O19 | In-app YAML editor for custom profiles | Complete | — | [Configuration file editor](#configuration-file-editor-o19) | Unreleased |
+| O19 | In-app YAML editor for custom profiles | Complete | — | [Configuration file editor](#configuration-file-editor-o19) | 3.0.0 |
 | O21 | Remote deployment without a repository checkout | Complete | — | [Flag-driven Docker/Podman deployment without checkout](#delivery-notes-o) | 1.0.0 |
 | O22 | View the changelog within the application | Complete | — | [Offline bundled release notes](#in-app-changelog-o22) | 1.4.2 |
-| O24 | Separate disposable cache from persistent application data | Complete | — | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | Unreleased |
+| O24 | Separate disposable cache from persistent application data | Complete | — | [Disposable cache and persistent data](#disposable-cache-and-persistent-data-o24) | 3.0.0 |
 | WI06 | Show qBittorrent and Jackett connection status below section titles | Complete | — | [Connection status placement](#connection-status-placement-wi06) | 1.4.2 |
 
 #### Connection Status Placement (WI06)

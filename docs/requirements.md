@@ -28,7 +28,8 @@ and the [Design system](development/design-system.md).
 
 Requirements describe outcomes rather than prescribing implementation. When code and
 documentation disagree, verify the intended behavior and update the affected documents.
-The current release is 2.3.3.
+The current release is 3.0.0. See the [changelog](../CHANGELOG.md#300) for its
+changes.
 
 ## 2. Feature Inventory and Version Tracking
 
@@ -201,7 +202,7 @@ See [resource search and release selection (S09)](implemented-requirements.md#re
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| C03 | Read external-player state when the selected integration exposes it, including playing/paused state, position, and playback end | Not started | Optional | Browser invocation reads no native state | — |
+| C03 | Read external-player state when the selected integration exposes it, including playing/paused state, position, and playback end | Not started | Deferred | Browser invocation reads no native state | — |
 | C04 | Control desktop playback, pause, and seeking from the Web | Not started | Optional | — | — |
 | C06 | Manage multiple devices and transfer playback sessions | Partial | Optional | [Device sessions; playback transfer remains](#desktop-delivery-notes) | 2.0.0 |
 | C08 | Android and iOS applications for connecting to a remote Anishelf server, browsing the library and playing media with the shared Web player | Not started | Deferred | — | — |
