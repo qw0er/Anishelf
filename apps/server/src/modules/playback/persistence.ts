@@ -1,3 +1,4 @@
+import type { Logger } from "pino";
 import type { Store } from "../../platform/database/store.js";
 import type { DeepReadonly } from "../../shared/policy.js";
 import type { SourceRegistry } from "../resources/public.js";
@@ -20,9 +21,12 @@ export function createPlaybackPersistence(
 	store: Store,
 	sources: SourceRegistry,
 	policy: DeepReadonly<PlaybackPolicy> = playbackPolicy,
+	logger?: Logger,
 ): PlaybackPersistence {
 	validatePlaybackPolicy(policy);
-	return { playback: new PlaybackRepository(store, sources, policy) };
+	const playback = new PlaybackRepository(store, sources, policy, logger);
+	playback.pruneHistory();
+	return { playback };
 }
 
 export * from "./progress/infrastructure/schema.js";

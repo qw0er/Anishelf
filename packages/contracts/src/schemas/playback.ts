@@ -66,7 +66,10 @@ export const SavePlaybackProgressResponseSchema = Type.Object(
 	{ additionalProperties: false },
 );
 export const HistoryQuerySchema = Type.Object(
-	{ limit: Type.Optional(Type.String({ pattern: "^[1-9][0-9]*$" })) },
+	{
+		limit: Type.Optional(Type.String({ pattern: "^[1-9][0-9]*$" })),
+		cursor: Type.Optional(Type.String({ maxLength: 60 })),
+	},
 	{ additionalProperties: false },
 );
 export const HistoryAnimeDtoSchema = Type.Object(
@@ -91,6 +94,7 @@ export const HistoryResponseSchema = Type.Object(
 			Type.Literal("unknown"),
 			Type.Literal("checked"),
 		]),
+		nextCursor: Type.Optional(Type.String()),
 		items: Type.Array(
 			Type.Object(
 				{

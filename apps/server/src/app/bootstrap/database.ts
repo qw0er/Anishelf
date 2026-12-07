@@ -68,7 +68,12 @@ export class ApplicationDatabase {
 		const anime = createAnimePersistence(store, sources, cache, logger);
 		this.flushMetadataAccess = anime.metadata.flushAccess.bind(anime.metadata);
 		const media = createMediaPersistence(store, sources, cache);
-		const playback = createPlaybackPersistence(store, sources, playbackPolicy);
+		const playback = createPlaybackPersistence(
+			store,
+			sources,
+			playbackPolicy,
+			logger,
+		);
 		this.catalog = anime.catalog;
 		this.tracking = anime.tracking;
 		this.trackingLists = anime.trackingLists;

@@ -321,6 +321,7 @@
 	},
 	"history": {
 		"title": "Playback history",
+		"pagination": "Playback history pagination",
 		"description": "Your most recently watched available files. Select a file to resume from its saved position.",
 		"empty": "No playback history yet. Watch a file from your library to see it here.",
 		"unknown": "Scan your library to check which watched files are available.",

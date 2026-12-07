@@ -11,7 +11,7 @@ setupAppTest();
 test("history displays saved progress and opens the player with its directory context", async () => {
 	const implementation = fetcher.getMockImplementation();
 	fetcher.mockImplementation((input, init) => {
-		if (String(input) === "/api/history")
+		if (String(input) === "/api/history?limit=20&cursor=")
 			return Promise.resolve(
 				json({
 					availability: "checked",
@@ -42,10 +42,50 @@ test("history displays saved progress and opens the player with its directory co
 	);
 });
 
+test("history replaces the current page and can return to the first page", async () => {
+	const implementation = fetcher.getMockImplementation();
+	fetcher.mockImplementation((input, init) => {
+		const url = String(input);
+		if (url.startsWith("/api/history?limit=20&cursor=")) {
+			const first = url.endsWith("cursor=");
+			return Promise.resolve(
+				json({
+					availability: "checked",
+					...(first ? { nextCursor: "older" } : {}),
+					items: [
+						{
+							file: { ...file.file, name: first ? "Newest.mp4" : "Older.mp4" },
+							progress: {
+								positionMs: 40000,
+								durationMs: 100000,
+								lastViewedAtMs: 1000,
+								generation: 1,
+								lastSequence: 1,
+							},
+						},
+					],
+				}),
+			);
+		}
+		if (!implementation) throw new Error("Missing mock");
+		return implementation(input, init);
+	});
+	renderApp("/history");
+	await screen.findByRole("link", { name: "Resume: Newest.mp4" });
+	fireEvent.click(screen.getByRole("button", { name: "Next" }));
+	await screen.findByRole("link", { name: "Resume: Older.mp4" });
+	expect(screen.queryByRole("link", { name: "Resume: Newest.mp4" })).toBeNull();
+	expect(
+		screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled,
+	).toBe(true);
+	fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+	await screen.findByRole("link", { name: "Resume: Newest.mp4" });
+});
+
 test("history displays enriched anime artwork, title link, and episode details", async () => {
 	const implementation = fetcher.getMockImplementation();
 	fetcher.mockImplementation((input, init) => {
-		if (String(input) === "/api/history")
+		if (String(input) === "/api/history?limit=20&cursor=")
 			return Promise.resolve(
 				json({
 					availability: "checked",
@@ -93,7 +133,7 @@ test.each([
 	async ({ positionMs, completed, action }) => {
 		const implementation = fetcher.getMockImplementation();
 		fetcher.mockImplementation((input, init) => {
-			if (String(input) === "/api/history")
+			if (String(input) === "/api/history?limit=20&cursor=")
 				return Promise.resolve(
 					json({
 						availability: "checked",
@@ -125,7 +165,7 @@ test.each(["checked", "unknown"])(
 	async (availability) => {
 		const implementation = fetcher.getMockImplementation();
 		fetcher.mockImplementation((input, init) => {
-			if (String(input) === "/api/history")
+			if (String(input) === "/api/history?limit=20&cursor=")
 				return Promise.resolve(json({ availability, items: [] }));
 			if (!implementation) throw new Error("Missing mock");
 			return implementation(input, init);

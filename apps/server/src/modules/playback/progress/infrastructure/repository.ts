@@ -1,4 +1,17 @@
-import { and, asc, desc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { randomInt } from "node:crypto";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gt,
+	inArray,
+	isNotNull,
+	lt,
+	or,
+	sql,
+} from "drizzle-orm";
+import type { Logger } from "pino";
 import type { Store } from "../../../../platform/database/store.js";
 import type { DeepReadonly } from "../../../../shared/policy.js";
 import { mediaSources } from "../../../resources/persistence.js";
@@ -6,6 +19,7 @@ import type { SourceRegistry } from "../../../resources/public.js";
 import type { CompletionRecord } from "../domain/completion.js";
 import type {
 	HistoryCandidate,
+	HistoryCursor,
 	PlaybackProgress,
 	PlaybackProgressUpdate,
 	RegisteredSource,
@@ -51,7 +65,15 @@ export class PlaybackRepository {
 		private readonly store: Store,
 		private readonly sources: SourceRegistry,
 		private readonly policy: DeepReadonly<PlaybackPolicy> = playbackPolicy,
+		private readonly logger?: Logger,
 	) {}
+
+	pruneHistory(): void {
+		const removed = this.store.transaction((tx) => this.deleteOldHistory(tx), {
+			behavior: "immediate",
+		});
+		this.logHistoryPruned(removed);
+	}
 
 	completions(sourceId?: string, pendingOnly = false): CompletionRecord[] {
 		return this.store
@@ -116,7 +138,8 @@ export class PlaybackRepository {
 		return this.store.transaction(
 			(tx) => {
 				tx.insert(playbackProgress)
-					.values({ sourceId })
+					// A pruned source can be opened again while its old session or completion still exists.
+					.values({ sourceId, generation: randomInt(1, 2 ** 48 - 1) })
 					.onConflictDoUpdate({
 						target: playbackProgress.sourceId,
 						set: {
@@ -153,7 +176,8 @@ export class PlaybackRepository {
 			update.durationMs === null
 				? update.positionMs
 				: Math.min(update.positionMs, update.durationMs);
-		return this.store.transaction(
+		let removed = 0;
+		const result = this.store.transaction<SavePlaybackProgressResult>(
 			(tx) => {
 				const current = tx
 					.select()
@@ -203,10 +227,14 @@ export class PlaybackRepository {
 						attemptedAt: 0,
 					});
 
+				if (current.lastViewedAtMs === null)
+					removed = this.deleteOldHistory(tx);
 				return { status: "saved", progress: toPlaybackProgress(progress) };
 			},
 			{ behavior: "immediate" },
 		);
+		this.logHistoryPruned(removed);
+		return result;
 	}
 
 	listHistory(
@@ -214,6 +242,7 @@ export class PlaybackRepository {
 		limit = this.policy.candidateBatchSize,
 		offset = 0,
 		view: "continue" | "recent" = "recent",
+		after?: HistoryCursor,
 	): HistoryCandidate[] {
 		integer(limit, 1);
 		integer(offset, 0);
@@ -234,6 +263,15 @@ export class PlaybackRepository {
 					inArray(mediaSources.rootId, [...scopeIds]),
 					view === "continue" ? gt(playbackProgress.positionMs, 0) : undefined,
 					isNotNull(playbackProgress.lastViewedAtMs),
+					after
+						? or(
+								lt(playbackProgress.lastViewedAtMs, after.viewedAtMs),
+								and(
+									eq(playbackProgress.lastViewedAtMs, after.viewedAtMs),
+									gt(playbackProgress.sourceId, after.sourceId),
+								),
+							)
+						: undefined,
 					view === "continue" ? sql`NOT ${this.completionState()}` : undefined,
 				),
 			)
@@ -256,6 +294,36 @@ export class PlaybackRepository {
 				progress: toPlaybackProgress(progress, completed),
 			}));
 	}
+	private deleteOldHistory(tx: Store): number {
+		const oldRecords = tx
+			.select({ sourceId: playbackProgress.sourceId })
+			.from(playbackProgress)
+			.where(isNotNull(playbackProgress.lastViewedAtMs))
+			.orderBy(
+				desc(playbackProgress.lastViewedAtMs),
+				asc(playbackProgress.sourceId),
+			)
+			.limit(Number.MAX_SAFE_INTEGER)
+			.offset(this.policy.maximumHistoryRecords);
+
+		return tx
+			.delete(playbackProgress)
+			.where(inArray(playbackProgress.sourceId, oldRecords))
+			.run().changes;
+	}
+
+	private logHistoryPruned(removed: number): void {
+		if (removed > 0)
+			this.logger?.info(
+				{
+					event: "playback.history_pruned",
+					removed,
+					limit: this.policy.maximumHistoryRecords,
+				},
+				"Old playback history removed.",
+			);
+	}
+
 	private completionState() {
 		// Older records have playback positions but no saved completion evidence.
 		return sql`coalesce(${playbackProgress.completed}, (

@@ -2,6 +2,7 @@ import type { CompletionRecord } from "./domain/completion.js";
 import type {
 	HistoryAnimeInfo,
 	HistoryCandidate,
+	HistoryCursor,
 	PlaybackProgress,
 	PlaybackProgressUpdate,
 	RegisteredSource,
@@ -30,5 +31,6 @@ export interface PlaybackStore {
 		limit?: number,
 		offset?: number,
 		view?: "continue" | "recent",
+		after?: HistoryCursor,
 	): HistoryCandidate[];
 }

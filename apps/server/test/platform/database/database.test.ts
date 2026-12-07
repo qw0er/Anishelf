@@ -14,6 +14,7 @@ const migrationCount: number = JSON.parse(
 	),
 ).entries.length;
 
+import { playbackPolicy } from "../../../src/modules/playback/progress/policy.js";
 import { resourceRootId } from "../../../src/modules/resources/resource-access/domain/identity.js";
 
 let directory: string;
@@ -185,6 +186,52 @@ describe("playback persistence", () => {
 		}
 	});
 
+	it("trims playback history on open and on first progress, by view time alone", () => {
+		function saveSource(
+			fileId: string,
+			viewedAtMs: number,
+			completed: boolean,
+		) {
+			const source = database.playback.registerSource({
+				...identity,
+				fileId,
+				relativePath: `${fileId}.mkv`,
+			});
+			const { generation } = database.playback.openGeneration(source.id);
+			const update = {
+				sourceId: source.id,
+				generation,
+				sequence: 1,
+				positionMs: 10,
+				durationMs: 100,
+				completed,
+			};
+			expect(database.playback.save(update, viewedAtMs).status).toBe("saved");
+			return update;
+		}
+
+		const oldest = saveSource("oldest", 10, false);
+		const nextOldest = saveSource("next-oldest", 20, false);
+		const newest = saveSource("newest", 30, true);
+		database.close();
+		database = ApplicationDatabase.open(directory, {
+			...playbackPolicy,
+			maximumHistoryRecords: 2,
+		});
+		expect(database.playback.get(oldest.sourceId)).toBeUndefined();
+		expect(database.playback.get(nextOldest.sourceId)?.positionMs).toBe(10);
+
+		const latest = saveSource("latest", 40, true);
+		expect(database.playback.get(nextOldest.sourceId)).toBeUndefined();
+		expect(database.playback.get(newest.sourceId)?.lastViewedAtMs).toBe(30);
+		expect(database.playback.get(latest.sourceId)?.lastViewedAtMs).toBe(40);
+		const reopened = database.playback.openGeneration(nextOldest.sourceId);
+		expect(reopened.lastViewedAtMs).toBeNull();
+		expect(database.playback.save({ ...nextOldest, sequence: 2 }).status).toBe(
+			"stale",
+		);
+	});
+
 	it("rejects stale generations/sequences and preserves backward seeks and idempotent retries", () => {
 		const source = database.playback.registerSource(identity);
 		const row = database.playback.openGeneration(source.id);
@@ -226,8 +273,10 @@ describe("playback persistence", () => {
 			...identity,
 			scopeId: resourceRootId("/other"),
 		});
+		const generations = new Map<string, number>();
 		for (const source of [first, second, other]) {
 			const row = database.playback.openGeneration(source.id);
+			generations.set(source.id, row.generation);
 			database.playback.save(
 				{
 					sourceId: source.id,
@@ -255,7 +304,7 @@ describe("playback persistence", () => {
 		database.playback.save(
 			{
 				sourceId: second.id,
-				generation: 1,
+				generation: generations.get(second.id) ?? 0,
 				sequence: 2,
 				positionMs: 87000,
 				durationMs: 100000,
@@ -268,7 +317,7 @@ describe("playback persistence", () => {
 		database.playback.save(
 			{
 				sourceId: second.id,
-				generation: 1,
+				generation: generations.get(second.id) ?? 0,
 				sequence: 3,
 				positionMs: 100000,
 				durationMs: null,
@@ -284,10 +333,10 @@ describe("playback persistence", () => {
 	it("enforces foreign keys and validates invalid times without altering history", () => {
 		expect(() => database.playback.openGeneration("missing")).toThrow();
 		const source = database.playback.registerSource(identity);
-		database.playback.openGeneration(source.id);
+		const { generation } = database.playback.openGeneration(source.id);
 		const update = {
 			sourceId: source.id,
-			generation: 1,
+			generation,
 			sequence: 1,
 			positionMs: 10,
 			durationMs: 100,

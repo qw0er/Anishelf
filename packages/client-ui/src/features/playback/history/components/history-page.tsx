@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Film, History, Library, Play } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { HistoryResponse } from "../../../../shared/api/contracts.js";
@@ -14,6 +14,7 @@ import {
 import { PageHeader } from "../../../../shared/components/page-header.js";
 import { buttonStyles } from "../../../../shared/components/ui/button.js";
 import { Card, CardContent } from "../../../../shared/components/ui/card.js";
+import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
 import { Progress } from "../../../../shared/components/ui/progress.js";
 import { RefreshButton } from "../../../../shared/components/ui/refresh-button.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
@@ -74,8 +75,25 @@ export default function HistoryPage({
 }: {
 	loadRecovery?: ReactNode;
 }) {
+	const scope = useQueryScope();
+	return (
+		<HistoryInventory key={scope} scope={scope} loadRecovery={loadRecovery} />
+	);
+}
+
+function HistoryInventory({
+	scope,
+	loadRecovery,
+}: {
+	scope: string;
+	loadRecovery?: ReactNode;
+}) {
 	const { t, i18n } = useTranslation();
-	const query = useQuery(historyQuery(useQueryScope()));
+	const [previousCursors, setPreviousCursors] = useState<string[]>([]);
+	const panel = useRef<HTMLDivElement>(null);
+	const cursor = previousCursors.at(-1) ?? "";
+	const page = previousCursors.length + 1;
+	const query = useQuery(historyQuery(scope, cursor));
 	useRefreshError(
 		"playback-history",
 		query.data ? query.error : null,
@@ -113,13 +131,12 @@ export default function HistoryPage({
 					/>
 				}
 			/>
-			{!history ? (
-				<Card>
-					<CardContent>{initialState}</CardContent>
-				</Card>
-			) : history.availability === "unknown" || history.items.length === 0 ? (
-				<Card>
-					<CardContent>
+			<Card ref={panel}>
+				<CardContent className="space-y-5">
+					{!history ? (
+						initialState
+					) : history.availability === "unknown" ||
+						history.items.length === 0 ? (
 						<EmptyState
 							embedded
 							icon={<History size={24} />}
@@ -135,17 +152,13 @@ export default function HistoryPage({
 								</Link>
 							}
 						/>
-					</CardContent>
-				</Card>
-			) : (
-				<div className="space-y-5">
-					{groups.map((group) => (
-						<section key={group.key} className="space-y-2">
-							<h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-								{t(`history.${group.key}`)}
-							</h2>
-							<Card className="py-0">
-								<CardContent className="px-0">
+					) : (
+						<div className="space-y-5">
+							{groups.map((group) => (
+								<section key={group.key} className="space-y-2">
+									<h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+										{t(`history.${group.key}`)}
+									</h2>
 									<ul className="divide-y">
 										{group.items.map(({ file, progress, anime }) => {
 											const completed =
@@ -301,12 +314,28 @@ export default function HistoryPage({
 											);
 										})}
 									</ul>
-								</CardContent>
-							</Card>
-						</section>
-					))}
-				</div>
-			)}
+								</section>
+							))}
+						</div>
+					)}
+					{(page > 1 || history?.nextCursor) && (
+						<PaginationControls
+							page={page}
+							fetching={query.isFetching}
+							hasNextPage={!!history?.nextCursor}
+							onPage={(nextPage) => {
+								if (nextPage < page) {
+									setPreviousCursors(previousCursors.slice(0, -1));
+								} else if (history?.nextCursor) {
+									setPreviousCursors([...previousCursors, history.nextCursor]);
+								}
+								panel.current?.scrollIntoView?.({ block: "start" });
+							}}
+							label={t("history.pagination")}
+						/>
+					)}
+				</CardContent>
+			</Card>
 		</section>
 	);
 }

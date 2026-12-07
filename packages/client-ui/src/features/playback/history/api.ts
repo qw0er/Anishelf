@@ -1,6 +1,12 @@
 import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type { HistoryResponse } from "../../../shared/api/contracts.js";
 
-export function getHistory(options?: RequestOptions): Promise<HistoryResponse> {
-	return request("/api/history", "GET", options);
+const historyPageSize = 20;
+
+export function getHistory(
+	cursor: string,
+	options?: RequestOptions,
+): Promise<HistoryResponse> {
+	const query = new URLSearchParams({ limit: String(historyPageSize), cursor });
+	return request(`/api/history?${query}`, "GET", options);
 }

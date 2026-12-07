@@ -39,6 +39,7 @@ export function playbackSessionResponse(
 export function historyResponse(result: HistoryResult): HistoryResponse {
 	return {
 		availability: result.availability,
+		...(result.nextCursor ? { nextCursor: result.nextCursor } : {}),
 		items: result.items.map((item) => ({
 			file: fileDto(item.file),
 			progress: playbackProgressDto(item.progress),

@@ -88,6 +88,8 @@ export function registerPlaybackRoutes(
 						request.query.limit === undefined
 							? undefined
 							: Number(request.query.limit),
+						undefined,
+						request.query.cursor,
 					),
 				),
 		);

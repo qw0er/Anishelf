@@ -20,7 +20,11 @@ export interface PlaybackApi {
 	open(id: string): Promise<PlaybackSession>;
 	save(input: SavePlaybackProgress): Promise<SavePlaybackProgressResult>;
 	release(token: string): void;
-	history(limit?: number, view?: "continue" | "recent"): Promise<HistoryResult>;
+	history(
+		limit?: number,
+		view?: "continue" | "recent",
+		cursor?: string,
+	): Promise<HistoryResult>;
 	latestResume(): Promise<PlaybackResumeTarget | null>;
 	inspect(input: PlaybackOptionsRequest): Promise<PlaybackOptionsResponse>;
 	select(input: PlaybackSelectionRequest): Promise<PlaybackSelection>;

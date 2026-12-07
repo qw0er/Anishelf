@@ -275,7 +275,7 @@ test("an authenticated navigation shows history while its data is still pending"
 	const implementation = fetcher.getMockImplementation();
 	let historySignal: AbortSignal | null | undefined;
 	fetcher.mockImplementation((input, init) => {
-		if (input === "/api/history") {
+		if (input === "/api/history?limit=20&cursor=") {
 			historySignal = init?.signal;
 			return new Promise(() => {});
 		}

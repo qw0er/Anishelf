@@ -15,5 +15,9 @@ export interface PlaybackApi {
 
 	save(input: SavePlaybackProgress): Promise<SavePlaybackProgressResult>;
 	release(token: string): void;
-	history(limit?: number, view?: "continue" | "recent"): Promise<HistoryResult>;
+	history(
+		limit?: number,
+		view?: "continue" | "recent",
+		cursor?: string,
+	): Promise<HistoryResult>;
 }

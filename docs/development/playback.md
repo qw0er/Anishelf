@@ -73,7 +73,9 @@ Only natural source completion can mark the whole source watched.
 ## Progress history and resume
 
 The playback history query revalidates file identities against the current
-Resources revision and can enrich valid entries with Anime context. Each
+Resources revision and can enrich valid entries with Anime context. The History
+page shows 20 available entries per page, ordered by last view time. The database
+keeps the 10,000 most recently viewed sources across all roots. Each
 accepted progress update saves the completion decision alongside the playback
 position. History uses that decision for Resume and Rewatch. Continue watching
 and the Library shortcut exclude completed records and zero positions. The

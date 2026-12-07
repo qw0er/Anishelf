@@ -73,9 +73,15 @@ export interface HistoryItem {
 	anime?: HistoryAnimeInfo | null;
 }
 
+export interface HistoryCursor {
+	viewedAtMs: number;
+	sourceId: string;
+}
+
 export interface HistoryResult {
 	availability: "unknown" | "checked";
 	items: HistoryItem[];
+	nextCursor?: string;
 }
 
 export interface PlaybackResumeTarget {

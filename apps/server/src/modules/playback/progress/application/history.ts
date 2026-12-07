@@ -4,6 +4,7 @@ import type { DeepReadonly } from "../../../../shared/policy.js";
 import type { ResourceAccessApi } from "../../../resources/public.js";
 import type {
 	HistoryCandidate,
+	HistoryCursor,
 	HistoryItem,
 	HistoryResult,
 	PlaybackResumeTarget,
@@ -11,6 +12,19 @@ import type {
 } from "../domain/model.js";
 import type { PlaybackPolicy } from "../policy.js";
 import type { HistoryContextResolver, PlaybackStore } from "../ports.js";
+
+function parseCursor(cursor: string | undefined): HistoryCursor | undefined {
+	if (!cursor) return undefined;
+	const match = /^(0|[1-9][0-9]*):([A-Za-z0-9_-]{43})$/.exec(cursor);
+	const viewedAtMs = Number(match?.[1]);
+	const sourceId = match?.[2];
+	if (!sourceId || !Number.isSafeInteger(viewedAtMs))
+		throw new DomainError(
+			"INVALID_REQUEST",
+			"Invalid playback history cursor.",
+		);
+	return { viewedAtMs, sourceId };
+}
 
 export function createPlaybackHistory({
 	sources,
@@ -96,6 +110,7 @@ export function createPlaybackHistory({
 	async function history(
 		limit = policy.historyLimit,
 		view: "continue" | "recent" = "recent",
+		cursor?: string,
 	): Promise<HistoryResult> {
 		if (
 			!Number.isSafeInteger(limit) ||
@@ -103,6 +118,8 @@ export function createPlaybackHistory({
 			limit > policy.maximumListLimit
 		)
 			throw new DomainError("INVALID_REQUEST", "Invalid list limit.");
+		const after = parseCursor(cursor);
+		const scanLimit = cursor === undefined ? limit : limit + 1;
 		const store = repository();
 		if (!sources.hasSnapshot) return { availability: "unknown", items: [] };
 		const epoch = sources.accessRevision;
@@ -110,22 +127,35 @@ export function createPlaybackHistory({
 		const items: HistoryItem[] = [];
 		for (
 			let offset = 0;
-			items.length < limit;
+			items.length < scanLimit;
 			offset += policy.candidateBatchSize
 		) {
 			assertEpoch(epoch);
 			const candidates = persist(() =>
-				store.listHistory(scope.ids, policy.candidateBatchSize, offset, view),
+				store.listHistory(
+					scope.ids,
+					policy.candidateBatchSize,
+					offset,
+					view,
+					after,
+				),
 			);
 			for (const candidate of candidates) {
 				const source = await historySource(candidate, epoch);
 				if (!source) continue;
 				items.push({ file: source.file, progress: candidate.progress });
-				if (items.length === limit) break;
+				if (items.length === scanLimit) break;
 			}
 			if (candidates.length < policy.candidateBatchSize) break;
 		}
 		assertEpoch(epoch);
+		let nextCursor: string | undefined;
+		if (items.length > limit) {
+			items.pop();
+			const last = items.at(-1);
+			if (last)
+				nextCursor = `${last.progress.lastViewedAtMs}:${last.progress.sourceId}`;
+		}
 		if (historyContext && items.length > 0) {
 			try {
 				const resolved = await historyContext.resolveAnime(
@@ -146,7 +176,11 @@ export function createPlaybackHistory({
 			{ event: "playback.history_loaded", view, count: items.length },
 			"Playback history loaded.",
 		);
-		return { availability: "checked", items };
+		return {
+			availability: "checked",
+			items,
+			...(nextCursor ? { nextCursor } : {}),
+		};
 	}
 
 	return { latestResume, history };

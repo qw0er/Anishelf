@@ -413,6 +413,47 @@ test("recent history includes completed and zero-position records, but excludes 
 	expect(history.json().items).toEqual([]);
 });
 
+test("history pages through ties and skips missing files before issuing a cursor", async () => {
+	for (const name of ["another.mp4", "missing.mp4"])
+		await writeFile(join(root, name), "video");
+	await library.startScan();
+	await library.waitForCompletion();
+	for (const entry of library.getDirectory("root").children) {
+		if (entry.kind !== "file") continue;
+		const session = await playback.open(entry.id);
+		database.playback.save(
+			{
+				sourceId: session.progress.sourceId,
+				generation: session.progress.generation,
+				sequence: 1,
+				positionMs: 100,
+				durationMs: null,
+			},
+			entry.name === "missing.mp4" ? 20 : 10,
+		);
+	}
+	await rm(join(root, "missing.mp4"));
+	const legacy = await app.inject({ url: "/api/history", headers });
+	const first = await app.inject({
+		url: "/api/history?limit=1&cursor=",
+		headers,
+	});
+	expect(first.statusCode).toBe(200);
+	const { items, nextCursor } = first.json();
+	expect(legacy.json().items).toHaveLength(2);
+	expect(items).toEqual(legacy.json().items.slice(0, 1));
+	expect(nextCursor).toEqual(expect.any(String));
+	const second = await app.inject({
+		url: `/api/history?limit=1&cursor=${encodeURIComponent(nextCursor)}`,
+		headers,
+	});
+	expect(second.statusCode).toBe(200);
+	expect(second.json()).toEqual({
+		availability: "checked",
+		items: legacy.json().items.slice(1),
+	});
+});
+
 test("history without a query uses the injected application default", async () => {
 	const customPlayback = new PlaybackApplication({
 		sources: library.sources,

@@ -11,6 +11,7 @@ const defaults = {
 	sessionIdleMs: 30 * 60 * 1000,
 	maximumSessions: 1000,
 	historyLimit: 100,
+	maximumHistoryRecords: 10_000,
 	maximumListLimit: 100,
 	candidateBatchSize: 100,
 	nearEndMs: 30000,
