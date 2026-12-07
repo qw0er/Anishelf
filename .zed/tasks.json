@@ -4,7 +4,7 @@
 [
 	{
 		"label": "Check and Test",
-		"command": "npm run check",
+		"command": "npm run check && npm test",
 		"hide": "on_success",
 		"save": "all"
 	},

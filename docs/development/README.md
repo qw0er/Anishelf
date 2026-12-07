@@ -41,7 +41,7 @@ its own data, separate from the installed application and regular start commands
 | `npm run dev:backend` / `npm run start:backend` | Run only Backend with a watcher, or launch the existing backend build |
 | `npm run dev:web:client` | Run only the Web Vite server |
 | `npm run dev:desktop:client` / `npm run start:desktop:client` | Run desktop development mode or launch the existing desktop build |
-| `npm run check` | Biome, lint, architecture, type checks and tests |
+| `npm run check` | Run Biome, dependency boundary, unused dependency and type checks |
 | `npm run build` | Build the server, Web, and desktop apps |
 | `node --import tsx scripts/manual-tests/anime-corpus.mts summary` / `generate <new-directory>` | Inspect integration fixtures or generate an exclusive placeholder directory |
 | `node --import tsx scripts/manual-tests/anime-identification-corpus.mts test` | Audit the complete offline path-to-admission pipeline; unsafe admissions, comparable episode errors and reported regressions return nonzero |
@@ -78,7 +78,7 @@ Startup variables and saved settings are listed in [Configuration](../guide/oper
 | Resource/media workflows | Revalidate source identity/version; preserve cancellation and cleanup |
 | Frontend integration | Preserve query keys, scopes, Providers and invalidation; compose cross-module UI through app slots |
 | UI components | Use existing Tailwind/shadcn Base UI controls and the [design system](design-system.md) |
-| Structural refactor | Run `npm run check` and `npm run build` |
+| Structural refactor | Run `npm run check`, `npm test`, and `npm run build` |
 
 Architecture rules and exceptions are in [module boundaries](architecture.md#source-organization-and-dependency-boundaries).
 Add structured lifecycle/failure logs when changing business behavior.
@@ -188,19 +188,22 @@ Normal status reads do not emit business events.
 
 | Check | Command |
 | --- | --- |
-| All checks and tests | `npm run check` |
+| All automated tests, including Web and Desktop E2E | `npm run test:all` |
+| Static checks | `npm run check` |
+| Regular tests | `npm test` |
 | Production build | `npm run build` |
 | Formatting | `npm run biome:check` |
 | Dependency boundaries | `npm run architecture:check` and `npm run architecture:test` |
 | Backend suite | `npm run test --workspace @anishelf/backend` |
 | React client suite | `npm run test --workspace @anishelf/client-ui` |
-| Web browser end-to-end suite | `npm run test:e2e` |
-| Electron offline playback end-to-end test | `npm run test:e2e:desktop` |
+| All end-to-end suites | `npm run test:e2e` |
+| Web browser end-to-end suite | `npm run test:e2e:web` |
+| Electron desktop end-to-end suite | `npm run test:e2e:desktop` |
 | One backend file | `npm run test --workspace @anishelf/backend -- test/app/anime-detail.test.ts` |
 | Deployment fixtures | `npm run test:deployment` |
 | Complete identification audit | `node --import tsx scripts/manual-tests/anime-identification-corpus.mts test`; [corpus usage](../../apps/server/test/fixtures/anime-identification/README.md) |
 
-After changing a client workspace or host, run `npm run check` and
+After changing a client workspace or host, run `npm run check`, `npm test`, and
 `npm run build`. Start the production Web build with a temporary data
 directory and a small, playable media library. In a clean browser profile:
 
@@ -225,10 +228,10 @@ run the opt-in suite:
 
 ```sh
 npx playwright install chromium
-npm run test:e2e
+npm run test:e2e:web
 ```
 
-Use `npm run test:e2e -- --headed` to watch the tests locally. The command builds
+Use `npm run test:e2e:web -- --headed` to watch the tests locally. The command builds
 Backend and Web, then runs Chromium against the production Web build served by
 Backend. Each test generates H.264 MKV media and uses a temporary data directory
 and loopback port. The suite covers authenticated playback, first-run resource
@@ -243,9 +246,16 @@ Run `npm run test:e2e:desktop` to build and launch Electron with a temporary
 profile. On Linux without a display, run
 `xvfb-run -a npm run test:e2e:desktop`. The test stops the source server after
 caching a video and checks playback, sidecar subtitles, and local resume across
-Electron restarts.
+Electron restarts. If Electron is missing, install it with
+`npm run install:electron --workspace @anishelf/desktop`.
+
+Once Chromium and Electron are available, run `npm run test:e2e` for both
+suites or `npm run test:all` to run the regular tests first. On headless Linux,
+wrap either command in `xvfb-run -a` to provide a display for Electron.
 
 The CI `check` job runs both suites against its existing production builds.
+Once the build succeeds, the Desktop suite can run even if Web E2E setup or
+tests fail.
 Failure traces and backend logs are collected under `.temp/playwright-results/`
 and `.temp/playwright-desktop-results/`.
 

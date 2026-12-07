@@ -38,10 +38,14 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Check formatting, lint, types and tests
+      - name: Run static checks
         run: npm run check
 
+      - name: Run regular tests
+        run: npm test
+
       - name: Build backend and frontend
+        id: build
         run: npm run build
 
       - name: Install Playwright Chromium
@@ -49,13 +53,16 @@ jobs:
 
       - name: Run Web end-to-end tests
         id: browser-e2e
-        run: npm run --ignore-scripts test:e2e
+        run: npm run --ignore-scripts test:e2e:web
 
       - name: Install Electron for Desktop end-to-end tests
+        id: install-electron
+        if: steps.build.outcome == 'success' && !cancelled()
         run: npm run install:electron --workspace @anishelf/desktop
 
       - name: Run Desktop end-to-end tests
         id: desktop-e2e
+        if: steps.install-electron.outcome == 'success' && !cancelled()
         run: xvfb-run -a npm run --ignore-scripts test:e2e:desktop
 
       - name: Upload Playwright failure traces
