@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { HashRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { SubscriptionPanel } from "../../../src/features/acquisition/subscriptions/subscription-panel.js";
 import * as api from "../../../src/shared/api/client.js";
@@ -329,9 +330,12 @@ test("subscriptions can be created only after destination validation", async () 
 			? { destination: null, roots: [] }
 			: implementation?.(...args),
 	);
-	render(<SubscriptionPanel workKey={workKey} />);
+	render(<SubscriptionPanel workKey={workKey} />, { wrapper: HashRouter });
 	fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
 	await screen.findByText("Validate a download destination first.");
+	expect(
+		screen.getByRole("link", { name: "Settings" }).getAttribute("href"),
+	).toBe("#/settings?section=downloads");
 	expect(
 		(screen.getByRole("button", { name: "Subscribe" }) as HTMLButtonElement)
 			.disabled,

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import {
 	ApiClientError,
 	isRequestCancelled,
@@ -236,9 +237,17 @@ export function SubscriptionForm({
 									? "acquisition.subscription.setupProfile"
 									: "acquisition.subscription.setupSources",
 						)}{" "}
-						<a className="underline" href="/settings?section=downloads">
+						<Link
+							className="underline"
+							to="/settings?section=downloads"
+							onClick={() =>
+								console.info("[acquisition] Subscription setup requested.", {
+									workKey,
+								})
+							}
+						>
 							{t("acquisition.subscription.settings")}
-						</a>
+						</Link>
 					</p>
 				)}
 

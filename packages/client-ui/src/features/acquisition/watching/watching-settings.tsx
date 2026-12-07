@@ -2,12 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { isRequestCancelled } from "../../../shared/api/client.js";
 import type { WatchingAutomationStatus } from "../../../shared/api/contracts.js";
-import {
-	ActionButton,
-	ActionLink,
-} from "../../../shared/components/ui/action-button.js";
+import { ActionButton } from "../../../shared/components/ui/action-button.js";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
 	Card,
@@ -35,6 +33,7 @@ import {
 } from "../../../shared/components/ui/radio-card.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { toast } from "../../../shared/components/ui/toast.js";
+import { Tooltip } from "../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
 import {
@@ -261,11 +260,22 @@ function WatchingForm({
 							}
 							onClick={() => preview.mutate()}
 						/>
-						<ActionLink
-							label={t("acquisition.subscription.manageAutomatic")}
-							shortLabel={t("acquisition.subscription.manage")}
-							href="/subscriptions"
-						/>
+						<Tooltip content={t("acquisition.subscription.manageAutomatic")}>
+							<Link
+								aria-label={t("acquisition.subscription.manageAutomatic")}
+								className={buttonStyles("ghost", "responsive-action")}
+								to="/subscriptions"
+								onClick={() =>
+									console.info(
+										"[acquisition] Subscription management requested.",
+									)
+								}
+							>
+								<span className="responsive-action-label">
+									{t("acquisition.subscription.manage")}
+								</span>
+							</Link>
+						</Tooltip>
 						{status.enabled && (
 							<ActionButton
 								label={t("acquisition.watching.disable")}
@@ -394,19 +404,27 @@ function WatchingForm({
 											className="space-y-1 border-b pb-2 text-sm"
 										>
 											<p>
-												<a
+												<Link
 													className={buttonStyles(
 														"ghost",
 														"max-w-full justify-start px-2 -ml-2",
 													)}
-													href={`/anime/tracked/${encodeURIComponent(work.workKey)}`}
+													to={`/anime/tracked/${encodeURIComponent(work.workKey)}`}
+													onClick={() =>
+														console.info(
+															"[acquisition] Tracked work details requested.",
+															{
+																workKey: work.workKey,
+															},
+														)
+													}
 												>
 													<span className="truncate">{work.title}</span>
 													<ChevronRight
 														className="size-4 shrink-0 text-muted-foreground"
 														aria-hidden="true"
 													/>
-												</a>
+												</Link>
 												{work.startEpisode !== null
 													? ` · ${t("acquisition.watching.fromEpisode", { episode: work.startEpisode })}`
 													: ""}

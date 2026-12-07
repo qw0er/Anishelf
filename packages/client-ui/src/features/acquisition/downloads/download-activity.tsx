@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import type { SubscriptionView } from "../../../shared/api/contracts.js";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
@@ -107,9 +108,9 @@ export function SubscriptionIssue({
 						) : ["source_changed", "source_disabled"].includes(
 								view.subscription.error,
 							) ? (
-							<a className="underline" href="/settings?section=downloads">
+							<Link className="underline" to="/settings?section=downloads">
 								{t("acquisition.activity.settings")}
-							</a>
+							</Link>
 						) : onCheckUpdates && view.subscription.enabled ? (
 							<Button
 								variant="outline"
@@ -279,16 +280,22 @@ export function DownloadActivityPanel({
 					</Button>
 				)}
 				{item.ingestion === "review" && (
-					<a
+					<Link
 						className={buttonStyles("outline")}
-						href={
+						to={
 							item.reviewId
 								? `/review?item=${encodeURIComponent(item.reviewId)}`
 								: "/review"
 						}
+						onClick={() =>
+							console.info("[acquisition] Import review requested.", {
+								workKey,
+								episode: item.episode,
+							})
+						}
 					>
 						{t("acquisition.activity.openReview")}
-					</a>
+					</Link>
 				)}
 				{item.ingestion === "failed" && (
 					<Button
@@ -318,12 +325,18 @@ export function DownloadActivityPanel({
 						"source_changed",
 						"incomplete_directory_required",
 					].includes(item.error) && (
-						<a
+						<Link
 							className={buttonStyles("ghost")}
-							href="/settings?section=downloads"
+							to="/settings?section=downloads"
+							onClick={() =>
+								console.info("[acquisition] Download settings requested.", {
+									workKey,
+									episode: item.episode,
+								})
+							}
 						>
 							{t("acquisition.activity.settings")}
-						</a>
+						</Link>
 					)}
 			</div>
 		</div>

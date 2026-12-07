@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createHashRouter, RouterProvider } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { EpisodeDownloadAction } from "../../../src/features/acquisition/downloads/episode-download-action.js";
 import * as api from "../../../src/shared/api/client.js";
@@ -10,6 +11,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from "../../support/query-test-utils.js";
 
 afterEach(() => {
@@ -127,6 +129,40 @@ test("shares all activity pages across rows and opens only the selected episode"
 	expect(await screen.findByText(/Episode 22 ·/)).toBeTruthy();
 	expect(screen.queryByText(/Episode 3 ·/)).toBeNull();
 	expect(screen.queryByText("Diagnostics")).toBeNull();
+});
+
+test("task recovery opens Download settings through the desktop hash router", async () => {
+	vi.spyOn(api, "request").mockResolvedValue(
+		activity([{ ...item, state: "blocked", error: "discovery_unavailable" }]),
+	);
+	const originalUrl = window.location.href;
+	window.history.replaceState(null, "", "#/");
+	const router = createHashRouter([
+		{
+			path: "/",
+			element: <EpisodeDownloadAction workKey={item.workKey} episode={3} />,
+		},
+		{ path: "/settings", element: <h1>Settings page</h1> },
+	]);
+	try {
+		render(<RouterProvider router={router} />);
+		fireEvent.click(
+			await screen.findByRole("button", { name: /Task for episode 3:/ }),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Episode 3 task",
+		});
+		fireEvent.click(
+			await within(dialog).findByRole("link", { name: "Settings" }),
+		);
+		await screen.findByRole("heading", { name: "Settings page" });
+		expect(window.location.hash).toBe("#/settings?section=downloads");
+		expect(screen.queryByRole("dialog")).toBeNull();
+	} finally {
+		cleanup();
+		router.dispose();
+		window.history.replaceState(null, "", originalUrl);
+	}
 });
 
 test("episode retry invalidates downloads for the selected work only", async () => {

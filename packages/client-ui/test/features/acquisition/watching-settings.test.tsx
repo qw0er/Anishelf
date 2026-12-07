@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { HashRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { WatchingSettings } from "../../../src/features/acquisition/watching/watching-settings.js";
 import * as api from "../../../src/shared/api/client.js";
@@ -109,7 +110,7 @@ function fixture(overrides: Partial<WatchingAutomationStatus> = {}) {
 
 test("Enabling shows the subscription scope before confirmation and can be disabled", async () => {
 	const request = fixture();
-	render(<WatchingSettings />);
+	render(<WatchingSettings />, { wrapper: HashRouter });
 	const preview = await screen.findByRole("button", {
 		name: "Enable automatic subscriptions",
 	});
@@ -118,7 +119,7 @@ test("Enabling shows the subscription scope before confirmation and can be disab
 		name: "Manage automatic subscriptions",
 	});
 	expect(manage.textContent).toBe("Manage");
-	expect(manage.getAttribute("href")).toBe("/subscriptions");
+	expect(manage.getAttribute("href")).toBe("#/subscriptions");
 	await waitFor(() =>
 		expect((preview as HTMLButtonElement).disabled).toBe(false),
 	);
@@ -178,7 +179,7 @@ test("Enabling shows the subscription scope before confirmation and can be disab
 
 test("changing activation policy discards the preview; work overrides carry current member/account revisions", async () => {
 	const request = fixture();
-	render(<WatchingSettings />);
+	render(<WatchingSettings />, { wrapper: HashRouter });
 	const preview = await screen.findByRole("button", {
 		name: "Enable automatic subscriptions",
 	});
@@ -199,8 +200,11 @@ test("changing activation policy discards the preview; work overrides carry curr
 		}),
 	).toBeNull();
 	cleanup();
-	render(<WatchingSettings management />);
+	render(<WatchingSettings management />, { wrapper: HashRouter });
 	await screen.findByText("Automatic subscriptions · 1 work");
+	expect(
+		screen.getByRole("link", { name: "Frieren" }).getAttribute("href"),
+	).toBe("#/anime/tracked/anilist%3Aanime%3A1");
 	fireEvent.click(
 		screen.getByRole("button", { name: "Include in automation" }),
 	);
@@ -228,7 +232,7 @@ test("activation uses the saved subscription default instead of an older automat
 	const request = fixture({
 		config: { backlog: "progress" },
 	});
-	render(<WatchingSettings />);
+	render(<WatchingSettings />, { wrapper: HashRouter });
 	const preview = await screen.findByRole("button", {
 		name: "Enable automatic subscriptions",
 	});
@@ -292,7 +296,7 @@ test("management failures use one toast and keep the work action available", asy
 		if (args[0] === `${base}/works`) throw new Error("offline");
 		return fallback?.(...args);
 	});
-	render(<WatchingSettings management />);
+	render(<WatchingSettings management />, { wrapper: HashRouter });
 	const include = await screen.findByRole("button", {
 		name: "Include in automation",
 	});

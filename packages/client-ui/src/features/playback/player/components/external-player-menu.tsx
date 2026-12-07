@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { useQueryScope } from "../../../../shared/api/queries.js";
 import { Button } from "../../../../shared/components/ui/button.js";
 import {
@@ -138,7 +139,12 @@ function ExternalPlayerSubmenu({ fileId }: { fileId: string }) {
 						{t("actions.retry")}
 					</DropdownMenuItem>
 				)}
-				<DropdownMenuItem render={<a href="/settings?section=playback" />}>
+				<DropdownMenuItem
+					render={<Link to="/settings?section=playback" />}
+					onClick={() =>
+						console.info("[Playback] External player settings requested.")
+					}
+				>
 					<Settings size={16} aria-hidden="true" />
 					{t("externalPlayers.manage")}
 				</DropdownMenuItem>

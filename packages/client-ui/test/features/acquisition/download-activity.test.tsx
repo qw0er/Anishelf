@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { MemoryRouter } from "react-router";
+import { HashRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { DownloadDestinationSettings } from "../../../src/features/acquisition/downloads/destination-settings.js";
 import { DownloadActivityPanel } from "../../../src/features/acquisition/downloads/download-activity.js";
@@ -78,14 +78,14 @@ function fixture(override: Partial<typeof item> = {}, hasSubscription = true) {
 			throw new Error("Unexpected request");
 		});
 	render(
-		<MemoryRouter>
+		<HashRouter>
 			<DownloadActivityPanel
 				workKey="anilist:anime:1"
 				view={hasSubscription ? view : { subscription: null }}
 				reason={(code) => code}
 				onConfigure={() => {}}
 			/>
-		</MemoryRouter>,
+		</HashRouter>,
 	);
 	return request;
 }
@@ -157,7 +157,7 @@ test("manifest activity shows both selected files and opens the affected Review 
 	expect(screen.getByText("Shared torrent task")).toBeTruthy();
 	expect(
 		screen.getByRole("link", { name: /review/i }).getAttribute("href"),
-	).toBe("/review?item=review-file");
+	).toBe("#/review?item=review-file");
 });
 test("destination settings separate saving from validation and do not start downloads", async () => {
 	let destination: null | {

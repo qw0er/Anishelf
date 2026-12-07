@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { HashRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { DesktopExternalPlayerSettings } from "../../../../../apps/desktop/src/renderer/settings/external-player-settings.js";
 import { WebExternalPlayerSettings } from "../../../../../apps/web/src/settings/external-player-settings.js";
@@ -319,7 +320,7 @@ test("command menu launches a detected preset without a scheme anchor", async ()
 	const host = commandHost(preset);
 	const launch = vi.mocked(host.launch);
 	vi.spyOn(testPlatform, "externalPlayers", "get").mockReturnValue(host);
-	render(<PlaybackActionsMenu fileId="file_123" />);
+	render(<PlaybackActionsMenu fileId="file_123" />, { wrapper: HashRouter });
 	fireEvent.click(
 		screen.getByRole("button", { name: "More playback options" }),
 	);
@@ -345,6 +346,7 @@ test("every playback menu item carries a leading icon", async () => {
 			onOptions={() => {}}
 			onRetry={() => {}}
 		/>,
+		{ wrapper: HashRouter },
 	);
 	fireEvent.click(
 		screen.getByRole("button", { name: "More playback options" }),
@@ -358,6 +360,31 @@ test("every playback menu item carries a leading icon", async () => {
 		expect(item.querySelector("svg"), item.textContent ?? "").not.toBeNull();
 });
 
+test("managing custom players opens Playback settings through the desktop router", async () => {
+	const originalUrl = window.location.href;
+	try {
+		render(<PlaybackActionsMenu fileId="file_123" />, { wrapper: HashRouter });
+		fireEvent.click(
+			screen.getByRole("button", { name: "More playback options" }),
+		);
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Media link" }),
+		);
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Open in external player" }),
+		);
+		fireEvent.click(
+			await screen.findByRole("menuitem", { name: "Manage custom players" }),
+		);
+		await waitFor(() =>
+			expect(window.location.hash).toBe("#/settings?section=playback"),
+		);
+	} finally {
+		cleanup();
+		window.history.replaceState(null, "", originalUrl);
+	}
+});
+
 test("menu prepares native anchors for detected presets and custom players without progress writes", async () => {
 	localStorage.setItem(
 		externalPlayerPolicy.storageKey,
@@ -367,7 +394,7 @@ test("menu prepares native anchors for detected presets and custom players witho
 	);
 	const open = vi.spyOn(playbackApi, "openPlaybackSession");
 	const save = vi.spyOn(playbackApi, "savePlaybackProgress");
-	render(<PlaybackActionsMenu fileId="file_123" />);
+	render(<PlaybackActionsMenu fileId="file_123" />, { wrapper: HashRouter });
 	expect(resourceApi.getFile).not.toHaveBeenCalled();
 	fireEvent.click(
 		screen.getByRole("button", { name: "More playback options" }),
@@ -401,7 +428,7 @@ test("failed media validation disables handoff and retry rechecks access", async
 		...file,
 		originalMediaUrl: "https://evil.test/media",
 	});
-	render(<PlaybackActionsMenu fileId="file_123" />);
+	render(<PlaybackActionsMenu fileId="file_123" />, { wrapper: HashRouter });
 	fireEvent.click(
 		screen.getByRole("button", { name: "More playback options" }),
 	);
