@@ -3,5 +3,5 @@ export const identificationWorkflowDefaults = {
 	automaticRetryMs: 5000,
 	parserGroupSize: 50,
 	maximumBatchQueries: 100,
-	metadataTimeoutMs: 15000,
+	metadataTimeoutMs: 90_000,
 } as const;

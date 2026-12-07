@@ -18,6 +18,7 @@ import {
 	type TorrentConnection,
 	TorrentError,
 	type TorrentManifest,
+	torrentMetadataTimeoutMs,
 } from "./torrent-clients/public.js";
 
 export interface ManifestPreviewCandidate {
@@ -25,8 +26,26 @@ export interface ManifestPreviewCandidate {
 	entry: Readonly<ReleaseEvidence>;
 }
 
+export type ManifestPreviewResult =
+	| {
+			code: string;
+			manifest?: undefined;
+			coverage?: undefined;
+			selectableEpisodes?: undefined;
+	  }
+	| {
+			code: null;
+			manifest: TorrentManifest;
+			coverage: ReturnType<
+				NonNullable<ReleaseAssessmentApi["mapReleaseFiles"]>
+			>;
+			selectableEpisodes: number[];
+	  };
+
 const lookupsPerPass = 4;
 const pendingLimit = 16;
+// Authentication and capability discovery can each make one control request.
+const downloaderSetupAllowanceMs = 60_000;
 const cacheLimit = 32;
 const successTtlMs = 5 * 60_000;
 const retryDelayMs = 30_000;
@@ -112,7 +131,7 @@ export class ManifestPreview {
 		>,
 		private readonly logger: Logger,
 		private readonly now = Date.now,
-		private readonly deadlineMs = 8_000,
+		private readonly lookupTimeoutMs?: number,
 	) {}
 
 	async supportsSelection(signal: AbortSignal) {
@@ -122,7 +141,7 @@ export class ManifestPreview {
 		const bounded = AbortSignal.any([
 			this.shutdown.signal,
 			signal,
-			AbortSignal.timeout(this.deadlineMs),
+			AbortSignal.timeout(30_000),
 		]);
 		try {
 			const supported = await abortable(
@@ -146,12 +165,14 @@ export class ManifestPreview {
 		target: AcquisitionTarget;
 		workKey: string;
 		scope: { episode: number } | { startEpisode: number };
+		acceptPartial?: (results: readonly ManifestPreviewResult[]) => boolean;
 		signal: AbortSignal;
 	}) {
 		const generation = this.connection.connectionGeneration();
 		const signal = AbortSignal.any([this.shutdown.signal, input.signal]);
-		const results = await Promise.all(
-			input.candidates.slice(0, lookupsPerPass).map(async (candidate) => {
+		const candidates = input.candidates.slice(0, lookupsPerPass);
+		const checks = candidates.map(
+			async (candidate): Promise<ManifestPreviewResult> => {
 				const { entry, publication } = candidate;
 				const log = {
 					workKey: input.workKey,
@@ -204,9 +225,44 @@ export class ManifestPreview {
 						);
 					return { code };
 				}
-			}),
+			},
 		);
-		return results;
+		const acceptPartial = input.acceptPartial;
+		if (!acceptPartial) return Promise.all(checks);
+
+		const results = candidates.map<ManifestPreviewResult>(() => ({
+			code: "metadata_deferred",
+		}));
+		let accepted = false;
+		const early = new Promise<ManifestPreviewResult[]>((resolve, reject) => {
+			for (const [index, check] of checks.entries()) {
+				void check
+					.then((result) => {
+						results[index] = result;
+						if (
+							accepted ||
+							signal.aborted ||
+							!result.manifest ||
+							!acceptPartial(results)
+						)
+							return;
+						accepted = true;
+						this.logger.debug(
+							{
+								event: "acquisition.manifest_coverage_ready",
+								workKey: input.workKey,
+								pendingCandidates: results.filter(
+									({ code }) => code === "metadata_deferred",
+								).length,
+							},
+							"Verified enough candidates to proceed.",
+						);
+						resolve([...results]);
+					})
+					.catch(reject);
+			}
+		});
+		return Promise.race([early, Promise.all(checks)]);
 	}
 
 	close() {
@@ -230,92 +286,112 @@ export class ManifestPreview {
 			if (generation !== this.connection.connectionGeneration())
 				throw new DownloadError("downloader_changed");
 		};
-		const deadline = AbortSignal.timeout(this.deadlineMs);
-		const bounded = AbortSignal.any([signal, deadline]);
-		try {
-			assertCurrent();
-			const bytes = await abortable(
-				content.readContent(reference, bounded),
-				bounded,
-			);
-			const torrent = await inspectTorrentContent(bytes, entry.hash);
-			assertCurrent();
-			bounded.throwIfAborted();
-			const key = JSON.stringify([
-				generation,
-				publication.snapshot.id,
-				torrent.hash,
-			]);
-			const cached = this.cache.get(key);
-			if (cached && cached.expiresAt > this.now()) return cached.manifest;
-			const route = JSON.stringify([
-				key,
-				"torrent" in torrent.source ? "bytes" : reference,
-			]);
-			const recentFailure = this.failures.get(route);
-			if (recentFailure && recentFailure.expiresAt > this.now())
-				throw new DownloadError(recentFailure.code);
-			let pending = this.pending.get(route);
-			if (!pending) {
-				if (this.pending.size >= pendingLimit)
-					throw new DownloadError("metadata_busy");
-				const lookupDeadline = AbortSignal.timeout(this.deadlineMs);
-				const shared = AbortSignal.any([this.shutdown.signal, lookupDeadline]);
-				pending = this.queue
-					.add(
-						async () => {
-							if (!content.isContentCurrent(reference))
-								throw new DownloadError("source_changed");
-							const manifest = await this.connection.withClient(
-								generation,
-								async (client) => {
-									const remote = await client.inspectMetadata?.(
-										{
-											source: torrent.source,
-											expectedHash: torrent.hash,
-										},
-										shared,
-									);
-									const result = remote ?? torrent.localManifest();
-									if (!result) throw new DownloadError("metadata_unsupported");
-									return validateManifest(result, torrent.hash);
+		const started = performance.now();
+		assertCurrent();
+		const bytes = await abortable(
+			content.readContent(reference, signal),
+			signal,
+		);
+		const torrent = await inspectTorrentContent(bytes, entry.hash);
+		assertCurrent();
+		const sourceReadMs = Math.round(performance.now() - started);
+		const key = JSON.stringify([
+			generation,
+			publication.snapshot.id,
+			torrent.hash,
+		]);
+		const cached = this.cache.get(key);
+		if (cached && cached.expiresAt > this.now()) return cached.manifest;
+		const route = JSON.stringify([
+			key,
+			"torrent" in torrent.source ? "bytes" : reference,
+		]);
+		const recentFailure = this.failures.get(route);
+		if (recentFailure && recentFailure.expiresAt > this.now())
+			throw new DownloadError(recentFailure.code);
+		let pending = this.pending.get(route);
+		if (!pending) {
+			if (this.pending.size >= pendingLimit)
+				throw new DownloadError("metadata_busy");
+			const queuedAt = performance.now();
+			const sourceKind = "magnet" in torrent.source ? "magnet" : "torrent";
+			let lookupDeadline: AbortSignal | undefined;
+			pending = this.queue
+				.add(
+					async () => {
+						if (!content.isContentCurrent(reference))
+							throw new DownloadError("source_changed");
+						const lookupStarted = performance.now();
+						lookupDeadline = AbortSignal.timeout(
+							this.lookupTimeoutMs ??
+								torrentMetadataTimeoutMs[sourceKind] +
+									downloaderSetupAllowanceMs,
+						);
+						const shared = AbortSignal.any([
+							this.shutdown.signal,
+							lookupDeadline,
+						]);
+						const operation = this.connection.withClient(
+							generation,
+							async (client) => {
+								const remote = await client.inspectMetadata?.(
+									{
+										source: torrent.source,
+										expectedHash: torrent.hash,
+									},
+									shared,
+								);
+								const result = remote ?? torrent.localManifest();
+								if (!result) throw new DownloadError("metadata_unsupported");
+								return validateManifest(result, torrent.hash);
+							},
+						);
+						const manifest = await abortable(operation, shared).finally(() => {
+							this.logger.debug(
+								{
+									event: "acquisition.manifest_lookup_finished",
+									sourceId: publication.snapshot.id,
+									entryId: entry.id,
+									sourceKind,
+									sourceReadMs,
+									queueWaitMs: Math.round(lookupStarted - queuedAt),
+									lookupMs: Math.round(performance.now() - lookupStarted),
+									timedOut: lookupDeadline?.aborted,
 								},
+								"Finished candidate manifest lookup.",
 							);
-							shared.throwIfAborted();
-							if (!content.isContentCurrent(reference))
-								throw new DownloadError("source_changed");
-							this.remember(this.cache, key, {
-								manifest,
-								expiresAt: this.now() + successTtlMs,
-							});
-							return manifest;
-						},
-						{ signal: shared },
+						});
+						shared.throwIfAborted();
+						if (!content.isContentCurrent(reference))
+							throw new DownloadError("source_changed");
+						this.remember(this.cache, key, {
+							manifest,
+							expiresAt: this.now() + successTtlMs,
+						});
+						return manifest;
+					},
+					{ signal: this.shutdown.signal },
+				)
+				.catch((error: unknown) => {
+					const code = lookupDeadline?.aborted
+						? "metadata_timeout"
+						: failureCode(error);
+					if (
+						!this.shutdown.signal.aborted &&
+						content.isContentCurrent(reference)
 					)
-					.catch((error: unknown) => {
-						const code = lookupDeadline.aborted
-							? "metadata_timeout"
-							: failureCode(error);
-						if (
-							!this.shutdown.signal.aborted &&
-							content.isContentCurrent(reference)
-						)
-							this.remember(this.failures, route, {
-								code,
-								expiresAt: this.now() + retryDelayMs,
-							});
-						throw new DownloadError(code);
-					})
-					.finally(() => this.pending.delete(route));
-				this.pending.set(route, pending);
-			}
-			const manifest = await abortable(pending, bounded);
-			assertCurrent();
-			return manifest;
-		} catch (error) {
-			if (deadline.aborted) throw new DownloadError("metadata_timeout");
-			throw error;
+						this.remember(this.failures, route, {
+							code,
+							expiresAt: this.now() + retryDelayMs,
+						});
+					throw new DownloadError(code);
+				})
+				.finally(() => this.pending.delete(route));
+			this.pending.set(route, pending);
 		}
+		const manifest = await abortable(pending, signal);
+		assertCurrent();
+		return manifest;
 	}
 
 	private remember<T>(cache: Map<string, T>, key: string, value: T) {

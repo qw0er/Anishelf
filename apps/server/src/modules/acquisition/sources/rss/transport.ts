@@ -1,7 +1,7 @@
 import { lookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import ipaddr from "ipaddr.js";
-import { Agent, type Dispatcher, request } from "undici";
+import { Agent, type Dispatcher, errors, request } from "undici";
 import { sourcePolicy as policy, SourceError } from "../domain/model.js";
 import type { SourceRequestGate } from "../infrastructure/request-gate.js";
 import { sourceOriginKey } from "../infrastructure/request-keys.js";
@@ -189,14 +189,14 @@ export class RssTransport implements FeedTransport {
 		maximumBytes: number,
 	) {
 		// Queue waits do not consume the individual HTTP request timeout.
-		const combined = AbortSignal.any([
-			signal,
-			AbortSignal.timeout(policy.timeoutMs),
-		]);
+		const headers = new AbortController();
+		const timer = setTimeout(() => headers.abort(), policy.timeoutMs);
+		const combined = AbortSignal.any([signal, headers.signal]);
 		try {
 			const response = await request(url, {
 				dispatcher: this.agent,
 				signal: combined,
+				bodyTimeout: policy.timeoutMs,
 				headers: {
 					accept:
 						"application/rss+xml, application/xml, application/x-bittorrent, application/octet-stream, text/xml",
@@ -209,6 +209,7 @@ export class RssTransport implements FeedTransport {
 						: {}),
 				},
 			});
+			clearTimeout(timer);
 			if ([301, 302, 303, 307, 308].includes(response.statusCode)) {
 				await discardBody(response);
 				if (typeof response.headers.location !== "string")
@@ -265,12 +266,14 @@ export class RssTransport implements FeedTransport {
 		} catch (error) {
 			if (error instanceof SourceError) throw error;
 			throw new SourceError(
-				combined.aborted
-					? signal.aborted
-						? "request_cancelled"
-						: "request_timeout"
-					: "fetch_failed",
+				signal.aborted
+					? "request_cancelled"
+					: headers.signal.aborted || error instanceof errors.BodyTimeoutError
+						? "request_timeout"
+						: "fetch_failed",
 			);
+		} finally {
+			clearTimeout(timer);
 		}
 	}
 	async close() {

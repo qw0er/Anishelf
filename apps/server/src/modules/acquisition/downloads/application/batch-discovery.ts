@@ -167,6 +167,39 @@ export class BatchDiscovery {
 				}
 			}
 			const startEpisode = Math.min(...pending.keys());
+			const requested = new Set(pending.keys());
+			const select = (previews: Parameters<typeof selectWithCoverage>[2]) =>
+				selectWithCoverage(
+					{
+						subscription: { workKey, startEpisode, profileId: profile.id },
+						target,
+						feed: { entries },
+						profile,
+						waitForLevels: false,
+						recordLevelIndex: true,
+						active,
+						downloadsUnknown: false,
+						now: this.context.now(),
+						assessReleaseTitle: anime.assessReleaseTitle.bind(anime),
+					},
+					inspections.map(({ publication, entry }) => ({
+						publication,
+						entry: { ...entry, id: `${publication.snapshot.id}:${entry.id}` },
+					})),
+					previews,
+					(hash) => {
+						const owned = store.ownedFileSelection(hash, generation);
+						return Boolean(
+							owned &&
+								tasks.some(
+									(task) =>
+										task.ownerKey === owned.ownerKey &&
+										[task.hash, task.v1Hash, task.v2Hash].includes(hash),
+								),
+						);
+					},
+					requested,
+				);
 			const previews =
 				inspections.length && options.manifestPreview
 					? await options.manifestPreview.preview({
@@ -177,42 +210,24 @@ export class BatchDiscovery {
 								pending.size === 1
 									? { episode: startEpisode }
 									: { startEpisode },
+							acceptPartial: (results) => {
+								const choices = coverageChoices(
+									select(results),
+									target,
+									startEpisode,
+								);
+								return (
+									choices
+										.flat()
+										.filter(({ selection }) => selection?.levelIndex === 0)
+										.length === requested.size
+								);
+							},
 							signal,
 						})
 					: [];
 			signal.throwIfAborted();
-			const requested = new Set(pending.keys());
-			const candidates = selectWithCoverage(
-				{
-					subscription: { workKey, startEpisode, profileId: profile.id },
-					target,
-					feed: { entries },
-					profile,
-					waitForLevels: false,
-					recordLevelIndex: true,
-					active,
-					downloadsUnknown: false,
-					now: this.context.now(),
-					assessReleaseTitle: anime.assessReleaseTitle.bind(anime),
-				},
-				inspections.map(({ publication, entry }) => ({
-					publication,
-					entry: { ...entry, id: `${publication.snapshot.id}:${entry.id}` },
-				})),
-				previews,
-				(hash) => {
-					const owned = store.ownedFileSelection(hash, generation);
-					return Boolean(
-						owned &&
-							tasks.some(
-								(task) =>
-									task.ownerKey === owned.ownerKey &&
-									[task.hash, task.v1Hash, task.v2Hash].includes(hash),
-							),
-					);
-				},
-				requested,
-			);
+			const candidates = select(previews);
 			const releases = new Map(entries.map((entry) => [entry.id, entry]));
 			const manifests = new Map(
 				previews.flatMap(({ manifest }) =>
@@ -397,7 +412,10 @@ export class BatchDiscovery {
 				previews.length < inspections.length ||
 				staleSource;
 			for (const item of pending.values()) {
-				if (deferred.has(item.episode)) {
+				if (
+					deferred.has(item.episode) ||
+					previews.some(({ code }) => code === "metadata_deferred")
+				) {
 					const oneOff = authorization(item);
 					this.context.save({
 						...item,

@@ -171,7 +171,7 @@ export class BangumiClient implements BangumiMetadataApi {
 				const controller = new AbortController();
 				const timer = setTimeout(
 					() => controller.abort(new Error("Bangumi request timed out.")),
-					8000,
+					25_000,
 				);
 				const activeSignal = AbortSignal.any([combined, controller.signal]);
 				const started = performance.now();

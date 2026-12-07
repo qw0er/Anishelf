@@ -433,7 +433,7 @@ test("running request timeout aborts fetch and releases the queue", async () => 
 	const timed = expect(api.get(1, signal())).rejects.toMatchObject({
 		failure: { code: "unavailable" },
 	});
-	await vi.advanceTimersByTimeAsync(8000);
+	await vi.advanceTimersByTimeAsync(25_000);
 	await timed;
 	const request = fetcher.mock.calls[0]?.[0] as Request;
 	expect(request.signal.aborted).toBe(true);

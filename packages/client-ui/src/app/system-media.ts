@@ -1,3 +1,4 @@
+import { readNetworkBlob } from "@anishelf/client-core/connection";
 import type {
 	SystemMediaAction,
 	SystemMediaHost,
@@ -41,17 +42,15 @@ async function loadArtwork(
 	url: string,
 	signal: AbortSignal,
 ) {
-	const response = await fetchResource(url, {
-		signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
-	});
-	if (
-		!response.ok ||
-		!response.headers.get("content-type")?.startsWith("image/")
-	) {
-		await response.body?.cancel();
+	const blob = await readNetworkBlob(
+		(signal) => fetchResource(url, { signal }),
+		{
+			lifetime: signal,
+			maximumBytes: 5 * 1024 * 1024,
+		},
+	);
+	if (!blob.type.startsWith("image/"))
 		throw new Error("Media artwork is unavailable.");
-	}
-	const blob = await response.blob();
 	const image = await createImageBitmap(blob);
 	const sizes = `${image.width}x${image.height}`;
 	image.close();

@@ -202,9 +202,9 @@ export class ManualEpisodeDownloads {
 			if (this.inspecting >= downloadDefaults.maximumConcurrent)
 				return { code: "metadata_busy" };
 			this.inspecting++;
-			const deadline = AbortSignal.timeout(8_000);
-			const bounded = AbortSignal.any([
-				deadline,
+			const started = performance.now();
+			const setupDeadline = AbortSignal.timeout(30_000);
+			const lifetime = AbortSignal.any([
 				this.context.signal,
 				...(signal ? [signal] : []),
 			]);
@@ -215,7 +215,8 @@ export class ManualEpisodeDownloads {
 					throw new DownloadError("manual_destination_required");
 				const { workKey } = scope;
 				this.failedTask(scope);
-				const target = await abortable(this.target(scope, bounded), bounded);
+				const setup = AbortSignal.any([lifetime, setupDeadline]);
+				const target = await abortable(this.target(scope, setup), setup);
 				const torrent = await inspectTorrentContent(source, null);
 				const manifest = await abortable(
 					this.context.options.withClient(
@@ -224,13 +225,13 @@ export class ManualEpisodeDownloads {
 							if (
 								!client.inspectMetadata ||
 								!client.enableFiles ||
-								!(await client.probe(bounded)).selectiveFiles
+								!(await abortable(client.probe(setup), setup)).selectiveFiles
 							)
 								throw new DownloadError("metadata_unsupported");
-							bounded.throwIfAborted();
+							setup.throwIfAborted();
 							const result = await client.inspectMetadata(
 								{ source: torrent.source, expectedHash: torrent.hash },
-								bounded,
+								lifetime,
 							);
 							if (result?.indexSource !== "client")
 								throw new DownloadError("metadata_unsupported");
@@ -239,9 +240,9 @@ export class ManualEpisodeDownloads {
 							return validateManifest(result, torrent.hash);
 						},
 					),
-					bounded,
+					lifetime,
 				);
-				bounded.throwIfAborted();
+				lifetime.throwIfAborted();
 				if (this.destination()?.revision !== destination.revision) conflict();
 				const videoFiles = manifest.files.filter(({ path }) =>
 					getVideoMimeType(path),
@@ -282,6 +283,7 @@ export class ManualEpisodeDownloads {
 						suggestedVideoCount: videos.filter(({ suggested }) => suggested)
 							.length,
 						sourceKind: source.kind,
+						durationMs: Math.round(performance.now() - started),
 					},
 					"Prepared a manual episode download preview.",
 				);
@@ -301,13 +303,14 @@ export class ManualEpisodeDownloads {
 					this.context.signal.aborted
 				)
 					throw error;
-				const code = deadline.aborted
-					? "metadata_timeout"
-					: error instanceof DownloadError
-						? error.code
-						: error instanceof TorrentError
-							? `metadata_${error.code.replaceAll("-", "_")}`
-							: null;
+				const code =
+					setupDeadline.aborted && error === setupDeadline.reason
+						? "metadata_timeout"
+						: error instanceof DownloadError
+							? error.code
+							: error instanceof TorrentError
+								? `metadata_${error.code.replaceAll("-", "_")}`
+								: null;
 				if (!code) throw error;
 				this.context.options.logger.warn(
 					{
@@ -315,6 +318,7 @@ export class ManualEpisodeDownloads {
 						workKey: scope.workKey,
 						episodes: scope.episodes,
 						code,
+						durationMs: Math.round(performance.now() - started),
 					},
 					"Could not prepare a manual episode download preview.",
 				);

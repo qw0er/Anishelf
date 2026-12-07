@@ -1,7 +1,10 @@
 import { isRequestCancelled } from "@anishelf/client-core";
-import { createServerConnection } from "@anishelf/client-core/connection";
+import {
+	createServerConnection,
+	readNetworkBlob,
+} from "@anishelf/client-core/connection";
 import { createCookieConnection } from "@anishelf/client-core/cookie-authentication";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 test("JSON requests and resource addresses use the same configured server", async () => {
 	const urls: string[] = [];
@@ -77,4 +80,43 @@ test("disposal cancels outstanding session and media reads without notifying exp
 		isRequestCancelled,
 	);
 	expect(pending).toHaveLength(2);
+});
+
+test("resource reads tolerate a long transfer while chunks keep arriving", async () => {
+	vi.useFakeTimers();
+	try {
+		const lifetime = new AbortController();
+		const load = readNetworkBlob(
+			async (signal) =>
+				new Response(
+					new ReadableStream({
+						start(controller) {
+							const encode = new TextEncoder();
+							setTimeout(
+								() => controller.enqueue(encode.encode("first ")),
+								20_000,
+							);
+							setTimeout(
+								() => controller.enqueue(encode.encode("second")),
+								40_000,
+							);
+							setTimeout(() => controller.close(), 60_000);
+							signal.addEventListener(
+								"abort",
+								() => controller.error(signal.reason),
+								{ once: true },
+							);
+						},
+					}),
+				),
+			{ lifetime: lifetime.signal, maximumBytes: 32 },
+		);
+		const result = expect(load.then((blob) => blob.text())).resolves.toBe(
+			"first second",
+		);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await result;
+	} finally {
+		vi.useRealTimers();
+	}
 });

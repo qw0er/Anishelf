@@ -136,6 +136,7 @@ function fixture(deadlineMs = 4_000) {
 			signal: new AbortController().signal,
 		});
 	return {
+		preview,
 		inspect,
 		add,
 		logs,
@@ -296,6 +297,29 @@ test("a timeout backs off that locator while later candidates can yield coverage
 	f.advance();
 	expect((await f.request([slow]))[0]?.coverage?.episodes).toContain(3);
 	expect(f.logs.join("")).toContain("metadata_timeout");
+});
+
+test("usable coverage can be returned while an earlier candidate is still being inspected", async () => {
+	const f = fixture();
+	const slow = Promise.withResolvers<typeof manifest>();
+	f.inspect.mockImplementationOnce(() => slow.promise);
+	try {
+		const result = await f.preview.preview({
+			candidates: [candidate("slow", magnet), candidate("next", magnet)],
+			workKey: "anilist:anime:182255",
+			target: frieren.target,
+			scope: { episode: 3 },
+			signal: new AbortController().signal,
+			acceptPartial: (results) =>
+				results.some(({ selectableEpisodes }) =>
+					selectableEpisodes?.includes(3),
+				),
+		});
+		expect(result[0]).toEqual({ code: "metadata_deferred" });
+		expect(result[1]?.selectableEpisodes).toContain(3);
+	} finally {
+		slow.resolve(manifest);
+	}
 });
 
 test("a discovery pass limits candidate count and concurrent client lookups", async () => {

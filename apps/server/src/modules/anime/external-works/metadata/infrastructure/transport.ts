@@ -1,4 +1,5 @@
 import { abortable } from "../../../../../shared/abortable.js";
+import { metadataDefaults } from "../defaults.js";
 import { MetadataError } from "../domain/model.js";
 export async function boundedBody(
 	response: Response,
@@ -25,7 +26,13 @@ export async function boundedBody(
 	let size = 0;
 	try {
 		while (true) {
-			const { done, value } = await abortable(reader.read(), signal);
+			const { done, value } = await abortable(
+				reader.read(),
+				AbortSignal.any([
+					signal,
+					AbortSignal.timeout(metadataDefaults.requestTimeoutMs),
+				]),
+			);
 			if (done) break;
 			size += value.byteLength;
 			if (size > maximum)
@@ -38,7 +45,7 @@ export async function boundedBody(
 		}
 		return Buffer.concat(chunks, size);
 	} finally {
-		await reader.cancel().catch(() => {});
+		void reader.cancel().catch(() => {});
 		reader.releaseLock();
 	}
 }

@@ -27,6 +27,7 @@ export type ServerSignInResult =
 			status:
 				| "invalidAddress"
 				| "invalidResponse"
+				| "slowResponse"
 				| "unreachable"
 				| "saveFailed"
 				| "busy"

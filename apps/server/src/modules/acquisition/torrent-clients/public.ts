@@ -21,6 +21,11 @@ export type {
 	TorrentTask,
 } from "./domain/model.js";
 export { TorrentError } from "./domain/model.js";
+export const torrentMetadataTimeoutMs = {
+	magnet: 120_000,
+	torrent: 30_000,
+} as const;
+
 export type { QbittorrentOptions } from "./qbittorrent/public.js";
 
 /** TorrentClients owns this contract; adapters translate provider protocols and errors. */

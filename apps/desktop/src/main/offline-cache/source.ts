@@ -49,10 +49,13 @@ export function createCacheSource(
 ) {
 	const filePath = `/api/files/${encodeURIComponent(fileId)}`;
 
-	async function request(path: string, method: "GET" | "POST" = "GET") {
+	async function request(
+		path: string,
+		method: "GET" | "POST" = "GET",
+		signal = AbortSignal.any([lifetime, AbortSignal.timeout(30_000)]),
+	) {
 		const authorization = server.authorization();
 		if (!authorization) throw new CacheError("authentication");
-		const signal = AbortSignal.any([lifetime, AbortSignal.timeout(30_000)]);
 		let response: Response;
 		try {
 			response = await fetch(new URL(path, server.origin).href, {
@@ -143,26 +146,43 @@ export function createCacheSource(
 				sourceVersion: version,
 				subtitleVersion: track.sourceVersion,
 			});
-			const response = await request(
-				`${filePath}/subtitles/${encodeURIComponent(track.id)}/content?${query}`,
-			);
-
-			const chunks: Uint8Array[] = [];
-			let size = 0;
-			if (!response.body) throw new CacheError("download");
-			const reader = response.body.getReader();
+			const stalled = new AbortController();
+			const signal = AbortSignal.any([lifetime, stalled.signal]);
+			const abortStalled = () =>
+				stalled.abort(
+					new DOMException("Subtitle download stalled.", "TimeoutError"),
+				);
+			let timer = setTimeout(abortStalled, 30_000);
 			try {
-				for (;;) {
-					const chunk = await reader.read();
-					if (chunk.done) break;
-					size += chunk.value.byteLength;
-					if (size > subtitleConstraints.maximumBytes)
-						throw new CacheError("download");
-					chunks.push(chunk.value);
+				const response = await request(
+					`${filePath}/subtitles/${encodeURIComponent(track.id)}/content?${query}`,
+					"GET",
+					signal,
+				);
+				clearTimeout(timer);
+				timer = setTimeout(abortStalled, 30_000);
+				if (!response.body) throw new CacheError("download");
+				const reader = response.body.getReader();
+				const chunks: Uint8Array[] = [];
+				let size = 0;
+				try {
+					for (;;) {
+						const chunk = await reader.read();
+						signal.throwIfAborted();
+						if (chunk.done) return Buffer.concat(chunks, size);
+						clearTimeout(timer);
+						timer = setTimeout(abortStalled, 30_000);
+						size += chunk.value.byteLength;
+						if (size > subtitleConstraints.maximumBytes)
+							throw new CacheError("download");
+						chunks.push(chunk.value);
+					}
+				} finally {
+					void reader.cancel().catch(() => {});
+					reader.releaseLock();
 				}
-				return Buffer.concat(chunks, size);
 			} finally {
-				await reader.cancel().catch(() => {});
+				clearTimeout(timer);
 			}
 		},
 		async link() {

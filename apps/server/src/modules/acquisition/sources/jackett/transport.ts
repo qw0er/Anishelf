@@ -322,17 +322,24 @@ export class JackettTransport {
 		timeoutMs: number,
 	) {
 		const started = performance.now();
-		const timeout = AbortSignal.timeout(timeoutMs);
+		const content = url.pathname.includes("/dl/");
+		const headers = new AbortController();
+		const timer = content
+			? setTimeout(() => headers.abort(), timeoutMs)
+			: undefined;
+		const timeout = content ? headers.signal : AbortSignal.timeout(timeoutMs);
 		const combined = AbortSignal.any([signal, timeout]);
 		try {
 			const response = await request(url, {
 				dispatcher: this.agent,
 				signal: combined,
+				...(content ? { bodyTimeout: timeoutMs } : {}),
 				headers: {
 					"accept-encoding": "identity",
 					accept: "application/xml, application/x-bittorrent",
 				},
 			});
+			if (content) clearTimeout(timer);
 			const status = response.statusCode;
 			if ([301, 302, 303, 307, 308].includes(status)) {
 				await discardBody(response);
@@ -387,7 +394,8 @@ export class JackettTransport {
 			let reason: "request_cancelled" | "request_timeout" | "upstream_failure" =
 				"upstream_failure";
 			if (signal.aborted) reason = "request_cancelled";
-			else if (timeout.aborted) reason = "request_timeout";
+			else if (timeout.aborted || causeCode(error) === "UND_ERR_BODY_TIMEOUT")
+				reason = "request_timeout";
 			const fields = {
 				event: "acquisition.transport_failed",
 				host: url.host,
@@ -405,6 +413,8 @@ export class JackettTransport {
 					"Source request failed before a response arrived.",
 				);
 			throw new SourceError(reason);
+		} finally {
+			clearTimeout(timer);
 		}
 	}
 	private reportStatus(

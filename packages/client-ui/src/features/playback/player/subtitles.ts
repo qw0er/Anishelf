@@ -1,3 +1,5 @@
+import { readNetworkBlob } from "@anishelf/client-core/connection";
+import { subtitleConstraints } from "@anishelf/contracts/defaults";
 import type { MediaTimeline } from "@anishelf/contracts/media";
 import type { ExternalSubtitleTrack } from "libmedia-react-player";
 import { getClientRuntime } from "../../../shared/api/connection.js";
@@ -15,7 +17,6 @@ export async function prepareExternalSubtitles(
 		lifetime,
 		AbortSignal.timeout(playbackPolicy.requestTimeoutMs),
 	]);
-	const { connection } = getClientRuntime();
 	try {
 		const discovered = await discoverSubtitles(fileId, { signal });
 		if (discovered.sourceVersion !== sourceVersion) return [];
@@ -29,13 +30,15 @@ export async function prepareExternalSubtitles(
 							sourceVersion,
 							subtitleVersion: track.sourceVersion,
 						});
-						const response = await connection.fetchResource(
-							`/api/files/${encodeURIComponent(fileId)}/subtitles/${encodeURIComponent(track.id)}/content?${query}`,
-							{ signal },
+						const content = await readNetworkBlob(
+							(signal) =>
+								getClientRuntime().connection.fetchResource(
+									`/api/files/${encodeURIComponent(fileId)}/subtitles/${encodeURIComponent(track.id)}/content?${query}`,
+									{ signal },
+								),
+							{ lifetime, maximumBytes: subtitleConstraints.maximumBytes },
 						);
-						if (!response.ok) throw new Error("Subtitle unavailable.");
-						const content = await response.blob();
-						signal.throwIfAborted();
+						lifetime.throwIfAborted();
 						const options = {
 							id: track.id,
 							content,
@@ -46,12 +49,13 @@ export async function prepareExternalSubtitles(
 						return format === "ass" || format === "ssa"
 							? { ...options, format, renderer: "styled" }
 							: { ...options, format };
-					} catch {
+					} catch (error) {
 						if (!lifetime.aborted)
 							console.warn("[playback] Could not read a subtitle sidecar.", {
 								fileId,
 								trackId: track.id,
-								timeout: signal.aborted,
+								timeout:
+									error instanceof Error && error.name === "TimeoutError",
 							});
 						return null;
 					}

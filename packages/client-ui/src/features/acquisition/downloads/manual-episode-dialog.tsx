@@ -81,6 +81,7 @@ export function ManualEpisodeDialog(
 	const [videoIndex, setVideoIndex] = useState("");
 	const [mapping, setMapping] = useState<Record<number, string>>({});
 	const batchCommand = useRef<{ key: string; id: string } | null>(null);
+	const [slowPreview, setSlowPreview] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const command = useRef<{
 		previewId: string;
@@ -95,6 +96,7 @@ export function ManualEpisodeDialog(
 		mutationFn: async () => {
 			const controller = new AbortController();
 			request.current = controller;
+			setSlowPreview(false);
 			const source: ManualEpisodePreviewInput["source"] = file
 				? { kind: "torrent", base64: await readTorrent(file) }
 				: { kind: "magnet", uri: magnet.trim() };
@@ -166,6 +168,11 @@ export function ManualEpisodeDialog(
 			);
 		},
 	});
+	useEffect(() => {
+		if (!inspect.isPending || file) return;
+		const timer = setTimeout(() => setSlowPreview(true), 10_000);
+		return () => clearTimeout(timer);
+	}, [inspect.isPending, file]);
 	const busy = inspect.isPending || submit.isPending;
 	const selected = preview?.videos.find(
 		(video) => String(video.index) === videoIndex,
@@ -263,6 +270,20 @@ export function ManualEpisodeDialog(
 								: "acquisition.manual.inspect",
 						)}
 					</Button>
+					{inspect.isPending && (
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => request.current?.abort()}
+						>
+							{t("actions.cancel")}
+						</Button>
+					)}
+					{inspect.isPending && slowPreview && (
+						<p role="status" className="text-sm text-muted-foreground">
+							{t("acquisition.manual.waitingForMetadata")}
+						</p>
+					)}
 				</form>
 				{preview && "episodes" in preview && "episodes" in props && (
 					<EpisodeFileMapping

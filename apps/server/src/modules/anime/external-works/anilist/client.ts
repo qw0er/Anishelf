@@ -68,7 +68,7 @@ export class AniListWrapper implements AniListClient {
 			...(options.token ? { token: options.token } : {}),
 			core: {
 				...(this.options.fetch ? { fetch: this.options.fetch } : {}),
-				timeoutMs: this.options.timeoutMs ?? 8000,
+				timeoutMs: this.options.timeoutMs ?? 25_000,
 				retry: {
 					maxAttempts: this.options.attempts ?? 3,
 					delayMs: 500,

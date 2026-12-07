@@ -40,7 +40,7 @@ interface ConnectionOptions {
 	): () => void;
 	checkConnection(
 		origin: string,
-	): Promise<"ok" | "invalidResponse" | "unreachable">;
+	): Promise<"ok" | "invalidResponse" | "slowResponse" | "unreachable">;
 	signIn(
 		origin: string,
 		password: unknown,

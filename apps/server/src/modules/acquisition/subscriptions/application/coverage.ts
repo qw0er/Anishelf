@@ -1,6 +1,12 @@
 import type { AcquisitionTarget } from "../../../anime/public.js";
-import { selectWithCoverage } from "../../coverage-planning.js";
-import type { ManifestPreviewCandidate } from "../../manifest-preview.js";
+import {
+	coverageChoices,
+	selectWithCoverage,
+} from "../../coverage-planning.js";
+import type {
+	ManifestPreviewCandidate,
+	ManifestPreviewResult,
+} from "../../manifest-preview.js";
 import type { selectCandidates } from "../../release-selection.js";
 import type { Candidate } from "../domain/model.js";
 import type { SubscriptionsContext } from "./context.js";
@@ -30,6 +36,7 @@ export async function previewCoverage(
 		"subscription" | "target" | "downloadsUnknown"
 	>,
 	inspection: readonly ManifestPreviewCandidate[],
+	acceptPartial?: (results: readonly ManifestPreviewResult[]) => boolean,
 ) {
 	const { manifestPreview } = context.options;
 	const { workKey, startEpisode } = input.subscription;
@@ -42,6 +49,7 @@ export async function previewCoverage(
 				target: input.target,
 				workKey,
 				scope: { startEpisode },
+				...(acceptPartial ? { acceptPartial } : {}),
 				signal: context.signal,
 			})
 		: [];
@@ -105,12 +113,46 @@ export async function inspectCoverage(
 	input: Parameters<typeof selectCandidates>[0],
 	inspection: readonly ManifestPreviewCandidate[],
 ) {
-	return evaluateCoverage(
+	const { target, subscription } = input;
+	const count = target.work.episodeCount;
+	const requested = new Set<number>();
+	if (target.airing?.status === "FINISHED" && count !== null) {
+		for (let episode = subscription.startEpisode; episode <= count; episode++) {
+			if (
+				!target.availableEpisodes.includes(episode) &&
+				!input.reservedEpisodes?.has(episode)
+			)
+				requested.add(episode);
+		}
+	}
+	const evidence = await previewCoverage(
 		context,
 		input,
 		inspection,
-		await previewCoverage(context, input, inspection),
+		requested.size
+			? (previews) => {
+					const candidates = evaluateCoverage(
+						context,
+						{ ...input, recordLevelIndex: true },
+						inspection,
+						{ supported: true, previews },
+						requested,
+					);
+					const choices = coverageChoices(
+						candidates,
+						target,
+						subscription.startEpisode,
+					);
+					return (
+						choices
+							.flat()
+							.filter(({ selection }) => selection?.levelIndex === 0).length ===
+						requested.size
+					);
+				}
+			: undefined,
 	);
+	return evaluateCoverage(context, input, inspection, evidence);
 }
 
 export function unresolvedPack(candidate: Candidate) {

@@ -18,7 +18,7 @@ export function createBangumiSources(logger: Logger) {
 			updateProvider: tracking,
 		},
 		supportsMovie: (mediaId: string) =>
-			tracking.supportsMovie(mediaId, AbortSignal.timeout(8000)),
+			tracking.supportsMovie(mediaId, AbortSignal.timeout(30_000)),
 		close: () => client.close(),
 	};
 }

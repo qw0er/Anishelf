@@ -986,6 +986,7 @@
 		"saveFailed": "Could not save the desktop setting. Try again."
 	},
 	"serverConnection": {
+		"slowResponse": "The server is taking longer than expected. Try again.",
 		"mode": "Connection mode",
 		"local": "Local backend",
 		"external": "External server",
@@ -1550,6 +1551,7 @@
 			"torrent": "Choose a .torrent file",
 			"inspect": "Read file list",
 			"inspecting": "Reading file list…",
+			"waitingForMetadata": "Still waiting for torrent metadata.",
 			"chooseVideo": "Choose the video for this episode",
 			"suggested": "Matches this episode",
 			"selectedVideo": "Selected video",

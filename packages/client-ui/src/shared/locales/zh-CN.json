@@ -965,6 +965,7 @@
 		"saveFailed": "无法保存桌面设置，请重试。"
 	},
 	"serverConnection": {
+		"slowResponse": "服务器响应较慢，请重试。",
 		"mode": "连接方式",
 		"local": "本机后端",
 		"external": "外部服务器",
@@ -1524,6 +1525,7 @@
 			"torrent": "选择 .torrent 文件",
 			"inspect": "读取文件清单",
 			"inspecting": "正在读取文件清单…",
+			"waitingForMetadata": "仍在等待种子元数据。",
 			"chooseVideo": "选择此集对应的视频",
 			"suggested": "与此集匹配",
 			"selectedVideo": "所选视频",

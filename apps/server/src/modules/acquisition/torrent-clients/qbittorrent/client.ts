@@ -12,6 +12,7 @@ import {
 	type TorrentState,
 	type TorrentSubmission,
 	type TorrentTask,
+	torrentMetadataTimeoutMs,
 } from "../public.js";
 import { inspectQbittorrentMetadata } from "./metadata.js";
 import type { QbittorrentOptions } from "./model.js";
@@ -111,12 +112,14 @@ export class QbittorrentClient implements TorrentClient {
 		input: { source: TorrentSource; expectedHash: string },
 		signal?: AbortSignal,
 	) {
-		const deadline = AbortSignal.timeout(8_000);
-		const bounded = AbortSignal.any([deadline, ...(signal ? [signal] : [])]);
+		const lifetime = AbortSignal.any([
+			this.shutdown.signal,
+			...(signal ? [signal] : []),
+		]);
 		const task = this.run(
 			"inspect_metadata",
 			false,
-			bounded,
+			lifetime,
 			async (active) => {
 				this.metadataCapability ??= this.sdk
 					.getApiVersion()
@@ -137,12 +140,36 @@ export class QbittorrentClient implements TorrentClient {
 				const supported = await this.metadataCapability;
 				active.throwIfAborted();
 				if (!supported) return null;
-				return inspectQbittorrentMetadata(this.sdk, input, active);
+				const sourceKind = "magnet" in input.source ? "magnet" : "torrent";
+				const deadline = AbortSignal.timeout(
+					torrentMetadataTimeoutMs[sourceKind],
+				);
+				const bounded = AbortSignal.any([active, deadline]);
+				const started = performance.now();
+				try {
+					return await abortable(
+						inspectQbittorrentMetadata(this.sdk, input, bounded),
+						bounded,
+					);
+				} catch (error) {
+					if (!active.aborted && deadline.aborted)
+						throw new TorrentError("timeout", "read");
+					throw error;
+				} finally {
+					this.logger.debug(
+						{
+							event: "qbittorrent.metadata_lookup_finished",
+							sourceKind,
+							durationMs: Math.round(performance.now() - started),
+							timedOut: deadline.aborted && !active.aborted,
+						},
+						"Finished reading torrent metadata.",
+					);
+				}
 			},
 		);
-		return abortable(task, bounded).catch((error: unknown) => {
+		return abortable(task, lifetime).catch((error: unknown) => {
 			if (signal?.aborted) throw new TorrentError("cancelled", "read");
-			if (deadline.aborted) throw new TorrentError("timeout", "read");
 			throw error;
 		});
 	}

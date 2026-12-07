@@ -88,3 +88,51 @@ export function createServerConnection({
 		},
 	};
 }
+
+/** Bound the wait for headers and each chunk of a size-limited resource. */
+export async function readNetworkBlob(
+	getResponse: (signal: AbortSignal) => Promise<Response>,
+	{ lifetime, maximumBytes }: { lifetime: AbortSignal; maximumBytes: number },
+) {
+	const stallTimeoutMs = 30_000;
+	const request = new AbortController();
+	const signal = AbortSignal.any([lifetime, request.signal]);
+	const abortStalled = () =>
+		request.abort(
+			new DOMException("The resource stopped responding.", "TimeoutError"),
+		);
+	let timer = setTimeout(abortStalled, stallTimeoutMs);
+	try {
+		const response = await getResponse(signal);
+		clearTimeout(timer);
+		timer = setTimeout(abortStalled, stallTimeoutMs);
+		if (!response.ok || !response.body) {
+			await response.body?.cancel();
+			throw new Error("Resource unavailable.");
+		}
+		const reader = response.body.getReader();
+		const chunks: Uint8Array<ArrayBuffer>[] = [];
+		let bytes = 0;
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				signal.throwIfAborted();
+				if (done)
+					return new Blob(chunks, {
+						type: response.headers.get("content-type") ?? "",
+					});
+				clearTimeout(timer);
+				timer = setTimeout(abortStalled, stallTimeoutMs);
+				bytes += value.byteLength;
+				if (bytes > maximumBytes)
+					throw new Error("Resource exceeds the size limit.");
+				chunks.push(new Uint8Array(value));
+			}
+		} finally {
+			void reader.cancel().catch(() => {});
+			reader.releaseLock();
+		}
+	} finally {
+		clearTimeout(timer);
+	}
+}

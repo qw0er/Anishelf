@@ -165,10 +165,7 @@ export class MetadataArtworkCache {
 			pending = (async () => {
 				await this.slot();
 				try {
-					const signal = AbortSignal.any([
-						this.lifetime.signal,
-						AbortSignal.timeout(policy.requestTimeoutMs),
-					]);
+					const signal = this.lifetime.signal;
 					const started = performance.now();
 					const requestId = createHash("sha256")
 						.update(pendingKey)
@@ -178,13 +175,19 @@ export class MetadataArtworkCache {
 						let target = this.url(url),
 							response: Response | undefined;
 						for (let redirects = 0; redirects <= 3; redirects++) {
+							const headers = new AbortController();
+							const timer = setTimeout(
+								() => headers.abort(),
+								policy.requestTimeoutMs,
+							);
+							const requestSignal = AbortSignal.any([signal, headers.signal]);
 							response = await abortable(
 								(this.options.fetch ?? fetch)(target, {
 									redirect: "manual",
-									signal,
+									signal: requestSignal,
 								}),
-								signal,
-							);
+								requestSignal,
+							).finally(() => clearTimeout(timer));
 							if (![301, 302, 303, 307, 308].includes(response.status)) break;
 							await response.body?.cancel();
 							const location = response.headers.get("location");

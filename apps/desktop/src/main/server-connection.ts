@@ -43,13 +43,14 @@ export async function writeServerOrigin(
 
 export async function checkServerConnection(
 	origin: string,
-): Promise<"ok" | "invalidResponse" | "unreachable"> {
+): Promise<"ok" | "invalidResponse" | "slowResponse" | "unreachable"> {
+	const deadline = AbortSignal.timeout(5_000);
 	try {
 		const response = await net.fetch(`${origin}/api/health`, {
 			credentials: "omit",
 			redirect: "error",
 			cache: "no-store",
-			signal: AbortSignal.timeout(5_000),
+			signal: deadline,
 		});
 		if (response.ok) {
 			const body: unknown = await response.json().catch((error: unknown) => {
@@ -72,6 +73,10 @@ export async function checkServerConnection(
 		});
 		return "invalidResponse";
 	} catch {
+		if (deadline.aborted) {
+			console.info("desktop.server_check_slow_response", { origin });
+			return "slowResponse";
+		}
 		console.warn("desktop.server_check_unreachable", { origin });
 		return "unreachable";
 	}
