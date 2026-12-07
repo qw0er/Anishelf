@@ -12,6 +12,38 @@
 	--desktop-titlebar-height: 0px;
 }
 
+@media (forced-colors: none) {
+	:root::-webkit-scrollbar {
+		width: 10px;
+		height: 8px;
+		background: transparent;
+	}
+
+	:root::-webkit-scrollbar-button {
+		display: none;
+	}
+
+	:root::-webkit-scrollbar-thumb {
+		border-radius: 9999px;
+		background-color: light-dark(#8b8b92, #636369);
+	}
+
+	:root::-webkit-scrollbar-thumb:hover,
+	:root::-webkit-scrollbar-thumb:active {
+		background-color: light-dark(#626269, #8b8b92);
+	}
+
+	:root::-webkit-scrollbar-track:vertical {
+		margin-top: calc(var(--desktop-titlebar-height) + 6px);
+		margin-bottom: 6px;
+	}
+
+	:root::-webkit-scrollbar-thumb:vertical {
+		border-inline: 2px solid transparent;
+		background-clip: padding-box;
+	}
+}
+
 body {
 	padding-top: var(--desktop-titlebar-height);
 }
