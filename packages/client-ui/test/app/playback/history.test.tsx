@@ -85,6 +85,41 @@ test("history displays enriched anime artwork, title link, and episode details",
 	expect(resume.getAttribute("href")).toContain("episode=ep-1");
 });
 
+test.each([
+	{ positionMs: 87000, completed: true, action: "Rewatch" },
+	{ positionMs: 99000, completed: false, action: "Resume" },
+])(
+	"history uses the saved completion state to show $action",
+	async ({ positionMs, completed, action }) => {
+		const implementation = fetcher.getMockImplementation();
+		fetcher.mockImplementation((input, init) => {
+			if (String(input) === "/api/history")
+				return Promise.resolve(
+					json({
+						availability: "checked",
+						items: [
+							{
+								file: file.file,
+								progress: {
+									completed,
+									positionMs,
+									durationMs: 100000,
+									lastViewedAtMs: 1000,
+									generation: 1,
+									lastSequence: 1,
+								},
+							},
+						],
+					}),
+				);
+			if (!implementation) throw new Error("Missing mock");
+			return implementation(input, init);
+		});
+		renderApp("/history");
+		await screen.findByRole("link", { name: `${action}: Episode 01.mp4` });
+	},
+);
+
 test.each(["checked", "unknown"])(
 	"history explains its %s empty state",
 	async (availability) => {

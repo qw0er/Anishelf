@@ -23,6 +23,7 @@ export const SourceVersionSchema = Type.String({
 const durationSchema = Type.Union([PositiveIntegerSchema, Type.Null()]);
 export const PlaybackProgressDtoSchema = Type.Object(
 	{
+		completed: Type.Optional(Type.Boolean()),
 		positionMs: NonnegativeIntegerSchema,
 		durationMs: durationSchema,
 		lastViewedAtMs: Type.Union([NonnegativeIntegerSchema, Type.Null()]),

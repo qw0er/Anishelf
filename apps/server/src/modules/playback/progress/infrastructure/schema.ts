@@ -16,6 +16,7 @@ export const playbackProgress = sqliteTable(
 			.references(() => mediaSources.id, { onDelete: "restrict" }),
 		positionMs: integer("position_ms").notNull().default(0),
 		durationMs: integer("duration_ms"),
+		completed: integer("completed", { mode: "boolean" }),
 		lastViewedAtMs: integer("last_viewed_at_ms"),
 		generation: integer("generation").notNull().default(1),
 		lastSequence: integer("last_sequence").notNull().default(0),

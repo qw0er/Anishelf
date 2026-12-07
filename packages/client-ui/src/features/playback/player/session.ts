@@ -134,7 +134,8 @@ export class PlaybackSessionController {
 		const previous = this.position ?? session.progress;
 		const duration = timeline.sourceDurationMs ?? previous.durationMs;
 		const initialPositionMs =
-			duration !== null && previous.positionMs >= duration - 100
+			(this.position === null && session.progress.completed) ||
+			(duration !== null && previous.positionMs >= duration - 100)
 				? 0
 				: mediaTimeMs(previous.positionMs, timeline);
 

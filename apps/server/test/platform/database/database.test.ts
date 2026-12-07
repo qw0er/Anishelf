@@ -215,7 +215,7 @@ describe("playback persistence", () => {
 		);
 	});
 
-	it("filters near-end candidates, retains unknown duration, and orders within a root", () => {
+	it("filters candidates at the completion ratio, retains unknown duration, and orders within a root", () => {
 		const first = database.playback.registerSource(identity);
 		const second = database.playback.registerSource({
 			...identity,
@@ -233,7 +233,7 @@ describe("playback persistence", () => {
 					sourceId: source.id,
 					generation: row.generation,
 					sequence: 1,
-					positionMs: 94999,
+					positionMs: 86999,
 					durationMs: 100000,
 				},
 				source === first ? 10 : 20,
@@ -257,7 +257,7 @@ describe("playback persistence", () => {
 				sourceId: second.id,
 				generation: 1,
 				sequence: 2,
-				positionMs: 95000,
+				positionMs: 87000,
 				durationMs: 100000,
 			},
 			30,

@@ -324,6 +324,7 @@ test("injected subtitle bounds govern discovery and reads at the exact boundary"
 test("injected near-end thresholds and batch limits control database selection", () => {
 	const policy = {
 		...playbackPolicy,
+		completionRatio: 1,
 		nearEndMs: 1000,
 		nearEndRatio: 0.01,
 		candidateBatchSize: 1,
@@ -353,6 +354,19 @@ test("injected near-end thresholds and batch limits control database selection",
 		expect(
 			database.playback.listHistory([source.rootId], 1, 0, "continue"),
 		).toHaveLength(1);
+		database.playback.save(
+			{
+				sourceId: source.id,
+				generation: progress.generation,
+				sequence: 2,
+				positionMs: 99000,
+				durationMs: 100000,
+			},
+			3,
+		);
+		expect(
+			database.playback.listHistory([source.rootId], 1, 0, "continue"),
+		).toEqual([]);
 		expect(() =>
 			database.playback.listHistory([source.rootId], 2, 0, "continue"),
 		).toThrow("must not exceed 1");

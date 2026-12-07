@@ -148,10 +148,12 @@ export default function HistoryPage({
 								<CardContent className="px-0">
 									<ul className="divide-y">
 										{group.items.map(({ file, progress, anime }) => {
-											const completed = isCompletedPlayback(
-												progress.positionMs,
-												progress.durationMs,
-											);
+											const completed =
+												progress.completed ??
+												isCompletedPlayback(
+													progress.positionMs,
+													progress.durationMs,
+												);
 											const showPartialProgress =
 												progress.durationMs !== null &&
 												progress.durationMs > 0 &&

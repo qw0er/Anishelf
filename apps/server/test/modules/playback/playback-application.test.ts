@@ -120,7 +120,7 @@ test("replacement content cannot inherit history or accept saves from the old so
 	);
 });
 
-test("a finished or near-end latest file never resurfaces an older resume point", async () => {
+test("a latest file at the completion threshold never resurfaces an older resume point", async () => {
 	const first = await playback.open(fileId);
 	await playback.save(update(first));
 	await writeFile(join(root, "another.mp4"), "another source");
@@ -134,13 +134,34 @@ test("a finished or near-end latest file never resurfaces an older resume point"
 	if (!another) throw new Error("Missing second file");
 	const latest = await playback.open(another.id);
 	now += 1;
-	await playback.save({ ...update(latest), positionMs: 97000 });
+	await playback.save({ ...update(latest), positionMs: 86999 });
+	expect((await playback.latestResume())?.fileId).toBe(another.id);
+	await playback.save({ ...update(latest, 2), positionMs: 87000 });
+	expect((await playback.latestResume())?.fileId).toBe(another.id);
+	expect((await playback.history()).items[0]?.progress.completed).toBe(false);
+	now += 30000;
+	await playback.save({
+		...update(latest, 3),
+		positionMs: 87000,
+		normalPlayedMs: 30000,
+	});
 	expect(await playback.latestResume()).toBeNull();
+	expect(
+		(await playback.history(undefined, "continue")).items.map(
+			(item) => item.file.id,
+		),
+	).toEqual([fileId]);
+	expect((await playback.history()).items[0]).toMatchObject({
+		file: { id: another.id },
+		progress: { completed: true, positionMs: 87000 },
+	});
+	expect(database.playback.completions()).toEqual([]);
+	const replay = await playback.open(another.id);
+	expect(replay.progress.completed).toBe(true);
 	now += 1;
 	await playback.save({
-		...update(latest, 2),
+		...update(replay),
 		positionMs: 0,
-		naturalEnd: true,
 	});
 	expect(await playback.latestResume()).toBeNull();
 	expect(
@@ -343,6 +364,8 @@ test("natural end supports unknown duration after normal playback, and a new ses
 		naturalEnd: true,
 	});
 	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+	expect((await playback.history()).items[0]?.progress.completed).toBe(true);
+	expect(await playback.latestResume()).toBeNull();
 	const reopened = await playback.open(fileId);
 	await playback.save({
 		...update(reopened),

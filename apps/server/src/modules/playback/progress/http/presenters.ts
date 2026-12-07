@@ -14,6 +14,9 @@ export function playbackProgressDto(
 	progress: PlaybackProgress,
 ): PlaybackProgressDto {
 	return {
+		...(progress.completed === undefined
+			? {}
+			: { completed: progress.completed }),
 		positionMs: progress.positionMs,
 		durationMs: progress.durationMs,
 		lastViewedAtMs: progress.lastViewedAtMs,

@@ -178,6 +178,7 @@ export class PlaybackApplication implements PlaybackApi {
 					sequence: input.sequence,
 					positionMs: input.positionMs,
 					durationMs: input.durationMs,
+					completed,
 					...(observation ? { observation } : {}),
 				},
 				this.now(),
@@ -203,6 +204,7 @@ export class PlaybackApplication implements PlaybackApi {
 		this.logger.trace(
 			{
 				event: "playback.progress_saved",
+				completed: result.progress.completed,
 				sourceId: session.sourceId,
 				sequence: input.sequence,
 				status: result.status,

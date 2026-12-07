@@ -10,6 +10,7 @@ import type { RegisteredSource } from "../../../resources/public.js";
 
 /** Durable business progress, independent of the database schema. */
 export interface PlaybackProgress {
+	completed?: boolean;
 	sourceId: string;
 	positionMs: number;
 	durationMs: number | null;
@@ -19,6 +20,7 @@ export interface PlaybackProgress {
 }
 
 export interface PlaybackProgressUpdate {
+	completed?: boolean;
 	observation?: { id: string; context: string };
 	sourceId: string;
 	generation: number;

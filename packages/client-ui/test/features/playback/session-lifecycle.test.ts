@@ -18,6 +18,17 @@ import {
 
 setupTestLifecycle();
 
+test("reopens completed playback from the beginning even when the saved position is before the end", async () => {
+	vi.mocked(playbackApi.openPlaybackSession).mockResolvedValueOnce({
+		...session,
+		progress: { ...session.progress, positionMs: 87000, completed: true },
+	});
+	const { controller, video, state } = create();
+	await controller.open();
+	expect(state()?.restored).toBe(true);
+	expect(video.currentTime).toBe(0);
+});
+
 test("loads history before enabling saves and restores after metadata, clamped to duration", async () => {
 	const { controller, video, state } = create(false);
 	await controller.open();

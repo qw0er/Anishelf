@@ -73,9 +73,14 @@ Only natural source completion can mark the whole source watched.
 ## Progress history and resume
 
 The playback history query revalidates file identities against the current
-Resources revision and can enrich valid entries with Anime context. The library
-resume shortcut checks the newest history record first. An invalid, finished
-or near-end newest record clears the shortcut without looking for an older one.
+Resources revision and can enrich valid entries with Anime context. Each
+accepted progress update saves the completion decision alongside the playback
+position. History uses that decision for Resume and Rewatch. Continue watching
+and the Library shortcut exclude completed records and zero positions. The
+Library shortcut checks the newest record and clears the shortcut if that record
+is ineligible or unavailable. For legacy rows without completion evidence, a
+known position at the configured completion ratio or near the end is treated as
+complete.
 
 ## Playback Completion Observation
 

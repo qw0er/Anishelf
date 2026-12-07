@@ -23,8 +23,12 @@ import { playbackCompletions, playbackProgress } from "./schema.js";
 // Schema-derived records stay inside the database adapter.
 type PlaybackProgressRow = typeof playbackProgress.$inferSelect;
 
-function toPlaybackProgress(row: PlaybackProgressRow): PlaybackProgress {
+function toPlaybackProgress(
+	row: PlaybackProgressRow,
+	completed = row.completed,
+): PlaybackProgress {
 	return {
+		...(completed === null ? {} : { completed }),
 		sourceId: row.sourceId,
 		positionMs: row.positionMs,
 		durationMs: row.durationMs,
@@ -101,11 +105,11 @@ export class PlaybackRepository {
 
 	get(sourceId: string): PlaybackProgress | undefined {
 		const row = this.store
-			.select()
+			.select({ progress: playbackProgress, completed: this.completionState() })
 			.from(playbackProgress)
 			.where(eq(playbackProgress.sourceId, sourceId))
 			.get();
-		return row ? toPlaybackProgress(row) : undefined;
+		return row ? toPlaybackProgress(row.progress, row.completed) : undefined;
 	}
 
 	openGeneration(sourceId: string): PlaybackProgress {
@@ -122,12 +126,15 @@ export class PlaybackRepository {
 					})
 					.run();
 				const row = tx
-					.select()
+					.select({
+						progress: playbackProgress,
+						completed: this.completionState(),
+					})
 					.from(playbackProgress)
 					.where(eq(playbackProgress.sourceId, sourceId))
 					.get();
 				if (!row) throw new Error("Progress initialization failed.");
-				return toPlaybackProgress(row);
+				return toPlaybackProgress(row.progress, row.completed);
 			},
 			{ behavior: "immediate" },
 		);
@@ -170,6 +177,7 @@ export class PlaybackRepository {
 					.set({
 						positionMs,
 						durationMs: update.durationMs,
+						completed: update.completed ?? null,
 						lastViewedAtMs: nowMs,
 						lastSequence: update.sequence,
 					})
@@ -214,7 +222,11 @@ export class PlaybackRepository {
 				`Candidate batch size must not exceed ${this.policy.candidateBatchSize}.`,
 			);
 		return this.store
-			.select({ source: mediaSources, progress: playbackProgress })
+			.select({
+				source: mediaSources,
+				progress: playbackProgress,
+				completed: this.completionState(),
+			})
 			.from(playbackProgress)
 			.innerJoin(mediaSources, eq(mediaSources.id, playbackProgress.sourceId))
 			.where(
@@ -222,9 +234,7 @@ export class PlaybackRepository {
 					inArray(mediaSources.rootId, [...scopeIds]),
 					view === "continue" ? gt(playbackProgress.positionMs, 0) : undefined,
 					isNotNull(playbackProgress.lastViewedAtMs),
-					view === "continue"
-						? sql`(${playbackProgress.durationMs} IS NULL OR ${playbackProgress.durationMs} - ${playbackProgress.positionMs} > min(${this.policy.nearEndMs}, ${playbackProgress.durationMs} * ${this.policy.nearEndRatio}))`
-						: undefined,
+					view === "continue" ? sql`NOT ${this.completionState()}` : undefined,
 				),
 			)
 			.orderBy(
@@ -234,7 +244,7 @@ export class PlaybackRepository {
 			.limit(limit)
 			.offset(offset)
 			.all()
-			.map(({ source, progress }) => ({
+			.map(({ source, progress, completed }) => ({
 				source: {
 					id: source.id,
 					rootId: source.rootId,
@@ -243,7 +253,16 @@ export class PlaybackRepository {
 					sourceVersion: source.sourceVersion,
 					createdAtMs: source.createdAtMs,
 				},
-				progress: toPlaybackProgress(progress),
+				progress: toPlaybackProgress(progress, completed),
 			}));
+	}
+	private completionState() {
+		// Older records have playback positions but no saved completion evidence.
+		return sql`coalesce(${playbackProgress.completed}, (
+			${playbackProgress.durationMs} IS NOT NULL AND (
+				CAST(${playbackProgress.positionMs} AS REAL) / ${playbackProgress.durationMs} >= ${this.policy.completionRatio}
+				OR ${playbackProgress.durationMs} - ${playbackProgress.positionMs} <= min(${this.policy.nearEndMs}, ${playbackProgress.durationMs} * ${this.policy.nearEndRatio})
+			)
+		))`.mapWith(Boolean);
 	}
 }

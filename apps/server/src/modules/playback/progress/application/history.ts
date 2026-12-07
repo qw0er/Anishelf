@@ -71,13 +71,18 @@ export function createPlaybackHistory({
 		const [latest] = persist(() => repository().listHistory(scope.ids, 1));
 		if (!latest) return null;
 		const { positionMs, durationMs } = latest.progress;
-		if (
-			positionMs <= 0 ||
-			(durationMs !== null &&
-				durationMs - positionMs <=
-					Math.min(policy.nearEndMs, durationMs * policy.nearEndRatio))
-		)
+		if (positionMs <= 0 || latest.progress.completed) {
+			logger.debug(
+				{
+					event: "playback.latest_resume_skipped",
+					sourceId: latest.progress.sourceId,
+					positionMs,
+					durationMs,
+				},
+				"Latest playback position is outside the resume range.",
+			);
 			return null;
+		}
 		const source = await historySource(latest, epoch);
 		return source
 			? {
