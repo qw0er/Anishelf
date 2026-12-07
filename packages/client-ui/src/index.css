@@ -354,7 +354,7 @@
 	content: "";
 	position: absolute;
 	inset: 0;
-	z-index: -1;
+	z-index: 0;
 	background: var(--surface-chrome-glass);
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
@@ -365,6 +365,8 @@
 }
 
 .app-brand-row {
+	/* Keep the brand above the header glass without a negative background layer. */
+	z-index: 1;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -416,12 +418,12 @@
 	border-top: 1px solid var(--border);
 	padding: 0.375rem 0.375rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
 }
-/* Render glass on ::before so <nav> never traps the fixed top-right Settings gear. */
+/* Keep the glass off the nav itself so the fixed Settings link stays viewport-relative. */
 .app-navigation::before {
 	content: "";
 	position: absolute;
 	inset: 0;
-	z-index: -1;
+	z-index: 0;
 	background: var(--surface-chrome-glass);
 	backdrop-filter: blur(20px);
 	-webkit-backdrop-filter: blur(20px);
@@ -432,6 +434,9 @@
 }
 
 .app-navigation-items {
+	/* Keep the links above the glass with no negative stacking level on iOS. */
+	position: relative;
+	z-index: 1;
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	align-items: center;
@@ -536,6 +541,7 @@
 		display: none;
 	}
 	.app-brand-row {
+		z-index: auto;
 		flex: 0 0 auto;
 		flex-direction: column;
 		align-items: center;
@@ -556,8 +562,6 @@
 		position: static;
 		border-top: 0;
 		background: transparent;
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
 		padding: 0;
 		flex: 1;
 		display: flex;
@@ -568,6 +572,7 @@
 		display: flex;
 	}
 	.app-navigation-items {
+		position: static;
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
