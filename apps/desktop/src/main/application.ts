@@ -313,7 +313,7 @@ export class DesktopApplication {
 					},
 					setWindowControlsColors: async (sender, color, symbolColor) => {
 						if (process.platform === "darwin") return;
-						const hexColor = /^#[0-9a-f]{6}$/i;
+						const hexColor = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
 						if (
 							typeof color !== "string" ||
 							typeof symbolColor !== "string" ||
@@ -560,7 +560,10 @@ export class DesktopApplication {
 			...windowState.windowOptions(savedState),
 			show: !startHidden,
 			titleBarStyle: "hidden",
-			titleBarOverlay: { height: titleBarHeight },
+			titleBarOverlay: {
+				color: "#00000000",
+				height: titleBarHeight,
+			},
 			...(process.platform === "linux"
 				? {
 						icon: iconPath(),
