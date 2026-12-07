@@ -34,6 +34,7 @@ import { useEpisodeTimeline } from "../use-episode-timeline.js";
 import { AiringStatus } from "./airing-status.js";
 import { EpisodeRows } from "./episode-rows.js";
 import { RelatedWorks } from "./related-works.js";
+import { WorkDetailContent } from "./work-detail-content.js";
 import { WorkMetadataExtras } from "./work-metadata-extras.js";
 import { WorkMetadataHeader } from "./work-metadata-header.js";
 import { WorkSynopsis } from "./work-synopsis.js";
@@ -246,8 +247,8 @@ function TrackedDetail({
 					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">
 						{t("trackingList.noLocal")}
 					</p>
-					<div className="work-detail-body">
-						<div className="work-detail-grid">
+					<WorkDetailContent
+						episodes={
 							<EpisodeRows
 								episodes={timeline.episodes}
 								workKey={mediaId}
@@ -259,18 +260,22 @@ function TrackedDetail({
 									<h2 className="section-title">{t("anime.episodes")}</h2>
 								}
 							/>
-							<aside className="min-w-0 space-y-4">
+						}
+						info={
+							<>
 								<AiringStatus query={airing} metadata={data.metadata} />
 								<WorkSynopsis data={{ metadata }} />
 								<WorkMetadataExtras data={{ metadata }} />
-								<RelatedWorks
-									key={info.reference.id}
-									workId={info.reference.id}
-									libraryPath={libraryReturnPath(library)}
-								/>
-							</aside>
-						</div>
-					</div>
+							</>
+						}
+						related={
+							<RelatedWorks
+								key={info.reference.id}
+								workId={info.reference.id}
+								libraryPath={libraryReturnPath(library)}
+							/>
+						}
+					/>
 				</>
 			) : (
 				<>

@@ -1,3 +1,4 @@
+import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
@@ -5,6 +6,9 @@ import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "./button.js";
+
+// Base UI AlertDialog shares the same popup, focus controls and layout.
+export const AlertDialog = AlertDialogPrimitive.Root;
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 	return <DialogPrimitive.Root data-slot="dialog" {...props} />;

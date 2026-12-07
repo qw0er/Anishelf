@@ -733,22 +733,6 @@
 	width: 100%;
 	min-width: 0;
 }
-.library-search input {
-	height: 2.5rem;
-	padding-left: 2.25rem;
-	padding-right: 2.5rem;
-	border-radius: 9999px;
-}
-.library-search-submit {
-	position: absolute;
-	right: 0.25rem;
-	top: 50%;
-	transform: translateY(-50%);
-	width: 2rem;
-	height: 2rem;
-	padding: 0;
-	border-radius: 9999px;
-}
 .poster-card {
 	display: flex;
 	min-width: 0;

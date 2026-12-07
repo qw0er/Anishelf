@@ -10,6 +10,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../../shared/components/ui/collapsible.js";
+import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 import { workReviewsQuery } from "../queries.js";
@@ -71,22 +72,13 @@ export function UnresolvedResources({ workId }: { workId: string }) {
 										<p>{t("anime.noUnresolvedResources")}</p>
 									)}
 									{(page > 1 || query.data.hasNextPage) && (
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
-												disabled={page === 1 || query.isFetching}
-												onClick={() => setPage(page - 1)}
-											>
-												{t("anime.previous")}
-											</Button>
-											<Button
-												variant="outline"
-												disabled={!query.data.hasNextPage || query.isFetching}
-												onClick={() => setPage(page + 1)}
-											>
-												{t("anime.next")}
-											</Button>
-										</div>
+										<PaginationControls
+											label={t("anime.unresolvedResources")}
+											page={page}
+											fetching={query.isFetching}
+											hasNextPage={query.data.hasNextPage}
+											onPage={setPage}
+										/>
 									)}
 								</>
 							)}

@@ -73,6 +73,50 @@ async function confirmEpisode(page: Page, fileName: string, number: string) {
 	).toBeVisible();
 }
 
+test("review drafts survive disclosure and work details support keyboard tabs", async ({
+	page,
+	backend,
+}) => {
+	await page.setViewportSize({ width: 375, height: 720 });
+	await signIn(page, "/review", backend.password);
+	await page
+		.getByRole("listitem")
+		.filter({ hasText: sampleName })
+		.getByRole("link", { name: "Inspect resource" })
+		.click();
+	await page.getByRole("button", { name: /Show evidence/ }).click();
+	await page.getByRole("button", { name: "Reject with reason" }).click();
+	const reason = page.getByLabel("Reason (optional)");
+	await reason.fill("Draft reason");
+	await expect(page.locator("#rejection-reason")).toHaveCount(1);
+	await page.getByRole("button", { name: /Hide evidence/ }).click();
+	await expect(reason).toBeHidden();
+	await page.getByRole("button", { name: /Show evidence/ }).click();
+	await expect(reason).toBeVisible();
+	await expect(reason).toHaveValue("Draft reason");
+
+	await page.setViewportSize({ width: 1100, height: 800 });
+	await confirmEpisode(page, sampleName, "1");
+	const related = page.getByRole("button", { name: "Related works" });
+	await expect(related).toBeVisible();
+	await page.setViewportSize({ width: 375, height: 720 });
+	const tabs = page.getByRole("tablist").filter({ hasText: "Schedule & info" });
+	const episodes = tabs.getByRole("tab", { name: "Episodes and versions" });
+	const schedule = tabs.getByRole("tab", { name: "Schedule & info" });
+	await expect(episodes).toHaveAttribute("aria-selected", "true");
+	await episodes.focus();
+	await episodes.press("ArrowRight");
+	await expect(schedule).toBeFocused();
+	await schedule.press("Enter");
+	await expect(schedule).toHaveAttribute("aria-selected", "true");
+	await expect(
+		page.getByRole("tabpanel", { name: "Schedule & info" }),
+	).toBeVisible();
+	await expect(related).toBeHidden();
+	await page.setViewportSize({ width: 1100, height: 800 });
+	await expect(related).toBeVisible();
+});
+
 for (const viewport of [
 	{ width: 1100, height: 800 },
 	{ width: 375, height: 720 },

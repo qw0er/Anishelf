@@ -6,6 +6,12 @@ import { Link } from "react-router";
 import type { CatalogReviewItem } from "../../../../shared/api/contracts.js";
 import { useQueryScope } from "../../../../shared/api/queries.js";
 import { buttonStyles } from "../../../../shared/components/ui/button.js";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "../../../../shared/components/ui/collapsible.js";
+import { useMediaQuery } from "../../../../shared/hooks/use-media-query.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 import { reviewQuery } from "../queries.js";
 import { useReviewController } from "../use-review-controller.js";
@@ -84,6 +90,7 @@ function MappingEditor({ item }: { item: CatalogReviewItem }) {
 	const controller = useReviewController(item);
 	const { reference, details, preview } = controller;
 	const [evidenceOpen, setEvidenceOpen] = useState(false);
+	const wide = useMediaQuery("(min-width: 64rem)");
 
 	const evidenceAside = (
 		<SourceSummary
@@ -98,15 +105,13 @@ function MappingEditor({ item }: { item: CatalogReviewItem }) {
 	);
 
 	return (
-		<div className="space-y-4">
-			{/* Mobile Priority Fix: Collapsible evidence bar so Step 1 sits immediately above the fold */}
-			<div className="lg:hidden">
-				<button
-					type="button"
-					aria-expanded={evidenceOpen}
-					onClick={() => setEvidenceOpen((open) => !open)}
-					className="surface-low flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold"
-				>
+		<div className="grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+			<Collapsible
+				className="min-w-0 lg:sticky lg:top-6"
+				open={wide || evidenceOpen}
+				onOpenChange={setEvidenceOpen}
+			>
+				<CollapsibleTrigger className="surface-low flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold lg:hidden">
 					<span className="flex items-center gap-2">
 						<DecisionBadge decision={item.decision} />
 						<span>
@@ -117,46 +122,40 @@ function MappingEditor({ item }: { item: CatalogReviewItem }) {
 						className={`size-4 text-muted-foreground transition-transform ${evidenceOpen ? "rotate-180" : ""}`}
 						aria-hidden="true"
 					/>
-				</button>
-				{evidenceOpen && <div className="mt-2">{evidenceAside}</div>}
-			</div>
-
-			<div className="grid min-w-0 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-				<aside className="hidden min-w-0 lg:sticky lg:top-6 lg:block">
+				</CollapsibleTrigger>
+				<CollapsibleContent keepMounted className="mt-2 lg:mt-0">
 					{evidenceAside}
-				</aside>
-				<div className="min-w-0 space-y-5">
-					<CandidateSelection item={item} controller={controller} />
-					{details.error && (
-						<ErrorMessage
-							error={details.error}
-							retry={() => void details.refetch()}
-						/>
-					)}
+				</CollapsibleContent>
+			</Collapsible>
+			<div className="min-w-0 space-y-5">
+				<CandidateSelection item={item} controller={controller} />
+				{details.error && (
+					<ErrorMessage
+						error={details.error}
+						retry={() => void details.refetch()}
+					/>
+				)}
 
-					{reference && details.isPending && !details.error && (
-						<p
-							role="status"
-							className="surface-panel text-sm text-muted-foreground"
-						>
-							{t("anime.loading")}
-						</p>
-					)}
-					{!reference && (
-						<div className="flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-5 text-sm text-muted-foreground">
-							<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
-								2
-							</span>
-							<p>{t("review.chooseHint")}</p>
-						</div>
-					)}
-					{details.data && reference && (
-						<MappingForm item={item} controller={controller} />
-					)}
-					{preview && (
-						<AssociationPreview item={item} controller={controller} />
-					)}
-				</div>
+				{reference && details.isPending && !details.error && (
+					<p
+						role="status"
+						className="surface-panel text-sm text-muted-foreground"
+					>
+						{t("anime.loading")}
+					</p>
+				)}
+				{!reference && (
+					<div className="flex items-center gap-3 rounded-2xl border border-dashed bg-card/60 p-5 text-sm text-muted-foreground">
+						<span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-foreground">
+							2
+						</span>
+						<p>{t("review.chooseHint")}</p>
+					</div>
+				)}
+				{details.data && reference && (
+					<MappingForm item={item} controller={controller} />
+				)}
+				{preview && <AssociationPreview item={item} controller={controller} />}
 			</div>
 		</div>
 	);

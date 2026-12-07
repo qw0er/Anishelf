@@ -169,7 +169,7 @@ test("pause updates the inventory revision and preserves independent filters", a
 	expect(queryClient.getQueryData(unrelated)).toEqual({ total: 1 });
 	expect(
 		(
-			screen.getByRole("textbox", {
+			screen.getByRole("searchbox", {
 				name: "Search subscriptions",
 			}) as HTMLInputElement
 		).value,

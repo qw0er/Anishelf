@@ -8,6 +8,7 @@ import {
 	Input,
 	NativeSelect,
 	NativeSelectOption,
+	PasswordField,
 	Spinner,
 } from "@anishelf/client-ui";
 import { useState } from "react";
@@ -127,26 +128,16 @@ export function ServerConnectionSettings({
 							<p id="settings-server-address-help" className="supporting-text">
 								{t("serverConnection.addressHelp")}
 							</p>
-							<label
-								htmlFor="settings-server-password"
-								className="block space-y-2"
-							>
-								<span className="field-label">{t("auth.login.password")}</span>
-								<Input
-									id="settings-server-password"
-									type="password"
-									autoComplete="current-password"
-									maxLength={128}
-									value={password}
-									onChange={(event) => {
-										setPassword(event.target.value);
-										setError(undefined);
-									}}
-									required
-									disabled={pending}
-									aria-invalid={error === "invalidPassword" || undefined}
-								/>
-							</label>
+							<PasswordField
+								id="settings-server-password"
+								value={password}
+								onChange={(event) => {
+									setPassword(event.target.value);
+									setError(undefined);
+								}}
+								disabled={pending}
+								aria-invalid={error === "invalidPassword" || undefined}
+							/>
 							{server.kind === "local" && (
 								<p className="supporting-text">
 									{t("serverConnection.stopLocalHelp")}

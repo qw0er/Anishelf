@@ -6,8 +6,8 @@ import { ApiClientError, isRequestCancelled } from "../../shared/api/client.js";
 import { getClientRuntime } from "../../shared/api/connection.js";
 import { Button } from "../../shared/components/ui/button.js";
 import { FieldError } from "../../shared/components/ui/field.js";
-import { Input } from "../../shared/components/ui/input.js";
 import { Spinner } from "../../shared/components/ui/spinner.js";
+import { PasswordField } from "./password-field.js";
 import { loginReturnPath } from "./return-path.js";
 
 export function SignInPanel({ children }: { children: ReactNode }) {
@@ -58,22 +58,15 @@ export function PasswordSignInForm() {
 				}
 			}}
 		>
-			<label htmlFor="login-password" className="block space-y-2">
-				<span className="field-label">{t("auth.login.password")}</span>
-				<Input
-					id="login-password"
-					className="h-11"
-					aria-invalid={Boolean(error) || undefined}
-					aria-describedby={error ? "login-password-error" : undefined}
-					type="password"
-					autoComplete="current-password"
-					required
-					maxLength={256}
-					value={password}
-					onChange={(event) => setPassword(event.target.value)}
-					disabled={pending}
-				/>
-			</label>
+			<PasswordField
+				id="login-password"
+				className="h-11"
+				aria-invalid={Boolean(error) || undefined}
+				aria-describedby={error ? "login-password-error" : undefined}
+				value={password}
+				onChange={(event) => setPassword(event.target.value)}
+				disabled={pending}
+			/>
 			<FieldError id="login-password-error">{error}</FieldError>
 			<Button
 				type="submit"

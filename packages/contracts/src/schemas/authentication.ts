@@ -1,12 +1,16 @@
 import { Type } from "typebox";
+import { maximumPasswordLength } from "../defaults.ts";
 export const LoginRequestSchema = Type.Object(
-	{ password: Type.String({ minLength: 1, maxLength: 128 }) },
+	{ password: Type.String({ minLength: 1, maxLength: maximumPasswordLength }) },
 	{ additionalProperties: false },
 );
 export const ChangePasswordRequestSchema = Type.Object(
 	{
-		currentPassword: Type.String({ minLength: 1, maxLength: 128 }),
-		password: Type.String({ minLength: 8, maxLength: 128 }),
+		currentPassword: Type.String({
+			minLength: 1,
+			maxLength: maximumPasswordLength,
+		}),
+		password: Type.String({ minLength: 8, maxLength: maximumPasswordLength }),
 	},
 	{ additionalProperties: false },
 );

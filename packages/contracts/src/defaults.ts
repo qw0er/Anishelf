@@ -1,5 +1,7 @@
 export const defaultLanguage = "en";
 
+export const maximumPasswordLength = 128;
+
 export const desktopOrigin = "anishelf://desktop";
 
 /** Default address shared by the server and the Web development proxy. */

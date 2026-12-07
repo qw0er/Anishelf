@@ -213,7 +213,12 @@ test("confirms bytes before batch deletion, retains partial failures and retries
 	fireEvent.click(screen.getByRole("button", { name: "Select" }));
 	fireEvent.click(screen.getByRole("checkbox", { name: "Select this page" }));
 	fireEvent.click(screen.getByRole("button", { name: "Delete selected (2)" }));
-	const dialog = await screen.findByRole("dialog");
+	const dialog = await screen.findByRole("alertdialog");
+	await waitFor(() =>
+		expect(document.activeElement).toBe(
+			within(dialog).getByRole("button", { name: "Cancel" }),
+		),
+	);
 	expect(
 		within(dialog).getByText(/Delete 2 copies and free approximately 2 KB/),
 	).toBeTruthy();
@@ -254,7 +259,7 @@ test("confirms bytes before batch deletion, retains partial failures and retries
 		results: [{ id: two.id, error: null }],
 	});
 	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-	const retry = await screen.findByRole("dialog");
+	const retry = await screen.findByRole("alertdialog");
 	fireEvent.click(within(retry).getByRole("button", { name: "Delete copy" }));
 	await waitFor(() =>
 		expect(toast.add).toHaveBeenLastCalledWith(
@@ -276,7 +281,7 @@ test("single deletion retains the confirmation and chosen input after a request 
 	const first = (await screen.findByText("First.mkv")).closest("li");
 	if (!first) throw new Error("Missing row");
 	fireEvent.click(within(first).getByRole("button", { name: "Delete copy" }));
-	const dialog = await screen.findByRole("dialog");
+	const dialog = await screen.findByRole("alertdialog");
 	fireEvent.click(within(dialog).getByRole("button", { name: "Delete copy" }));
 	await waitFor(() =>
 		expect(toast.add).toHaveBeenCalledWith(
@@ -484,7 +489,7 @@ test("all-failed deletions use an error toast and preserve retryable selections"
 	if (!row) throw new Error("Missing row");
 	fireEvent.click(within(row).getByRole("button", { name: "Delete copy" }));
 	fireEvent.click(
-		within(await screen.findByRole("dialog")).getByRole("button", {
+		within(await screen.findByRole("alertdialog")).getByRole("button", {
 			name: "Delete copy",
 		}),
 	);

@@ -1,11 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	ChevronDown,
-	Rss,
-	Search,
-	Settings,
-	TriangleAlert,
-} from "lucide-react";
+import { ChevronDown, Rss, Settings, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import type { WatchingAutomationStatus } from "../../../shared/api/contracts.js";
@@ -17,8 +11,12 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../shared/components/ui/collapsible.js";
-import { Input } from "../../../shared/components/ui/input.js";
+import { SearchInputGroup } from "../../../shared/components/ui/input-group.js";
 import { toast } from "../../../shared/components/ui/toast.js";
+import {
+	SingleToggleGroup,
+	Toggle,
+} from "../../../shared/components/ui/toggle-group.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
 import {
@@ -227,41 +225,29 @@ export function SubscriptionsPage() {
 				aria-label={t("acquisition.manager.inventory")}
 			>
 				<div className="flex flex-wrap items-center gap-3 border-b p-4 sm:p-5">
-					<div className="relative min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-64">
-						<Search
-							className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-							aria-hidden="true"
-						/>
-						<Input
-							className="pl-9"
-							aria-label={t("acquisition.manager.search")}
-							placeholder={t("acquisition.manager.search")}
-							value={search}
-							onChange={(e) => changeFilter("search", e.target.value)}
-						/>
-					</div>
-					<fieldset
-						className="segmented-control"
-						aria-label={t("acquisition.manager.management")}
-					>
-						{(["all", "automatic", "manual"] as const).map((value) => (
-							<button
-								key={value}
-								type="button"
-								aria-pressed={filter === value}
-								onClick={() =>
-									changeFilter("type", value === "all" ? "" : value)
-								}
-								className={`segmented-item cursor-pointer ${filter === value ? "segmented-item-active" : ""}`}
-							>
-								{t(`acquisition.manager.${value}`)}
-							</button>
-						))}
-					</fieldset>
-					<button
-						type="button"
-						aria-pressed={attention}
-						onClick={() => changeFilter("attention", attention ? "" : "true")}
+					<SearchInputGroup
+						className="min-w-0 basis-full sm:max-w-sm sm:flex-1 sm:basis-64"
+						aria-label={t("acquisition.manager.search")}
+						placeholder={t("acquisition.manager.search")}
+						value={search}
+						onChange={(event) => changeFilter("search", event.target.value)}
+					/>
+					<SingleToggleGroup
+						label={t("acquisition.manager.management")}
+						value={filter}
+						options={(["all", "automatic", "manual"] as const).map((value) => ({
+							value,
+							label: t(`acquisition.manager.${value}`),
+						}))}
+						onChange={(value) =>
+							changeFilter("type", value === "all" ? "" : value)
+						}
+					/>
+					<Toggle
+						pressed={attention}
+						onPressedChange={(pressed) =>
+							changeFilter("attention", pressed ? "true" : "")
+						}
 						className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
 							attention
 								? "bg-destructive text-white"
@@ -276,7 +262,7 @@ export function SubscriptionsPage() {
 							{t("acquisition.manager.onlyAttention")}
 							{attentionCount > 0 ? ` (${attentionCount})` : ""}
 						</span>
-					</button>
+					</Toggle>
 					{filtered && (
 						<Button variant="ghost" onClick={clearFilters}>
 							{t("acquisition.manager.clearFilters")}

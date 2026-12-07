@@ -22,10 +22,15 @@ import {
 	DropdownMenuTrigger,
 } from "../../../../shared/components/ui/dropdown-menu.js";
 import { Input } from "../../../../shared/components/ui/input.js";
+import { SearchInputGroup } from "../../../../shared/components/ui/input-group.js";
 import {
 	NativeSelect,
 	NativeSelectOption,
 } from "../../../../shared/components/ui/native-select.js";
+import {
+	SingleToggleGroup,
+	Toggle,
+} from "../../../../shared/components/ui/toggle-group.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import type { activeLibraryFilters, LibraryFilters } from "../api.js";
 import { libraryFilters, librarySearch } from "../api.js";
@@ -66,6 +71,21 @@ export function LibraryFiltersForm({
 		commit(librarySearch(libraryFilters(next)));
 	}
 	const currentScope = filters.scope ?? "all";
+	const scopeOptions = (["local", "all"] as const).map((value) => ({
+		value,
+		label: t(`trackingList.${value}`),
+	}));
+	const viewingOptions = (values: readonly (typeof currentStatus)[]) =>
+		values.map((value) => ({
+			value,
+			label: t(
+				value === "all"
+					? "anime.allShort"
+					: value === "untracked"
+						? "trackingList.untracked"
+						: `trackingList.statuses.${value}`,
+			),
+		}));
 	const currentStatus = viewingEnabled
 		? (filters.viewingStatus ?? "watching")
 		: "all";
@@ -98,72 +118,48 @@ export function LibraryFiltersForm({
 					<label htmlFor="anime-search" className="sr-only">
 						{t("anime.search")}
 					</label>
-					<Search
-						size={16}
-						aria-hidden="true"
-						className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
+					<SearchInputGroup
 						id="anime-search"
 						name="query"
 						placeholder={t("anime.search")}
-						type="search"
 						maxLength={200}
 						value={search}
 						onChange={(event) => setSearch(event.target.value)}
-					/>
-					<Tooltip content={t("anime.searchSubmit")}>
-						<Button
-							type="submit"
-							variant="ghost"
-							className="library-search-submit"
-							aria-label={t("anime.searchSubmit")}
-						>
-							<Search aria-hidden="true" />
-						</Button>
-					</Tooltip>
-				</form>
-				<div className="segmented-control order-3 hidden sm:order-2 sm:inline-flex">
-					{(["local", "all"] as const).map((scope) => (
-						<button
-							key={scope}
-							type="button"
-							aria-pressed={currentScope === scope}
-							onClick={() => change("scope", scope)}
-							className={`segmented-item cursor-pointer ${currentScope === scope ? "segmented-item-active" : ""}`}
-						>
-							{t(`trackingList.${scope}`)}
-						</button>
-					))}
-				</div>
-				<div className="order-4 flex w-full max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar sm:order-3 sm:w-auto">
-					{viewingEnabled &&
-						quickStatuses.map((status) => {
-							const selected = currentStatus === status;
-							return (
-								<button
-									key={status}
-									type="button"
-									aria-pressed={selected}
-									onClick={() => change("viewingStatus", status)}
-									className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-										selected
-											? "bg-ink text-ink-foreground"
-											: "border bg-card text-muted-foreground hover:text-foreground"
-									}`}
+						className="rounded-full pr-1 md:h-10"
+						action={
+							<Tooltip content={t("anime.searchSubmit")}>
+								<Button
+									type="submit"
+									variant="ghost"
+									className="size-8 shrink-0 rounded-full p-0"
+									aria-label={t("anime.searchSubmit")}
 								>
-									{t(
-										status === "all"
-											? "anime.allShort"
-											: `trackingList.statuses.${status}`,
-									)}
-								</button>
-							);
-						})}
-					<button
-						type="button"
-						onClick={() =>
-							change("scope", currentScope === "local" ? "all" : "local")
+									<Search aria-hidden="true" />
+								</Button>
+							</Tooltip>
+						}
+					/>
+				</form>
+				<SingleToggleGroup
+					className="segmented-control order-3 hidden sm:order-2 sm:inline-flex"
+					value={currentScope}
+					options={scopeOptions}
+					onChange={(scope) => change("scope", scope)}
+				/>
+				<div className="order-4 flex w-full max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar sm:order-3 sm:w-auto">
+					{viewingEnabled && (
+						<SingleToggleGroup
+							className="flex gap-1.5"
+							itemClassName="rounded-full border bg-card px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground data-pressed:border-transparent data-pressed:bg-ink data-pressed:text-ink-foreground"
+							value={currentStatus}
+							options={viewingOptions(quickStatuses)}
+							onChange={(status) => change("viewingStatus", status)}
+						/>
+					)}
+					<Toggle
+						pressed={currentScope === "local"}
+						onPressedChange={(local) =>
+							change("scope", local ? "local" : "all")
 						}
 						className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:hidden ${
 							currentScope === "local"
@@ -172,7 +168,7 @@ export function LibraryFiltersForm({
 						}`}
 					>
 						{t(`trackingList.${currentScope}`)}
-					</button>
+					</Toggle>
 				</div>
 				<div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-4 sm:ml-auto sm:gap-2">
 					<Button
@@ -209,19 +205,12 @@ export function LibraryFiltersForm({
 							<legend className="text-xs font-medium text-muted-foreground">
 								{t("trackingList.scope")}
 							</legend>
-							<div className="segmented-control grid w-full grid-cols-2">
-								{(["local", "all"] as const).map((scope) => (
-									<button
-										key={scope}
-										type="button"
-										aria-pressed={currentScope === scope}
-										onClick={() => change("scope", scope)}
-										className={`segmented-item cursor-pointer ${currentScope === scope ? "segmented-item-active" : ""}`}
-									>
-										{t(`trackingList.${scope}`)}
-									</button>
-								))}
-							</div>
+							<SingleToggleGroup
+								className="segmented-control grid w-full grid-cols-2"
+								value={currentScope}
+								options={scopeOptions}
+								onChange={(scope) => change("scope", scope)}
+							/>
 						</fieldset>
 						<fieldset
 							aria-label={t("anime.viewingStatus")}
@@ -230,33 +219,14 @@ export function LibraryFiltersForm({
 							<legend className="text-xs font-medium text-muted-foreground">
 								{t("anime.viewingStatus")}
 							</legend>
-							<div className="flex flex-wrap gap-1.5">
-								{allStatuses.map((status) => {
-									const selected = currentStatus === status;
-									return (
-										<button
-											key={status}
-											type="button"
-											disabled={!viewingEnabled}
-											aria-pressed={selected}
-											onClick={() => change("viewingStatus", status)}
-											className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-												selected
-													? "bg-ink font-semibold text-ink-foreground"
-													: "bg-secondary text-muted-foreground hover:text-foreground"
-											}`}
-										>
-											{t(
-												status === "all"
-													? "anime.allShort"
-													: status === "untracked"
-														? "trackingList.untracked"
-														: `trackingList.statuses.${status}`,
-											)}
-										</button>
-									);
-								})}
-							</div>
+							<SingleToggleGroup
+								className="flex flex-wrap gap-1.5"
+								itemClassName="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground data-pressed:bg-ink data-pressed:font-semibold data-pressed:text-ink-foreground"
+								value={currentStatus}
+								options={viewingOptions(allStatuses)}
+								onChange={(status) => change("viewingStatus", status)}
+								disabled={!viewingEnabled}
+							/>
 						</fieldset>
 						<fieldset
 							aria-label={t("anime.availability")}
@@ -265,28 +235,16 @@ export function LibraryFiltersForm({
 							<legend className="text-xs font-medium text-muted-foreground">
 								{t("anime.availability")}
 							</legend>
-							<div className="segmented-control grid w-full grid-cols-3">
-								{(
-									[
-										["", "anime.allShort"],
-										["available", "anime.availableShort"],
-										["unavailable", "anime.unavailableShort"],
-									] as const
-								).map(([value, labelKey]) => {
-									const selected = (filters.availability ?? "") === value;
-									return (
-										<button
-											key={value || "all"}
-											type="button"
-											aria-pressed={selected}
-											onClick={() => change("availability", value)}
-											className={`segmented-item cursor-pointer ${selected ? "segmented-item-active" : ""}`}
-										>
-											{t(labelKey)}
-										</button>
-									);
-								})}
-							</div>
+							<SingleToggleGroup
+								className="segmented-control grid w-full grid-cols-3"
+								value={filters.availability ?? ""}
+								options={[
+									{ value: "", label: t("anime.allShort") },
+									{ value: "available", label: t("anime.availableShort") },
+									{ value: "unavailable", label: t("anime.unavailableShort") },
+								]}
+								onChange={(value) => change("availability", value)}
+							/>
 						</fieldset>
 						<div className="grid grid-cols-2 gap-3">
 							<label

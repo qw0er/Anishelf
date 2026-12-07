@@ -6,6 +6,12 @@ import {
 	Button,
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
+import {
+	Tabs,
+	TabsContent,
+	TabsList,
+	TabsTrigger,
+} from "../../../../shared/components/ui/tabs.js";
 import { episodeViewing } from "../../tracking/public.js";
 import type { Episode } from "../detail-format.js";
 import type {
@@ -63,8 +69,126 @@ export function EpisodeRows({
 		missing: missingRegularEpisodes(episodes),
 	});
 
+	const episodeList = (
+		<ul className="divide-y">
+			{visibleEpisodes.map((episode) => {
+				const usable = episode.versions.filter((version) => version.available);
+				const watched =
+					trackingProgress !== null &&
+					episodeViewing(episode, trackingProgress) === "watched";
+				const isNext = nextEpisodeId === episode.id;
+				const playVariant = isNext ? "accent-soft" : "secondary";
+				return (
+					<li
+						id={`episode-${episode.id}`}
+						key={episode.id}
+						className={`flex min-w-0 items-center justify-between gap-3 px-4 py-3 transition-colors sm:px-5 ${isNext ? "bg-nav-active shadow-[inset_2.5px_0_0_var(--primary)]" : ""}`}
+					>
+						<div className="flex min-w-0 flex-1 items-center gap-3">
+							<span
+								aria-hidden="true"
+								className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold tabular-nums ${
+									isNext
+										? "bg-ink text-ink-foreground"
+										: "bg-secondary text-muted-foreground"
+								}`}
+							>
+								{watched ? <Check size={14} /> : episode.number}
+							</span>
+							<div className="min-w-0 flex-1">
+								<div className="flex flex-wrap items-center gap-2">
+									<h4
+										title={episode.label}
+										className={`truncate text-sm font-semibold ${watched ? "opacity-60" : ""}`}
+									>
+										{episode.label}
+									</h4>
+									{isNext && (
+										<span className="text-xs font-semibold text-primary">
+											{t("anime.nextUp")}
+										</span>
+									)}
+									{usable.length > 1 && (
+										<span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+											{t("anime.versionCount", { count: usable.length })}
+										</span>
+									)}
+								</div>
+							</div>
+						</div>
+						<div className="flex shrink-0 items-center gap-1.5">
+							{usable.length === 0 &&
+								episode.kind === "regular" &&
+								/^[1-9][0-9]*$/.test(episode.number) &&
+								renderEpisodeAction?.({
+									workKey,
+									...(workTitle ? { workTitle } : {}),
+									episode: Number(episode.number),
+								})}
+							{usable.length === 0 &&
+								(!renderEpisodeAction ||
+									episode.kind !== "regular" ||
+									!/^[1-9][0-9]*$/.test(episode.number)) && (
+									<span className="episode-primary-action inline-flex min-w-0 items-center justify-center px-3 text-xs text-muted-foreground">
+										{t("anime.unavailable")}
+									</span>
+								)}
+							{/* Keep Play button trailing after the More menu per user preference. */}
+							{usable.length === 1 && usable[0] && controller ? (
+								<div className="flex shrink-0 items-center gap-1">
+									{renderResourceActions?.(
+										usable[0],
+										<AssociationCorrectionMenuItem
+											reviewId={usable[0].reviewId}
+										/>,
+									)}
+									<Link
+										className={buttonStyles(
+											playVariant,
+											"episode-primary-action min-w-0 justify-center px-3",
+											"sm",
+										)}
+										to={controller.playPath(usable[0], episode)}
+										aria-label={`${t("anime.play")}: ${episode.label}`}
+									>
+										<Play
+											size={14}
+											className="fill-current"
+											aria-hidden="true"
+										/>
+										{t("anime.play")}
+									</Link>
+								</div>
+							) : usable.length > 0 ? (
+								<Button
+									variant={playVariant}
+									size="sm"
+									className="episode-primary-action min-w-0 justify-center px-3"
+									disabled={!controller}
+									onClick={() => controller?.selectEpisode(episode.id)}
+									aria-label={`${t("anime.play")}: ${episode.label}`}
+								>
+									<Play size={14} className="fill-current" aria-hidden="true" />
+									{t("anime.play")}
+								</Button>
+							) : null}
+						</div>
+					</li>
+				);
+			})}
+		</ul>
+	);
+
 	return (
-		<section className="overflow-hidden rounded-2xl border bg-card shadow-surface">
+		<Tabs
+			render={<section />}
+			value={activeGroup?.kind ?? defaultKind}
+			onValueChange={(value) => {
+				const group = groups.find(({ kind }) => kind === value);
+				if (group) setSelectedKind(group.kind);
+			}}
+			className="overflow-hidden rounded-2xl border bg-card shadow-surface"
+		>
 			{(header || workDownload || groups.length > 1) && (
 				<div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5">
 					<div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -72,23 +196,13 @@ export function EpisodeRows({
 					</div>
 					<div className="ml-auto flex flex-wrap items-center gap-2">
 						{groups.length > 1 && (
-							<div className="segmented-control" role="tablist">
-								{groups.map(({ kind, items }) => {
-									const active = activeGroup?.kind === kind;
-									return (
-										<button
-											key={kind}
-											type="button"
-											role="tab"
-											aria-selected={active}
-											onClick={() => setSelectedKind(kind)}
-											className={`segmented-item cursor-pointer ${active ? "segmented-item-active" : ""}`}
-										>
-											{t(`anime.${kind}`)} ({items.length})
-										</button>
-									);
-								})}
-							</div>
+							<TabsList aria-label={t("anime.episodes")}>
+								{groups.map(({ kind, items }) => (
+									<TabsTrigger key={kind} value={kind}>
+										{t(`anime.${kind}`)} ({items.length})
+									</TabsTrigger>
+								))}
+							</TabsList>
 						)}
 						{workDownload}
 					</div>
@@ -99,121 +213,15 @@ export function EpisodeRows({
 				<p className="p-5 text-sm text-muted-foreground">
 					{t("anime.noAiredEpisodes")}
 				</p>
+			) : groups.length === 1 ? (
+				episodeList
 			) : (
-				<ul className="divide-y">
-					{visibleEpisodes.map((episode) => {
-						const usable = episode.versions.filter(
-							(version) => version.available,
-						);
-						const watched =
-							trackingProgress !== null &&
-							episodeViewing(episode, trackingProgress) === "watched";
-						const isNext = nextEpisodeId === episode.id;
-						const playVariant = isNext ? "accent-soft" : "secondary";
-						return (
-							<li
-								id={`episode-${episode.id}`}
-								key={episode.id}
-								className={`flex min-w-0 items-center justify-between gap-3 px-4 py-3 transition-colors sm:px-5 ${isNext ? "bg-nav-active shadow-[inset_2.5px_0_0_var(--primary)]" : ""}`}
-							>
-								<div className="flex min-w-0 flex-1 items-center gap-3">
-									<span
-										aria-hidden="true"
-										className={`flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold tabular-nums ${
-											isNext
-												? "bg-ink text-ink-foreground"
-												: "bg-secondary text-muted-foreground"
-										}`}
-									>
-										{watched ? <Check size={14} /> : episode.number}
-									</span>
-									<div className="min-w-0 flex-1">
-										<div className="flex flex-wrap items-center gap-2">
-											<h4
-												title={episode.label}
-												className={`truncate text-sm font-semibold ${watched ? "opacity-60" : ""}`}
-											>
-												{episode.label}
-											</h4>
-											{isNext && (
-												<span className="text-xs font-semibold text-primary">
-													{t("anime.nextUp")}
-												</span>
-											)}
-											{usable.length > 1 && (
-												<span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-													{t("anime.versionCount", { count: usable.length })}
-												</span>
-											)}
-										</div>
-									</div>
-								</div>
-								<div className="flex shrink-0 items-center gap-1.5">
-									{usable.length === 0 &&
-										episode.kind === "regular" &&
-										/^[1-9][0-9]*$/.test(episode.number) &&
-										renderEpisodeAction?.({
-											workKey,
-											...(workTitle ? { workTitle } : {}),
-											episode: Number(episode.number),
-										})}
-									{usable.length === 0 &&
-										(!renderEpisodeAction ||
-											episode.kind !== "regular" ||
-											!/^[1-9][0-9]*$/.test(episode.number)) && (
-											<span className="episode-primary-action inline-flex min-w-0 items-center justify-center px-3 text-xs text-muted-foreground">
-												{t("anime.unavailable")}
-											</span>
-										)}
-									{/* Keep Play button trailing after the More menu per user preference. */}
-									{usable.length === 1 && usable[0] && controller ? (
-										<div className="flex shrink-0 items-center gap-1">
-											{renderResourceActions?.(
-												usable[0],
-												<AssociationCorrectionMenuItem
-													reviewId={usable[0].reviewId}
-												/>,
-											)}
-											<Link
-												className={buttonStyles(
-													playVariant,
-													"episode-primary-action min-w-0 justify-center px-3",
-													"sm",
-												)}
-												to={controller.playPath(usable[0], episode)}
-												aria-label={`${t("anime.play")}: ${episode.label}`}
-											>
-												<Play
-													size={14}
-													className="fill-current"
-													aria-hidden="true"
-												/>
-												{t("anime.play")}
-											</Link>
-										</div>
-									) : usable.length > 0 ? (
-										<Button
-											variant={playVariant}
-											size="sm"
-											className="episode-primary-action min-w-0 justify-center px-3"
-											disabled={!controller}
-											onClick={() => controller?.selectEpisode(episode.id)}
-											aria-label={`${t("anime.play")}: ${episode.label}`}
-										>
-											<Play
-												size={14}
-												className="fill-current"
-												aria-hidden="true"
-											/>
-											{t("anime.play")}
-										</Button>
-									) : null}
-								</div>
-							</li>
-						);
-					})}
-				</ul>
+				groups.map(({ kind }) => (
+					<TabsContent key={kind} value={kind} keepMounted>
+						{activeGroup?.kind === kind && episodeList}
+					</TabsContent>
+				))
 			)}
-		</section>
+		</Tabs>
 	);
 }

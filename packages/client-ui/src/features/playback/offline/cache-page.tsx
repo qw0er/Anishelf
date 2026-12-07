@@ -7,7 +7,7 @@ import { EmptyState } from "../../../shared/components/empty-state.js";
 import { PageHeader } from "../../../shared/components/page-header.js";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
-	Dialog,
+	AlertDialog,
 	DialogClose,
 	DialogContent,
 	DialogDescription,
@@ -139,6 +139,7 @@ export function OfflineCachePage({
 
 	async function removeSelected() {
 		if (!selected || removalBlocked) return;
+		console.debug("[Offline cache] Copy removal requested.");
 		if (await perform("remove", selected.id)) {
 			setRemoving(undefined);
 			toast.add({ type: "success", title: t("offlineCache.removed") });
@@ -304,7 +305,7 @@ export function OfflineCachePage({
 					</div>
 				)}
 			</div>
-			<Dialog
+			<AlertDialog
 				open={!!removing}
 				onOpenChange={(open) => {
 					if (!open && !removalPending) setRemoving(undefined);
@@ -342,6 +343,7 @@ export function OfflineCachePage({
 						</DialogClose>
 						<CacheActionButton
 							icon={Trash2}
+							variant="destructive"
 							busy={removalPending}
 							disabled={removalBlocked}
 							onClick={() => void removeSelected()}
@@ -350,7 +352,7 @@ export function OfflineCachePage({
 						</CacheActionButton>
 					</DialogFooter>
 				</DialogContent>
-			</Dialog>
+			</AlertDialog>
 		</section>
 	);
 }

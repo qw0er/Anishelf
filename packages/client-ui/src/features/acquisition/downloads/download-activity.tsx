@@ -9,6 +9,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../shared/components/ui/collapsible.js";
+import { PaginationControls } from "../../../shared/components/ui/pagination-controls.js";
 import { Progress } from "../../../shared/components/ui/progress.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
@@ -389,25 +390,13 @@ export function DownloadActivityPanel({
 						</Collapsible>
 					)}
 					{!episode && (activity?.total ?? 0) > 20 && (
-						<div className="action-row">
-							<Button
-								variant="ghost"
-								disabled={page <= 1}
-								onClick={() => setPage(page - 1)}
-							>
-								{t("acquisition.activity.previous")}
-							</Button>
-							<span className="text-sm">
-								{t("acquisition.activity.page", { page })}
-							</span>
-							<Button
-								variant="ghost"
-								disabled={page * 20 >= (activity?.total ?? 0)}
-								onClick={() => setPage(page + 1)}
-							>
-								{t("acquisition.activity.next")}
-							</Button>
-						</div>
+						<PaginationControls
+							label={t("settingsPage.sections.downloads")}
+							page={page}
+							fetching={query.isFetching}
+							hasNextPage={page * 20 < (activity?.total ?? 0)}
+							onPage={setPage}
+						/>
 					)}
 				</>
 			)}
@@ -533,25 +522,13 @@ export function DownloadActivityPanel({
 								))
 							)}
 							{(releases.data?.total ?? 0) > 20 && (
-								<div className="action-row">
-									<Button
-										variant="ghost"
-										disabled={releasePage <= 1}
-										onClick={() => setReleasePage(releasePage - 1)}
-									>
-										{t("acquisition.subscription.previousReleases")}
-									</Button>
-									<span className="text-sm">
-										{t("acquisition.subscription.page", { page: releasePage })}
-									</span>
-									<Button
-										variant="ghost"
-										disabled={releasePage * 20 >= (releases.data?.total ?? 0)}
-										onClick={() => setReleasePage(releasePage + 1)}
-									>
-										{t("acquisition.subscription.nextReleases")}
-									</Button>
-								</div>
+								<PaginationControls
+									label={t("acquisition.activity.diagnostics")}
+									page={releasePage}
+									fetching={releases.isFetching}
+									hasNextPage={releasePage * 20 < (releases.data?.total ?? 0)}
+									onPage={setReleasePage}
+								/>
 							)}
 						</div>
 					</CollapsibleContent>

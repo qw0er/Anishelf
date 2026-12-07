@@ -16,7 +16,7 @@ import {
 } from "../../../../shared/components/ui/button.js";
 import { Checkbox } from "../../../../shared/components/ui/checkbox.js";
 import {
-	Dialog,
+	AlertDialog,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
@@ -92,6 +92,7 @@ function PreparedMediaInventory({
 	const client = useQueryClient();
 	const [selected, setSelected] = useState<string[]>([]);
 	const [selecting, setSelecting] = useState(false);
+	const cancelDelete = useRef<HTMLButtonElement>(null);
 	const [confirmation, setConfirmation] = useState<PreparedMediaItem[] | null>(
 		null,
 	);
@@ -406,13 +407,16 @@ function PreparedMediaInventory({
 					</>
 				)}
 			</div>
-			<Dialog
+			<AlertDialog
 				open={confirmation !== null}
 				onOpenChange={(open) => {
 					if (!open && !mutation.isPending) setConfirmation(null);
 				}}
 			>
-				<DialogContent showCloseButton={!mutation.isPending}>
+				<DialogContent
+					showCloseButton={!mutation.isPending}
+					initialFocus={cancelDelete}
+				>
 					<DialogTitle>{t("preparedMedia.confirmTitle")}</DialogTitle>
 					<DialogDescription>
 						{t("preparedMedia.confirm", {
@@ -431,6 +435,7 @@ function PreparedMediaInventory({
 					<DialogFooter>
 						<Button
 							variant="outline"
+							ref={cancelDelete}
 							disabled={mutation.isPending}
 							onClick={() => setConfirmation(null)}
 						>
@@ -439,7 +444,13 @@ function PreparedMediaInventory({
 						<Button
 							variant="destructive"
 							disabled={mutation.isPending || !confirmation?.length}
-							onClick={() => confirmation && mutation.mutate(confirmation)}
+							onClick={() => {
+								if (!confirmation) return;
+								console.debug("[Prepared media] Copy deletion requested.", {
+									count: confirmation.length,
+								});
+								mutation.mutate(confirmation);
+							}}
 						>
 							{t(
 								mutation.isPending
@@ -449,7 +460,7 @@ function PreparedMediaInventory({
 						</Button>
 					</DialogFooter>
 				</DialogContent>
-			</Dialog>
+			</AlertDialog>
 		</section>
 	);
 }

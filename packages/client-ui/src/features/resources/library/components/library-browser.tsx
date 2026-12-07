@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, FileVideo, Folder, Play, Search } from "lucide-react";
+import { ChevronRight, FileVideo, Folder, Play } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -15,7 +15,7 @@ import {
 import { EmptyState } from "../../../../shared/components/empty-state.js";
 import { PageHeader } from "../../../../shared/components/page-header.js";
 import { buttonStyles } from "../../../../shared/components/ui/button.js";
-import { Input } from "../../../../shared/components/ui/input.js";
+import { SearchInputGroup } from "../../../../shared/components/ui/input-group.js";
 import {
 	NativeSelect,
 	NativeSelectOption,
@@ -184,22 +184,14 @@ export default function LibraryBrowser({
 							})}
 						</nav>
 						<div className="flex flex-col gap-2 sm:flex-row">
-							<div className="relative min-w-0 flex-1">
-								<Search
-									size={16}
-									aria-hidden="true"
-									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-								/>
-								<Input
-									type="search"
-									className="pl-9"
-									aria-label={t("library.search")}
-									placeholder={t("library.search")}
-									maxLength={200}
-									value={search}
-									onChange={(event) => setSearch(event.target.value)}
-								/>
-							</div>
+							<SearchInputGroup
+								className="min-w-0 sm:flex-1"
+								aria-label={t("library.search")}
+								placeholder={t("library.search")}
+								maxLength={200}
+								value={search}
+								onChange={(event) => setSearch(event.target.value)}
+							/>
 							<div className="sm:w-60 sm:shrink-0">
 								<NativeSelect
 									aria-label={t("library.sort")}

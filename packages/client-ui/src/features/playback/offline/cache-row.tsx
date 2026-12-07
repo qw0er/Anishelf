@@ -7,6 +7,7 @@ import type { ComponentProps, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
+import { Progress } from "../../../shared/components/ui/progress.js";
 import { Spinner } from "../../../shared/components/ui/spinner.js";
 import { cn } from "../../../shared/lib/utils.js";
 import { formatFileSize } from "../../resources/public.js";
@@ -101,10 +102,10 @@ export function OfflineCacheRow({
 					</p>
 				)}
 				{busy && entry.status !== "queued" && (
-					<progress
-						className={`h-1 w-full max-w-64 accent-primary ${percent === null ? "motion-reduce:hidden" : ""}`}
+					<Progress
+						className="h-1 w-full max-w-64"
 						max={100}
-						value={percent ?? undefined}
+						value={percent}
 						aria-label={t("offlineCache.progress")}
 					/>
 				)}

@@ -74,7 +74,7 @@ test("inventory filters by title, management and actionable errors", async () =>
 	expect(screen.queryByRole("link", { name: "Dungeon Meshi" })).toBeNull();
 	fireEvent.click(screen.getByRole("button", { name: "All" }));
 	fireEvent.change(
-		screen.getByRole("textbox", { name: "Search subscriptions" }),
+		screen.getByRole("searchbox", { name: "Search subscriptions" }),
 		{ target: { value: "absent" } },
 	);
 	expect(screen.getByText("No matching subscriptions.")).toBeTruthy();
@@ -94,7 +94,7 @@ test("empty inventory offers browsing instead of clearing filters", async () => 
 	await screen.findByRole("link", { name: "Browse works" });
 	expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
 	fireEvent.change(
-		screen.getByRole("textbox", { name: "Search subscriptions" }),
+		screen.getByRole("searchbox", { name: "Search subscriptions" }),
 		{ target: { value: "missing" } },
 	);
 	expect(

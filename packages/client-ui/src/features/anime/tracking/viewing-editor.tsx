@@ -13,6 +13,7 @@ import {
 	queryLoadFailure,
 } from "../../../shared/components/load-failure.js";
 import { Button } from "../../../shared/components/ui/button.js";
+import { Checkbox } from "../../../shared/components/ui/checkbox.js";
 import {
 	Dialog,
 	DialogContent,
@@ -283,15 +284,21 @@ function ViewingForm({
 				</div>
 			</div>
 			{bangumi && (
-				<label className="flex items-start gap-2 text-sm">
-					<input
-						type="checkbox"
+				<div className="flex items-start gap-2 text-sm">
+					<Checkbox
+						id={`${statusId}-confirm-progress`}
+						aria-labelledby={`${statusId}-confirm-label`}
 						className="mt-1"
 						checked={confirmProgress}
-						onChange={(event) => setConfirmProgress(event.target.checked)}
+						onCheckedChange={setConfirmProgress}
 					/>
-					{t("trackingUpdate.bangumiProgress", { episode: progress })}
-				</label>
+					<label
+						id={`${statusId}-confirm-label`}
+						htmlFor={`${statusId}-confirm-progress`}
+					>
+						{t("trackingUpdate.bangumiProgress", { episode: progress })}
+					</label>
+				</div>
 			)}
 			<Field className="grid gap-1">
 				<label htmlFor={statusId}>{t("trackingUpdate.status")}</label>

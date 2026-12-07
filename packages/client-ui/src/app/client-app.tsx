@@ -67,6 +67,7 @@ export { Textarea } from "../shared/components/ui/textarea.js";
 export { toast } from "../shared/components/ui/toast.js";
 export { Tooltip } from "../shared/components/ui/tooltip.js";
 export type { ClientPlatform } from "../shared/platform.js";
+export { PasswordField } from "./auth/password-field.js";
 export { PasswordSignInForm, SignInPanel } from "./auth/password-sign-in.js";
 export { loginReturnPath } from "./auth/return-path.js";
 export { ClientSessionLifecycle } from "./session-lifecycle.js";

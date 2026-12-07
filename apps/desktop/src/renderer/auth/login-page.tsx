@@ -4,6 +4,7 @@ import {
 	FieldError,
 	Input,
 	loginReturnPath,
+	PasswordField,
 	SignInPanel,
 	Spinner,
 } from "@anishelf/client-ui";
@@ -97,26 +98,19 @@ export function DesktopLoginPage({
 				<p id="server-origin-help" className="text-sm text-muted-foreground">
 					{t("serverConnection.addressHelp")}
 				</p>
-				<label htmlFor="login-password" className="block space-y-2">
-					<span className="field-label">{t("auth.login.password")}</span>
-					<Input
-						id="login-password"
-						type="password"
-						autoComplete="current-password"
-						maxLength={128}
-						required
-						value={password}
-						onChange={(event) => {
-							setPassword(event.target.value);
-							setError(undefined);
-						}}
-						disabled={pending}
-						aria-invalid={error === "invalidPassword" || undefined}
-						aria-describedby={
-							error === "invalidPassword" ? "sign-in-error" : undefined
-						}
-					/>
-				</label>
+				<PasswordField
+					id="login-password"
+					value={password}
+					onChange={(event) => {
+						setPassword(event.target.value);
+						setError(undefined);
+					}}
+					disabled={pending}
+					aria-invalid={error === "invalidPassword" || undefined}
+					aria-describedby={
+						error === "invalidPassword" ? "sign-in-error" : undefined
+					}
+				/>
 				{error && (
 					<FieldError id="sign-in-error">
 						{t(`serverConnection.${error}`)}
