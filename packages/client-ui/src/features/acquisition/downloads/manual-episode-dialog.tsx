@@ -2,6 +2,7 @@ import { maximumAcquisitionTorrentBytes } from "@anishelf/contracts/schemas/down
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { v4 as uuidv4 } from "uuid";
 import {
 	ApiClientError,
 	isRequestCancelled,
@@ -273,7 +274,7 @@ export function ManualEpisodeDialog(
 							setMessage(null);
 							const key = JSON.stringify([preview.previewId, selections]);
 							if (batchCommand.current?.key !== key)
-								batchCommand.current = { key, id: crypto.randomUUID() };
+								batchCommand.current = { key, id: uuidv4() };
 							submit.mutate(
 								{
 									previewId: preview.previewId,
@@ -366,7 +367,7 @@ export function ManualEpisodeDialog(
 									command.current = {
 										previewId: preview.previewId,
 										index,
-										id: crypto.randomUUID(),
+										id: uuidv4(),
 									};
 								submit.mutate(
 									{

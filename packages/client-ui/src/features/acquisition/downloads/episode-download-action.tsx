@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { v4 as uuidv4 } from "uuid";
 import type {
 	EpisodeDownloadResult,
 	ManualEpisodePreviewInput,
@@ -46,7 +47,7 @@ export function EpisodeDownloadAction({
 	const [manual, setManual] = useState<{
 		task?: ManualEpisodePreviewInput["task"];
 	} | null>(null);
-	const [commandId] = useState(() => crypto.randomUUID());
+	const [commandId] = useState(() => uuidv4());
 	const query = useWorkDownloadActivity(workKey);
 	const item = currentEpisodeActivity(query.data?.items ?? []).get(episode);
 	const canProvide = item?.canSupplyManualSource;

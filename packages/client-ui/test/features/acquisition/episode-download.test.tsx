@@ -16,6 +16,7 @@ afterEach(() => {
 	cleanup();
 	queryClient.clear();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 const item: DownloadActivity["items"][number] = {
 	origin: "one-off",
@@ -52,6 +53,39 @@ function activity(
 		page: 1,
 	};
 }
+
+test("renders and submits a download over HTTP without crypto.randomUUID", async () => {
+	vi.stubGlobal("crypto", {
+		getRandomValues: crypto.getRandomValues.bind(crypto),
+	});
+	const request = vi
+		.spyOn(api, "request")
+		.mockImplementation(async (_path, method) =>
+			method === "POST"
+				? { intentId: "download", existing: false }
+				: activity([]),
+		);
+
+	render(<EpisodeDownloadAction workKey={item.workKey} episode={3} />);
+	const download = screen.getByRole("button", { name: "Download episode 3" });
+	await waitFor(() => expect(download.hasAttribute("disabled")).toBe(false));
+	fireEvent.click(download);
+
+	await waitFor(() =>
+		expect(request).toHaveBeenCalledWith(
+			"/api/acquisition/downloads/episodes",
+			"POST",
+			{},
+			{
+				workKey: item.workKey,
+				episode: 3,
+				commandId: expect.stringMatching(
+					/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+				),
+			},
+		),
+	);
+});
 
 test.each([
 	[{}, "↓ 42%"],

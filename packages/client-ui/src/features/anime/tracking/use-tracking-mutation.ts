@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { v4 as uuidv4 } from "uuid";
 import { isRequestCancelled } from "../../../shared/api/client.js";
 import type {
 	TrackingAccountResponse,
@@ -36,8 +37,7 @@ export function useTrackingMutation<T>(
 		onMutate: () => toast.close(noticeId),
 		mutationFn: (input: T) => {
 			const key = JSON.stringify([identity, input, requestKey]);
-			if (request.current?.key !== key)
-				request.current = { key, id: crypto.randomUUID() };
+			if (request.current?.key !== key) request.current = { key, id: uuidv4() };
 			return send(input, request.current.id);
 		},
 		onSuccess: (result) => {

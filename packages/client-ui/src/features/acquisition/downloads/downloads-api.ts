@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from "uuid";
 import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type {
 	DownloadActivity,
@@ -48,7 +49,7 @@ export const retryDownload = (
 		`${path}/${encodeURIComponent(id)}/retry`,
 		"POST",
 		{},
-		{ revision, kind, commandId: crypto.randomUUID() },
+		{ revision, kind, commandId: uuidv4() },
 	);
 
 export const requestEpisodeBatch = (

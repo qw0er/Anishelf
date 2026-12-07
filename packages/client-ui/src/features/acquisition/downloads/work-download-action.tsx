@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { v4 as uuidv4 } from "uuid";
 import type { EpisodeBatchResult } from "../../../shared/api/contracts.js";
 import { Button } from "../../../shared/components/ui/button.js";
 import {
@@ -100,7 +101,7 @@ export function WorkDownloadAction({
 		}) => {
 			const scope = JSON.stringify([episodes, retry]);
 			if (command.current?.scope !== scope)
-				command.current = { scope, id: crypto.randomUUID() };
+				command.current = { scope, id: uuidv4() };
 			return requestEpisodeBatch({
 				workKey,
 				episodes,
