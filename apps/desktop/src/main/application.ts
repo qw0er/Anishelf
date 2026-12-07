@@ -7,6 +7,7 @@ import {
 	app,
 	BrowserWindow,
 	clipboard,
+	nativeTheme,
 	net,
 	powerMonitor,
 	powerSaveBlocker,
@@ -556,9 +557,11 @@ export class DesktopApplication {
 	private async createWindow({ startHidden = false } = {}) {
 		const windowState = new WindowStateStore(app.getPath("userData"));
 		const savedState = windowState.read();
+		const initialDark = nativeTheme.shouldUseDarkColors;
 		const window = new BrowserWindow({
 			...windowState.windowOptions(savedState),
 			show: !startHidden,
+			backgroundColor: initialDark ? "#0e0e10" : "#f5f5f7",
 			titleBarStyle: "hidden",
 			titleBarOverlay: {
 				color: "#00000000",
@@ -642,6 +645,7 @@ export class DesktopApplication {
 		}
 		console.info("desktop.window_opened", {
 			hidden: startHidden,
+			initialColorScheme: initialDark ? "dark" : "light",
 			titleBar: "overlay",
 			titleBarHeight,
 		});

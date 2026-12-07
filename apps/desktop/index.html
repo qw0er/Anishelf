@@ -4,11 +4,78 @@
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>Anishelf Desktop</title>
+		<script src="/assets/startup.js"></script>
+		<style>
+			html {
+				--desktop-startup-background: #f5f5f7;
+				--desktop-startup-foreground: #52525b;
+				background: var(--background, var(--desktop-startup-background));
+			}
+
+			html.dark {
+				--desktop-startup-background: #0e0e10;
+				--desktop-startup-foreground: #a1a1aa;
+			}
+
+			.desktop-startup-status {
+				position: fixed;
+				inset: env(titlebar-area-height, 0px) 0 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.625rem;
+				color: var(--muted-foreground, var(--desktop-startup-foreground));
+				font: 0.875rem system-ui, sans-serif;
+				visibility: hidden;
+				animation: desktop-startup-reveal 0s 200ms forwards;
+			}
+
+			.desktop-startup-status [lang="zh-CN"],
+			html:lang(zh) .desktop-startup-status [lang="en"] {
+				display: none;
+			}
+
+			html:lang(zh) .desktop-startup-status [lang="zh-CN"] {
+				display: inline;
+			}
+
+			@keyframes desktop-startup-reveal {
+				to {
+					visibility: visible;
+				}
+			}
+
+			.desktop-startup-spinner {
+				width: 1em;
+				height: 1em;
+				border: 2px solid currentColor;
+				border-inline-end-color: transparent;
+				border-radius: 50%;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.desktop-startup-spinner {
+					animation: desktop-startup-spin 800ms linear infinite;
+				}
+			}
+
+			@keyframes desktop-startup-spin {
+				to {
+					transform: rotate(1turn);
+				}
+			}
+		</style>
 	</head>
 	<body>
 		<div class="desktop-titlebar" aria-hidden="true"></div>
 		<div class="desktop-titlebar-drag" aria-hidden="true"></div>
-		<div id="app"></div>
+		<div id="app">
+			<div class="desktop-startup-status" role="status">
+				<span class="desktop-startup-spinner" aria-hidden="true"></span>
+				<span lang="en">Starting Anishelf…</span>
+				<span lang="zh-CN">正在启动 Anishelf…</span>
+			</div>
+		</div>
 		<script type="module" src="/src/renderer/main.tsx"></script>
 	</body>
 </html>
