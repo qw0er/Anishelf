@@ -51,23 +51,27 @@ function mockColorScheme(initialDark: boolean) {
 	};
 }
 
-describe("theme preference and system tracking", () => {
-	let themeColorMeta: HTMLMetaElement;
+function getThemeColorMetas() {
+	return Array.from(
+		document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
+	);
+}
 
+describe("theme preference and system tracking", () => {
 	beforeEach(() => {
 		window.localStorage.clear();
 		document.documentElement.classList.remove("dark");
 		document.documentElement.style.colorScheme = "";
-		document.documentElement.style.setProperty("--background", "#fafafa");
-		themeColorMeta = document.createElement("meta");
+		document.documentElement.style.setProperty("--background", "#f5f5f7");
+		const themeColorMeta = document.createElement("meta");
 		themeColorMeta.name = "theme-color";
-		themeColorMeta.content = "#fafafa";
+		themeColorMeta.content = "#f5f5f7";
 		document.head.appendChild(themeColorMeta);
 	});
 
 	afterEach(() => {
 		cleanup();
-		themeColorMeta.remove();
+		for (const node of getThemeColorMetas()) node.remove();
 		window.localStorage.clear();
 		document.documentElement.classList.remove("dark");
 		document.documentElement.style.colorScheme = "";
@@ -82,12 +86,29 @@ describe("theme preference and system tracking", () => {
 		initializeTheme(testPlatform, controller.signal);
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
 		expect(document.documentElement.style.colorScheme).toBe("light");
+		expect(
+			getThemeColorMetas().map((meta) => ({
+				media: meta.getAttribute("media"),
+				content: meta.content,
+			})),
+		).toEqual([
+			{ media: "(prefers-color-scheme: light)", content: "#f5f5f7" },
+			{ media: "(prefers-color-scheme: dark)", content: "#0e0e10" },
+		]);
 
 		document.documentElement.style.setProperty("--background", "#0f0f10");
 		scheme.setDark(true);
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
 		expect(document.documentElement.style.colorScheme).toBe("dark");
-		expect(themeColorMeta.content).toBe("#0f0f10");
+		expect(
+			getThemeColorMetas().map((meta) => ({
+				media: meta.getAttribute("media"),
+				content: meta.content,
+			})),
+		).toEqual([
+			{ media: "(prefers-color-scheme: light)", content: "#f5f5f7" },
+			{ media: "(prefers-color-scheme: dark)", content: "#0f0f10" },
+		]);
 
 		controller.abort();
 		expect(scheme.media.removeEventListener).toHaveBeenCalledTimes(1);
@@ -98,12 +119,19 @@ describe("theme preference and system tracking", () => {
 
 	it("restores a saved theme preference and ignores system changes while pinned", () => {
 		window.localStorage.setItem(themeStorageKey, "dark");
+		document.documentElement.style.setProperty("--background", "#0e0e10");
 		const scheme = mockColorScheme(false);
 		const controller = new AbortController();
 
 		initializeTheme(testPlatform, controller.signal);
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
 		expect(document.documentElement.style.colorScheme).toBe("dark");
+		expect(
+			getThemeColorMetas().map((meta) => ({
+				media: meta.getAttribute("media"),
+				content: meta.content,
+			})),
+		).toEqual([{ media: null, content: "#0e0e10" }]);
 
 		scheme.setDark(true);
 		scheme.setDark(false);
