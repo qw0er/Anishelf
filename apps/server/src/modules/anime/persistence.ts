@@ -44,14 +44,14 @@ export interface AnimePersistence {
 export function createAnimePersistence(
 	store: Store,
 	sources: SourceRegistry,
-	cache: Store = store,
+	cache: Store,
 	logger?: Logger,
 ): AnimePersistence & { metadata: MetadataRepository } {
 	return {
 		catalog: new CatalogRepository(store, sources),
 		tracking: new TrackingRepository(store),
 		trackingOperations: new TrackingOperationRepository(store),
-		trackingLists: new TrackingListRepository(store),
+		trackingLists: new TrackingListRepository(store, cache),
 		metadata: new MetadataRepository(store, cache, logger),
 	};
 }

@@ -50,7 +50,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 
 ## 2. Current Server SQLite Database
 
-The primary database (`anishelf.sqlite`, WAL mode) currently contains 76 business tables (see [Database Design](database-design.md)). Below is the finalized disposition for every table group.
+The primary database (`anishelf.sqlite`, WAL mode) stores the following table groups (see [Database Design](database-design.md)).
 
 ### 2.1 Remain in Main Database (`anishelf.sqlite`)
 
@@ -76,13 +76,13 @@ RSS polling sends conditional headers only when the matching local snapshot is a
 | --- | --- |
 | `media_inspections` | Snapshot-based orphan cleanup + safety-net LRU cap of **50,000 rows**. One-time `ATTACH DATABASE` copy from `anishelf.sqlite` during upgrade before dropping the old table. When the disk cache is unavailable, import into the temporary cache for that process. |
 | `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, up to 600px for covers and 1,440px for banners, shared **256 MiB** LRU budget). LRU order maintained purely in memory (seeded from file `mtime` on startup); `accessed_at` is no longer written on reads. |
+| `tracking_list_snapshots` | One snapshot per provider account, retained across normal restarts. Reads can trigger a background refresh after **15 minutes** and continue serving the last snapshot while refreshing. If the cache is cleared, the next successful sync rebuilds the snapshot. |
 
 ### 2.3 Move to Pure In-Memory Storage (Drop Tables)
 
 | Tables | Runtime Strategy |
 | --- | --- |
 | `metadata_snapshots` (`search` and `airing` kinds) | In-memory LRU caches retain **250** search entries up to **16 MiB** for seven days and **100** airing entries up to **8 MiB** for one hour. Each entry is limited to **1 MiB**. Existing provider freshness rules still determine refresh timing. |
-| `tracking_list_cache`, `tracking_list_cache_entries` | In-memory snapshots for up to **16** accounts with a **32 MiB** total budget and an **8 MiB** per-account limit. Refetch on demand after restart. |
 
 ### 2.4 Drop Retired Legacy Tables
 
@@ -223,7 +223,8 @@ All changes upgrade forward-compatibly without breaking existing installations. 
 | `dataDir/cache/prepared-media/` | Migrate registered artifacts into the fixed `<dataDir>/prepared-media/` directory before orphan reconciliation or worker startup. Use the publication and recovery rules below. |
 | `acquisition/source-cooldowns.json` | Keep the file. Restore future deadlines before issuing upstream requests and discard expired entries. |
 | `media_inspections` | Perform a one-time `ATTACH DATABASE` copy from `anishelf.sqlite` into `cache.sqlite` during upgrade before dropping the table from `anishelf.sqlite`. |
-| `metadata_artwork`, `tracking_list_cache*`, retired `subtitle_*` | Drop via Drizzle migration; runtime moves to `cache.sqlite` or memory. |
+| `metadata_artwork`, `tracking_list_cache*`, retired `subtitle_*` | Earlier migrations dropped these tables. Artwork is rebuilt in `cache.sqlite`. |
+| `tracking_list_snapshots` | Add the account snapshot table. The next successful sync populates it. |
 | `metadata_snapshots` | Delete unpinned, unreferenced `search` and `airing` rows in Drizzle migration; retain all pinned/referenced rows and `detail`/`relations` snapshots. |
 | Deployment templates (`compose.yaml`, Quadlet) | Default container `ANISHELF_CACHE_DIR` to `/var/cache/anishelf`. Existing unedited Compose files keep working seamlessly; updated templates add an optional `anishelf-cache:/var/cache/anishelf` volume. |
 

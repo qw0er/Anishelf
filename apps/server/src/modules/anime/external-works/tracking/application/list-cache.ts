@@ -9,6 +9,7 @@ import type {
 	TrackingListStore,
 } from "../ports.js";
 
+const listFreshMs = 15 * 60_000;
 const acquisitionFreshMs = 15 * 60_000;
 
 interface Active {
@@ -60,7 +61,7 @@ export class TrackingListReader {
 			status.state !== "connected" ||
 			!cache ||
 			cache.invalidated === true ||
-			this.now() - cache.fetchedAt >= (this.options.freshMs ?? 300_000);
+			this.now() - cache.fetchedAt >= (this.options.freshMs ?? listFreshMs);
 		const failure = this.failures.get(status.generation) ?? null;
 		if (
 			refreshStale &&
@@ -145,7 +146,7 @@ export class TrackingListReader {
 					count: entries.length,
 					durationMs: this.now() - started,
 				},
-				"Tracking list snapshot published.",
+				"Tracking list snapshot saved.",
 			);
 		} catch (error) {
 			if (

@@ -421,10 +421,17 @@ test("persists all normalized aggregates, preserves ordered children and survive
 			expect(
 				db.trackingOperations.list("account")[0]?.desired,
 			).not.toHaveProperty("status");
-			expect(db.trackingLists.read("account")).toBeUndefined();
-			db.trackingLists.replace({ accountId: "account", fetchedAt: 5, entries });
+			if (pass === 0) {
+				expect(db.trackingLists.read("account")).toBeUndefined();
+				db.trackingLists.replace({
+					accountId: "account",
+					fetchedAt: 5,
+					entries,
+				});
+			}
 			const cached = db.trackingLists.read("account");
 			if (!cached) throw new Error("Missing account snapshot.");
+			expect(cached.fetchedAt).toBe(5);
 			expect(() =>
 				db.trackingLists.replace({
 					...cached,

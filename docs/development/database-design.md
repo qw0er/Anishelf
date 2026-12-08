@@ -48,7 +48,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `metadata_artwork` | Existing scalar asset attributes, nonnegative size and LRU index |
 | `tracking_operations` | Account/media identity, revision, origin, delivery/retry state, baseline, desired fields, attempted payload, episode baseline for multi-request updates, target and remote-state columns |
 | `tracking_connection` | One constrained row with the selected provider, valid connection states, paired account fields and required connected credentials |
-| `tracking_list_cache` | Account snapshot header and ordered viewing entries; summaries join the shared Metadata index |
+| `tracking_list_snapshots` (in `cache.sqlite`) | One row per provider account with the last fetch time, invalidation flag and ordered viewing entries in JSON. Entries use the shared Metadata index for work summaries. |
 | `tracking_intent_versions` | Existing composite identity and nonnegative manual version |
 | `tracking_commands` | Existing composite command identity and nonnegative revision |
 | `preparation_tasks` | Immutable encoding specification, execution/encoder parameters and progress columns; ordered audio selections and filters; constrained lifecycle combinations |

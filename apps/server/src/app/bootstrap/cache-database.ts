@@ -17,6 +17,12 @@ const cacheSchema = `
 		accessed_at INTEGER NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS metadata_artwork_lru ON metadata_artwork(asset_key, accessed_at);
+	CREATE TABLE IF NOT EXISTS tracking_list_snapshots (
+		account_id TEXT PRIMARY KEY NOT NULL,
+		fetched_at INTEGER NOT NULL,
+		invalidated INTEGER NOT NULL CHECK(invalidated IN (0, 1)),
+		entries TEXT NOT NULL CHECK(json_valid(entries))
+	);
 `;
 
 function open(path: string): Database.Database {

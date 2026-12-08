@@ -168,12 +168,12 @@ function readerFixture() {
 		status,
 		cache,
 		read,
-		advance: (ms = 300_001) => {
+		advance: (ms = 15 * 60_000 + 1) => {
 			now += ms;
 		},
 	};
 }
-test("refresh coalesces and retains the previous snapshot on failure until restart", async () => {
+test("refresh coalesces and retains the previous snapshot on failure and across restart", async () => {
 	const f = readerFixture();
 	await Promise.all([f.reader.refresh(), f.reader.refresh()]);
 	expect(f.read).toHaveBeenCalledTimes(1);
@@ -196,15 +196,36 @@ test("refresh coalesces and retains the previous snapshot on failure until resta
 		first.close();
 		const second = ApplicationDatabase.open(dir);
 		try {
-			expect(second.trackingLists.read("anilist:7")).toBeUndefined();
-			second.trackingLists.replace({ ...saved, invalidated: false });
-			expect(second.trackingLists.read("anilist:7")?.entries).toEqual([item()]);
+			expect(second.trackingLists.read("anilist:7")).toEqual({
+				...saved,
+				invalidated: true,
+			});
 			expect(second.trackingLists.read("anilist:8")).toBeUndefined();
+			second.trackingLists.replace({ ...saved, entries: [] });
+			expect(second.trackingLists.read("anilist:7")?.entries).toEqual([]);
 		} finally {
 			second.close();
 		}
 	} finally {
 		await rm(dir, { recursive: true, force: true });
+	}
+});
+test("list reads trigger a background refresh at fifteen minutes", async () => {
+	const f = readerFixture();
+	try {
+		await f.reader.refresh();
+		f.advance(15 * 60_000 - 1);
+		expect(f.reader.read()).toMatchObject({ stale: false, refreshing: false });
+		expect(f.read).toHaveBeenCalledTimes(1);
+		f.advance(1);
+		expect(f.reader.read()).toMatchObject({
+			stale: true,
+			refreshing: true,
+			entries: [item()],
+		});
+		await vi.waitFor(() => expect(f.read).toHaveBeenCalledTimes(2));
+	} finally {
+		await f.reader.close();
 	}
 });
 test("an in-flight response cannot publish into a changed account", async () => {
@@ -823,10 +844,10 @@ test("acquisition reads only complete fresh confirmed snapshots with explicit co
 			revision: null,
 		});
 		await f.reader.refresh();
-		f.advance();
-		expect(f.reader.read(undefined, false).stale).toBe(true);
+		f.advance(15 * 60_000 - 1);
+		expect(f.reader.read(undefined, false).stale).toBe(false);
 		expect(f.reader.acquisitionSnapshot().fresh).toBe(true);
-		f.advance(600_000);
+		f.advance(1);
 		expect(f.reader.acquisitionSnapshot()).toMatchObject({
 			complete: true,
 			fresh: false,

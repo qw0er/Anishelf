@@ -1,6 +1,6 @@
 import { workReference } from "@anishelf/contracts/references";
-import { inArray } from "drizzle-orm";
-import { LRUCache } from "lru-cache";
+import { eq, inArray } from "drizzle-orm";
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Store } from "../../../../../platform/database/store.js";
 import { metadataWorks, saveWorkSummary } from "../../metadata/persistence.js";
 import type { TrackingListCache, TrackingListEntry } from "../domain/list.js";
@@ -10,22 +10,28 @@ type AccountMembership = Pick<
 	TrackingListEntry,
 	"id" | "mediaId" | "progress" | "status" | "updatedAt"
 >;
-type AccountSnapshot = Omit<TrackingListCache, "entries"> & {
-	entries: AccountMembership[];
-};
+
+const trackingListSnapshots = sqliteTable("tracking_list_snapshots", {
+	accountId: text("account_id").primaryKey().notNull(),
+	fetchedAt: integer("fetched_at").notNull(),
+	invalidated: integer("invalidated", { mode: "boolean" }).notNull(),
+	entries: text("entries", { mode: "json" })
+		.$type<AccountMembership[]>()
+		.notNull(),
+});
 
 export class TrackingListRepository implements TrackingListStore {
-	private readonly snapshots = new LRUCache<string, AccountSnapshot>({
-		max: 16,
-		maxSize: 32 * 1024 ** 2,
-		maxEntrySize: 8 * 1024 ** 2,
-		sizeCalculation: (snapshot) => Buffer.byteLength(JSON.stringify(snapshot)),
-	});
-
-	constructor(private readonly store: Store) {}
+	constructor(
+		private readonly store: Store,
+		private readonly cacheStore: Store,
+	) {}
 
 	read(accountId: string): TrackingListCache | undefined {
-		const snapshot = this.snapshots.get(accountId);
+		const snapshot = this.cacheStore
+			.select()
+			.from(trackingListSnapshots)
+			.where(eq(trackingListSnapshots.accountId, accountId))
+			.get();
 		if (!snapshot) return undefined;
 		const summaries = new Map<string, typeof metadataWorks.$inferSelect>();
 		for (let offset = 0; offset < snapshot.entries.length; offset += 200) {
@@ -92,8 +98,8 @@ export class TrackingListRepository implements TrackingListStore {
 				);
 			}
 		});
-		this.snapshots.set(cache.accountId, {
-			accountId: cache.accountId,
+		// Commit summaries before publishing memberships that may refer to them.
+		const snapshot = {
 			fetchedAt: cache.fetchedAt,
 			invalidated: cache.invalidated ?? false,
 			entries: cache.entries.map(
@@ -105,6 +111,14 @@ export class TrackingListRepository implements TrackingListStore {
 					updatedAt,
 				}),
 			),
-		});
+		};
+		this.cacheStore
+			.insert(trackingListSnapshots)
+			.values({ accountId: cache.accountId, ...snapshot })
+			.onConflictDoUpdate({
+				target: trackingListSnapshots.accountId,
+				set: snapshot,
+			})
+			.run();
 	}
 }
