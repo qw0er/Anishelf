@@ -469,6 +469,14 @@ test("real prepared media, history and credentials survive legacy migration and 
 			);
 			expect(issue.ok).toBe(true);
 			accessLink = ((await issue.json()) as { url: string }).url;
+			const externalUpgraded = await fetch(
+				new URL(accessLink, upgraded.origin),
+				{
+					headers: { Range: "bytes=0-31" },
+				},
+			);
+			expect(externalUpgraded.status).toBe(206);
+			expect((await externalUpgraded.arrayBuffer()).byteLength).toBe(32);
 			const artwork = await fetch(
 				new URL(`/api/metadata/artwork/${artworkId}`, upgraded.origin),
 				{ headers: apiHeaders },
@@ -487,7 +495,19 @@ test("real prepared media, history and credentials survive legacy migration and 
 		const cleared = await startBackendForStorage();
 		try {
 			await waitForLibrary(cleared.origin);
-			const external = await fetch(new URL(accessLink, cleared.origin), {
+			const expired = await fetch(new URL(accessLink, cleared.origin), {
+				headers: { Range: "bytes=0-31" },
+			});
+			expect(expired.status).toBe(401);
+			await expired.arrayBuffer();
+			const reissued = await fetch(
+				new URL(`/api/media/${file.id}/access-link`, cleared.origin),
+				{ method: "POST", headers: apiHeaders },
+			);
+			expect(reissued.ok).toBe(true);
+			const clearedAccessLink = ((await reissued.json()) as { url: string })
+				.url;
+			const external = await fetch(new URL(clearedAccessLink, cleared.origin), {
 				headers: { Range: "bytes=0-31" },
 			});
 			expect(external.status).toBe(206);
