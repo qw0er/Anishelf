@@ -35,7 +35,7 @@
 		"test:installer": "node scripts/test-installer.mjs",
 		"test:deployment": "npm run test:installer && node --test deployment/qbittorrent-init.test.mjs deployment/jackett-init.test.mjs",
 		"test": "npm run architecture:test && npm run test:deployment && npm run test --workspace @anishelf/web && npm run test --workspace @anishelf/desktop && npm run test --workspace @anishelf/client-core && npm run test --workspace @anishelf/anime-identification && npm run test --workspace @anishelf/media-tools && npm run test --workspace @anishelf/backend && npm run test --workspace @anishelf/client-ui",
-		"test:all": "npm test && npm run test:e2e",
+		"test:all": "npm run check && npm test && npm run test:e2e",
 		"test:e2e": "npm run test:e2e:web && npm run test:e2e:desktop",
 		"pretest:e2e:web": "npm run build --workspace @anishelf/backend --workspace @anishelf/web",
 		"test:e2e:web": "playwright test",
