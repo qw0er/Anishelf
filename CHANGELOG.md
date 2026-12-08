@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.6
+
+### Fixed
+
+- Ensure the mobile PWA service worker registers even when the document is
+  already loaded, disables HTTP script caching, checks for updates when
+  resuming or reconnecting, and reloads cleanly on subsequent updates.
+- Make the mobile PWA status bar follow the system and selected theme by using
+  `prefers-color-scheme` `theme-color` metadata, replacing meta tags on theme
+  changes, and enabling `viewport-fit=cover`.
+
 ## 3.0.5
 
 ### Added
