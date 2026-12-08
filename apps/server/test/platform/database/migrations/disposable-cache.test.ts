@@ -2,7 +2,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { expect, test } from "vitest";
+import type { Logger } from "pino";
+import { expect, test, vi } from "vitest";
+import { openCacheDatabase } from "../../../../src/app/bootstrap/cache-database.js";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 
@@ -96,5 +98,99 @@ test("imports legacy inspections and keeps durable state when the cache is clear
 		}
 	} finally {
 		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("rebuilds cache.sqlite when the schema fingerprint changes and preserves data when unchanged", async () => {
+	const cacheDir = await mkdtemp(join(tmpdir(), "anishelf-cache-schema-"));
+	const cachePath = join(cacheDir, "cache.sqlite");
+	const info = vi.fn();
+	const warn = vi.fn();
+	const logger = { info, warn } as unknown as Logger;
+	try {
+		// 1. Fresh cache database sets a non-zero schema fingerprint and preserves data across restarts.
+		const initial = openCacheDatabase(cacheDir, logger);
+		const fingerprint = Number(
+			initial.pragma("user_version", { simple: true }),
+		);
+		expect(fingerprint).toBeGreaterThan(0);
+		initial
+			.prepare(
+				"INSERT INTO catalog_review_results (id, result) VALUES ('r1', '{}')",
+			)
+			.run();
+		initial.close();
+		expect(info).not.toHaveBeenCalled();
+
+		const reopened = openCacheDatabase(cacheDir, logger);
+		expect(
+			reopened.prepare("SELECT id FROM catalog_review_results").all(),
+		).toEqual([{ id: "r1" }]);
+		expect(reopened.pragma("user_version", { simple: true })).toBe(fingerprint);
+		reopened.close();
+		expect(info).not.toHaveBeenCalled();
+
+		// 2. Different user_version triggers a clean rebuild and drops stale schema/data.
+		const outdated = new Database(cachePath);
+		outdated.exec(`
+			DROP TABLE catalog_review_results;
+			CREATE TABLE catalog_review_results (id TEXT PRIMARY KEY NOT NULL, legacy_col TEXT NOT NULL);
+			INSERT INTO catalog_review_results VALUES ('stale', 'old');
+		`);
+		const previousVersion = fingerprint === 1 ? 2 : 1;
+		outdated.pragma(`user_version = ${previousVersion}`);
+		outdated.close();
+
+		const rebuilt = openCacheDatabase(cacheDir, logger);
+		try {
+			expect(rebuilt.pragma("user_version", { simple: true })).toBe(
+				fingerprint,
+			);
+			expect(
+				rebuilt.prepare("SELECT id, result FROM catalog_review_results").all(),
+			).toEqual([]);
+			expect(info).toHaveBeenCalledWith(
+				{
+					event: "database.cache_schema_changed",
+					previousVersion,
+					expectedVersion: fingerprint,
+				},
+				"Rebuilding the disposable cache database after a schema change.",
+			);
+		} finally {
+			rebuilt.close();
+		}
+
+		// 3. Unversioned legacy cache.sqlite (tables present, user_version = 0) is also rebuilt.
+		info.mockClear();
+		const unversioned = new Database(cachePath);
+		unversioned.exec(
+			"INSERT INTO catalog_review_results (id, result) VALUES ('legacy', '{}')",
+		);
+		unversioned.pragma("user_version = 0");
+		unversioned.close();
+
+		const upgraded = openCacheDatabase(cacheDir, logger);
+		try {
+			expect(upgraded.pragma("user_version", { simple: true })).toBe(
+				fingerprint,
+			);
+			expect(
+				upgraded.prepare("SELECT id FROM catalog_review_results").all(),
+			).toEqual([]);
+			expect(info).toHaveBeenCalledWith(
+				{
+					event: "database.cache_schema_changed",
+					previousVersion: 0,
+					expectedVersion: fingerprint,
+				},
+				"Rebuilding the disposable cache database after a schema change.",
+			);
+		} finally {
+			upgraded.close();
+		}
+		expect(warn).not.toHaveBeenCalled();
+	} finally {
+		await rm(cacheDir, { recursive: true, force: true });
 	}
 });

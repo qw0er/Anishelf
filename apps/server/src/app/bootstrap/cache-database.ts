@@ -1,7 +1,14 @@
+import { createHash } from "node:crypto";
 import { lstatSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { Logger } from "pino";
+
+/**
+ * Bump when cached JSON payload formats change incompatibly without altering SQL DDL.
+ * SQL DDL changes automatically invalidate the schema fingerprint.
+ */
+const cacheSchemaVersion = 1;
 
 const cacheSchema = `
 	CREATE TABLE IF NOT EXISTS media_inspections (
@@ -103,6 +110,35 @@ const cacheSchema = `
 	);
 `;
 
+function computeSchemaFingerprint(version: number, ddl: string): number {
+	const digest = createHash("sha256").update(`${version}\n${ddl}`).digest();
+	// Keep a positive non-zero 31-bit integer so it fits SQLite's signed 32-bit
+	// PRAGMA user_version and never collides with the uninitialized default (0).
+	return digest.readUInt32BE(0) & 0x7fffffff || 1;
+}
+
+const cacheSchemaFingerprint = computeSchemaFingerprint(
+	cacheSchemaVersion,
+	cacheSchema,
+);
+
+class CacheSchemaMismatchError extends Error {
+	constructor(
+		readonly currentVersion: number,
+		readonly expectedVersion: number,
+	) {
+		super(
+			`Cache schema version mismatch (found ${currentVersion}, expected ${expectedVersion}).`,
+		);
+		this.name = "CacheSchemaMismatchError";
+	}
+}
+
+function removeDatabaseFiles(path: string): void {
+	for (const suffix of ["", "-wal", "-shm", "-journal"])
+		rmSync(`${path}${suffix}`, { force: true });
+}
+
 function open(path: string): Database.Database {
 	const connection = new Database(path);
 	try {
@@ -111,10 +147,26 @@ function open(path: string): Database.Database {
 			throw Object.assign(new Error("SQLite cache integrity check failed."), {
 				code: "SQLITE_CORRUPT",
 			});
+		const currentVersion = Number(
+			connection.pragma("user_version", { simple: true }),
+		);
+		const existingTables = connection
+			.prepare(
+				"SELECT count(*) AS count FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+			)
+			.get() as { count: number };
+		const isFreshDatabase = currentVersion === 0 && existingTables.count === 0;
+		if (!isFreshDatabase && currentVersion !== cacheSchemaFingerprint)
+			throw new CacheSchemaMismatchError(
+				currentVersion,
+				cacheSchemaFingerprint,
+			);
 		connection.pragma("journal_mode = WAL");
 		connection.pragma("synchronous = OFF");
 		connection.pragma("foreign_keys = ON");
 		connection.exec(cacheSchema);
+		if (currentVersion !== cacheSchemaFingerprint)
+			connection.pragma(`user_version = ${cacheSchemaFingerprint}`);
 		return connection;
 	} catch (error) {
 		connection.close();
@@ -144,13 +196,24 @@ export function openCacheDatabase(
 		try {
 			return open(path);
 		} catch (error) {
+			if (error instanceof CacheSchemaMismatchError) {
+				logger?.info(
+					{
+						event: "database.cache_schema_changed",
+						previousVersion: error.currentVersion,
+						expectedVersion: error.expectedVersion,
+					},
+					"Rebuilding the disposable cache database after a schema change.",
+				);
+				removeDatabaseFiles(path);
+				return open(path);
+			}
 			if (!isCorruption(error)) throw error;
 			logger?.warn(
 				{ event: "database.cache_corrupt", err: error },
 				"Rebuilding the disposable cache database.",
 			);
-			for (const suffix of ["", "-wal", "-shm", "-journal"])
-				rmSync(`${path}${suffix}`, { force: true });
+			removeDatabaseFiles(path);
 			return open(path);
 		}
 	} catch (error) {

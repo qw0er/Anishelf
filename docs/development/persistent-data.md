@@ -33,7 +33,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 
 | Path | Purpose | Disposition | Owner |
 | --- | --- | --- | --- |
-| `<cacheDir>/cache.sqlite` (`-wal`, `-shm`) | Disposable SQLite cache database (`synchronous = OFF`, auto-recreated on corruption) — 11 cache tables | Disposable cache | `apps/server/src/app/bootstrap/cache-database.ts` |
+| `<cacheDir>/cache.sqlite` (`-wal`, `-shm`) | Disposable SQLite cache database (`synchronous = OFF`, auto-recreated on corruption or schema change) — 11 cache tables | Disposable cache | `apps/server/src/app/bootstrap/cache-database.ts` |
 | `<cacheDir>/metadata-artwork/<sha256>` | Cached provider covers and banners (WebP, 600px covers, 1,440px banners, 256 MiB disk LRU + 24 MiB in-memory hot-read LRU) | Disposable cache | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
 | `<cacheDir>/media-processing/job-*/` | Active transcode staging workspaces; cleared on startup | Disposable cache | `apps/server/src/modules/media/preparation/execution/infrastructure/files.ts` |
 | `acquisition/source-cooldowns.json` | Retired upstream rate-limit cooldown file | Replaced by pure in-memory cooldowns in `SourceRequestGate` | `apps/server/src/modules/acquisition/sources/application/gate.ts` |
@@ -199,7 +199,7 @@ Operators can clear the entire server cache after stopping the backend and waiti
 | Database | Pragmas & Maintenance |
 | --- | --- |
 | **Main DB (`anishelf.sqlite`)** | Keep `foreign_keys = ON`, `busy_timeout`, WAL and `synchronous = FULL` as the baseline. Benchmark `cache_size = -32000` and `temp_store = MEMORY` against peak memory and latency. On graceful shutdown, drain writers before `PRAGMA optimize` and `wal_checkpoint(TRUNCATE)`. |
-| **Cache DB (`cache.sqlite`)** | WAL with `synchronous = OFF` for rebuildable data. Recreate a missing database. On confirmed corruption, close connections before replacing the database and its WAL sidecars. For lock contention, permission errors, I/O failures or a full disk, preserve the files, log the cause and bypass the cache where possible. |
+| **Cache DB (`cache.sqlite`)** | WAL with `synchronous = OFF` for rebuildable data. Recreate a missing database. Track the schema fingerprint in `PRAGMA user_version` and rebuild the database and its WAL sidecars when the schema changes. On confirmed corruption, close connections before replacing the database and its WAL sidecars. For lock contention, permission errors, I/O failures or a full disk, preserve the files, log the cause and bypass the cache where possible. |
 | **Desktop offline DB (`offline-cache/index.sqlite`)** | Enable `journal_mode = WAL` and `busy_timeout`. |
 
 Set `auto_vacuum = INCREMENTAL` before creating tables in a new main database. Read the existing mode on upgrade. Converting an existing database from `NONE` requires a full `VACUUM` after setting the mode. Schedule this separately from startup, with an exclusive maintenance window, a recoverable backup and space for the rebuild. Defer if these conditions are unavailable. Verify the resulting mode before scheduling bounded `incremental_vacuum` runs. [SQLite auto-vacuum](https://www.sqlite.org/pragma.html#pragma_auto_vacuum)
