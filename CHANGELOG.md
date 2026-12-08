@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.0.5
+
+### Added
+
+- Show total page counts in paginated views and add direct page jump controls.
+
+### Changed
+
+- Separate disposable caches and ephemeral state from the durable database into
+  `cache.sqlite`, and automatically rebuild the cache database on schema
+  changes.
+- Persist tracking snapshots in `cache.sqlite` with 15-minute freshness and
+  extend refresh intervals for low-churn metadata, Jackett capabilities, and
+  update checks.
+
 ## 3.0.4
 
 ### Changed
