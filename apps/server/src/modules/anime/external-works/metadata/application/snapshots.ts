@@ -22,6 +22,12 @@ import type { MetadataIdentities } from "./identities.js";
 import { metadataStorage } from "./operations.js";
 import { projectEnvelope, projectPage } from "./results.js";
 
+function fallbackFreshnessMs(kind: MetadataSnapshot["kind"]): number {
+	if (kind === "relations") return metadataDefaults.relationsFreshMs;
+	if (kind === "airing") return metadataDefaults.airingFreshMs;
+	return metadataDefaults.detailFreshMs;
+}
+
 export class MetadataSnapshots {
 	constructor(
 		private readonly source: Pick<SourceMetadataApi, "snapshot" | "current">,
@@ -165,7 +171,7 @@ export class MetadataSnapshots {
 				fetchedAt: value.fetchedAt,
 				expiresAt: entries.length
 					? Math.min(...entries.map((entry) => entry.expiresAt))
-					: Date.now() + metadataDefaults.detailFreshMs,
+					: Date.now() + fallbackFreshnessMs(kind),
 				accessedAt: Date.now(),
 				failure: null,
 			}),

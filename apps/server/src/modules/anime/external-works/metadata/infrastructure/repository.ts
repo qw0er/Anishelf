@@ -30,7 +30,8 @@ export class MetadataRepository implements MetadataStore {
 		16 * 1024 ** 2,
 		7 * 86_400_000,
 	);
-	private readonly airing = this.transientCache(100, 8 * 1024 ** 2, 3_600_000);
+	// Retain transient airing entries past airingFreshMs to preserve stale-while-revalidate behavior.
+	private readonly airing = this.transientCache(100, 8 * 1024 ** 2, 86_400_000);
 	private readonly accessed = new Map<string, number>();
 	private flushTimer?: NodeJS.Timeout | undefined;
 

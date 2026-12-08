@@ -177,7 +177,7 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			{ reference, page, perPage, version: policy.relationsProjectionVersion },
 			options,
 			(signal) => provider.relations(reference, page, perPage, signal),
-			() => policy.detailFreshMs,
+			() => policy.relationsFreshMs,
 		);
 	}
 	airing(

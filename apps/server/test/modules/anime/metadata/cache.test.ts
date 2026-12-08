@@ -370,3 +370,57 @@ test("airtime alone does not invalidate the display detail cache", async () => {
 	expect(due.stale).toBe(false);
 	expect(due.fetchedAt).toBe(snapshot.fetchedAt);
 });
+
+test("relations revalidate only after their 7-day freshness interval", async () => {
+	let now = 1000;
+	const fetcher = transport();
+	const { application } = await setup(fetcher, () => now);
+	const first = await application.relations(reference);
+	expect(first.stale).toBe(false);
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	now = first.fetchedAt + metadataDefaults.relationsFreshMs - 1;
+	expect((await application.relations(reference)).stale).toBe(false);
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	now++;
+	expect(application.snapshot(first.snapshotId).stale).toBe(true);
+	expect((await application.relations(reference)).stale).toBe(true);
+	await vi.waitFor(() =>
+		expect(application.snapshot(first.snapshotId).stale).toBe(false),
+	);
+	expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+test("airing schedules stay fresh for 6 hours or until the next episode airs", async () => {
+	let now = 1_800_000_000_000;
+	const fetcher = transport();
+	const { application } = await setup(fetcher, () => now);
+	const first = await application.airing(reference);
+	expect(first.stale).toBe(false);
+	now = first.fetchedAt + metadataDefaults.airingFreshMs - 1;
+	expect((await application.airing(reference)).stale).toBe(false);
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	now++;
+	expect((await application.airing(reference)).stale).toBe(true);
+	await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+
+	const soonSec = Math.floor(now / 1000) + 30;
+	fetcher.mockResolvedValueOnce(
+		Response.json({
+			data: {
+				Media: {
+					airingSchedule: {
+						pageInfo: { currentPage: 1, perPage: 25, hasNextPage: false },
+						nodes: [{ id: 101, episode: 2, airingAt: soonSec }],
+					},
+				},
+			},
+		}),
+	);
+	const refSoon = { ...reference, id: "154588" };
+	const second = await application.airing(refSoon);
+	expect(second.stale).toBe(false);
+	now = soonSec * 1000 - 1;
+	expect((await application.airing(refSoon)).stale).toBe(false);
+	now = soonSec * 1000;
+	expect((await application.airing(refSoon)).stale).toBe(true);
+});

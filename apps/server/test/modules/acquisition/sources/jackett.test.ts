@@ -11,6 +11,7 @@ import { SourceRequestGate } from "../../../../src/modules/acquisition/sources/i
 import { JackettClient } from "../../../../src/modules/acquisition/sources/jackett/client.js";
 import { JackettConfigurationFile } from "../../../../src/modules/acquisition/sources/jackett/configuration.js";
 import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
+import { jackettPolicy } from "../../../../src/modules/acquisition/sources/jackett/policy.js";
 import { JackettTransport } from "../../../../src/modules/acquisition/sources/jackett/transport.js";
 import { titleQueries } from "../../../../src/modules/acquisition/sources/jackett/validation.js";
 import {
@@ -182,6 +183,31 @@ test("Jackett allows slow search pages and logs each successful HTTP request onc
 		durationMs: expect.any(Number),
 		count: 1,
 		offset: 0,
+	});
+	f.agent.assertNoPendingInterceptors();
+});
+
+test("capabilities stay cached for 6 hours before revalidating", async () => {
+	let now = 1000;
+	const f = wire({ now: () => now });
+	f.api({ t: "caps" }, caps);
+	expect(await f.client.capabilities("example", signal())).toEqual({
+		search: true,
+		limit: 2,
+	});
+	now += jackettPolicy.capabilitiesTtlMs - 1;
+	expect(await f.client.capabilities("example", signal())).toEqual({
+		search: true,
+		limit: 2,
+	});
+	now += 1;
+	f.api(
+		{ t: "caps" },
+		'<caps><limits max="100" default="10"/><searching><search available="yes" supportedParams="q"/></searching></caps>',
+	);
+	expect(await f.client.capabilities("example", signal())).toEqual({
+		search: true,
+		limit: 10,
 	});
 	f.agent.assertNoPendingInterceptors();
 });

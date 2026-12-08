@@ -43,7 +43,8 @@ export class JackettClient {
 	}
 	async capabilities(id: string, signal: AbortSignal) {
 		indexerId(id);
-		const result = await this.caps.read(id, signal, async (shared) => ({
+		const key = JSON.stringify([this.transport.generation, id]);
+		const result = await this.caps.read(key, signal, async (shared) => ({
 			value: (await this.response(id, { t: "caps" }, shared, capabilities))
 				.value,
 			ttlMs: jackettPolicy.capabilitiesTtlMs,

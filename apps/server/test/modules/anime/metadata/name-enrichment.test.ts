@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
+import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
 	ProviderCapabilities,
@@ -186,7 +187,14 @@ test("verification expires and never promotes supplemental names to primary titl
 		kind: "alias",
 		language: "en",
 	});
-	await vi.advanceTimersByTimeAsync(10 * 60_000);
+	await vi.advanceTimersByTimeAsync(metadataDefaults.nameEvidenceFreshMs - 1);
+	expect(f.names.cached(envelope(f.one)).data.titles).toContainEqual({
+		value: "Peer English",
+		searchKind: "english",
+		kind: "alias",
+		language: "en",
+	});
+	await vi.advanceTimersByTimeAsync(1);
 	expect(f.names.cached(envelope(f.one)).data.titles).toEqual(f.one.titles);
 });
 
@@ -518,3 +526,97 @@ test.each([
 		});
 	},
 );
+
+test("evidence cache uses LRU eviction when exceeding maxEntries", async () => {
+	const pair = (id: string) => {
+		const a = work("one", id);
+		const b = work("two", id);
+		a.titles = [
+			{ value: `原名-${id}`, kind: "native", language: null },
+			{ value: `one-alias-${id}`, kind: "alias", language: null },
+		];
+		b.titles = [
+			{ value: `原名-${id}`, kind: "native", language: null },
+			{ value: `two-alias-${id}`, kind: "alias", language: null },
+		];
+		return [a, b] as const;
+	};
+	const [one1, two1] = pair("1");
+	const [one2, two2] = pair("2");
+	const [one3, two3] = pair("3");
+	const items = [one1, two1, one2, two2, one3, two3];
+	const source: Pick<
+		SourceMetadataApi,
+		"providers" | "search" | "get" | "current"
+	> = {
+		providers: () =>
+			["one", "two"].map(
+				(key) =>
+					({
+						key,
+						version: "test",
+						search: true,
+						details: true,
+						relations: false,
+						airing: false,
+						streamingLinks: false,
+						canonicalEpisodes: false,
+					}) satisfies ProviderCapabilities,
+			),
+		search: async (request) =>
+			envelope({
+				items: items.filter(
+					(item) =>
+						item.reference.provider === request.provider &&
+						item.titles.some((title) => title.value === request.query),
+				),
+				page: 1,
+				perPage: 50,
+				hasNextPage: false,
+			}),
+		get: async (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			if (!found) throw new Error("Not found");
+			return envelope(found);
+		},
+		current: (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			return found ? envelope(found) : null;
+		},
+	};
+	const names = new MetadataNameEnrichment(source, undefined, {
+		maxEntries: 4,
+	});
+	await names.enrich(envelope(one1));
+	await names.enrich(envelope(one2));
+	expect(names.cached(envelope(one1)).data.titles).toContainEqual({
+		value: "two-alias-1",
+		kind: "alias",
+		language: null,
+	});
+	expect(names.cached(envelope(two1)).data.titles).toContainEqual({
+		value: "one-alias-1",
+		kind: "alias",
+		language: null,
+	});
+	await names.enrich(envelope(one3));
+	expect(names.cached(envelope(one2)).data.titles).toEqual(one2.titles);
+	expect(names.cached(envelope(one1)).data.titles).toContainEqual({
+		value: "two-alias-1",
+		kind: "alias",
+		language: null,
+	});
+	expect(names.cached(envelope(one3)).data.titles).toContainEqual({
+		value: "two-alias-3",
+		kind: "alias",
+		language: null,
+	});
+});

@@ -3,7 +3,7 @@ export const jackettPolicy = {
 	requestTimeoutMs: 30_000,
 	searchTimeoutMs: 90_000,
 	slowSearchMs: 30_000,
-	capabilitiesTtlMs: 15 * 60_000,
+	capabilitiesTtlMs: 6 * 60 * 60_000,
 	pageTtlMs: 10 * 60_000,
 	emptyPageTtlMs: 5 * 60_000,
 	maximumKeywords: 4,

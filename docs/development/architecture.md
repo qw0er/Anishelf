@@ -704,7 +704,8 @@ follows the [upstream policy](https://github.com/bangumi/api/blob/master/docs-ra
 
 The existing source-keyed persistent cache coalesces identical requests and retains
 usable stale snapshots after failures. Successful searches stay fresh for 24 hours,
-empty searches for 15 minutes, and Bangumi details for 24 hours or seven days for finished works. Refresh failure
+empty searches for 15 minutes, Bangumi details for 24 hours or seven days for finished works,
+relations for seven days, and airing schedules for six hours (or until the next scheduled episode airs). Refresh failure
 cooldowns are retained on existing snapshots. Artwork uses the existing bounded
 cache and only allows `lain.bgm.tv` in addition to AniList's image host.
 

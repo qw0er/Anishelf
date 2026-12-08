@@ -205,7 +205,7 @@ Every cache hit still runs the consumer's current local/profile assessment and
 permission checks.
 
 Jackett raw pages have bounded, connection-scoped caches (10 minutes for matches,
-five for empty pages, at most 128 pages / 10 MiB); capability results last 15 minutes.
+five for empty pages, at most 128 pages / 10 MiB); capability results last six hours.
 Identical in-flight requests coalesce, and canceling one reader leaves other
 readers running. All consumers search each configured title keyword and merge
 results by release ID before business assessment. Eligible results never stop later

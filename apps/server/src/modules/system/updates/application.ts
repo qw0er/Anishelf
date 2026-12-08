@@ -3,7 +3,7 @@ import type { Logger } from "pino";
 import { compare, valid } from "semver";
 
 const repository = "https://github.com/qw0er/Anishelf";
-const cacheMs = 5 * 60 * 1000;
+const cacheMs = 60 * 60 * 1000;
 
 export class UpdateChecker {
 	private cached: UpdateCheck | undefined;
@@ -16,13 +16,23 @@ export class UpdateChecker {
 		private readonly fetchRelease: typeof fetch = fetch,
 	) {}
 
-	check(): Promise<UpdateCheck> {
+	check(options: { force?: boolean } = {}): Promise<UpdateCheck> {
 		if (this.pending) return this.pending;
 		if (Date.now() < this.failedUntil)
 			return Promise.reject(new Error("Update check temporarily unavailable."));
-		if (this.cached && Date.now() < this.expiresAt)
+		const forced = Boolean(options.force);
+		if (!forced && this.cached && Date.now() < this.expiresAt) {
+			this.logger.debug(
+				{
+					event: "system.update_check_cached",
+					status: this.cached.status,
+					version: this.cached.latest?.version,
+				},
+				"Returning cached update check result.",
+			);
 			return Promise.resolve(this.cached);
-		this.pending = this.load()
+		}
+		this.pending = this.load(forced)
 			.then((result) => {
 				this.cached = result;
 				this.expiresAt = Date.now() + cacheMs;
@@ -43,7 +53,7 @@ export class UpdateChecker {
 		return this.pending;
 	}
 
-	private async load(): Promise<UpdateCheck> {
+	private async load(forced: boolean): Promise<UpdateCheck> {
 		const response = await this.fetchRelease(
 			"https://api.github.com/repos/qw0er/Anishelf/releases/latest",
 			{
@@ -100,6 +110,7 @@ export class UpdateChecker {
 				event: "system.update_checked",
 				status: result.status,
 				version: result.latest?.version,
+				forced,
 			},
 			"Update check completed.",
 		);

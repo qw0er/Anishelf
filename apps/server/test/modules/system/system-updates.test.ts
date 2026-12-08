@@ -56,18 +56,55 @@ test("distinguishes no release from upstream failure and backs off failures", as
 		.fn<typeof fetch>()
 		.mockResolvedValueOnce(new Response(null, { status: 404 }))
 		.mockResolvedValue(new Response(null, { status: 403 }));
+	vi.useFakeTimers();
 	const checker = new UpdateChecker(current, logger, fetcher);
 	expect(await checker.check()).toMatchObject({
 		status: "no-release",
 		latest: null,
 	});
-	vi.useFakeTimers();
-	vi.advanceTimersByTime(300_001);
+	vi.advanceTimersByTime(60 * 60 * 1000 - 1);
+	expect(await checker.check()).toMatchObject({
+		status: "no-release",
+		latest: null,
+	});
+	expect(fetcher).toHaveBeenCalledTimes(1);
+	vi.advanceTimersByTime(2);
 	await expect(checker.check()).rejects.toThrow("403");
 	await expect(checker.check()).rejects.toThrow("temporarily unavailable");
 	expect(fetcher).toHaveBeenCalledTimes(2);
 	vi.advanceTimersByTime(30_001);
 	await expect(checker.check()).rejects.toThrow("403");
+	expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+test("force check bypasses the 1-hour cache while respecting failure backoff and coalescing", async () => {
+	let resolveSecond!: (value: Response) => void;
+	const fetcher = vi
+		.fn<typeof fetch>()
+		.mockResolvedValueOnce(release("v1.10.0"))
+		.mockImplementationOnce(
+			() =>
+				new Promise<Response>((resolve) => {
+					resolveSecond = resolve;
+				}),
+		)
+		.mockResolvedValueOnce(new Response(null, { status: 503 }));
+	vi.useFakeTimers();
+	const checker = new UpdateChecker(current, logger, fetcher);
+	const cached = await checker.check();
+	expect(cached.latest?.version).toBe("v1.10.0");
+
+	const forcedOne = checker.check({ force: true });
+	const forcedTwo = checker.check({ force: true });
+	expect(forcedTwo).toBe(forcedOne);
+	resolveSecond(release("v1.11.0"));
+	expect((await forcedOne).latest?.version).toBe("v1.11.0");
+	expect(fetcher).toHaveBeenCalledTimes(2);
+
+	await expect(checker.check({ force: true })).rejects.toThrow("503");
+	await expect(checker.check({ force: true })).rejects.toThrow(
+		"temporarily unavailable",
+	);
 	expect(fetcher).toHaveBeenCalledTimes(3);
 });
 

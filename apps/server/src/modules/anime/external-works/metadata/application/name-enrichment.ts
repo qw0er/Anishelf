@@ -1,4 +1,5 @@
 import { workKey } from "@anishelf/contracts/references";
+import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import { abortable } from "../../../../../shared/abortable.js";
 import { metadataDefaults } from "../defaults.js";
@@ -52,7 +53,8 @@ export interface NameVerificationOptions {
 }
 /** Names-only evidence. Never associates identities, fields, episodes or Tracking targets. */
 export class MetadataNameEnrichment {
-	private readonly evidence = new Map<string, Evidence>();
+	private readonly freshMs: number;
+	private readonly evidence: LRUCache<string, Evidence>;
 	private readonly pending = new Map<string, Promise<void>>();
 	constructor(
 		private readonly source: Pick<
@@ -60,10 +62,30 @@ export class MetadataNameEnrichment {
 			"get" | "current" | "search" | "providers"
 		>,
 		private readonly logger?: Logger,
-	) {}
+		options: { freshMs?: number; maxEntries?: number } = {},
+	) {
+		this.freshMs = options.freshMs ?? metadataDefaults.nameEvidenceFreshMs;
+		this.evidence = new LRUCache<string, Evidence>({
+			max: options.maxEntries ?? metadataDefaults.nameEvidenceMaximumEntries,
+			ttl: this.freshMs,
+		});
+	}
 	cached<T extends WorkSummary>(value: CachedMetadata<T>): CachedMetadata<T> {
-		const entry = this.evidence.get(workKey(value.data.reference));
-		if (!entry || entry.expiresAt <= Date.now() || !fresh(value)) return value;
+		const key = workKey(value.data.reference);
+		const entry = this.evidence.get(key);
+		if (!entry) return value;
+		if (entry.expiresAt <= Date.now()) {
+			this.evidence.delete(key);
+			this.logger?.debug(
+				{
+					event: "metadata.name_evidence_expired",
+					provider: value.data.reference.provider,
+				},
+				"Cached cross-source name correspondence expired.",
+			);
+			return value;
+		}
+		if (!fresh(value)) return value;
 		const own = this.source.current(value.data.reference),
 			peer = this.source.current(entry.peer);
 		if (
@@ -339,18 +361,18 @@ export class MetadataNameEnrichment {
 
 		const otherBasis = nameFingerprint(other);
 		if (!otherBasis) return;
-		if (this.evidence.size >= 500) this.evidence.clear();
+		const now = Date.now();
 		this.evidence.set(workKey(work.reference), {
 			ownSignature: basis,
 			peerSignature: otherBasis,
 			peer: other.reference,
-			expiresAt: Date.now() + 10 * 60_000,
+			expiresAt: now + this.freshMs,
 		});
 		this.evidence.set(workKey(other.reference), {
 			ownSignature: otherBasis,
 			peerSignature: basis,
 			peer: work.reference,
-			expiresAt: Date.now() + 10 * 60_000,
+			expiresAt: now + this.freshMs,
 		});
 		this.logger?.debug(
 			{
@@ -360,6 +382,7 @@ export class MetadataNameEnrichment {
 				matchedTitleCount: explicitNames(origin.data).filter((name) =>
 					explicitNames(other).includes(name),
 				).length,
+				ttlMs: this.freshMs,
 			},
 			"Unique names-only correspondence verified with corroborated titles and release-scope safeguards.",
 		);
