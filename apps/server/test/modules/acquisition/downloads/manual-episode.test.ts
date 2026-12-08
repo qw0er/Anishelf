@@ -166,7 +166,6 @@ test("an uploaded torrent persists across restart and imports only the manually 
 	expect(accepted.statusCode).toBe(200);
 	const { intentId } = accepted.json();
 	expect(JSON.stringify(f.worker.activity(key))).not.toContain("example.org");
-	await f.restart();
 	expect(await f.worker.requestManualEpisode(command)).toEqual({
 		accepted: true,
 		intentId,
@@ -175,6 +174,7 @@ test("an uploaded torrent persists across restart and imports only the manually 
 	await expect(
 		f.worker.requestManualEpisode({ ...command, videoIndex: 2 }),
 	).rejects.toMatchObject({ code: "ACQUISITION_CONFLICT" });
+	await f.restart();
 	await f.worker.tick();
 	expect(priorities).toEqual([1, 1, 0]);
 	expect(inspect.mock.calls[1]?.[0].source).toMatchObject({
@@ -470,6 +470,9 @@ test("manual pack mapping uses one transfer and retains the shared source for ea
 	});
 	expect(submission.status).toBe(200);
 	const result = (await submission.json()) as EpisodeBatchResult;
+	expect((await f.worker.requestManualBatch(command)).items).toEqual(
+		result.items.map((item) => ({ ...item, existing: true })),
+	);
 	await f.restart();
 	for (const { intentId } of result.items) {
 		if (!intentId) throw new Error("Missing manual claim.");
@@ -477,9 +480,6 @@ test("manual pack mapping uses one transfer and retains the shared source for ea
 			magnet,
 		);
 	}
-	expect((await f.worker.requestManualBatch(command)).items).toEqual(
-		result.items.map((item) => ({ ...item, existing: true })),
-	);
 	await f.worker.tick();
 	expect(f.add).toHaveBeenCalledTimes(1);
 	expect(priorities).toEqual([1, 1, 1]);

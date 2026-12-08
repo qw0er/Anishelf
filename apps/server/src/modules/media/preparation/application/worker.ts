@@ -68,7 +68,7 @@ export class PreparationWorker {
 		// Never acknowledge cancellation before the processor's temporary ownership is released.
 		try {
 			if (processed) await this.context.processing.release(processed.id);
-			if (failure)
+			if (failure && !this.context.closed)
 				await this.artifacts.finishFailure(task.id, failure, progress);
 		} finally {
 			this.context.liveProgress.delete(task.id);

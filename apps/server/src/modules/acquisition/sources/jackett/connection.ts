@@ -36,7 +36,8 @@ export class JackettConnection {
 		try {
 			const value = await this.store.read();
 			if (value) {
-				this.hasSavedConfiguration = true;
+				this.hasSavedConfiguration =
+					value.connection !== null || value.configured !== false;
 				if (value.connection) this.validate(value.connection);
 				this.saved = value;
 			}
@@ -167,6 +168,7 @@ export class JackettConnection {
 			const value: JackettConfiguration = {
 				version: 1,
 				generation: randomUUID(),
+				configured: true,
 				connection: change(),
 			};
 			await this.store.write(value);

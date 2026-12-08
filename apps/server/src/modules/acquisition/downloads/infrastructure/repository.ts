@@ -12,6 +12,7 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
+import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../platform/database/store.js";
 import {
 	type DownloadDestination,
@@ -30,7 +31,6 @@ import {
 } from "./records.js";
 import {
 	acquisitionEpisodeClaims as claims,
-	acquisitionRequestCommands as commands,
 	acquisitionDestination as destination,
 	acquisitionDirectories as directories,
 	acquisitionTransferFiles as files,
@@ -45,8 +45,13 @@ const terminalStates: DownloadIntent["state"][] = [
 	"missing",
 	"blocked",
 ];
+const commandCachePolicy = { max: 2_000, ttl: 10 * 60_000 };
 
 export class DownloadRepository implements DownloadStore {
+	private readonly commands = new LRUCache<
+		string,
+		{ requestId: string; fingerprint: string | null }
+	>(commandCachePolicy);
 	readonly declinedFile: DownloadStore["declinedFile"];
 	readonly fileSelection: DownloadStore["fileSelection"];
 	readonly ownedFileSelection: DownloadStore["ownedFileSelection"];
@@ -213,30 +218,22 @@ export class DownloadRepository implements DownloadStore {
 		);
 	}
 	episodeCommand(commandId: string) {
-		const row = this.project(this.store)
-			.innerJoin(commands, eq(commands.requestId, requests.id))
-			.where(eq(commands.id, commandId))
-			.get();
-		return row ? readDownloadRequest(row) : null;
+		const receipt = this.commands.get(commandId);
+		if (!receipt) return null;
+		return this.intent(receipt.requestId);
 	}
 	episodeCommandFingerprint(commandId: string) {
-		return (
-			this.store
-				.select({ fingerprint: commands.fingerprint })
-				.from(commands)
-				.where(eq(commands.id, commandId))
-				.get()?.fingerprint ?? null
-		);
+		return this.commands.get(commandId)?.fingerprint ?? null;
 	}
 	saveEpisodeCommand(
 		commandId: string,
 		requestId: string,
 		fingerprint?: string,
 	) {
-		this.store
-			.insert(commands)
-			.values({ id: commandId, requestId, fingerprint: fingerprint ?? null })
-			.run();
+		this.commands.set(commandId, {
+			requestId,
+			fingerprint: fingerprint ?? null,
+		});
 	}
 	manualEpisodeSource(requestId: string) {
 		const plan = this.savedManualPlan(requestId);
@@ -377,10 +374,56 @@ export class DownloadRepository implements DownloadStore {
 				)
 					return false;
 				writeDownloadRequest(store, data, current.transfer, files);
+				if (
+					data.state === "bound" ||
+					data.state === "available" ||
+					data.state === "missing"
+				)
+					this.clearSubmittedManualBlob(store, data.id);
 				return true;
 			},
 			{ behavior: "immediate" },
 		);
+	}
+	private clearSubmittedManualBlob(store: Store, requestId: string) {
+		const row = store
+			.select({ plan: manualSources.plan })
+			.from(manualSources)
+			.where(eq(manualSources.requestId, requestId))
+			.get();
+		if (!row) return;
+		const leaderId =
+			"sourceRequestId" in row.plan ? row.plan.sourceRequestId : requestId;
+		// Keep the binary payload until every request sharing it has moved past submission.
+		const pendingUser = store
+			.select({ id: requests.id })
+			.from(requests)
+			.where(
+				and(
+					notInArray(requests.state, ["bound", "available", "missing"]),
+					or(
+						eq(requests.id, leaderId),
+						sql`EXISTS (
+							SELECT 1 FROM acquisition_manual_episode_sources AS member
+							WHERE member.request_id = ${requests.id}
+								AND json_extract(member.plan, '$.sourceRequestId') = ${leaderId}
+						)`,
+					),
+				),
+			)
+			.limit(1)
+			.get();
+		if (pendingUser) return;
+		store
+			.update(manualSources)
+			.set({ content: Buffer.alloc(0) })
+			.where(
+				and(
+					eq(manualSources.requestId, leaderId),
+					sql`length(${manualSources.content}) > 0`,
+				),
+			)
+			.run();
 	}
 	prune(before: number, onPruned?: (item: DownloadIntent) => void) {
 		this.store.transaction(
@@ -482,7 +525,6 @@ export class DownloadRepository implements DownloadStore {
 				.where(inArray(files.transferId, ownedTransfers))
 				.run();
 			store.delete(transfers).where(eq(transfers.requestId, id)).run();
-			store.delete(commands).where(eq(commands.requestId, id)).run();
 			store.delete(manualSources).where(eq(manualSources.requestId, id)).run();
 			store.delete(requests).where(eq(requests.id, id)).run();
 		}

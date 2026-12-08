@@ -1,5 +1,6 @@
 import type { MediaInfo } from "@anishelf/media-tools";
 import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../platform/database/store.js";
 import { freeze } from "../../../../shared/policy.js";
 import { mediaSources } from "../../../resources/persistence.js";
@@ -14,7 +15,40 @@ import type { PreparationStore, PreparationSummaryRow } from "../ports.js";
 
 import { readPreparationTasks, writePreparationTasks } from "./records.js";
 import { preparationTasks, preparedArtifacts } from "./schema.js";
+
+const maxTerminalHistory = 50;
+const maxCachedProgress = 256;
+
+function isActiveStatus(status: PreparationState["status"]): boolean {
+	return (
+		status === "queued" || status === "processing" || status === "cancelling"
+	);
+}
+
+function compareTasks(
+	a: PreparationTask,
+	b: PreparationTask,
+	activeFirst: boolean,
+): number {
+	if (activeFirst) {
+		const aActive = isActiveStatus(a.state.status) ? 0 : 1;
+		const bActive = isActiveStatus(b.state.status) ? 0 : 1;
+		if (aActive !== bActive) return aActive - bActive;
+	}
+	if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+	return b.id.localeCompare(a.id);
+}
+
 export class PreparationRepository implements PreparationStore {
+	private readonly recentTerminal = new LRUCache<string, PreparationTask>({
+		max: maxTerminalHistory,
+	});
+	private readonly recentProgress = new LRUCache<
+		string,
+		NonNullable<PreparationState["progress"]>
+	>({
+		max: maxCachedProgress,
+	});
 	constructor(
 		private readonly store: Store,
 		private readonly sources: SourceRegistry,
@@ -33,7 +67,11 @@ export class PreparationRepository implements PreparationStore {
 		source: typeof mediaSources.$inferSelect;
 	}): PreparationTask {
 		const task = readPreparationTasks(this.store, row.task);
-		const { status, progress, failureReason, updatedAtMs } = task;
+		const { status, failureReason, updatedAtMs } = task;
+		const progress =
+			status === "queued"
+				? null
+				: (this.recentProgress.get(row.task.id) ?? task.progress);
 		let state: PreparationState;
 		if (status === "queued" && progress === null && failureReason === null)
 			state = { status, progress: null, failureReason: null, updatedAtMs };
@@ -44,13 +82,6 @@ export class PreparationRepository implements PreparationStore {
 			failureReason === null
 		)
 			state = { status, progress, failureReason: null, updatedAtMs };
-		else if (status === "failed" && failureReason !== null)
-			state = { status, progress, failureReason, updatedAtMs };
-		else if (
-			status === "cancelled" &&
-			(failureReason === "cancelled" || failureReason === "cache-deleted")
-		)
-			state = { status, progress, failureReason, updatedAtMs };
 		else throw new Error("Invalid persisted preparation state.");
 		return {
 			id: row.task.id,
@@ -77,26 +108,26 @@ export class PreparationRepository implements PreparationStore {
 		fileId?: string,
 		activeFirst = false,
 	): PreparationTask[] {
-		const query = this.query()
+		const persisted = this.query()
 			.where(fileId ? eq(mediaSources.fileId, fileId) : undefined)
-			.orderBy(
-				...(activeFirst
-					? [
-							sql`CASE WHEN ${preparationTasks.status} IN ('queued', 'processing', 'cancelling') THEN 0 ELSE 1 END`,
-						]
-					: []),
-				desc(preparationTasks.createdAtMs),
-				desc(preparationTasks.id),
-			);
-		return (limit === undefined ? query.all() : query.limit(limit).all()).map(
-			(row) => this.task(row),
-		);
+			.all()
+			.map((row) => this.task(row));
+		const seen = new Set(persisted.map((task) => task.id));
+		const combined = [...persisted];
+		for (const terminal of this.recentTerminal.values()) {
+			if (seen.has(terminal.id)) continue;
+			if (fileId && terminal.spec.source.fileId !== fileId) continue;
+			combined.push(terminal);
+		}
+		combined.sort((a, b) => compareTasks(a, b, activeFirst));
+		return limit === undefined ? combined : combined.slice(0, limit);
 	}
 	listMonitor(
 		scopeIds: readonly string[],
 		inactiveLimit: number,
 	): { tasks: PreparationTask[]; hasMore: boolean } {
 		if (scopeIds.length === 0) return { tasks: [], hasMore: false };
+		const scopeSet = new Set(scopeIds);
 		const inScope = inArray(mediaSources.rootId, [...scopeIds]);
 		const activeRows = this.query()
 			.where(
@@ -106,8 +137,9 @@ export class PreparationRepository implements PreparationStore {
 				),
 			)
 			.orderBy(desc(preparationTasks.createdAtMs), desc(preparationTasks.id))
-			.all();
-		const inactiveRows = this.query()
+			.all()
+			.map((row) => this.task(row));
+		const persistedInactive = this.query()
 			.where(
 				and(
 					inScope,
@@ -116,12 +148,22 @@ export class PreparationRepository implements PreparationStore {
 			)
 			.orderBy(desc(preparationTasks.createdAtMs), desc(preparationTasks.id))
 			.limit(inactiveLimit + 1)
-			.all();
+			.all()
+			.map((row) => this.task(row));
+		const seen = new Set([
+			...activeRows.map((task) => task.id),
+			...persistedInactive.map((task) => task.id),
+		]);
+		const inactive = [...persistedInactive];
+		for (const terminal of this.recentTerminal.values()) {
+			if (seen.has(terminal.id) || !scopeSet.has(terminal.spec.source.scopeId))
+				continue;
+			inactive.push(terminal);
+		}
+		inactive.sort((a, b) => compareTasks(a, b, false));
 		return {
-			tasks: [...activeRows, ...inactiveRows.slice(0, inactiveLimit)].map(
-				(row) => this.task(row),
-			),
-			hasMore: inactiveRows.length > inactiveLimit,
+			tasks: [...activeRows, ...inactive.slice(0, inactiveLimit)],
+			hasMore: inactive.length > inactiveLimit,
 		};
 	}
 	summaries(
@@ -129,6 +171,8 @@ export class PreparationRepository implements PreparationStore {
 		fileIds: string[],
 	): PreparationSummaryRow[] {
 		const rows: PreparationSummaryRow[] = [];
+		const scopeSet = new Set(scopeIds);
+		const fileSet = new Set(fileIds);
 		// Bound SQLite parameters; each chunk is a set query, never a query per file.
 		for (let offset = 0; offset < fileIds.length; offset += 500) {
 			rows.push(
@@ -159,10 +203,26 @@ export class PreparationRepository implements PreparationStore {
 					.all(),
 			);
 		}
+		for (const terminal of this.recentTerminal.values()) {
+			const source = terminal.spec.source;
+			if (!scopeSet.has(source.scopeId) || !fileSet.has(source.fileId))
+				continue;
+			rows.push({
+				fileId: source.fileId,
+				sourceVersion: source.sourceVersion,
+				profileId: terminal.profileId,
+				profileFingerprint: terminal.spec.profileFingerprint,
+				status: terminal.state.status,
+				updatedAtMs: terminal.state.updatedAtMs,
+				published: false,
+			});
+		}
 		return rows;
 	}
 
 	get(id: string): PreparationTask | undefined {
+		const terminal = this.recentTerminal.get(id);
+		if (terminal) return terminal;
 		const row = this.query().where(eq(preparationTasks.id, id)).get();
 		return row ? this.task(row) : undefined;
 	}
@@ -170,7 +230,10 @@ export class PreparationRepository implements PreparationStore {
 		const row = this.query()
 			.where(eq(preparationTasks.executionPlanId, planId))
 			.get();
-		return row ? this.task(row) : undefined;
+		if (row) return this.task(row);
+		for (const terminal of this.recentTerminal.values())
+			if (terminal.spec.executionPlanId === planId) return terminal;
+		return undefined;
 	}
 	queuedCount(): number {
 		return (
@@ -222,6 +285,15 @@ export class PreparationRepository implements PreparationStore {
 		);
 	}
 	insert(task: PreparationTask): void {
+		if (task.state.status === "failed" || task.state.status === "cancelled") {
+			this.recentProgress.delete(task.id);
+			this.recentTerminal.set(task.id, task);
+			return;
+		}
+		this.recentTerminal.delete(task.id);
+		if (task.state.progress !== null)
+			this.recentProgress.set(task.id, task.state.progress);
+		else this.recentProgress.delete(task.id);
 		this.store.transaction(() => {
 			const source = this.sources.registerSource(task.spec.source);
 			writePreparationTasks(this.store, {
@@ -238,10 +310,27 @@ export class PreparationRepository implements PreparationStore {
 			});
 		});
 	}
-	/** State updates never rewrite the immutable specification. */
+	/** Active and artifact-linked tasks persist in SQLite; failed/cancelled history stays in memory. */
 	save(task: PreparationTask): void {
-		const { status, progress, failureReason, updatedAtMs } = task.state;
-		this.store
+		const { status, updatedAtMs } = task.state;
+		if (status === "failed" || status === "cancelled") {
+			this.store
+				.delete(preparationTasks)
+				.where(eq(preparationTasks.id, task.id))
+				.run();
+			this.recentProgress.delete(task.id);
+			this.recentTerminal.set(task.id, task);
+			return;
+		}
+		if (task.state.progress !== null)
+			this.recentProgress.set(task.id, task.state.progress);
+		else this.recentProgress.delete(task.id);
+		const wasTerminal = this.recentTerminal.delete(task.id);
+		if (wasTerminal) {
+			this.insert(task);
+			return;
+		}
+		const updated = this.store
 			.update(preparationTasks)
 			.set({
 				status,
@@ -249,18 +338,11 @@ export class PreparationRepository implements PreparationStore {
 				presetId: task.demand?.presetId ?? null,
 				presetFingerprint: task.demand?.presetFingerprint ?? null,
 				profileId: task.profileId,
-				failureReason,
 				updatedAtMs,
-				progressPresent: progress !== null,
-				progressMediaTimeMs: progress?.mediaTimeMs ?? null,
-				progressFrames: progress?.frames ?? null,
-				progressOutputBytes: progress?.outputBytes ?? null,
-				progressSpeed: progress?.speed ?? null,
-				progressPercent: progress?.percent ?? null,
-				progressEnded: progress?.ended ?? null,
 			})
 			.where(eq(preparationTasks.id, task.id))
 			.run();
+		if (updated.changes === 0) this.insert(task);
 	}
 	publish(task: PreparationTask, artifact: PreparedArtifact): void {
 		this.store.transaction(() => {

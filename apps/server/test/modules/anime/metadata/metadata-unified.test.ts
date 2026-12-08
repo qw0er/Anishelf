@@ -489,7 +489,7 @@ test.each([false, true])(
 				expect(db.trackingOperations.list("anilist:7")).toEqual([operation]);
 				expect(
 					db.trackingOperations.command("anilist:7", "existing-command"),
-				).toMatchObject({ operationId: operation.id, revision: 1 });
+				).toBeUndefined();
 				const metadata = await createMetadataModule({
 					dataDir: directory,
 					store: db.metadata,

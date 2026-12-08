@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { fileTypeFromBuffer } from "file-type";
+import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import sharp from "sharp";
 import { abortable } from "../../../../../shared/abortable.js";
@@ -29,6 +30,8 @@ import { boundedBody } from "./transport.js";
 const validId = /^[a-f0-9]{64}$/;
 /** Parallel provider downloads; a poster wall must not serialize behind one slow host. */
 const maximumConcurrentDownloads = 4;
+const hotArtworkMemoryBytes = 24 * 1024 ** 2;
+const hotArtworkMaxEntryBytes = 2 * 1024 ** 2;
 function artworkCacheKey(key: string, kind: "cover" | "banner"): string {
 	return kind === "banner" ? JSON.stringify([key, bannerArtworkVariant]) : key;
 }
@@ -41,6 +44,11 @@ export class MetadataArtworkCache {
 	private readonly directory: string;
 	private ready = false;
 	private readonly recency = new Map<string, number>();
+	private readonly hotAssets = new LRUCache<string, ArtworkAsset>({
+		maxSize: hotArtworkMemoryBytes,
+		maxEntrySize: hotArtworkMaxEntryBytes,
+		sizeCalculation: (asset) => Math.max(1, asset.bytes.length),
+	});
 	constructor(
 		private readonly options: {
 			dataDir: string;
@@ -64,6 +72,7 @@ export class MetadataArtworkCache {
 			throw new Error("Invalid artwork cache directory.");
 		const known = new Set<string>();
 		this.recency.clear();
+		this.hotAssets.clear();
 		for (const asset of this.options.store.artworks()) {
 			try {
 				if (!validId.test(asset.id))
@@ -344,6 +353,11 @@ export class MetadataArtworkCache {
 				message: "Artwork was not found.",
 				retryAt: null,
 			});
+		const hot = this.hotAssets.get(id);
+		if (hot) {
+			this.recency.set(id, Date.now());
+			return hot;
+		}
 		const asset = this.options.store.artwork(id);
 		if (!asset)
 			throw new MetadataError({
@@ -359,10 +373,14 @@ export class MetadataArtworkCache {
 			if (bytes.length !== asset.sizeBytes)
 				throw new Error("Artwork size changed.");
 			this.recency.set(asset.id, Date.now());
-			return { id, bytes, mimeType: asset.mimeType };
+			const result: ArtworkAsset = { id, bytes, mimeType: asset.mimeType };
+			if (bytes.length <= hotArtworkMaxEntryBytes)
+				this.hotAssets.set(id, result);
+			return result;
 		} catch (cause) {
 			this.options.store.removeArtwork(id);
 			this.recency.delete(id);
+			this.hotAssets.delete(id);
 			throw new MetadataError(
 				{
 					code: "not-found",
@@ -390,6 +408,7 @@ export class MetadataArtworkCache {
 			await rm(join(this.directory, asset.id), { force: true });
 			this.options.store.removeArtwork(asset.id);
 			this.recency.delete(asset.id);
+			this.hotAssets.delete(asset.id);
 			this.options.logger?.debug(
 				{
 					event: "metadata.artwork_evicted",
@@ -403,6 +422,7 @@ export class MetadataArtworkCache {
 	}
 	async close(): Promise<void> {
 		this.lifetime.abort();
+		this.hotAssets.clear();
 		await Promise.allSettled([...this.pending.values()]);
 	}
 }

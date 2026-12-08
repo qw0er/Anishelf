@@ -245,9 +245,13 @@ test("upgrades normalized metadata without losing ordered payloads, failures, pi
 		const inspected = new Database(join(directory, "anishelf.sqlite"));
 		try {
 			expect(inspected.pragma("foreign_key_check")).toEqual([]);
-			expect(inspected.prepare("SELECT * FROM metadata_pins").all()).toEqual([
-				{ snapshot_id: "detail", owner_id: "catalog:work" },
-			]);
+			expect(
+				inspected
+					.prepare(
+						"SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'metadata_pins'",
+					)
+					.get(),
+			).toBeUndefined();
 			expect(
 				inspected
 					.prepare("SELECT snapshot_id FROM catalog_provider_links")

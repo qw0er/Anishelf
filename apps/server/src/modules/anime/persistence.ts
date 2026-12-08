@@ -19,21 +19,16 @@ export {
 	catalogAssociations,
 	catalogEpisodes,
 	catalogMetadataLinks,
-	catalogOperations,
 	catalogReviews,
 	catalogWorks,
 } from "./anime-catalog/persistence.js";
+export { metadataReferences } from "./external-works/metadata/persistence.js";
 export {
-	metadataPins,
-	metadataReferences,
-	metadataSnapshots,
-} from "./external-works/metadata/persistence.js";
-export {
-	trackingCommands,
 	trackingConnection,
 	trackingIntentVersions,
 	trackingOperations,
 } from "./external-works/tracking/persistence.js";
+
 export interface AnimePersistence {
 	tracking: TrackingStore;
 	trackingOperations: TrackingOperationStore;
@@ -41,21 +36,22 @@ export interface AnimePersistence {
 	catalog: CatalogStore;
 	metadata: MetadataStore;
 }
+
 export function createAnimePersistence(
 	store: Store,
 	sources: SourceRegistry,
 	cache: Store,
 	logger?: Logger,
 ): AnimePersistence & { metadata: MetadataRepository } {
+	const metadata = new MetadataRepository(store, cache, logger);
 	return {
-		catalog: new CatalogRepository(store, sources),
+		catalog: new CatalogRepository(store, sources, cache, metadata),
 		tracking: new TrackingRepository(store),
 		trackingOperations: new TrackingOperationRepository(store),
-		trackingLists: new TrackingListRepository(store, cache),
-		metadata: new MetadataRepository(store, cache, logger),
+		trackingLists: new TrackingListRepository(cache, metadata),
+		metadata,
 	};
 }
 
 export * from "./anime-catalog/infrastructure/schema.js";
-export { metadataWorks } from "./external-works/metadata/infrastructure/schema.js";
 export * from "./external-works/tracking/infrastructure/schema.js";

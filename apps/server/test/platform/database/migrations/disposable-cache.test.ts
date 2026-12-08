@@ -34,6 +34,14 @@ test("imports legacy inspections and keeps durable state when the cache is clear
 				fetchedAt: 10,
 				entries: [],
 			});
+			migrated.authentication.saveDeviceSession({
+				id: "device-1",
+				fingerprint: "fingerprint",
+				name: "Living Room TV",
+				tokenHash: "token-hash-1",
+				expiresAt: 9_000_000_000_000,
+				createdAt: 10,
+			});
 		} finally {
 			migrated.close();
 		}
@@ -45,7 +53,7 @@ test("imports legacy inspections and keeps durable state when the cache is clear
 			expect(
 				durable
 					.prepare(
-						"SELECT 1 FROM sqlite_schema WHERE name IN ('media_inspections', 'tracking_list_snapshots')",
+						"SELECT 1 FROM sqlite_schema WHERE name IN ('media_inspections', 'tracking_list_snapshots', 'media_access_links', 'auth_sessions')",
 					)
 					.get(),
 			).toBeUndefined();
@@ -75,7 +83,14 @@ test("imports legacy inspections and keeps durable state when the cache is clear
 			expect(restarted.trackingLists.read("anilist:7")).toBeUndefined();
 			expect(
 				restarted.authentication.readLink("link", Date.now()),
-			).toMatchObject({ fileId: "file", sourceVersion: "v1" });
+			).toBeUndefined();
+			expect(
+				restarted.authentication.readDeviceSession(
+					"token-hash-1",
+					"fingerprint",
+					Date.now(),
+				),
+			).toMatchObject({ id: "device-1", name: "Living Room TV" });
 		} finally {
 			restarted.close();
 		}

@@ -33,4 +33,5 @@ export interface PlaybackStore {
 		view?: "continue" | "recent",
 		after?: HistoryCursor,
 	): HistoryCandidate[];
+	flush?(sourceId?: string): void;
 }

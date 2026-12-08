@@ -717,7 +717,7 @@ test("an indivisible video commits all of its authorized episodes in one Catalog
 		expect(
 			raw
 				.prepare(
-					"SELECT count(*) AS receipts FROM catalog_operations WHERE key LIKE 'acquisition:%'",
+					"SELECT count(DISTINCT operation_key) AS receipts FROM catalog_associations WHERE operation_key LIKE 'acquisition:%'",
 				)
 				.get(),
 		).toEqual({ receipts: 1 });
@@ -896,7 +896,7 @@ test("one pack imports independently and survives receipt replay, a broken sidec
 		expect(
 			raw
 				.prepare(
-					"SELECT count(*) AS receipts FROM catalog_operations WHERE key LIKE 'acquisition:%'",
+					"SELECT count(DISTINCT operation_key) AS receipts FROM catalog_associations WHERE operation_key LIKE 'acquisition:%'",
 				)
 				.get(),
 		).toEqual({ receipts: 11 });
@@ -917,6 +917,12 @@ test("one explicit search selects two requested files from a pack and reports un
 	const search = vi.mocked(JackettConnection.prototype.search);
 	const input = { workKey: key, episodes: [3, 4, 5], commandId: randomUUID() };
 	const result = await f.worker.requestBatch(input);
+	expect(
+		(await f.worker.requestBatch(input)).items.map(({ intentId }) => intentId),
+	).toEqual(result.items.map(({ intentId }) => intentId));
+	await expect(
+		f.worker.requestBatch({ ...input, episodes: [3] }),
+	).rejects.toMatchObject({ code: "ACQUISITION_CONFLICT" });
 	await f.restart();
 	await f.worker.tick();
 	await f.worker.tick();
@@ -932,10 +938,4 @@ test("one explicit search selects two requested files from a pack and reports un
 	});
 	expect(item(1)).toBeUndefined();
 	expect(f.db.acquisition.subscription(key)).toBeNull();
-	expect(
-		(await f.worker.requestBatch(input)).items.map(({ intentId }) => intentId),
-	).toEqual(result.items.map(({ intentId }) => intentId));
-	await expect(
-		f.worker.requestBatch({ ...input, episodes: [3] }),
-	).rejects.toMatchObject({ code: "ACQUISITION_CONFLICT" });
 });

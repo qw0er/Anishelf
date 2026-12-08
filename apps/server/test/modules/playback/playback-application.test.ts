@@ -310,10 +310,7 @@ test("reaching 87 percent after 30 seconds creates one durable observation, with
 		normalPlayedMs: 30000,
 	});
 	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-	expect(database.playback.completions()[0]?.outcome).toMatchObject({
-		state: "accepted",
-		operationId: "operation",
-	});
+	await vi.waitFor(() => expect(database.playback.completions()).toEqual([]));
 	await playback.save({
 		...update(session, 2),
 		positionMs: 95000,
@@ -321,7 +318,7 @@ test("reaching 87 percent after 30 seconds creates one durable observation, with
 	});
 	await new Promise((resolve) => setTimeout(resolve, 10));
 	expect(submit).toHaveBeenCalledTimes(1);
-	expect(database.playback.completions()).toHaveLength(1);
+	expect(database.playback.completions()).toEqual([]);
 });
 test("resume and seeking alone are insufficient; rejected telemetry still saves position", async () => {
 	const submit = await observing();
@@ -364,6 +361,7 @@ test("natural end supports unknown duration after normal playback, and a new ses
 		naturalEnd: true,
 	});
 	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+	await vi.waitFor(() => expect(database.playback.completions()).toEqual([]));
 	expect((await playback.history()).items[0]?.progress.completed).toBe(true);
 	expect(await playback.latestResume()).toBeNull();
 	const reopened = await playback.open(fileId);
@@ -373,7 +371,8 @@ test("natural end supports unknown duration after normal playback, and a new ses
 		normalPlayedMs: 30000,
 		naturalEnd: true,
 	});
-	expect(database.playback.completions()).toHaveLength(1);
+	expect(submit).toHaveBeenCalledTimes(1);
+	expect(database.playback.completions()).toEqual([]);
 	now += 30000;
 	await playback.save({
 		...update(reopened, 2),
@@ -382,6 +381,7 @@ test("natural end supports unknown duration after normal playback, and a new ses
 		naturalEnd: true,
 	});
 	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => expect(database.playback.completions()).toEqual([]));
 });
 test("stale sequences cannot add observations and admission failure recovers after restart", async () => {
 	const submit = await observing();
@@ -434,9 +434,8 @@ test("stale sequences cannot add observations and admission failure recovers aft
 			submit,
 		},
 	});
-	await vi.waitFor(() =>
-		expect(database.playback.completions()[0]?.outcome.state).toBe("accepted"),
-	);
+	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => expect(database.playback.completions()).toEqual([]));
 	expect(submit).toHaveBeenLastCalledWith(
 		JSON.stringify({
 			version: 2,

@@ -209,18 +209,21 @@ test("the supported upgrade moves summaries and preserves opaque identities, sna
 			}
 		}
 		const inspected = new Database(join(directory, "anishelf.sqlite"));
+		const cache = new Database(join(directory, "cache.sqlite"), {
+			readonly: true,
+		});
 		try {
 			expect(inspected.pragma("foreign_key_check")).toEqual([]);
 			expect(
-				inspected.prepare("SELECT count(*) AS count FROM metadata_works").get(),
-			).toEqual({ count: 2 });
-			expect(
 				inspected
 					.prepare(
-						"SELECT name FROM sqlite_master WHERE name IN ('catalog_works_search_titles','tracking_list_cache_entries_titles')",
+						"SELECT name FROM sqlite_master WHERE name IN ('metadata_works','catalog_works_search_titles','tracking_list_cache_entries_titles')",
 					)
 					.all(),
 			).toEqual([]);
+			expect(
+				cache.prepare("SELECT count(*) AS count FROM metadata_works").get(),
+			).toEqual({ count: 2 });
 			for (const table of ["catalog_works", "tracking_list_cache_entries"])
 				expect(
 					inspected
@@ -229,6 +232,7 @@ test("the supported upgrade moves summaries and preserves opaque identities, sna
 						.map((row) => (row as { name: string }).name),
 				).not.toContain("episode_count");
 		} finally {
+			cache.close();
 			inspected.close();
 		}
 	} finally {

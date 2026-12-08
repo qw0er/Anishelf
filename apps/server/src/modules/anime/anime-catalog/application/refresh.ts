@@ -20,19 +20,25 @@ export class CatalogRefresh {
 		if (!link) return null;
 		const current = this.context.options.metadata.current(link.reference);
 		if (current) return current;
-		const snapshot = this.context.options.metadata.snapshot(link.snapshotId);
-		return snapshot.kind === "detail" ? snapshot : null;
+		try {
+			const snapshot = this.context.options.metadata.snapshot(link.snapshotId);
+			return snapshot.kind === "detail" ? snapshot : null;
+		} catch {
+			return null;
+		}
 	}
 	request(id: string): boolean {
 		if (this.lifetime.signal.aborted) return false;
 		if (this.pending.has(id)) return true;
 		if (this.pending.size >= policy.maximumRefreshes) return false;
+		const link = this.context.options.store.link(id);
+		if (!link) return false;
 		const snapshot = this.snapshot(id);
 		if (snapshot && !snapshot.stale) this.failures.delete(id);
 		if (
-			!snapshot?.stale ||
+			(snapshot && !snapshot.stale) ||
 			(this.failures.get(id)?.retryAt ?? 0) > Date.now() ||
-			(snapshot.refreshError?.retryAt &&
+			(snapshot?.refreshError?.retryAt &&
 				snapshot.refreshError.retryAt > Date.now())
 		)
 			return false;

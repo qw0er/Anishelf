@@ -74,7 +74,7 @@ it("updates legacy web sessions and rejects writes after rotation, expiry, or de
 	expect(sessions.readSession(id, now)).toBeUndefined();
 });
 
-it("keeps recently retired candidates and prunes expired history without changing the active set", () => {
+it("replaces active candidates in disposable cache and prunes expired durable records", () => {
 	const subscription = {
 		workKey: "work",
 		feedId: null,
@@ -107,36 +107,40 @@ it("keeps recently retired candidates and prunes expired history without changin
 		replacement,
 	]);
 
+	const now = Date.now();
+	database.authentication.saveDeviceSession({
+		id: "expired-device",
+		fingerprint: "fp",
+		name: "Old Phone",
+		tokenHash: "expired-hash",
+		expiresAt: now - 1000,
+		createdAt: now - 2000,
+	});
+	database.authentication.saveDeviceSession({
+		id: "active-device",
+		fingerprint: "fp",
+		name: "Active Phone",
+		tokenHash: "active-hash",
+		expiresAt: now + 60_000,
+		createdAt: now,
+	});
+
 	const raw = new Database(join(directory, "anishelf.sqlite"));
 	try {
-		const retired = raw
-			.prepare("SELECT retired_at FROM acquisition_candidates WHERE id = ?")
-			.get(candidate.id);
-		expect(retired).toEqual({ retired_at: expect.any(Number) });
 		expect(
 			raw
 				.prepare(
-					"SELECT value FROM acquisition_candidates_reasons WHERE parent_id = ?",
+					"SELECT 1 FROM sqlite_schema WHERE name IN ('acquisition_candidates', 'acquisition_candidates_reasons')",
 				)
-				.pluck()
-				.get(candidate.id),
-		).toBe("fixture");
-		raw
-			.prepare("UPDATE acquisition_candidates SET retired_at = ? WHERE id = ?")
-			.run(Date.now() - 91 * 86_400_000, candidate.id);
+				.get(),
+		).toBeUndefined();
 		database.startMaintenance(pino({ enabled: false }));
 		expect(
 			raw
-				.prepare("SELECT id FROM acquisition_candidates WHERE id = ?")
-				.get(candidate.id),
-		).toBeUndefined();
-		expect(
-			raw
-				.prepare(
-					"SELECT value FROM acquisition_candidates_reasons WHERE parent_id = ?",
-				)
-				.get(candidate.id),
-		).toBeUndefined();
+				.prepare("SELECT id FROM auth_device_sessions ORDER BY id")
+				.pluck()
+				.all(),
+		).toEqual(["active-device"]);
 		expect(database.acquisition.candidates(subscription.workKey)).toEqual([
 			replacement,
 		]);

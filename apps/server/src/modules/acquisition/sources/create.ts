@@ -4,7 +4,6 @@ import { SourcesApplication } from "./application/application.js";
 import type { SourceTorrentTransport } from "./application/content.js";
 import { SourceError, sourcePolicy } from "./domain/model.js";
 import { registerSourceRoutes } from "./http/routes.js";
-import { SourceCooldownFile } from "./infrastructure/cooldown-file.js";
 import { SourceRequestGate } from "./infrastructure/request-gate.js";
 import type { SourceLifecycleStore } from "./infrastructure/store.js";
 import type { SourcesRuntime } from "./integration.js";
@@ -59,12 +58,6 @@ async function asyncCommand<T>(operation: () => Promise<T>): Promise<T> {
 
 /** The only production construction boundary; protocol implementations never escape. */
 export async function createSourcesModule(options: SourcesModuleOptions) {
-	const cooldownFile = new SourceCooldownFile(
-		options.dataDir,
-		options.logger,
-		options.now ?? Date.now,
-	);
-	const cooldowns = await cooldownFile.read();
 	const gate = new SourceRequestGate(
 		sourcePolicy.requestIntervalMs,
 		options.now ?? Date.now,
@@ -74,8 +67,6 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 					? jackettPolicy.requestIntervalMs
 					: sourcePolicy.requestIntervalMs,
 			logger: options.logger,
-			cooldowns,
-			onCooldown: cooldownFile.set.bind(cooldownFile),
 		},
 	);
 	const connection = new JackettConnection(
@@ -125,7 +116,6 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 		start: application.start.bind(application),
 		close: async () => {
 			await Promise.allSettled([bundled.close(), application.close()]);
-			await cooldownFile.close();
 		},
 	});
 	const settings = () => {

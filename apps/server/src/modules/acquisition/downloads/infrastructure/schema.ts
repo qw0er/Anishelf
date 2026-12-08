@@ -226,18 +226,6 @@ export const acquisitionEpisodeClaims = sqliteTable(
 	],
 );
 
-export const acquisitionRequestCommands = sqliteTable(
-	"acquisition_request_commands",
-	{
-		createdAt: integer("created_at").notNull().default(0).$defaultFn(Date.now),
-		id: text("id").primaryKey().notNull(),
-		fingerprint: text("fingerprint"),
-		requestId: text("request_id")
-			.notNull()
-			.references(() => acquisitionRequests.id),
-	},
-	(table) => [index("acquisition_commands_request").on(table.requestId)],
-);
 export const acquisitionManualEpisodeSources = sqliteTable(
 	"acquisition_manual_episode_sources",
 	{

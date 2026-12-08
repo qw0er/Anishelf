@@ -52,7 +52,7 @@ test("published scans create durable reviews, and confirmation establishes a loc
 	);
 });
 
-test("confirmation operation keys survive restart and cannot be reused for different input", async () => {
+test("confirmation operation keys deduplicate retries in memory and cannot be reused for different input", async () => {
 	const info = vi.spyOn(logger, "info");
 	const debug = vi.spyOn(logger, "debug");
 	const f = await fixture(undefined, undefined, true);
@@ -66,7 +66,6 @@ test("confirmation operation keys survive restart and cannot be reused for diffe
 		replace: false,
 	};
 	const result = await f.catalog.confirm(request);
-	await f.restart();
 	expect(await f.catalog.confirm(request)).toEqual(result);
 	await expect(
 		f.catalog.confirm({ ...request, replace: true }),
@@ -85,6 +84,8 @@ test("confirmation operation keys survive restart and cannot be reused for diffe
 		}),
 		expect.any(String),
 	);
+	await f.restart();
+	expect((await f.catalog.list()).items).toHaveLength(1);
 });
 
 test("stale review and work revisions block confirmation and explicit replacement previews affected links", async () => {

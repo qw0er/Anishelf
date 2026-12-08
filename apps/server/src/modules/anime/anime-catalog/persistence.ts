@@ -3,7 +3,6 @@ export {
 	catalogAssociations,
 	catalogEpisodes,
 	catalogMetadataLinks,
-	catalogOperations,
 	catalogReviews,
 	catalogWorks,
 } from "./infrastructure/schema.js";

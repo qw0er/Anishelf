@@ -216,15 +216,18 @@ export class PlaybackApplication implements PlaybackApi {
 
 	release(token: string): void {
 		const session = this.sessions.get(token);
-		if (this.sessions.delete(token))
+		if (this.sessions.delete(token)) {
+			if (session) this.options.repository.flush?.(session.sourceId);
 			this.logger.debug(
 				{ event: "playback.released", sourceId: session?.sourceId },
 				"Playback session released.",
 			);
+		}
 	}
 	async close(): Promise<void> {
 		this.closed = true;
 		this.sessions.clear();
+		this.options.repository.flush?.();
 		await this.completionsWorker?.close();
 	}
 	private now(): number {

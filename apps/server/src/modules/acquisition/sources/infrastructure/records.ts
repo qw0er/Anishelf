@@ -1,10 +1,12 @@
 import { asc, eq } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
 import type { FeedRecord } from "../domain/model.js";
-import * as s from "./schema.js";
+import * as cacheSchema from "./cache-schema.js";
+import * as mainSchema from "./schema.js";
+
 export function readAcquisitionFeeds(
-	store: Store,
-	row: typeof s.acquisitionFeeds.$inferSelect,
+	cacheStore: Store,
+	row: typeof cacheSchema.acquisitionFeeds.$inferSelect,
 ): FeedRecord {
 	return {
 		revision: row.revision,
@@ -16,11 +18,11 @@ export function readAcquisitionFeeds(
 		nextAttemptAt: row.nextAttemptAt,
 		failures: row.failures,
 		error: row.error,
-		entries: store
+		entries: cacheStore
 			.select()
-			.from(s.acquisitionFeedsEntries)
-			.where(eq(s.acquisitionFeedsEntries.parentId, row.id))
-			.orderBy(asc(s.acquisitionFeedsEntries.ordinalIndex))
+			.from(cacheSchema.acquisitionFeedsEntries)
+			.where(eq(cacheSchema.acquisitionFeedsEntries.parentId, row.id))
+			.orderBy(asc(cacheSchema.acquisitionFeedsEntries.ordinalIndex))
 			.all()
 			.map((child) => ({
 				id: child.id,
@@ -36,21 +38,21 @@ export function readAcquisitionFeeds(
 }
 
 export function writeAcquisitionFeeds(
-	connection: Store,
+	cacheStore: Store,
+	mainStore: Store,
 	value: FeedRecord,
 ): void {
-	connection.transaction((store) => {
-		store
-			.insert(s.acquisitionSources)
-			.values({
-				id: value.id,
-				binding: { kind: "rss", url: value.url },
-				enabled: false,
-				failures: 0,
-				snapshot: null,
-			})
-			.onConflictDoNothing()
-			.run();
+	mainStore
+		.insert(mainSchema.acquisitionSources)
+		.values({
+			id: value.id,
+			binding: { kind: "rss", url: value.url },
+			enabled: false,
+			failures: 0,
+		})
+		.onConflictDoNothing()
+		.run();
+	cacheStore.transaction((store) => {
 		const row0 = {
 			revision: value?.revision,
 			id: value?.id,
@@ -63,13 +65,16 @@ export function writeAcquisitionFeeds(
 			error: value?.error ?? null,
 		};
 		store
-			.insert(s.acquisitionFeeds)
+			.insert(cacheSchema.acquisitionFeeds)
 			.values(row0)
-			.onConflictDoUpdate({ target: s.acquisitionFeeds.id, set: row0 })
+			.onConflictDoUpdate({
+				target: cacheSchema.acquisitionFeeds.id,
+				set: row0,
+			})
 			.run();
 		store
-			.delete(s.acquisitionFeedsEntries)
-			.where(eq(s.acquisitionFeedsEntries.parentId, value.id))
+			.delete(cacheSchema.acquisitionFeedsEntries)
+			.where(eq(cacheSchema.acquisitionFeedsEntries.parentId, value.id))
 			.run();
 		for (const [index1, item1] of (value?.entries ?? []).entries()) {
 			const parent1 = value.id;
@@ -87,7 +92,7 @@ export function writeAcquisitionFeeds(
 				downloadUrl: item1?.downloadUrl ?? null,
 				hash: item1?.hash ?? null,
 			};
-			store.insert(s.acquisitionFeedsEntries).values(row1).run();
+			store.insert(cacheSchema.acquisitionFeedsEntries).values(row1).run();
 		}
 	});
 }

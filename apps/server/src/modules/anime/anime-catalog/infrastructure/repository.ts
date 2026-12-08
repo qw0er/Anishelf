@@ -1,6 +1,8 @@
 import { sep } from "node:path";
 import type { IdentificationResult } from "@anishelf/anime-identification";
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { workKey } from "@anishelf/contracts/references";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../platform/database/store.js";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
@@ -9,7 +11,7 @@ import type {
 	SourceIdentity,
 	SourceRegistry,
 } from "../../../resources/public.js";
-import { metadataWorks } from "../../external-works/metadata/persistence.js";
+import type { MetadataWorkIndex } from "../../external-works/metadata/persistence.js";
 
 import type {
 	Association,
@@ -21,24 +23,24 @@ import type {
 	Page,
 	ReviewRecord,
 } from "../domain/model.js";
+import type { ReviewGroupCandidate } from "../domain/review-groups.js";
 import type { CatalogStore } from "../ports.js";
-import { reviewGroupEvidenceColumns } from "./group-evidence.js";
 import {
+	catalogReviewResults,
+	type StoredReviewResult,
+} from "./cache-schema.js";
+import {
+	fallbackReviewResult,
 	readCatalogAssociations,
-	readCatalogOperations,
 	readCatalogWorks,
 	writeCatalogAssociations,
-	writeCatalogOperations,
 	writeCatalogWorks,
 } from "./records.js";
-import { readCatalogReviews, writeCatalogReviews } from "./review-records.js";
 import {
 	catalogAssociations,
 	catalogEpisodes,
 	catalogMetadataLinks,
-	catalogOperations,
 	catalogReviews,
-	catalogReviewsResultProposals,
 	catalogWorks,
 } from "./schema.js";
 
@@ -47,25 +49,107 @@ type Connection = Pick<
 	"select" | "insert" | "update" | "delete" | "transaction"
 >;
 
+type OperationReceipt = { fingerprint: string; result: ConfirmationResult };
+
+const operationCachePolicy = { max: 500, ttl: 10 * 60_000 };
+
+function extractReviewGroupTitles(
+	evidence: StoredReviewResult["evidence"],
+): ReviewGroupCandidate["titles"] {
+	if (evidence.titleSources)
+		return evidence.titleSources.filter(
+			(source) => source.mode === "basename" || source.mode === "ancestor",
+		);
+	const titles: ReviewGroupCandidate["titles"] = [];
+	const sortedInputs = [...evidence.inputs].reverse();
+	for (const input of sortedInputs) {
+		if (input.mode !== "basename" && input.mode !== "ancestor") continue;
+		for (const element of input.elements) {
+			if (element.kind === "title")
+				titles.push({
+					title: element.value,
+					mode: input.mode,
+					distance: 0,
+				});
+		}
+	}
+	return titles;
+}
+
 export class CatalogRepository implements CatalogStore {
+	private readonly operations: LRUCache<string, OperationReceipt>;
 	constructor(
 		private readonly store: Connection,
 		private readonly sources: SourceRegistry,
-	) {}
+		private readonly cacheStore: Store,
+		private readonly works: MetadataWorkIndex,
+		operations?: LRUCache<string, OperationReceipt>,
+	) {
+		this.operations =
+			operations ??
+			new LRUCache<string, OperationReceipt>(operationCachePolicy);
+	}
 	registerSource(...args: Parameters<SourceRegistry["registerSource"]>) {
 		return this.sources.registerSource(...args);
 	}
 	transaction<T>(operation: (store: CatalogStore) => T): T {
 		return this.store.transaction(
-			(tx) => operation(new CatalogRepository(tx, this.sources)),
+			(tx) =>
+				operation(
+					new CatalogRepository(
+						tx,
+						this.sources,
+						this.cacheStore,
+						this.works,
+						this.operations,
+					),
+				),
 			{ behavior: "immediate" },
 		);
 	}
-	private readReview(row: {
-		review: typeof catalogReviews.$inferSelect;
-		source: typeof mediaSources.$inferSelect;
-	}): ReviewRecord {
-		const result = readCatalogReviews(this.store, row.review).result;
+	private loadReviewResult(id: string): StoredReviewResult | undefined {
+		return this.cacheStore
+			.select({ result: catalogReviewResults.result })
+			.from(catalogReviewResults)
+			.where(eq(catalogReviewResults.id, id))
+			.get()?.result;
+	}
+	private loadReviewResults(
+		ids: readonly string[],
+	): Map<string, StoredReviewResult> {
+		const map = new Map<string, StoredReviewResult>();
+		for (let offset = 0; offset < ids.length; offset += 200) {
+			const batch = ids.slice(offset, offset + 200);
+			for (const row of this.cacheStore
+				.select()
+				.from(catalogReviewResults)
+				.where(inArray(catalogReviewResults.id, batch))
+				.all())
+				map.set(row.id, row.result);
+		}
+		return map;
+	}
+	private saveReviewResult(id: string, result: StoredReviewResult): void {
+		this.cacheStore
+			.insert(catalogReviewResults)
+			.values({ id, result })
+			.onConflictDoUpdate({
+				target: catalogReviewResults.id,
+				set: { result },
+			})
+			.run();
+	}
+	private readReview(
+		row: {
+			review: typeof catalogReviews.$inferSelect;
+			source: typeof mediaSources.$inferSelect;
+		},
+		cached?: StoredReviewResult,
+	): ReviewRecord {
+		const result =
+			cached ??
+			this.loadReviewResult(row.review.id) ??
+			fallbackReviewResult(row.source.relativePath);
 		return {
 			id: row.review.id,
 			sourceId: row.source.id,
@@ -101,10 +185,10 @@ export class CatalogRepository implements CatalogStore {
 	}
 	reusableIdentification(
 		sources: readonly SourceIdentity[],
-		fingerprint: string,
+		identificationFingerprint: string,
 	): IdentificationResult[] | undefined {
 		// Sibling evidence makes a partial directory hit unsafe to reuse.
-		const rows = [];
+		const rows: { source: SourceIdentity; result: StoredReviewResult }[] = [];
 		for (const source of sources) {
 			const row = this.reviewQuery()
 				.where(
@@ -112,15 +196,20 @@ export class CatalogRepository implements CatalogStore {
 						eq(mediaSources.rootId, source.scopeId),
 						eq(mediaSources.fileId, source.fileId),
 						eq(mediaSources.sourceVersion, source.sourceVersion),
-						eq(catalogReviews.identificationFingerprint, fingerprint),
+						eq(
+							catalogReviews.identificationFingerprint,
+							identificationFingerprint,
+						),
 					),
 				)
 				.get();
-			if (!row || row.review.resultMetadataStatus === "failed") return;
-			rows.push({ source, review: row.review });
+			if (!row) return;
+			const cached = this.loadReviewResult(row.review.id);
+			if (!cached || cached.metadataStatus === "failed") return;
+			rows.push({ source, result: cached });
 		}
-		return rows.map(({ source, review }) => ({
-			...readCatalogReviews(this.store, review).result,
+		return rows.map(({ source, result }) => ({
+			...result,
 			source,
 		}));
 	}
@@ -155,13 +244,38 @@ export class CatalogRepository implements CatalogStore {
 			decision === "pending" || availableOnly
 				? eq(catalogReviews.available, true)
 				: undefined,
-			reference
-				? sql`exists (select 1 from ${catalogReviewsResultProposals} where ${catalogReviewsResultProposals.parentId} = ${catalogReviews.id} and ${catalogReviewsResultProposals.candidateWorkReferenceId} = ${reference.id})`
-				: undefined,
 			excludedIds?.length
 				? sql`${catalogReviews.id} not in (select value from json_each(${JSON.stringify(excludedIds)}))`
 				: undefined,
 		);
+		if (reference) {
+			const allRows = this.reviewQuery()
+				.where(condition)
+				.orderBy(asc(catalogReviews.id))
+				.all();
+			const cachedMap = this.loadReviewResults(
+				allRows.map((row) => row.review.id),
+			);
+			const matched = allRows.filter((row) => {
+				const cached = cachedMap.get(row.review.id);
+				return Boolean(
+					cached?.proposals.some(
+						(proposal) => proposal.candidate.work.reference.id === reference.id,
+					),
+				);
+			});
+			const offset = (page - 1) * perPage;
+			const slice = matched.slice(offset, offset + perPage + 1);
+			return {
+				items: slice
+					.slice(0, perPage)
+					.map((row) => this.readReview(row, cachedMap.get(row.review.id))),
+				page,
+				perPage,
+				...(includeTotal ? { total: matched.length } : {}),
+				hasNextPage: slice.length > perPage,
+			};
+		}
 		const rows = this.reviewQuery()
 			.where(condition)
 			.orderBy(asc(catalogReviews.id))
@@ -176,8 +290,14 @@ export class CatalogRepository implements CatalogStore {
 					.where(condition)
 					.get()?.total ?? 0)
 			: undefined;
+		const pageRows = rows.slice(0, perPage);
+		const cachedMap = this.loadReviewResults(
+			pageRows.map((row) => row.review.id),
+		);
 		return {
-			items: rows.slice(0, perPage).map((row) => this.readReview(row)),
+			items: pageRows.map((row) =>
+				this.readReview(row, cachedMap.get(row.review.id)),
+			),
 			page,
 			perPage,
 			...(total !== undefined ? { total } : {}),
@@ -204,7 +324,7 @@ export class CatalogRepository implements CatalogStore {
 		...[scopeIds, confirmedDirectory]: Parameters<
 			CatalogStore["reviewGroupCandidates"]
 		>
-	) {
+	): ReviewGroupCandidate[] {
 		const associated = sql`exists (select 1 from ${catalogAssociations} where ${catalogAssociations.sourceId} = ${catalogReviews.id})`;
 		const path =
 			sep === "\\"
@@ -219,7 +339,7 @@ export class CatalogRepository implements CatalogStore {
 					sql`substr(${path}, 1, length(${prefix})) = ${prefix} and instr(substr(${path}, length(${prefix}) + 1), '/') = 0`,
 				)
 			: undefined;
-		return this.store
+		const rows = this.store
 			.select({
 				id: catalogReviews.id,
 				revision: catalogReviews.revision,
@@ -228,7 +348,6 @@ export class CatalogRepository implements CatalogStore {
 				fileId: mediaSources.fileId,
 				sourceVersion: mediaSources.sourceVersion,
 				available: catalogReviews.available,
-				...reviewGroupEvidenceColumns(),
 			})
 			.from(catalogReviews)
 			.innerJoin(mediaSources, eq(mediaSources.id, catalogReviews.id))
@@ -240,20 +359,39 @@ export class CatalogRepository implements CatalogStore {
 						catalogReviews.decision,
 						confirmedDirectory ? "confirmed" : "pending",
 					),
-					eq(catalogReviews.resultEvidenceContentKind, "regular"),
-					eq(catalogReviews.resultEvidenceNumbering, "single"),
 					confirmedDirectory ? associated : sql`not ${associated}`,
 					directory,
 				),
 			)
 			.orderBy(catalogReviews.id)
 			.all();
+		const cachedMap = this.loadReviewResults(rows.map((row) => row.id));
+		const candidates: ReviewGroupCandidate[] = [];
+		for (const row of rows) {
+			const cached = cachedMap.get(row.id);
+			if (
+				cached?.evidence.contentKind !== "regular" ||
+				cached.evidence.numbering !== "single"
+			)
+				continue;
+			candidates.push({
+				...row,
+				numbers:
+					cached.evidence.selectedEpisodes ?? cached.evidence.rawEpisodes,
+				seasons: cached.evidence.seasons,
+				parts: cached.evidence.parts,
+				years: cached.evidence.years,
+				titles: extractReviewGroupTitles(cached.evidence),
+			});
+		}
+		return candidates;
 	}
 	publish(
 		scopeIds: readonly string[],
 		items: Parameters<CatalogStore["publish"]>[1],
 		fileIds?: readonly string[],
 	): void {
+		const cachedWrites: { id: string; result: StoredReviewResult }[] = [];
 		this.transaction(() => {
 			// Keep SQLite bind counts bounded even for very large directory removals.
 			const scopes: Array<readonly string[] | undefined> = [];
@@ -301,10 +439,13 @@ export class CatalogRepository implements CatalogStore {
 					continue;
 				}
 				const { source: _source, ...storedResult } = result;
+				const previousCached = previous
+					? this.loadReviewResult(previous.id)
+					: undefined;
 				if (
 					previous &&
-					fingerprint(readCatalogReviews(this.store, previous).result) ===
-						fingerprint(storedResult)
+					previousCached &&
+					fingerprint(previousCached) === fingerprint(storedResult)
 				) {
 					this.store
 						.update(catalogReviews)
@@ -313,39 +454,60 @@ export class CatalogRepository implements CatalogStore {
 						.run();
 					continue;
 				}
-				writeCatalogReviews(this.store, {
+				const decision = previous?.decision ?? "pending";
+				const row = {
 					id: source.id,
-					result: storedResult,
 					available: true,
 					revision: (previous?.revision ?? 0) + 1,
-					decision: previous?.decision ?? "pending",
+					decision,
 					decisionOrigin: previous?.decisionOrigin ?? "legacy",
 					acquisition: previous?.acquisition ?? null,
 					reason: previous?.reason ?? null,
 					identificationFingerprint,
+				};
+				this.store
+					.insert(catalogReviews)
+					.values(row)
+					.onConflictDoUpdate({ target: catalogReviews.id, set: row })
+					.run();
+				cachedWrites.push({
+					id: source.id,
+					result: storedResult,
 				});
 			}
 		});
+		if (cachedWrites.length > 0) {
+			this.cacheStore.transaction(() => {
+				for (const entry of cachedWrites)
+					this.saveReviewResult(entry.id, entry.result);
+			});
+		}
+	}
+	private projectWork(
+		work: typeof catalogWorks.$inferSelect,
+		link: typeof catalogMetadataLinks.$inferSelect,
+	): LocalWork {
+		const info = this.works.workSummary(
+			workKey({
+				provider: "metadata",
+				mediaType: "anime",
+				id: link.metadataWorkId,
+			}),
+		);
+		return readCatalogWorks(work, info, link.metadataWorkId);
 	}
 	private workQuery() {
 		return this.store
-			.select({ work: catalogWorks, info: metadataWorks })
+			.select({ work: catalogWorks, link: catalogMetadataLinks })
 			.from(catalogWorks)
 			.innerJoin(
 				catalogMetadataLinks,
 				eq(catalogMetadataLinks.workId, catalogWorks.id),
-			)
-			.innerJoin(
-				metadataWorks,
-				and(
-					eq(metadataWorks.provider, "metadata"),
-					eq(metadataWorks.providerId, catalogMetadataLinks.metadataWorkId),
-				),
 			);
 	}
 	work(id: string): LocalWork | null {
 		const row = this.workQuery().where(eq(catalogWorks.id, id)).get();
-		return row ? readCatalogWorks(row.work, row.info) : null;
+		return row ? this.projectWork(row.work, row.link) : null;
 	}
 	link(workId: string): MetadataLink | null {
 		const row = this.store
@@ -367,7 +529,7 @@ export class CatalogRepository implements CatalogStore {
 		const row = this.workQuery()
 			.where(eq(catalogMetadataLinks.metadataWorkId, reference.id))
 			.get();
-		return row ? readCatalogWorks(row.work, row.info) : null;
+		return row ? this.projectWork(row.work, row.link) : null;
 	}
 
 	list(
@@ -406,22 +568,10 @@ export class CatalogRepository implements CatalogStore {
 					eq(catalogReviews.available, true),
 				),
 			);
-		const pattern = `%${(query.query ?? "").replace(/[\\%_]/g, "\\$&")}%`;
-		const title = sql`lower(${metadataWorks.providerTitle})`;
 		const rows = this.workQuery()
 			.where(
 				and(
 					inArray(catalogWorks.id, rootWorks),
-					query.query
-						? or(
-								sql`${title} like ${pattern} escape '\\'`,
-								sql`exists (select 1 from json_each(${metadataWorks.titles}) where json_extract(value, '$.value') like ${pattern} escape '\\')`,
-							)
-						: undefined,
-					query.format ? eq(metadataWorks.format, query.format) : undefined,
-					query.year !== undefined
-						? eq(metadataWorks.year, query.year)
-						: undefined,
 					query.availability === "available"
 						? inArray(catalogWorks.id, availableWorks)
 						: query.availability === "unavailable"
@@ -429,20 +579,40 @@ export class CatalogRepository implements CatalogStore {
 							: undefined,
 				),
 			)
-			.orderBy(
-				query.sort === "recent" ? desc(catalogWorks.createdAt) : asc(title),
-				asc(catalogWorks.id),
-			)
-			.limit(perPage + 1)
-			.offset((page - 1) * perPage)
 			.all();
+		const needle = query.query?.toLowerCase();
+		const works = rows
+			.map((row) => this.projectWork(row.work, row.link))
+			.filter((work) => {
+				if (
+					needle &&
+					!work.providerTitle.toLowerCase().includes(needle) &&
+					!work.searchTitles.some((title) =>
+						title.toLowerCase().includes(needle),
+					)
+				)
+					return false;
+				if (query.format && work.format !== query.format) return false;
+				if (query.year !== undefined && work.year !== query.year) return false;
+				return true;
+			});
+		works.sort((a, b) => {
+			if (query.sort === "recent") {
+				if (a.createdAt !== b.createdAt) return b.createdAt - a.createdAt;
+				return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+			}
+			const aTitle = a.providerTitle.toLowerCase();
+			const bTitle = b.providerTitle.toLowerCase();
+			if (aTitle !== bTitle) return aTitle < bTitle ? -1 : 1;
+			return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+		});
+		const offset = (page - 1) * perPage;
+		const slice = works.slice(offset, offset + perPage + 1);
 		return {
-			items: rows
-				.slice(0, perPage)
-				.map((row) => readCatalogWorks(row.work, row.info)),
+			items: slice.slice(0, perPage),
 			page,
 			perPage,
-			hasNextPage: rows.length > perPage,
+			hasNextPage: slice.length > perPage,
 		};
 	}
 	saveWork(work: LocalWork, link: MetadataLink): void {
@@ -487,7 +657,7 @@ export class CatalogRepository implements CatalogStore {
 			.where(eq(catalogAssociations.sourceId, sourceId))
 			.all()
 			.map((row) => ({
-				...readCatalogAssociations(this.store, row.association),
+				...readCatalogAssociations(row.association),
 				episode: row.episode,
 			}));
 	}
@@ -513,7 +683,7 @@ export class CatalogRepository implements CatalogStore {
 				throw new Error("Associated catalog source has no review record.");
 			return {
 				review,
-				association: readCatalogAssociations(this.store, row.association),
+				association: readCatalogAssociations(row.association),
 			};
 		});
 	}
@@ -542,6 +712,7 @@ export class CatalogRepository implements CatalogStore {
 			.update(catalogReviews)
 			.set({
 				decision,
+				decisionAt: Date.now(),
 				reason,
 				decisionOrigin: origin,
 				acquisition,
@@ -557,23 +728,16 @@ export class CatalogRepository implements CatalogStore {
 				"Review changed; reopen it before saving.",
 			);
 	}
-	operation(
-		key: string,
-	): { fingerprint: string; result: ConfirmationResult } | null {
-		const row = this.store
-			.select()
-			.from(catalogOperations)
-			.where(eq(catalogOperations.key, key))
-			.get();
-		if (!row) return null;
-		const { fingerprint, result } = readCatalogOperations(this.store, row);
-		return { fingerprint, result };
+	operation(key: string): OperationReceipt | null {
+		return this.operations.get(key) ?? null;
 	}
 	saveOperation(
 		key: string,
-		fingerprint: string,
+		operationFingerprint: string,
 		result: ConfirmationResult,
 	): void {
-		writeCatalogOperations(this.store, { key, fingerprint, result });
+		if (this.operations.has(key))
+			throw new Error(`Duplicate catalog operation key: ${key}`);
+		this.operations.set(key, { fingerprint: operationFingerprint, result });
 	}
 }

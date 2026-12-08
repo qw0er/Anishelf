@@ -192,6 +192,10 @@ test("a confirmed downloader rejection releases the claim without erasing the co
 		state: "blocked",
 		error: "downloader_rejected",
 	});
+	expect(await f.worker.requestEpisode(input)).toMatchObject({
+		existing: true,
+		intentId: initial.intentId,
+	});
 	await f.restart();
 	const next = await f.worker.requestEpisode({
 		...input,
@@ -199,10 +203,6 @@ test("a confirmed downloader rejection releases the claim without erasing the co
 	});
 	expect(next.existing).toBe(false);
 	expect(next.intentId).not.toBe(initial.intentId);
-	expect(await f.worker.requestEpisode(input)).toMatchObject({
-		existing: true,
-		intentId: initial.intentId,
-	});
 	await f.worker.tick();
 	expect(f.db.acquisitionDownloads.episodeIntent(key, 3)?.id).toBe(
 		next.intentId,

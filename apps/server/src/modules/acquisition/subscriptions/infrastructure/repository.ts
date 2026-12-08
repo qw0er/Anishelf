@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Store } from "../../../../platform/database/store.js";
 import type {
 	Candidate,
@@ -6,24 +6,49 @@ import type {
 	SubscriptionAuthorization,
 } from "../domain/model.js";
 import type { SubscriptionStore } from "../ports.js";
+import { acquisitionCandidatesCache } from "./cache-schema.js";
 import {
 	readAcquisitionAuthorizations,
-	readAcquisitionCandidates,
 	readAcquisitionSubscriptions,
 	writeAcquisitionAuthorizations,
-	writeAcquisitionCandidates,
 	writeAcquisitionSubscriptions,
 } from "./records.js";
 import {
 	acquisitionAuthorizations as authorizations,
-	acquisitionCandidates as candidates,
 	acquisitionSubscriptions as subscriptions,
 } from "./schema.js";
 
 export class SubscriptionRepository implements SubscriptionStore {
-	constructor(private readonly store: Store) {}
+	private readonly discoveryCache: Map<string, Subscription["discovery"]>;
+	private readonly candidatesCache: Map<string, Candidate[]>;
+	constructor(
+		private readonly store: Store,
+		private readonly cacheStore: Store = store,
+		discoveryCache?: Map<string, Subscription["discovery"]>,
+		candidatesCache?: Map<string, Candidate[]>,
+	) {
+		this.discoveryCache =
+			discoveryCache ?? new Map<string, Subscription["discovery"]>();
+		this.candidatesCache = candidatesCache ?? new Map<string, Candidate[]>();
+	}
 	transaction(operation: () => void) {
-		this.store.transaction(() => operation(), { behavior: "immediate" });
+		const prevDiscovery = new Map(this.discoveryCache);
+		const prevCandidates = new Map(this.candidatesCache);
+		const run = () =>
+			this.cacheStore === this.store
+				? operation()
+				: this.cacheStore.transaction(() => operation(), {
+						behavior: "immediate",
+					});
+		try {
+			this.store.transaction(run, { behavior: "immediate" });
+		} catch (error) {
+			this.discoveryCache.clear();
+			for (const [k, v] of prevDiscovery) this.discoveryCache.set(k, v);
+			this.candidatesCache.clear();
+			for (const [k, v] of prevCandidates) this.candidatesCache.set(k, v);
+			throw error;
+		}
 	}
 	authorization(workKey: string) {
 		const row = this.store
@@ -48,23 +73,39 @@ export class SubscriptionRepository implements SubscriptionStore {
 			.from(subscriptions)
 			.where(eq(subscriptions.workKey, workKey))
 			.get();
-		return row ? readAcquisitionSubscriptions(this.store, row) : null;
+		return row
+			? readAcquisitionSubscriptions(
+					this.store,
+					row,
+					this.discoveryCache.get(workKey),
+				)
+			: null;
 	}
 	subscriptions() {
 		return this.store
 			.select()
 			.from(subscriptions)
 			.all()
-			.map((row) => readAcquisitionSubscriptions(this.store, row));
+			.map((row) =>
+				readAcquisitionSubscriptions(
+					this.store,
+					row,
+					this.discoveryCache.get(row.workKey),
+				),
+			);
 	}
 
-	candidates(workKey: string) {
-		return this.store
-			.select()
-			.from(candidates)
-			.where(and(eq(candidates.workKey, workKey), isNull(candidates.retiredAt)))
-			.all()
-			.map((row) => readAcquisitionCandidates(this.store, row));
+	candidates(workKey: string): Candidate[] {
+		const cached = this.candidatesCache.get(workKey);
+		if (cached) return cached;
+		const row = this.cacheStore
+			.select({ candidates: acquisitionCandidatesCache.candidates })
+			.from(acquisitionCandidatesCache)
+			.where(eq(acquisitionCandidatesCache.workKey, workKey))
+			.get();
+		const list = row?.candidates ?? [];
+		this.candidatesCache.set(workKey, list);
+		return list;
 	}
 
 	saveSchedule(
@@ -87,20 +128,23 @@ export class SubscriptionRepository implements SubscriptionStore {
 	}
 	saveSubscription(subscription: Subscription, result: Candidate[]) {
 		this.store.transaction((store) => {
-			const repository = new SubscriptionRepository(store);
 			writeAcquisitionSubscriptions(store, subscription);
-			repository.replaceCandidates(subscription.workKey, result);
 		});
+		if (subscription.discovery)
+			this.discoveryCache.set(subscription.workKey, subscription.discovery);
+		else this.discoveryCache.delete(subscription.workKey);
+		this.replaceCandidates(subscription.workKey, result);
 	}
 	private replaceCandidates(workKey: string, result: Candidate[]) {
-		const now = Date.now();
-		this.store
-			.update(candidates)
-			.set({ retiredAt: now })
-			.where(and(eq(candidates.workKey, workKey), isNull(candidates.retiredAt)))
+		this.candidatesCache.set(workKey, result);
+		this.cacheStore
+			.insert(acquisitionCandidatesCache)
+			.values({ workKey, candidates: result })
+			.onConflictDoUpdate({
+				target: acquisitionCandidatesCache.workKey,
+				set: { candidates: result },
+			})
 			.run();
-		for (const candidate of result)
-			writeAcquisitionCandidates(this.store, candidate, now);
 	}
 	updateCandidates(
 		subscription: Subscription,
@@ -108,31 +152,52 @@ export class SubscriptionRepository implements SubscriptionStore {
 		error: string | null = null,
 		discovery?: NonNullable<Subscription["discovery"]>,
 	) {
-		return this.store.transaction((store) => {
-			const repository = new SubscriptionRepository(store);
-			const current = repository.subscription(subscription.workKey);
-			if (!current?.enabled || current.revision !== subscription.revision)
+		const updated = this.store.transaction((store) => {
+			const row = store
+				.select()
+				.from(subscriptions)
+				.where(eq(subscriptions.workKey, subscription.workKey))
+				.get();
+			if (!row) return false;
+			const current = readAcquisitionSubscriptions(store, row);
+			if (!current.enabled || current.revision !== subscription.revision)
 				return false;
-			repository.replaceCandidates(subscription.workKey, result);
 			writeAcquisitionSubscriptions(store, {
 				...current,
 				lastError: error,
-				...(discovery ? { discovery } : {}),
 			});
 			return true;
 		});
+		if (!updated) return false;
+		if (discovery) this.discoveryCache.set(subscription.workKey, discovery);
+		this.replaceCandidates(subscription.workKey, result);
+		return true;
 	}
 	remove(workKey: string, revision: string) {
-		return this.store.transaction((store) => {
-			const repository = new SubscriptionRepository(store);
-			const current = repository.subscription(workKey);
-			if (!current || current.revision !== revision) return false;
+		const removed = this.store.transaction((store) => {
+			const row = store
+				.select()
+				.from(subscriptions)
+				.where(eq(subscriptions.workKey, workKey))
+				.get();
+			if (!row || row.revision !== revision) return false;
 			store
 				.delete(subscriptions)
 				.where(eq(subscriptions.workKey, workKey))
 				.run();
-			repository.revoke(workKey);
+			store
+				.delete(authorizations)
+				.where(eq(authorizations.workKey, workKey))
+				.run();
 			return true;
 		});
+		if (!removed) return false;
+		this.discoveryCache.delete(workKey);
+		this.candidatesCache.delete(workKey);
+		this.cacheStore
+			.delete(acquisitionCandidatesCache)
+			.where(eq(acquisitionCandidatesCache.workKey, workKey))
+			.run();
+		return true;
 	}
 }

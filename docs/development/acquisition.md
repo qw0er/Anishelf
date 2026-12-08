@@ -188,10 +188,8 @@ cancellation and remote cooldown before dispatch. AniList retains its separate S
 limiter and service-specific response-header policy.
 
 HTTP 429, retryable 503 and Torznab XML throttle responses apply `Retry-After`
-cooldown to the applicable buckets. `acquisition/source-cooldowns.json` persists
-only opaque bucket hashes and deadlines, so reconnecting or restarting does not
-reset a known upstream cooldown. Expired records are removed; unreadable state
-briefly defers collection. Local queue pressure and consumer assessment failures
+cooldown to the applicable buckets in memory inside `SourceRequestGate`, with
+expired entries pruned automatically. Local queue pressure and consumer assessment failures
 do not increase a source's upstream failure counter. Normal source refresh and
 explicit checks share freshness/cooldown admission; checks can reevaluate cached
 evidence without sending a new upstream request.

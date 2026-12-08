@@ -47,7 +47,7 @@ test("upgrades the previous lifecycle schema without losing subscriptions, candi
 		}
 		const store = drizzle(raw);
 		const magnet = `magnet:?xt=urn:btih:${"a".repeat(40)}`;
-		writeAcquisitionFeeds(store, {
+		writeAcquisitionFeeds(store, store, {
 			id: "feed",
 			revision: "feed-revision",
 			url: "https://example.org/private/feed?key=secret",

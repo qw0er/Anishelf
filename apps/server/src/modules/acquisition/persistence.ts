@@ -1,18 +1,5 @@
-import {
-	WatchingRepository,
-	type WatchingStore,
-} from "./watching/persistence.js";
-
-export * from "./watching/persistence.js";
-
 import type { Store } from "../../platform/database/store.js";
-import { SubscriptionRepository } from "./subscriptions/infrastructure/repository.js";
-
-export {
-	acquisitionCandidates,
-	acquisitionSubscriptions,
-} from "./subscriptions/infrastructure/schema.js";
-
+import { DownloadRepository } from "./downloads/infrastructure/repository.js";
 import {
 	type FeedRecord,
 	type ManagedSource,
@@ -21,26 +8,35 @@ import {
 	SourceRepository,
 	type SourceStore,
 } from "./sources/persistence.js";
+import { SubscriptionRepository } from "./subscriptions/infrastructure/repository.js";
 import type { SubscriptionStore } from "./subscriptions/ports.js";
+import {
+	WatchingRepository,
+	type WatchingStore,
+} from "./watching/persistence.js";
+
+export * from "./downloads/infrastructure/schema.js";
+export type { DownloadStore } from "./downloads/public.js";
+export * from "./sources/persistence.js";
+export { acquisitionSubscriptions } from "./subscriptions/infrastructure/schema.js";
+export * from "./subscriptions/persistence.js";
+export * from "./watching/persistence.js";
 
 /** Shared-connection facade keeps subscription saves and refresh publication atomic. */
 export type AcquisitionStore = SubscriptionStore &
 	SourceStore &
 	SourceLifecycleStore & { readonly watching: WatchingStore };
-export function createAcquisitionPersistence(store: Store) {
-	return new AcquisitionRepository(store);
+
+export function createAcquisitionPersistence(
+	store: Store,
+	cache: Store = store,
+) {
+	return new AcquisitionRepository(store, cache);
 }
 
-export type { DownloadStore } from "./downloads/public.js";
-
-import { DownloadRepository } from "./downloads/infrastructure/repository.js";
 export function createDownloadPersistence(store: Store) {
 	return new DownloadRepository(store);
 }
-
-export * from "./downloads/infrastructure/schema.js";
-export * from "./sources/persistence.js";
-export * from "./subscriptions/persistence.js";
 
 /** Source and Subscription repositories participate in the same admission transaction. */
 class AcquisitionRepository
@@ -49,10 +45,18 @@ class AcquisitionRepository
 {
 	readonly watching: WatchingRepository;
 	private readonly sourceRepository: SourceRepository;
-	constructor(store: Store) {
-		super(store);
+	constructor(store: Store, cache: Store) {
+		super(store, cache);
 		this.watching = new WatchingRepository(store);
-		this.sourceRepository = new SourceRepository(store);
+		this.sourceRepository = new SourceRepository(store, cache);
+	}
+	override transaction(operation: () => void) {
+		try {
+			super.transaction(operation);
+		} catch (error) {
+			this.sourceRepository.clearDownloadCache();
+			throw error;
+		}
 	}
 	download(id: string) {
 		return this.sourceRepository.download(id);

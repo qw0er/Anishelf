@@ -52,21 +52,6 @@ export const trackingIntentVersions = sqliteTable(
 		check("tracking_manual_version", sql`${table.manualVersion} >= 0`),
 	],
 );
-/** Durable command deduplication is separate from the mutable per-title operation. */
-export const trackingCommands = sqliteTable(
-	"tracking_commands",
-	{
-		createdAt: integer("created_at").notNull().default(0).$defaultFn(Date.now),
-		accountId: text("account_id").notNull(),
-		commandId: text("command_id").notNull(),
-		operationId: text("operation_id").notNull(),
-		revision: integer("revision").notNull(),
-	},
-	(table) => [
-		primaryKey({ columns: [table.accountId, table.commandId] }),
-		check("tracking_command_revision", sql`${table.revision} >= 0`),
-	],
-);
 
 export const trackingOperations = sqliteTable(
 	"tracking_operations",

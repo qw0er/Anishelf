@@ -1,6 +1,14 @@
+export interface JackettBootstrapState {
+	version: 1;
+	instance: string | null;
+	phase: "pending" | "attempted" | "complete" | "manual";
+}
+
 export interface JackettConfiguration {
 	version: 1;
 	generation: string;
+	configured?: boolean;
+	bootstrap?: JackettBootstrapState;
 	connection: {
 		url: string;
 		apiKey: string | null;

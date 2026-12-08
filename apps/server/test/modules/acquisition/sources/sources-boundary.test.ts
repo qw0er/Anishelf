@@ -35,7 +35,7 @@ test("RSS reloads validators and retains entries that rolled off upstream after 
 		`<rss version="2.0"><channel><item><title>Example - ${episode}</title><guid>${episode}</guid><enclosure type="application/x-bittorrent" url="magnet:?xt=urn:btih:${btih}"/></item></channel></rss>`;
 	const fetch = vi.fn<FeedTransport["fetch"]>();
 	const withSources = async (run: (api: SourcesApi) => Promise<void>) => {
-		await mkdir(cacheDir);
+		await mkdir(cacheDir, { recursive: true });
 		const database = ApplicationDatabase.open(
 			dataDir,
 			undefined,
@@ -62,7 +62,6 @@ test("RSS reloads validators and retains entries that rolled off upstream after 
 	const lastModified = "Tue, 20 Oct 2026 10:00:00 GMT";
 	fetch.mockResolvedValueOnce({ xml: xml(3, hash), etag: "old", lastModified });
 	await withSources(async (api) => (await api.fetch(input)).commit(() => {}));
-	await rm(cacheDir, { recursive: true });
 	clock += sourcePolicy.refreshIntervalMs;
 	fetch
 		.mockResolvedValueOnce({ xml: null, etag: "old", lastModified })
@@ -88,6 +87,25 @@ test("RSS reloads validators and retains entries that rolled off upstream after 
 		expect(api.snapshot(input)?.entries.map((entry) => entry.title)).toEqual([
 			"Example - 3",
 			"Example - 4",
+		]);
+	});
+	await rm(cacheDir, { recursive: true });
+	clock += sourcePolicy.refreshIntervalMs;
+	fetch.mockResolvedValueOnce({
+		xml: xml(5, "c".repeat(40)),
+		etag: "rebuilt",
+		lastModified: null,
+	});
+	await withSources(async (api) => {
+		const rebuilt = await api.fetch(input);
+		expect(fetch).toHaveBeenLastCalledWith(
+			input.url,
+			expect.objectContaining({ etag: null, lastModified: null }),
+			expect.any(AbortSignal),
+		);
+		rebuilt.commit(() => {});
+		expect(api.snapshot(input)?.entries.map((entry) => entry.title)).toEqual([
+			"Example - 5",
 		]);
 	});
 });

@@ -208,7 +208,7 @@ test("task list shows every active task and pages history without a cap", async 
 	});
 	expect(complete.statusCode).toBe(200);
 	expect(complete.json()).toMatchObject({ hasMore: false });
-	expect(complete.json().tasks).toHaveLength(107);
+	expect(complete.json().tasks).toHaveLength(52);
 
 	const invalid = await f.app.inject({
 		url: "/api/preparations?summary=true&inactiveLimit=-1",

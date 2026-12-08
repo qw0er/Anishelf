@@ -114,13 +114,14 @@ test("retry creates a replacement task when the profile changed", async () => {
 	expect((await completed(f, id)).failureReason).toBe("tool-unavailable");
 	fail = false;
 	required(f.profiles[0]).video.maxHeight = 720;
-	await f.restart();
 	expect((await f.preparation.get(id)).failureReason).toBe("tool-unavailable");
 	const { fileId: _fileId, ...input } = await f.input();
 	const replacement = await f.preparation.retry(id, input);
 	expect(replacement.id).not.toBe(id);
 	expect((await f.preparation.get(id)).failureReason).toBe("tool-unavailable");
 	expect((await completed(f, replacement.id)).status).toBe("ready");
+	await f.restart();
+	expect((await f.preparation.get(replacement.id)).status).toBe("ready");
 });
 
 test("retry does not replace a task when the source version changed", async () => {

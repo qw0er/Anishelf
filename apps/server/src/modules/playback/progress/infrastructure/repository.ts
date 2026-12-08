@@ -59,8 +59,19 @@ function integer(value: number, minimum: number): void {
 		);
 }
 
+const progressFlushIntervalMs = 60_000;
+const maximumBufferedSources = 256;
+
+interface BufferedProgress {
+	row: PlaybackProgressRow;
+	flushedAtMs: number;
+	dirty: boolean;
+}
+
 /** Synchronous, short transactions. Filesystem checks belong to the caller. */
 export class PlaybackRepository {
+	private readonly buffered = new Map<string, BufferedProgress>();
+	private flushTimer: NodeJS.Timeout | undefined;
 	constructor(
 		private readonly store: Store,
 		private readonly sources: SourceRegistry,
@@ -69,6 +80,7 @@ export class PlaybackRepository {
 	) {}
 
 	pruneHistory(): void {
+		this.flush();
 		const removed = this.store.transaction((tx) => this.deleteOldHistory(tx), {
 			behavior: "immediate",
 		});
@@ -96,6 +108,25 @@ export class PlaybackRepository {
 			.map((row) => decodeCompletion(readPlaybackCompletions(this.store, row)));
 	}
 	saveCompletion(record: CompletionRecord): void {
+		if (
+			record.outcome.state === "accepted" ||
+			record.outcome.state === "ignored"
+		) {
+			const removed = this.store
+				.delete(playbackCompletions)
+				.where(eq(playbackCompletions.id, record.id))
+				.run().changes;
+			if (removed > 0)
+				this.logger?.debug(
+					{
+						event: "playback.completion_pruned",
+						completionId: record.id,
+						state: record.outcome.state,
+					},
+					"Settled playback completion removed from durable outbox.",
+				);
+			return;
+		}
 		const existing = this.store
 			.select({ id: playbackCompletions.id })
 			.from(playbackCompletions)
@@ -126,6 +157,9 @@ export class PlaybackRepository {
 	}
 
 	get(sourceId: string): PlaybackProgress | undefined {
+		const cached = this.buffered.get(sourceId);
+		if (cached)
+			return toPlaybackProgress(cached.row, this.isRowCompleted(cached.row));
 		const row = this.store
 			.select({ progress: playbackProgress, completed: this.completionState() })
 			.from(playbackProgress)
@@ -135,7 +169,8 @@ export class PlaybackRepository {
 	}
 
 	openGeneration(sourceId: string): PlaybackProgress {
-		return this.store.transaction(
+		this.flush(sourceId);
+		const progress = this.store.transaction(
 			(tx) => {
 				tx.insert(playbackProgress)
 					// A pruned source can be opened again while its old session or completion still exists.
@@ -157,10 +192,12 @@ export class PlaybackRepository {
 					.where(eq(playbackProgress.sourceId, sourceId))
 					.get();
 				if (!row) throw new Error("Progress initialization failed.");
+				this.remember(sourceId, row.progress, Date.now(), false);
 				return toPlaybackProgress(row.progress, row.completed);
 			},
 			{ behavior: "immediate" },
 		);
+		return progress;
 	}
 
 	save(
@@ -176,26 +213,49 @@ export class PlaybackRepository {
 			update.durationMs === null
 				? update.positionMs
 				: Math.min(update.positionMs, update.durationMs);
+		const existingBuffer = this.buffered.get(update.sourceId);
+		const current =
+			existingBuffer?.row ??
+			this.store
+				.select()
+				.from(playbackProgress)
+				.where(eq(playbackProgress.sourceId, update.sourceId))
+				.get();
+		if (
+			!current ||
+			current.generation !== update.generation ||
+			update.sequence < current.lastSequence
+		)
+			return { status: "stale" };
+		if (update.sequence === current.lastSequence) {
+			return current.positionMs === positionMs &&
+				current.durationMs === update.durationMs
+				? { status: "duplicate", progress: toPlaybackProgress(current) }
+				: { status: "stale" };
+		}
+		const nextRow: PlaybackProgressRow = {
+			sourceId: update.sourceId,
+			positionMs,
+			durationMs: update.durationMs,
+			completed: update.completed ?? null,
+			lastViewedAtMs: nowMs,
+			generation: current.generation,
+			lastSequence: update.sequence,
+		};
+		const mustFlush =
+			Boolean(update.observation) ||
+			update.completed === true ||
+			current.lastViewedAtMs === null ||
+			!existingBuffer ||
+			nowMs - existingBuffer.flushedAtMs >= progressFlushIntervalMs;
+		if (!mustFlush) {
+			this.remember(update.sourceId, nextRow, existingBuffer.flushedAtMs, true);
+			this.scheduleFlush();
+			return { status: "saved", progress: toPlaybackProgress(nextRow) };
+		}
 		let removed = 0;
 		const result = this.store.transaction<SavePlaybackProgressResult>(
 			(tx) => {
-				const current = tx
-					.select()
-					.from(playbackProgress)
-					.where(eq(playbackProgress.sourceId, update.sourceId))
-					.get();
-				if (
-					!current ||
-					current.generation !== update.generation ||
-					update.sequence < current.lastSequence
-				)
-					return { status: "stale" };
-				if (update.sequence === current.lastSequence) {
-					return current.positionMs === positionMs &&
-						current.durationMs === update.durationMs
-						? { status: "duplicate", progress: toPlaybackProgress(current) }
-						: { status: "stale" };
-				}
 				const progress = tx
 					.update(playbackProgress)
 					.set({
@@ -205,10 +265,15 @@ export class PlaybackRepository {
 						lastViewedAtMs: nowMs,
 						lastSequence: update.sequence,
 					})
-					.where(eq(playbackProgress.sourceId, update.sourceId))
+					.where(
+						and(
+							eq(playbackProgress.sourceId, update.sourceId),
+							eq(playbackProgress.generation, update.generation),
+						),
+					)
 					.returning()
 					.get();
-				if (!progress) throw new Error("Progress save failed.");
+				if (!progress) return { status: "stale" };
 				if (
 					update.observation &&
 					!tx
@@ -233,8 +298,25 @@ export class PlaybackRepository {
 			},
 			{ behavior: "immediate" },
 		);
+		if (result.status === "saved") {
+			this.remember(update.sourceId, nextRow, nowMs, false);
+		}
 		this.logHistoryPruned(removed);
 		return result;
+	}
+
+	flush(sourceId?: string): void {
+		if (sourceId !== undefined) {
+			const entry = this.buffered.get(sourceId);
+			if (!entry?.dirty) return;
+			this.writeBuffered([entry]);
+			return;
+		}
+		clearTimeout(this.flushTimer);
+		this.flushTimer = undefined;
+		const dirty = [...this.buffered.values()].filter((entry) => entry.dirty);
+		if (dirty.length === 0) return;
+		this.writeBuffered(dirty);
 	}
 
 	listHistory(
@@ -250,6 +332,7 @@ export class PlaybackRepository {
 			throw new RangeError(
 				`Candidate batch size must not exceed ${this.policy.candidateBatchSize}.`,
 			);
+		this.flush();
 		return this.store
 			.select({
 				source: mediaSources,
@@ -293,6 +376,80 @@ export class PlaybackRepository {
 				},
 				progress: toPlaybackProgress(progress, completed),
 			}));
+	}
+	private writeBuffered(entries: BufferedProgress[]): void {
+		const now = Date.now();
+		this.store.transaction(
+			(tx) => {
+				for (const entry of entries) {
+					const { row } = entry;
+					tx.update(playbackProgress)
+						.set({
+							positionMs: row.positionMs,
+							durationMs: row.durationMs,
+							completed: row.completed,
+							lastViewedAtMs: row.lastViewedAtMs,
+							lastSequence: row.lastSequence,
+						})
+						.where(
+							and(
+								eq(playbackProgress.sourceId, row.sourceId),
+								eq(playbackProgress.generation, row.generation),
+							),
+						)
+						.run();
+					entry.dirty = false;
+					entry.flushedAtMs = now;
+				}
+			},
+			{ behavior: "immediate" },
+		);
+		this.logger?.debug(
+			{ event: "playback.progress_flushed", count: entries.length },
+			"Buffered playback progress flushed to SQLite.",
+		);
+	}
+	private remember(
+		sourceId: string,
+		row: PlaybackProgressRow,
+		flushedAtMs: number,
+		dirty: boolean,
+	): void {
+		this.buffered.delete(sourceId);
+		this.buffered.set(sourceId, { row, flushedAtMs, dirty });
+		if (this.buffered.size <= maximumBufferedSources) return;
+		for (const [key, entry] of this.buffered) {
+			if (this.buffered.size <= maximumBufferedSources) break;
+			if (!entry.dirty && key !== sourceId) this.buffered.delete(key);
+		}
+		if (this.buffered.size > maximumBufferedSources) this.flush();
+	}
+	private scheduleFlush(): void {
+		if (this.flushTimer) return;
+		this.flushTimer = setTimeout(() => {
+			this.flushTimer = undefined;
+			try {
+				this.flush();
+			} catch (err) {
+				this.logger?.warn(
+					{ event: "playback.progress_flush_failed", err },
+					"Buffered playback progress flush will retry.",
+				);
+				this.scheduleFlush();
+			}
+		}, progressFlushIntervalMs).unref();
+	}
+	private isRowCompleted(row: PlaybackProgressRow): boolean {
+		if (row.completed !== null) return row.completed;
+		if (row.durationMs === null) return false;
+		return (
+			row.positionMs / row.durationMs >= this.policy.completionRatio ||
+			row.durationMs - row.positionMs <=
+				Math.min(
+					this.policy.nearEndMs,
+					row.durationMs * this.policy.nearEndRatio,
+				)
+		);
 	}
 	private deleteOldHistory(tx: Store): number {
 		const oldRecords = tx

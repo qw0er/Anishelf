@@ -33,7 +33,13 @@ import { storageRules } from "../../platform/storage.js";
 import type { DeepReadonly } from "../../shared/policy.js";
 
 import * as schema from "../schema.js";
-import { copyLegacyInspections, openCacheDatabase } from "./cache-database.js";
+import {
+	copyLegacyInspections,
+	createStagedLegacyCache,
+	openCacheDatabase,
+	stageLegacyCacheRow,
+	writeStagedLegacyCache,
+} from "./cache-database.js";
 import { startRetention } from "./retention.js";
 
 const databaseBusyTimeoutMs = 5000;
@@ -52,6 +58,7 @@ export class ApplicationDatabase {
 	readonly inspections: MediaPersistence["inspections"];
 	readonly preparation: MediaPersistence["preparation"];
 	private readonly flushMetadataAccess: () => void;
+	private readonly flushPlaybackProgress: () => void;
 	private retention?: NodeJS.Timeout;
 	private constructor(
 		private readonly connection: Database.Database,
@@ -60,11 +67,11 @@ export class ApplicationDatabase {
 		playbackPolicy?: DeepReadonly<PlaybackPolicy>,
 		logger?: Logger,
 	) {
+		const cache = drizzle(cacheConnection);
 		this.authentication = createAuthenticationPersistence(store);
-		this.acquisition = createAcquisitionPersistence(store);
+		this.acquisition = createAcquisitionPersistence(store, cache);
 		this.acquisitionDownloads = createDownloadPersistence(store);
 		const { sources } = createResourcesPersistence(store);
-		const cache = drizzle(cacheConnection);
 		const anime = createAnimePersistence(store, sources, cache, logger);
 		this.flushMetadataAccess = anime.metadata.flushAccess.bind(anime.metadata);
 		const media = createMediaPersistence(store, sources, cache);
@@ -74,6 +81,7 @@ export class ApplicationDatabase {
 			playbackPolicy,
 			logger,
 		);
+		this.flushPlaybackProgress = () => playback.playback.flush?.();
 		this.catalog = anime.catalog;
 		this.tracking = anime.tracking;
 		this.trackingLists = anime.trackingLists;
@@ -179,12 +187,29 @@ export class ApplicationDatabase {
 				);
 				copyLegacyInspections(cache, connection, logger);
 			}
+			const stagedLegacyCache = createStagedLegacyCache();
+			connection.function(
+				"anishelf_stage_legacy_cache",
+				(bucket: string, payload: string) =>
+					stageLegacyCacheRow(stagedLegacyCache, bucket, payload),
+			);
 			connection.pragma("foreign_keys = OFF");
 			migrate(store, {
 				migrationsFolder: fileURLToPath(
 					new URL("../../../migrations/", import.meta.url),
 				),
 			});
+			try {
+				writeStagedLegacyCache(cache, stagedLegacyCache, logger);
+			} catch (error) {
+				cache.close();
+				cache = openCacheDatabase(undefined, logger);
+				logger?.warn(
+					{ event: "database.legacy_cache_copy_deferred", err: error },
+					"The disk cache could not import its legacy cache data.",
+				);
+				writeStagedLegacyCache(cache, stagedLegacyCache, logger);
+			}
 			if (splits.length)
 				logger?.info(
 					{
@@ -224,6 +249,7 @@ export class ApplicationDatabase {
 		clearInterval(this.retention);
 		try {
 			this.flushMetadataAccess();
+			this.flushPlaybackProgress();
 			if (!this.connection.memory) {
 				this.connection.pragma("optimize");
 				this.connection.pragma("wal_checkpoint(TRUNCATE)");

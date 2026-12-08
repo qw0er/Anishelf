@@ -3,10 +3,13 @@
 SQLite and Drizzle remain the persistence mechanisms. The initial migration
 `0000_relational_schema` creates the original 78 business tables.
 `0001_snapshot_payloads` replaces thirteen metadata collection tables and detail
-columns with a JSON projection and adds durable media inspections. The current
-schema has 69 durable business tables and two tables in the independent cache database after the O24 migration. Drizzle’s journal is infrastructure.
+columns with a JSON projection and adds durable media inspections.
 `0002_anime_work_information` centralizes current work summaries and removes
 the Catalog and per-account Tracking description copies.
+`0037_storage_separation` separates rebuildable caches and ephemeral runtime state
+from durable data: the main database (`anishelf.sqlite`) now has **29 durable business tables**,
+while the independent disposable cache database (`cache.sqlite`) has **11 cache tables**.
+Drizzle’s journal is infrastructure.
 SQLite `user_version = 1` identifies this supported database family.
 
 Persistence is required by Anime, Media, Playback and Acquisition assembly. A database startup
@@ -20,82 +23,76 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 
 ## Record Ownership
 
-| Original tables | Relational representation |
+### Durable Main Database (`anishelf.sqlite` — 29 Tables)
+
+| Table | Relational representation |
 | --- | --- |
-| `acquisition_feeds` | Feed identity, URL, validators, check/retry times, failure count and error columns; ordered feed entries |
-| `acquisition_subscriptions` | Nullable resolved evidence identity, typed source definition, pending automatic-discovery scope JSON, optional Watching creation provenance, fixed starting episode, enabled flag, revision and nullable error; no source-registration foreign key |
-| `acquisition_candidates` | Candidate identity, title, episode, selection, revision/evidence attributes; ordered reasons |
-| `acquisition_destination` | One constrained `default` row with scope, path, revision, connection generation and verification flags |
-| `acquisition_watching_policy` | One `default` typed JSON configuration/grant snapshot with policy revision, enabled state, accepted account/source/profile/destination generations and applied snapshot |
-| `acquisition_watching_members` | Normalized account/work primary key, member revision, manual pause/exclusion, owned subscription revision, grant ID, frozen starting episode, decision and retry deadline; partial unique work ownership; exclusion tombstones have no subscription foreign key |
+| `resource_roots` | Opaque scope identity and creation time |
+| `media_sources` | Scoped source identity, resource-root foreign key and lookup indexes |
+| `auth_device_sessions` | Device ID and label, hashed bearer credential, password fingerprint and expiry (web sessions and media access links live strictly in memory) |
+| `metadata_references` | Permanent one-to-one project/source identities; independent of cache eviction |
+| `catalog_works` | Local identity, mapping revision and creation/update times; descriptive fields come from Metadata |
+| `catalog_provider_links` | Local work foreign key, loose `snapshot_id` reference (survives cache clearing) and unique project metadata work ID |
+| `catalog_episodes` | Work foreign key, unique episode identity, constrained kind and provenance |
+| `catalog_associations` | Explicit primary key, unique source/episode association, foreign keys and inline JSON `raw_numbers` |
+| `catalog_reviews` | Source foreign key, decision/revision, work/snapshot evidence and decision timestamps (full `IdentificationResult` JSON lives in `cache.sqlite` `catalog_review_results`) |
+| `playback_progress` | Source identity, position/duration/generation/sequence checks and history index; memory-first write-behind buffer flushes every 60s and on lifecycle boundaries |
+| `playback_completions` | Source-bound pending/retryable delivery observations; terminal `accepted`/`ignored` rows are deleted immediately |
+| `tracking_connection` | One constrained row with the selected provider, valid connection states, paired account fields and required connected credentials |
+| `tracking_intent_versions` | Composite identity and nonnegative manual version |
+| `tracking_operations` | Account/media identity, revision, origin, delivery/retry state, baseline, desired fields, attempted payload, episode baseline, target and remote-state columns (settled rows pruned after 1 day) |
+| `acquisition_sources` | Durable source ID, binding JSON, enabled flag and failure count (snapshots live in `cache.sqlite`) |
+| `acquisition_subscriptions` | Nullable resolved evidence identity, typed source definition, optional Watching creation provenance, fixed starting episode, enabled flag, revision and nullable error (discovery diagnostics live strictly in memory) |
 | `acquisition_authorizations` | Subscriptions-owned accepted source/episode scope, destination revision and connection generation |
-| `acquisition_requests` and `acquisition_request_commands` | Request lifecycle, authorization, chosen release, retry state and durable one-off command receipts |
+| `acquisition_watching_policy` | One `default` typed JSON configuration/grant snapshot with policy revision, enabled state, accepted account/source/profile/destination generations and applied snapshot |
+| `acquisition_watching_members` | Normalized account/work primary key, member revision, manual pause/exclusion, owned subscription revision, grant ID, frozen starting episode, decision and retry deadline |
+| `acquisition_destination` | One constrained `default` row with scope, path, revision, connection generation and verification flags |
+| `acquisition_directories` | Work primary key and unique stable directory |
+| `acquisition_manual_episode_sources` | Uploaded `.torrent` metadata and payload; binary `content` is cleared immediately once all sibling requests pass submission |
+| `acquisition_requests` | Request lifecycle, authorization, chosen release and retry state (completed `available`/`missing` history pruned after 24 hours once claims/transfers settle) |
 | `acquisition_episode_claims` | Provider-qualified work and regular episode, accepted metadata target, optional managed transfer and import state |
 | `acquisition_transfers` | Connection-scoped torrent identity, durable downloader owner, captured destination, selection revision and observed file snapshot |
 | `acquisition_transfer_files` and `acquisition_transfer_file_targets` | File path, optional downloader index and size, role, local evidence, import outcome and accepted episode targets |
-| `acquisition_directories` | Work primary key and unique stable directory; no representation change |
-| `catalog_works` | Local identity, mapping revision and creation/update times; descriptive fields come from Metadata |
-| `catalog_provider_links` | Local work/snapshot foreign keys and a unique project metadata work ID |
-| `catalog_episodes` | Work foreign key, unique episode identity, constrained kind and provenance |
-| `catalog_associations` | Explicit primary key, unique source/episode association, foreign keys and ordered original episode tokens |
-| `catalog_reviews` | Source foreign key, decision/revision, scalar identification evidence, ordered extraction inputs/elements, titles, proposals, mapping targets and explanations |
-| `catalog_operations` | Command identity/fingerprint, confirmed work/revision and ordered review receipts |
-| `metadata_snapshots` | Snapshot/cache identity, kind, indexed freshness/failure columns and one JSON `data` projection for search/detail/relation/airing payloads |
-| `metadata_works` | Qualified work key, indexed current description fields, ordered JSON titles and current detail snapshot foreign key |
-| `metadata_references` | Permanent one-to-one project/source identities; independent of cache eviction |
-| `metadata_pins` | Composite snapshot/owner primary key and cascading snapshot foreign key |
-| `media_inspections` | One JSON FFprobe result per scope/file, source version and inspection/FFprobe format version |
-| `metadata_artwork` | Existing scalar asset attributes, nonnegative size and LRU index |
-| `tracking_operations` | Account/media identity, revision, origin, delivery/retry state, baseline, desired fields, attempted payload, episode baseline for multi-request updates, target and remote-state columns |
-| `tracking_connection` | One constrained row with the selected provider, valid connection states, paired account fields and required connected credentials |
-| `tracking_list_snapshots` (in `cache.sqlite`) | One row per provider account with the last fetch time, invalidation flag and ordered viewing entries in JSON. Entries use the shared Metadata index for work summaries. |
-| `tracking_intent_versions` | Existing composite identity and nonnegative manual version |
-| `tracking_commands` | Existing composite command identity and nonnegative revision |
-| `preparation_tasks` | Immutable encoding specification, execution/encoder parameters and progress columns; ordered audio selections and filters; constrained lifecycle combinations |
-| `prepared_artifacts` | Artifact identity, task provenance, positive size, MIME type and actual output inspection snapshot |
-| `subtitle_assets` | Existing source/track identity and size/state checks, plus valid output-format constraint |
-| `subtitle_font_sets` | Source-bound status and ordered warning records |
-| `subtitle_font_assets` | Existing attachment identity, cascading foreign key and format/size/index checks; no representation change |
-| `playback_completions` | Source-bound observation fields and delivery-result columns, indexed for source and pending delivery |
-| `playback_progress` | Existing source identity, position/duration/generation/sequence checks and history index; no representation change |
-| `resource_roots` | Opaque scope identity and creation time; obsolete `canonical_path` removed |
-| `media_sources` | Existing scoped source identity, resource-root foreign key and lookup indexes; no representation change |
-| `auth_sessions` | Authentication, CSRF, cookie and expiry attributes, plus a generation for conditional updates |
-| `auth_device_sessions` | Device ID and label, hashed bearer credential, password fingerprint and expiry |
-| `media_access_links` | Existing hashed capability, source version, fingerprint and expiry index; no representation change |
+| `preparation_tasks` | Active (`queued`/`processing`/`cancelling`) and artifact-linked (`ready`) preparation specifications stored with a single `extended_snapshot` JSON document; live progress and `failed`/`cancelled` terminal history live strictly in memory |
+| `prepared_artifacts` | Artifact identity, task provenance, positive size, MIME type and actual output inspection snapshot paired with `<dataDir>/prepared-media/` |
 
-Child tables declare parent foreign keys, primary keys, nonnegative order positions
-and unique parent/position indexes. Replacement and reconstruction preserve order,
-duplicates where meaningful, nullable values and absent optional fields. Presence
-flags distinguish absent objects and optional nullable attributes. Repository
-mappers expose domain objects; database record types remain inside infrastructure.
-Metadata projections and FFprobe results are immutable documents that the
+### Disposable Cache Database (`cache.sqlite` — 11 Tables)
+
+| Table | Cache representation |
+| --- | --- |
+| `media_inspections` | One JSON FFprobe result per scope/file, source version and format version; fronted by a 5,000-entry memory-first LRU |
+| `metadata_artwork` | Scalar asset attributes, nonnegative size and LRU metadata paired with `<cacheDir>/metadata-artwork/` and a 24 MiB hot-read memory LRU |
+| `metadata_snapshots` | Cached `detail` and `relations` provider snapshots (`search` and `airing` live purely in memory; `metadata_pins` lives purely in memory) |
+| `metadata_works` | Memory-first (`Map`) shared work summary index with alias titles and current detail snapshot reference |
+| `tracking_list_snapshots` | Memory-first (`Map`) per-account remote viewing list snapshot in JSON |
+| `catalog_review_results` | JSON `IdentificationResult` payloads keyed by review ID (`proposals` stripped once decided) |
+| `acquisition_source_snapshots` | Cached per-source feed/indexer snapshot JSON |
+| `acquisition_feeds` and `acquisition_feeds_entries` | Feed validators (`etag`, `last_modified`), poll schedules and ordered retained entries |
+| `acquisition_candidates_cache` | Memory-first active poll candidates per subscription work key |
+| `acquisition_source_downloads` | Memory-first LRU (max 10,000 rows) caching resolved download descriptors |
+
+Repository mappers expose domain objects; database record types remain inside infrastructure.
+Metadata projections, review results, preparation snapshots and FFprobe results are immutable documents that the
 application reads as a whole. They use JSON rather than child-table mappers; their
-identity, retention and invalidation fields stay relational. Mutable commands,
-state transitions and queried relationships retain explicit columns and constraints.
-The shared summary index uses SQLite JSON functions for alias-title matching;
-immutable detail and recognition payloads are not queried for ordinary filtering. Composite cache keys and
-command fingerprints are stored as digests, not serialized request tuples.
+identity, retention and invalidation fields stay relational. Mutable state transitions and queried relationships retain explicit columns and constraints.
+Short-lived HTTP command deduplication receipts (`catalog_operations`, `tracking_commands`, `acquisition_request_commands`),
+web sessions (`auth_sessions`), media access links (`media_access_links`), snapshot pins (`metadata_pins`),
+subscription discovery diagnostics and source cooldowns live purely in memory.
 
 ## Preserved Semantics
 
 Source/root primary keys, episode identities, accepted download reservations,
-manual intent versions and command receipts survive normal process restarts. Independent
-receipts and download intents intentionally do not acquire foreign keys to mutable
-operations or removable subscriptions. Removing a subscription must not remove an
-in-flight task, and pruning an operation must not erase command deduplication.
+manual intent versions, device sessions and prepared media artifacts survive normal process restarts and cache clears.
 Download intents distinguish subscription and one-off authorization. Existing rows
 migrate to subscription origin; one-off rows have no subscription revision and
 persist their profile fingerprint, source generation and discovery diagnostics as
-one validated JSON document. Their discovering state, episode reservation and
-command identity survive restarts before any release has been selected.
+one validated JSON document. Their discovering state and episode reservation
+survive restarts before any release has been selected.
 
 Migration `0027_acquisition_claims_and_transfers` splits single-episode intents
 into requests, episode claims and managed transfers. A partial unique index
 enforces one live claim per provider-qualified work and episode. A separate
-index scopes torrent ownership to a downloader connection. A one-off command
-can reference an existing subscription request, and its receipt survives
-completion, failure and restart. Confirmed failures release the claim while
+index scopes torrent ownership to a downloader connection. Confirmed failures release the claim while
 retaining request history. Uncertain submissions keep their original owner
 and resume through readback. Backfilled files require a previously verified
 local source identity within the captured destination. A subsequent verified

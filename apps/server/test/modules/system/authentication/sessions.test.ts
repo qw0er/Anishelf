@@ -129,7 +129,7 @@ test("login rotates cookie, enforces CSRF and Origin, logout revokes session", a
 	).toBe(401);
 });
 
-test("sessions and scoped links survive restart; replacing auth.json revokes both", async () => {
+test("sessions and scoped links are in-memory and cleared on restart; replacing auth.json rotates credentials", async () => {
 	const first = await application();
 	const { cookie, csrf } = await browser(first.app, first.password ?? "");
 	const link = await first.app.inject({
@@ -177,8 +177,17 @@ test("sessions and scoped links survive restart; replacing auth.json revokes bot
 				headers: { ...headers, cookie },
 			})
 		).statusCode,
+	).toBe(401);
+	expect((await second.app.inject({ url, headers })).statusCode).toBe(401);
+	const reauthenticated = await browser(second.app, first.password ?? "");
+	expect(
+		(
+			await second.app.inject({
+				url: "/api/settings",
+				headers: { ...headers, cookie: reauthenticated.cookie },
+			})
+		).statusCode,
 	).toBe(200);
-	expect((await second.app.inject({ url, headers })).statusCode).toBe(200);
 	await second.app.close();
 	apps.splice(apps.indexOf(second.app), 1);
 	await replaceCredential(
@@ -190,11 +199,10 @@ test("sessions and scoped links survive restart; replacing auth.json revokes bot
 		(
 			await third.app.inject({
 				url: "/api/settings",
-				headers: { ...headers, cookie },
+				headers: { ...headers, cookie: reauthenticated.cookie },
 			})
 		).statusCode,
 	).toBe(401);
-	expect((await third.app.inject({ url, headers })).statusCode).toBe(401);
 	await browser(third.app, "replacement-password");
 });
 

@@ -13,23 +13,17 @@ import {
 	writeAcquisitionDestination,
 	writeDownloadRequest,
 } from "../../../src/modules/acquisition/downloads/infrastructure/records.js";
-import { writeAcquisitionFeeds } from "../../../src/modules/acquisition/sources/infrastructure/records.js";
 import {
 	writeAcquisitionAuthorizations,
-	writeAcquisitionCandidates,
 	writeAcquisitionSubscriptions,
 } from "../../../src/modules/acquisition/subscriptions/infrastructure/records.js";
 import {
 	writeCatalogAssociations,
-	writeCatalogOperations,
 	writeCatalogWorks,
 } from "../../../src/modules/anime/anime-catalog/infrastructure/records.js";
-import { writeCatalogReviews } from "../../../src/modules/anime/anime-catalog/infrastructure/review-records.js";
-import { MetadataRepository } from "../../../src/modules/anime/external-works/metadata/infrastructure/repository.js";
 import { writeTrackingOperations } from "../../../src/modules/anime/external-works/tracking/infrastructure/records.js";
 import { writePreparationTasks } from "../../../src/modules/media/preparation/infrastructure/records.js";
 import { writePlaybackCompletions } from "../../../src/modules/playback/progress/infrastructure/records.js";
-import { writeAuthSessions } from "../../../src/modules/system/authentication/infrastructure/records.js";
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {
@@ -284,12 +278,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		"INSERT INTO resource_roots VALUES ('scope',1); INSERT INTO media_sources VALUES ('source','scope','file','episode.mkv','v1',1)",
 	);
 	const store = drizzle(raw);
-	writeAcquisitionFeeds(store, feed);
 	writeAcquisitionSubscriptions(store, subscription);
-	writeAcquisitionCandidates(
-		store,
-		candidate as Parameters<typeof writeAcquisitionCandidates>[1],
-	);
 	writeAcquisitionDestination(store, { ...destination, id: "default" });
 	writeAcquisitionAuthorizations(store, authorization);
 	writeDownloadRequest(
@@ -301,23 +290,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		store,
 		operation as Parameters<typeof writeTrackingOperations>[1],
 	);
-	const metadataRepository = new MetadataRepository(store);
-	const metadataId = metadataRepository.identify({
-		provider: "fixture",
-		mediaType: "anime",
-		id: "1",
-	});
-	metadataRepository.save({
-		id: "snapshot",
-		key: "key",
-		kind: "search",
-		data: { items: [metadata], page: 2, perPage: 3, hasNextPage: false },
-		fetchedAt: 1,
-		expiresAt: 10,
-		accessedAt: 2,
-		failure: { code: "busy", message: "retry", retryAt: 20 },
-	});
-	metadataRepository.retain("snapshot", "test-fixture");
 	writeCatalogWorks(store, {
 		id: "work",
 		providerTitle: "Title",
@@ -330,9 +302,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		createdAt: 1,
 		updatedAt: 2,
 	});
-	raw
-		.prepare("INSERT INTO catalog_provider_links VALUES ('work',?,'snapshot')")
-		.run(metadataId);
 	raw.exec(
 		"INSERT INTO catalog_episodes VALUES ('episode','work','regular','1','1','confirmed')",
 	);
@@ -345,24 +314,6 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		operationKey: "automatic:fixture",
 		offset: 0,
 	});
-	const review = {
-		id: "source",
-		result,
-		available: true,
-		revision: 1,
-		decision: "confirmed",
-		reason: null,
-	} as const;
-	writeCatalogReviews(store, {
-		...review,
-		result: { ...result, evidence: { ...result.evidence, seasons: ["2"] } },
-	});
-	writeCatalogReviews(store, review);
-	writeCatalogOperations(store, {
-		key: "receipt",
-		fingerprint: "fp",
-		result: { workId: "work", revision: 1, reviewIds: ["source"] },
-	});
 	writePreparationTasks(store, {
 		id: "task",
 		sourceId: "source",
@@ -372,14 +323,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		filename: "out.mp4",
 		snapshot,
 		status: "processing",
-		progress: {
-			mediaTimeMs: 100,
-			frames: 3,
-			outputBytes: 20,
-			speed: 1.5,
-			percent: 10,
-			ended: false,
-		},
+		progress: null,
 		failureReason: null,
 		createdAtMs: 1,
 		updatedAtMs: 2,
@@ -391,23 +335,71 @@ test("persists all normalized aggregates, preserves ordered children and survive
 		attemptedAt: 0,
 		outcome: { state: "pending", reason: "fixture" },
 	});
-	const session = {
-		authFingerprint: "fp",
-		authExpiresAt: 100,
-		csrfToken: "csrf",
-		cookie: {
-			expires: null,
-			originalMaxAge: 100,
-			sameSite: "lax",
-			secure: false,
-			path: "/",
-			httpOnly: true,
-			domain: null,
-		},
-	};
-	writeAuthSessions(store, { id: "session", expiresAt: 100, ...session });
-
 	raw.close();
+
+	const seeded = ApplicationDatabase.open(directory);
+	try {
+		seeded.acquisition.saveFeed(feed);
+		seeded.acquisition.saveSubscription(subscription, [
+			candidate as Parameters<
+				typeof seeded.acquisition.saveSubscription
+			>[1][number],
+		]);
+		const metadataId = seeded.metadata.identify({
+			provider: "fixture",
+			mediaType: "anime",
+			id: "1",
+		});
+		seeded.metadata.save({
+			id: "snapshot",
+			key: "key",
+			kind: "search",
+			data: { items: [metadata], page: 2, perPage: 3, hasNextPage: false },
+			fetchedAt: 1,
+			expiresAt: 10,
+			accessedAt: 2,
+			failure: { code: "busy", message: "retry", retryAt: 20 },
+		});
+		seeded.metadata.retain("snapshot", "test-fixture");
+		seeded.catalog.saveWork(
+			{
+				id: "work",
+				providerTitle: "Title",
+				searchTitles: ["Second", "First"],
+				format: null,
+				year: null,
+				episodeCount: null,
+				airedEpisodeCount: null,
+				revision: 1,
+				createdAt: 1,
+				updatedAt: 2,
+			},
+			{
+				workId: "work",
+				snapshotId: "snapshot",
+				reference: { id: metadataId },
+			},
+		);
+		seeded.catalog.publish(
+			["scope"],
+			[
+				{
+					source: {
+						id: "source",
+						rootId: "scope",
+						fileId: "file",
+						relativePath: "episode.mkv",
+						sourceVersion: "v1",
+						createdAtMs: 1,
+					},
+					result: { ...result, source },
+				},
+			],
+		);
+	} finally {
+		seeded.close();
+	}
+
 	for (let pass = 0; pass < 2; pass++) {
 		const db = ApplicationDatabase.open(directory);
 		try {
@@ -458,6 +450,11 @@ test("persists all normalized aggregates, preserves ordered children and survive
 				"01",
 				"1",
 			]);
+			db.catalog.saveOperation("receipt", "fp", {
+				workId: "work",
+				revision: 1,
+				reviewIds: ["source"],
+			});
 			expect(db.catalog.operation("receipt")?.result.reviewIds).toEqual([
 				"source",
 			]);
@@ -469,39 +466,27 @@ test("persists all normalized aggregates, preserves ordered children and survive
 				}),
 			).toThrow();
 			expect(db.catalog.operation("receipt")?.fingerprint).toBe("fp");
-			expect(db.preparation.get("task")?.spec.settings).toEqual({
-				...snapshot,
-				plan: {
-					...snapshot.plan,
-					videoParameters: {
-						encoder: "libsvtav1",
-						codec: "av1",
-						pixelFormat: "yuv420p",
-						options: { crf: 30, preset: 8 },
+			expect(db.preparation.get("task")?.spec.settings).toEqual(snapshot);
+			if (pass === 0) {
+				expect(
+					JSON.parse(db.playback.completions()[0]?.context ?? "null"),
+				).toEqual(context);
+				const observation = db.playback.completions()[0];
+				if (!observation) throw new Error("Missing observation.");
+				db.playback.saveCompletion({
+					...observation,
+					context: JSON.stringify({ ...context, mediaId: "changed" }),
+					outcome: {
+						state: "accepted",
+						reason: "accepted",
+						operationId: "op",
+						revision: 1,
 					},
-				},
-			});
-			expect(
-				JSON.parse(db.playback.completions()[0]?.context ?? "null"),
-			).toEqual(context);
-			const observation = db.playback.completions()[0];
-			if (!observation) throw new Error("Missing observation.");
-			db.playback.saveCompletion({
-				...observation,
-				context: JSON.stringify({ ...context, mediaId: "changed" }),
-				outcome: {
-					state: "accepted",
-					reason: "accepted",
-					operationId: "op",
-					revision: 1,
-				},
-			});
-			expect(
-				JSON.parse(db.playback.completions()[0]?.context ?? "null"),
-			).toEqual(context);
-			expect(
-				JSON.parse(db.authentication.readSession("session", 1) ?? "null"),
-			).toEqual(session);
+				});
+				expect(db.playback.completions()).toEqual([]);
+			} else {
+				expect(db.playback.completions()).toEqual([]);
+			}
 		} finally {
 			db.close();
 		}
@@ -538,13 +523,10 @@ test("persists all normalized aggregates, preserves ordered children and survive
 					"acquisition_transfer_files",
 					"acquisition_transfer_file_targets",
 					"acquisition_watching_policy",
-					"metadata_snapshots",
 					"acquisition_sources",
-					"acquisition_source_downloads",
-					"metadata_works",
+					"catalog_associations",
 					"prepared_artifacts",
-					"preparation_tasks", // Versioned immutable execution snapshots; lifecycle and demand fields stay relational.
-					"acquisition_candidates",
+					"preparation_tasks",
 					"catalog_reviews",
 				].includes(config.name),
 			);
@@ -612,9 +594,6 @@ test("database constraints reject invalid state, singleton duplicates, negative 
 			inspected.exec(
 				"INSERT INTO tracking_intent_versions VALUES ('a','m',-1)",
 			),
-		).toThrow();
-		expect(() =>
-			inspected.exec("INSERT INTO tracking_commands VALUES ('a','c','o',-1)"),
 		).toThrow();
 	} finally {
 		inspected.close();

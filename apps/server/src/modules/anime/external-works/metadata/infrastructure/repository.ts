@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { ExternalWorkReference } from "@anishelf/contracts/references";
 import { workKey } from "@anishelf/contracts/references";
 import { and, asc, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import type { Store } from "../../../../../platform/database/store.js";
@@ -18,13 +17,23 @@ import type {
 import type { ArtworkRecord, CacheEntry, MetadataStore } from "../ports.js";
 import {
 	metadataArtwork,
-	metadataPins,
 	metadataReferences,
 	metadataSnapshots,
 	metadataWorks,
 } from "./schema.js";
-import { saveWorkSummary } from "./works.js";
-export class MetadataRepository implements MetadataStore {
+import {
+	type MetadataWorkRow,
+	saveWorkSummary,
+	type WorkSummaryInput,
+} from "./works.js";
+
+export interface MetadataWorkIndex {
+	workSummary(key: string): MetadataWorkRow | undefined;
+	saveSummary(work: WorkSummaryInput, fetchedAt: number): void;
+	saveSummaries(items: readonly WorkSummaryInput[], fetchedAt: number): void;
+}
+
+export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 	private readonly search = this.transientCache(
 		250,
 		16 * 1024 ** 2,
@@ -33,13 +42,60 @@ export class MetadataRepository implements MetadataStore {
 	// Retain transient airing entries past airingFreshMs to preserve stale-while-revalidate behavior.
 	private readonly airing = this.transientCache(100, 8 * 1024 ** 2, 86_400_000);
 	private readonly accessed = new Map<string, number>();
+	private readonly pins = new Map<string, Set<string>>();
+	private worksCache: Map<string, MetadataWorkRow> | undefined;
 	private flushTimer?: NodeJS.Timeout | undefined;
 
 	constructor(
 		private readonly store: Store,
-		private readonly artworkStore: Store = store,
+		private readonly cacheStore: Store = store,
 		private readonly logger?: Logger,
 	) {}
+
+	private ensureWorksCache(): Map<string, MetadataWorkRow> {
+		if (!this.worksCache) {
+			const map = new Map<string, MetadataWorkRow>();
+			for (const row of this.cacheStore.select().from(metadataWorks).all())
+				map.set(row.key, row);
+			this.worksCache = map;
+		}
+		return this.worksCache;
+	}
+
+	private recordWork(row: MetadataWorkRow): void {
+		if (this.worksCache) this.worksCache.set(row.key, row);
+	}
+
+	workSummary(key: string): MetadataWorkRow | undefined {
+		return this.ensureWorksCache().get(key);
+	}
+
+	saveSummary(work: WorkSummaryInput, fetchedAt: number): void {
+		saveWorkSummary(
+			this.cacheStore,
+			this.store,
+			work,
+			fetchedAt,
+			false,
+			null,
+			(row) => this.recordWork(row),
+		);
+	}
+
+	saveSummaries(items: readonly WorkSummaryInput[], fetchedAt: number): void {
+		this.cacheStore.transaction((cache) => {
+			for (const work of items)
+				saveWorkSummary(
+					cache,
+					this.store,
+					work,
+					fetchedAt,
+					false,
+					null,
+					(row) => this.recordWork(row),
+				);
+		});
+	}
 
 	private transientCache(max: number, maxSize: number, ttl: number) {
 		return new LRUCache<string, CacheEntry>({
@@ -58,81 +114,80 @@ export class MetadataRepository implements MetadataStore {
 		references: readonly ExternalWorkReference[],
 	): ReadonlyMap<string, readonly MetadataTitle[]> {
 		if (!references.length) return new Map();
-		const projectWorks = alias(metadataWorks, "library_project_titles");
-		const projectSnapshots = alias(metadataSnapshots, "library_project_proof");
+		const works = this.ensureWorksCache();
 		const result = new Map<string, readonly MetadataTitle[]>();
-		// Bound SQL parameter counts while retaining a single ownership boundary for titles.
-		for (let offset = 0; offset < references.length; offset += 200) {
-			const rows = this.store
+		const sourceRows: MetadataWorkRow[] = [];
+		for (const reference of references) {
+			const row = works.get(workKey(reference));
+			if (row) sourceRows.push(row);
+		}
+		if (!sourceRows.length) return result;
+		const refByProviderKey = new Map<string, string>();
+		for (let offset = 0; offset < sourceRows.length; offset += 200) {
+			const batch = sourceRows.slice(offset, offset + 200);
+			const providers = [...new Set(batch.map((row) => row.provider))];
+			const providerIds = [...new Set(batch.map((row) => row.providerId))];
+			for (const ref of this.store
+				.select()
+				.from(metadataReferences)
+				.where(
+					and(
+						inArray(metadataReferences.provider, providers),
+						inArray(metadataReferences.providerId, providerIds),
+					),
+				)
+				.all())
+				refByProviderKey.set(`${ref.provider}\0${ref.providerId}`, ref.workId);
+		}
+		const projectSnapshotIds: string[] = [];
+		const matched: {
+			source: MetadataWorkRow;
+			project: MetadataWorkRow | undefined;
+		}[] = [];
+		for (const source of sourceRows) {
+			const workId = refByProviderKey.get(
+				`${source.provider}\0${source.providerId}`,
+			);
+			const project = workId
+				? works.get(
+						workKey({ provider: "metadata", mediaType: "anime", id: workId }),
+					)
+				: undefined;
+			if (project?.detailSnapshotId)
+				projectSnapshotIds.push(project.detailSnapshotId);
+			matched.push({ source, project });
+		}
+		const proofs = new Map<string, NameEvidence>();
+		for (let offset = 0; offset < projectSnapshotIds.length; offset += 200) {
+			const batch = projectSnapshotIds.slice(offset, offset + 200);
+			for (const row of this.cacheStore
 				.select({
-					source: metadataWorks,
-					project: projectWorks,
+					id: metadataSnapshots.id,
 					proof: sql<
 						string | null
-					>`json_extract(${projectSnapshots.data}, '$.nameEvidence')`,
+					>`json_extract(${metadataSnapshots.data}, '$.nameEvidence')`,
 				})
-				.from(metadataWorks)
-				.leftJoin(
-					metadataReferences,
-					and(
-						eq(metadataReferences.provider, metadataWorks.provider),
-						eq(metadataReferences.providerId, metadataWorks.providerId),
-					),
-				)
-				.leftJoin(
-					projectWorks,
-					and(
-						eq(projectWorks.provider, "metadata"),
-						eq(projectWorks.providerId, metadataReferences.workId),
-					),
-				)
-				.leftJoin(
-					projectSnapshots,
-					eq(projectSnapshots.id, projectWorks.detailSnapshotId),
-				)
-				.where(
-					inArray(
-						metadataWorks.key,
-						references.slice(offset, offset + 200).map(workKey),
-					),
-				)
-				.all();
-			const documents = rows.map((row) => ({
-				...row,
-				evidence: row.proof ? (JSON.parse(row.proof) as NameEvidence) : null,
-			}));
-			const peerKeys = [
-				...new Set(
-					documents.flatMap(({ evidence }) =>
-						evidence ? [workKey(evidence.peer)] : [],
-					),
-				),
-			];
-			const peers = new Map(
-				peerKeys.length
-					? this.store
-							.select({
-								key: metadataWorks.key,
-								version: metadataWorks.detailSnapshotId,
-							})
-							.from(metadataWorks)
-							.where(inArray(metadataWorks.key, peerKeys))
-							.all()
-							.map((row) => [row.key, row.version])
-					: [],
+				.from(metadataSnapshots)
+				.where(inArray(metadataSnapshots.id, batch))
+				.all())
+				if (row.proof)
+					proofs.set(row.id, JSON.parse(row.proof) as NameEvidence);
+		}
+		for (const { source, project } of matched) {
+			const evidence = project?.detailSnapshotId
+				? (proofs.get(project.detailSnapshotId) ?? null)
+				: null;
+			const valid =
+				!evidence ||
+				(evidence.verificationVersion ===
+					metadataDefaults.nameVerificationVersion &&
+					evidence.originSnapshotId === source.detailSnapshotId &&
+					works.get(workKey(evidence.peer))?.detailSnapshotId ===
+						evidence.peerSnapshotId);
+			result.set(
+				source.key,
+				valid && project?.titles.length ? project.titles : source.titles,
 			);
-			for (const { source, project, evidence } of documents) {
-				const valid =
-					!evidence ||
-					(evidence.verificationVersion ===
-						metadataDefaults.nameVerificationVersion &&
-						evidence.originSnapshotId === source.detailSnapshotId &&
-						peers.get(workKey(evidence.peer)) === evidence.peerSnapshotId);
-				result.set(
-					source.key,
-					valid && project?.titles.length ? project.titles : source.titles,
-				);
-			}
 		}
 		return result;
 	}
@@ -211,21 +266,14 @@ export class MetadataRepository implements MetadataStore {
 		};
 	}
 	current(key: string): CacheEntry | null {
-		const row = this.store
-			.select({ snapshot: metadataSnapshots })
-			.from(metadataWorks)
-			.innerJoin(
-				metadataSnapshots,
-				eq(metadataSnapshots.id, metadataWorks.detailSnapshotId),
-			)
-			.where(eq(metadataWorks.key, key))
-			.get();
-		return row ? this.decode(row.snapshot) : null;
+		const work = this.workSummary(key);
+		if (!work?.detailSnapshotId) return null;
+		return this.get(work.detailSnapshotId);
 	}
 	find(key: string): CacheEntry | null {
 		const entry = this.search.get(key) ?? this.airing.get(key);
 		if (entry) return entry;
-		const row = this.store
+		const row = this.cacheStore
 			.select()
 			.from(metadataSnapshots)
 			.where(eq(metadataSnapshots.key, key))
@@ -239,7 +287,7 @@ export class MetadataRepository implements MetadataStore {
 	get(id: string): CacheEntry | null {
 		const entry = this.transientById(id);
 		if (entry) return entry;
-		const row = this.store
+		const row = this.cacheStore
 			.select()
 			.from(metadataSnapshots)
 			.where(eq(metadataSnapshots.id, id))
@@ -249,10 +297,10 @@ export class MetadataRepository implements MetadataStore {
 	save(entry: CacheEntry): void {
 		if (entry.kind === "search") {
 			if (!entry.key.startsWith("project:"))
-				this.store.transaction((store) => {
-					for (const work of (entry.data as Page<WorkSummary>).items)
-						saveWorkSummary(store, work, entry.fetchedAt);
-				});
+				this.saveSummaries(
+					(entry.data as Page<WorkSummary>).items,
+					entry.fetchedAt,
+				);
 			this.search.set(entry.key, entry);
 			return;
 		}
@@ -260,9 +308,9 @@ export class MetadataRepository implements MetadataStore {
 			this.airing.set(entry.key, entry);
 			return;
 		}
-		this.saveDurable(entry);
+		this.saveCached(entry);
 	}
-	private saveDurable(entry: CacheEntry): void {
+	private saveCached(entry: CacheEntry): void {
 		const { failure, ...value } = entry;
 		const row = {
 			...value,
@@ -271,8 +319,8 @@ export class MetadataRepository implements MetadataStore {
 			failureMessage: failure?.message ?? null,
 			failureRetryAt: failure?.retryAt ?? null,
 		};
-		this.store.transaction((store) => {
-			store
+		this.cacheStore.transaction((cache) => {
+			cache
 				.insert(metadataSnapshots)
 				.values(row)
 				.onConflictDoUpdate({ target: metadataSnapshots.id, set: row })
@@ -287,7 +335,8 @@ export class MetadataRepository implements MetadataStore {
 					};
 					const work = document.project.data;
 					saveWorkSummary(
-						store,
+						cache,
+						this.store,
 						{
 							...work,
 							coverUrl: document.artwork.cover?.coverUrl ?? null,
@@ -308,22 +357,33 @@ export class MetadataRepository implements MetadataStore {
 						),
 						true,
 						entry.id,
+						(saved) => this.recordWork(saved),
 					);
 				}
 				return;
 			}
 			if (entry.kind === "detail")
 				saveWorkSummary(
-					store,
+					cache,
+					this.store,
 					entry.data as WorkSummary,
 					entry.fetchedAt,
 					true,
 					entry.id,
+					(saved) => this.recordWork(saved),
 				);
 			if (entry.kind === "relations")
 				for (const relation of (entry.data as Page<WorkRelation>).items)
 					if ("work" in relation)
-						saveWorkSummary(store, relation.work, entry.fetchedAt);
+						saveWorkSummary(
+							cache,
+							this.store,
+							relation.work,
+							entry.fetchedAt,
+							false,
+							null,
+							(saved) => this.recordWork(saved),
+						);
 		});
 	}
 	fail(id: string, failure: MetadataFailure): void {
@@ -332,7 +392,7 @@ export class MetadataRepository implements MetadataStore {
 			entry.failure = failure;
 			return;
 		}
-		this.store
+		this.cacheStore
 			.update(metadataSnapshots)
 			.set({
 				failurePresent: true,
@@ -372,9 +432,9 @@ export class MetadataRepository implements MetadataStore {
 		clearTimeout(this.flushTimer);
 		this.flushTimer = undefined;
 		if (!this.accessed.size) return;
-		this.store.transaction((store) => {
+		this.cacheStore.transaction((cache) => {
 			for (const [id, accessedAt] of this.accessed)
-				store
+				cache
 					.update(metadataSnapshots)
 					.set({
 						accessedAt: sql`max(${metadataSnapshots.accessedAt}, ${accessedAt})`,
@@ -386,33 +446,30 @@ export class MetadataRepository implements MetadataStore {
 	}
 	retain(id: string, owner: string): void {
 		const entry = this.transientById(id);
-		if (entry) this.saveDurable(entry);
-		this.store
-			.insert(metadataPins)
-			.values({ snapshotId: id, ownerId: owner })
-			.onConflictDoNothing()
-			.run();
+		if (entry) this.saveCached(entry);
+		let owners = this.pins.get(id);
+		if (!owners) {
+			owners = new Set();
+			this.pins.set(id, owners);
+		}
+		owners.add(owner);
 	}
 	release(id: string, owner: string): void {
-		this.store
-			.delete(metadataPins)
-			.where(
-				and(eq(metadataPins.snapshotId, id), eq(metadataPins.ownerId, owner)),
-			)
-			.run();
+		const owners = this.pins.get(id);
+		if (!owners) return;
+		owners.delete(owner);
+		if (owners.size === 0) this.pins.delete(id);
 	}
 	prune(searchLimit: number, snapshotLimit: number): void {
 		while (this.search.size > searchLimit) this.search.pop();
 		this.flushAccess();
-		this.store.transaction(() => {
-			const pinned = this.store
-				.select({ id: metadataPins.snapshotId })
-				.from(metadataPins);
+		const pinnedIds = [...this.pins.keys()];
+		this.cacheStore.transaction((cache) => {
 			for (const [search, limit] of [
 				[true, searchLimit],
 				[false, snapshotLimit],
 			] as const) {
-				const rows = this.store
+				const rows = cache
 					.select({ id: metadataSnapshots.id })
 					.from(metadataSnapshots)
 					.where(
@@ -420,7 +477,9 @@ export class MetadataRepository implements MetadataStore {
 							search
 								? eq(metadataSnapshots.kind, "search")
 								: ne(metadataSnapshots.kind, "search"),
-							notInArray(metadataSnapshots.id, pinned),
+							pinnedIds.length
+								? notInArray(metadataSnapshots.id, pinnedIds)
+								: undefined,
 							sql`${metadataSnapshots.id} not in (select ${metadataWorks.detailSnapshotId} from ${metadataWorks} where ${metadataWorks.detailSnapshotId} is not null)`,
 						),
 					)
@@ -430,7 +489,7 @@ export class MetadataRepository implements MetadataStore {
 					)
 					.all();
 				for (const row of rows.slice(limit))
-					this.store
+					cache
 						.delete(metadataSnapshots)
 						.where(eq(metadataSnapshots.id, row.id))
 						.run();
@@ -439,7 +498,7 @@ export class MetadataRepository implements MetadataStore {
 	}
 	artwork(id: string): ArtworkRecord | null {
 		return (
-			this.artworkStore
+			this.cacheStore
 				.select()
 				.from(metadataArtwork)
 				.where(eq(metadataArtwork.id, id))
@@ -448,7 +507,7 @@ export class MetadataRepository implements MetadataStore {
 	}
 	artworkByKey(key: string, url?: string): ArtworkRecord | null {
 		return (
-			this.artworkStore
+			this.cacheStore
 				.select()
 				.from(metadataArtwork)
 				.where(
@@ -463,21 +522,21 @@ export class MetadataRepository implements MetadataStore {
 		);
 	}
 	artworks(): ArtworkRecord[] {
-		return this.artworkStore
+		return this.cacheStore
 			.select()
 			.from(metadataArtwork)
 			.orderBy(asc(metadataArtwork.accessedAt))
 			.all();
 	}
 	saveArtwork(record: ArtworkRecord): void {
-		this.artworkStore
+		this.cacheStore
 			.insert(metadataArtwork)
 			.values(record)
 			.onConflictDoUpdate({ target: metadataArtwork.id, set: record })
 			.run();
 	}
 	removeArtwork(id: string): void {
-		this.artworkStore
+		this.cacheStore
 			.delete(metadataArtwork)
 			.where(eq(metadataArtwork.id, id))
 			.run();

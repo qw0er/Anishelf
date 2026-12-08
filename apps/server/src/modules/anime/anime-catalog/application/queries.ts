@@ -195,16 +195,61 @@ export class CatalogQueries {
 		if (!link) throw new Error("Catalog work is missing its metadata link.");
 		const current = this.context.options.metadata.current(link.reference);
 		if (current) return current;
-		const value = this.context.options.metadata.snapshot(link.snapshotId);
-		if (value.kind !== "detail")
-			throw new Error("Catalog work requires a detail snapshot.");
-		const { kind: _, ...metadata } = value;
-		return metadata;
+		try {
+			const value = this.context.options.metadata.snapshot(link.snapshotId);
+			if (value.kind !== "detail")
+				throw new Error("Catalog work requires a detail snapshot.");
+			const { kind: _, ...metadata } = value;
+			return metadata;
+		} catch {
+			return {
+				snapshotId: link.snapshotId,
+				fetchedAt: 0,
+				stale: true,
+				refreshing: false,
+				refreshError: null,
+				data: {
+					provider: "metadata",
+					unavailableFields: [],
+					reference: link.reference,
+					titles: [],
+					format: null,
+					year: null,
+					episodeCount: null,
+					status: null,
+					nextAiringEpisode: null,
+					airingSeason: null,
+					coverUrl: null,
+					bannerUrl: null,
+					description: null,
+					startDate: null,
+					endDate: null,
+					durationMinutes: null,
+					country: null,
+					source: null,
+					genres: [],
+					tags: [],
+					studios: [],
+					averageScore: null,
+					streamingEpisodes: [],
+					episodeCatalog: "unavailable",
+				},
+			};
+		}
 	}
 	async artwork(id: string, kind: "cover" | "banner") {
 		const scope = await this.context.scope();
 		this.context.requireWork(id, scope.ids);
-		const snapshot = this.snapshot(id);
+		const link = this.context.options.store.link(id);
+		if (!link) throw new Error("Catalog work is missing its metadata link.");
+		let snapshot = this.snapshot(id);
+		if (snapshot.fetchedAt === 0) {
+			try {
+				snapshot = await this.context.options.metadata.get(link.reference);
+			} catch {
+				// Fall through to unavailable error below.
+			}
+		}
 		const status = await this.context.options.metadata.snapshotArtwork(
 			snapshot.snapshotId,
 			kind,

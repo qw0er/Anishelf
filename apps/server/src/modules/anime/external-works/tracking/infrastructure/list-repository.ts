@@ -1,8 +1,8 @@
 import { workReference } from "@anishelf/contracts/references";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Store } from "../../../../../platform/database/store.js";
-import { metadataWorks, saveWorkSummary } from "../../metadata/persistence.js";
+import type { MetadataWorkIndex } from "../../metadata/persistence.js";
 import type { TrackingListCache, TrackingListEntry } from "../domain/list.js";
 import type { TrackingListStore } from "../ports.js";
 
@@ -21,36 +21,35 @@ const trackingListSnapshots = sqliteTable("tracking_list_snapshots", {
 });
 
 export class TrackingListRepository implements TrackingListStore {
+	private readonly memory = new Map<
+		string,
+		{
+			accountId: string;
+			fetchedAt: number;
+			invalidated: boolean;
+			entries: AccountMembership[];
+		}
+	>();
 	constructor(
-		private readonly store: Store,
 		private readonly cacheStore: Store,
+		private readonly metadataWorks: MetadataWorkIndex,
 	) {}
 
 	read(accountId: string): TrackingListCache | undefined {
-		const snapshot = this.cacheStore
-			.select()
-			.from(trackingListSnapshots)
-			.where(eq(trackingListSnapshots.accountId, accountId))
-			.get();
-		if (!snapshot) return undefined;
-		const summaries = new Map<string, typeof metadataWorks.$inferSelect>();
-		for (let offset = 0; offset < snapshot.entries.length; offset += 200) {
-			const entries = snapshot.entries.slice(offset, offset + 200);
-			for (const work of this.store
+		let snapshot = this.memory.get(accountId);
+		if (!snapshot) {
+			const row = this.cacheStore
 				.select()
-				.from(metadataWorks)
-				.where(
-					inArray(
-						metadataWorks.key,
-						entries.map(({ mediaId }) => mediaId),
-					),
-				)
-				.all())
-				summaries.set(work.key, work);
+				.from(trackingListSnapshots)
+				.where(eq(trackingListSnapshots.accountId, accountId))
+				.get();
+			if (!row) return undefined;
+			snapshot = row;
+			this.memory.set(accountId, snapshot);
 		}
 		const entries: TrackingListEntry[] = [];
 		for (const entry of snapshot.entries) {
-			const work = summaries.get(entry.mediaId);
+			const work = this.metadataWorks.workSummary(entry.mediaId);
 			if (!work) continue;
 			entries.push({
 				...entry,
@@ -73,31 +72,25 @@ export class TrackingListRepository implements TrackingListStore {
 		const ids = new Set(cache.entries.map((entry) => entry.mediaId));
 		if (ids.size !== cache.entries.length)
 			throw new Error("Duplicate work in tracking list snapshot.");
-		this.store.transaction((store) => {
-			for (const entry of cache.entries) {
-				const titles =
+		this.metadataWorks.saveSummaries(
+			cache.entries.map((entry) => ({
+				reference: workReference(entry.mediaId),
+				titles:
 					entry.titleVariants ??
 					entry.titles.map((value) => ({
 						value,
 						language: null,
 						kind: "native" as const,
-					}));
-				saveWorkSummary(
-					store,
-					{
-						reference: workReference(entry.mediaId),
-						titles,
-						format: entry.format,
-						year: entry.year,
-						episodeCount: entry.episodeCount,
-						coverUrl: entry.coverUrl,
-						status: null,
-						nextAiringEpisode: null,
-					},
-					cache.fetchedAt,
-				);
-			}
-		});
+					})),
+				format: entry.format,
+				year: entry.year,
+				episodeCount: entry.episodeCount,
+				coverUrl: entry.coverUrl,
+				status: null,
+				nextAiringEpisode: null,
+			})),
+			cache.fetchedAt,
+		);
 		// Commit summaries before publishing memberships that may refer to them.
 		const snapshot = {
 			fetchedAt: cache.fetchedAt,
@@ -120,5 +113,9 @@ export class TrackingListRepository implements TrackingListStore {
 				set: snapshot,
 			})
 			.run();
+		this.memory.set(cache.accountId, {
+			accountId: cache.accountId,
+			...snapshot,
+		});
 	}
 }

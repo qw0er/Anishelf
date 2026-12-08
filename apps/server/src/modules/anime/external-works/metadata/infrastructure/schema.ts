@@ -3,7 +3,6 @@ import {
 	check,
 	index,
 	integer,
-	primaryKey,
 	sqliteTable,
 	text,
 	uniqueIndex,
@@ -11,17 +10,7 @@ import {
 
 import type { MetadataTitle } from "../domain/model.js";
 
-export const metadataPins = sqliteTable(
-	"metadata_pins",
-	{
-		snapshotId: text("snapshot_id")
-			.notNull()
-			.references(() => metadataSnapshots.id, { onDelete: "cascade" }),
-		ownerId: text("owner_id").notNull(),
-	},
-	(table) => [primaryKey({ columns: [table.snapshotId, table.ownerId] })],
-);
-
+/** Cache database table (`cache.sqlite`). */
 export const metadataArtwork = sqliteTable(
 	"metadata_artwork",
 	{
@@ -38,6 +27,7 @@ export const metadataArtwork = sqliteTable(
 	],
 );
 
+/** Cache database table (`cache.sqlite`). */
 export const metadataSnapshots = sqliteTable(
 	"metadata_snapshots",
 	{
@@ -77,7 +67,7 @@ export const metadataSnapshots = sqliteTable(
 	],
 );
 
-/** Shared current summary index; immutable snapshots retain decision evidence. */
+/** Cache database table (`cache.sqlite`): shared current summary index. */
 export const metadataWorks = sqliteTable(
 	"metadata_works",
 	{
@@ -95,10 +85,7 @@ export const metadataWorks = sqliteTable(
 		coverUrl: text("cover_url"),
 		fetchedAt: integer("fetched_at").notNull(),
 		detail: integer("detail", { mode: "boolean" }).notNull(),
-		detailSnapshotId: text("detail_snapshot_id").references(
-			() => metadataSnapshots.id,
-			{ onDelete: "restrict" },
-		),
+		detailSnapshotId: text("detail_snapshot_id"),
 	},
 	(table) => [
 		check("metadata_work_titles", sql`json_valid(${table.titles})`),
@@ -106,7 +93,7 @@ export const metadataWorks = sqliteTable(
 	],
 );
 
-/** Permanent private source mappings, independent of evictable snapshots. */
+/** Main database table (`anishelf.sqlite`): permanent private source mappings, independent of evictable caches. */
 export const metadataReferences = sqliteTable(
 	"metadata_references",
 	{

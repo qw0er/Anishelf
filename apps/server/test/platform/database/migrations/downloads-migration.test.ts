@@ -203,14 +203,16 @@ test("upgrades and reopens download claims, confirmed file evidence, command rec
 					? { episode: i + 1, snapshotId: `snapshot-${i}` }
 					: null,
 			});
-		expect(repository.episodeCommand("discover")).toMatchObject({
+		expect(repository.intent("discover")).toMatchObject({
 			state: "discovering",
 			hash: "unresolved:discover",
 		});
-		expect(repository.episodeCommand("unknown")).toMatchObject({
+		expect(repository.intent("unknown")).toMatchObject({
 			oneOff: authorization,
 			ownerKey: "unknown",
 		});
+		expect(repository.episodeCommand("discover")).toBeNull();
+		expect(repository.episodeCommand("unknown")).toBeNull();
 		expect(repository.episodeIntent(work, 5)).toBeNull();
 		expect(repository.episodeIntent(work, 6)?.id).toBe("review");
 		expect(repository.episodeIntent(work, 7)).toBeNull();

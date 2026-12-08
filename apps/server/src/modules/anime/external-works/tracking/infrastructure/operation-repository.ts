@@ -1,14 +1,22 @@
 import { and, eq, sql } from "drizzle-orm";
+import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../../platform/database/store.js";
 import type { TrackingOperation } from "../domain/operation.js";
 import type { TrackingOperationStore } from "../ports.js";
 import { readTrackingOperations, writeTrackingOperations } from "./records.js";
-import {
-	trackingCommands,
-	trackingIntentVersions,
-	trackingOperations,
-} from "./schema.js";
+import { trackingIntentVersions, trackingOperations } from "./schema.js";
+
+const commandCachePolicy = { max: 2_000, ttl: 10 * 60_000 };
+
+function commandKey(accountId: string, commandId: string): string {
+	return `${accountId}\0${commandId}`;
+}
+
 export class TrackingOperationRepository implements TrackingOperationStore {
+	private readonly commands = new LRUCache<
+		string,
+		{ operationId: string; revision: number }
+	>(commandCachePolicy);
 	constructor(private readonly store: Store) {}
 	list(accountId: string): TrackingOperation[] {
 		return this.store
@@ -33,30 +41,12 @@ export class TrackingOperationRepository implements TrackingOperationStore {
 		);
 	}
 	command(accountId: string, commandId: string) {
-		return this.store
-			.select()
-			.from(trackingCommands)
-			.where(
-				and(
-					eq(trackingCommands.accountId, accountId),
-					eq(trackingCommands.commandId, commandId),
-				),
-			)
-			.get();
+		return this.commands.get(commandKey(accountId, commandId));
 	}
 	admit(operation: TrackingOperation): void {
 		this.store.transaction(
 			() => {
 				this.save(operation);
-				this.store
-					.insert(trackingCommands)
-					.values({
-						accountId: operation.accountId,
-						commandId: operation.commandId,
-						operationId: operation.id,
-						revision: operation.revision,
-					})
-					.run();
 				if (operation.origin !== "automatic")
 					this.store
 						.insert(trackingIntentVersions)
@@ -78,6 +68,10 @@ export class TrackingOperationRepository implements TrackingOperationStore {
 			},
 			{ behavior: "immediate" },
 		);
+		this.commands.set(commandKey(operation.accountId, operation.commandId), {
+			operationId: operation.id,
+			revision: operation.revision,
+		});
 	}
 	remove(id: string): void {
 		this.store

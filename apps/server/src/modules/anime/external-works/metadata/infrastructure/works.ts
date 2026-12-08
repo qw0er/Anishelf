@@ -4,26 +4,32 @@ import type { Store } from "../../../../../platform/database/store.js";
 import { type WorkSummary, workTitle } from "../domain/source-model.js";
 import { metadataReferences, metadataWorks } from "./schema.js";
 
+export type MetadataWorkRow = typeof metadataWorks.$inferSelect;
+
+export type WorkSummaryInput = Pick<
+	WorkSummary,
+	| "reference"
+	| "titles"
+	| "format"
+	| "year"
+	| "episodeCount"
+	| "status"
+	| "nextAiringEpisode"
+	| "coverUrl"
+>;
+
 /** Only the Metadata adapter writes the shared index, including summaries supplied by Tracking. */
 export function saveWorkSummary(
-	store: Store,
-	work: Pick<
-		WorkSummary,
-		| "reference"
-		| "titles"
-		| "format"
-		| "year"
-		| "episodeCount"
-		| "status"
-		| "nextAiringEpisode"
-		| "coverUrl"
-	>,
+	cacheStore: Store,
+	mainStore: Store,
+	work: WorkSummaryInput,
 	fetchedAt: number,
 	detail = false,
 	detailSnapshotId: string | null = null,
+	onSaved?: (row: MetadataWorkRow) => void,
 ): void {
 	const key = workKey(work.reference);
-	const previous = store
+	const previous = cacheStore
 		.select()
 		.from(metadataWorks)
 		.where(eq(metadataWorks.key, key))
@@ -35,7 +41,7 @@ export function saveWorkSummary(
 			(previous.detail === detail && previous.fetchedAt > fetchedAt))
 	)
 		return;
-	const value = {
+	const value: MetadataWorkRow = {
 		key,
 		provider: work.reference.provider,
 		providerId: work.reference.id,
@@ -52,14 +58,15 @@ export function saveWorkSummary(
 		detail,
 		detailSnapshotId,
 	};
-	store
+	cacheStore
 		.insert(metadataWorks)
 		.values(value)
 		.onConflictDoUpdate({ target: metadataWorks.key, set: value })
 		.run();
+	onSaved?.(value);
 	// A source update also refreshes its single project summary.
 	if (work.reference.provider !== "metadata") {
-		const identity = store
+		const identity = mainStore
 			.select()
 			.from(metadataReferences)
 			.where(
@@ -71,7 +78,8 @@ export function saveWorkSummary(
 			.get();
 		if (identity) {
 			saveWorkSummary(
-				store,
+				cacheStore,
+				mainStore,
 				{
 					...work,
 					reference: {
@@ -83,6 +91,7 @@ export function saveWorkSummary(
 				fetchedAt,
 				detail,
 				detailSnapshotId,
+				onSaved,
 			);
 		}
 	}

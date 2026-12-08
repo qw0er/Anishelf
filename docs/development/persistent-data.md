@@ -24,22 +24,22 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 | `auth.json` | Administrator password hash | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
 | `auth-session.key` | Web session signing key | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
 | `tracking-credentials/<uuid>.json` | AniList / Bangumi tracking credentials referenced by SQLite `tracking_connection` | `apps/server/src/modules/anime/external-works/tracking/infrastructure/credentials.ts` |
-| `acquisition/jackett.json` | Jackett connection settings and API key | `apps/server/src/modules/acquisition/sources/jackett/configuration.ts` |
-| `acquisition/jackett-bootstrap.json` | Bundled container Jackett bootstrap state | `apps/server/src/modules/acquisition/sources/jackett/bootstrap-state.ts` |
+| `acquisition/jackett.json` | Jackett connection settings, API key, and bundled container bootstrap state (migrates and removes legacy `acquisition/jackett-bootstrap.json`) | `apps/server/src/modules/acquisition/sources/jackett/configuration.ts` |
 | `acquisition/qbittorrent.json` | qBittorrent connection settings and credentials | `apps/server/src/modules/acquisition/torrent-clients/qbittorrent/configuration.ts` |
-| `anishelf.sqlite` (`-wal`, `-shm`) | Primary SQLite database in WAL mode (see [Section 2](#2-current-server-sqlite-database)) | `apps/server/src/app/bootstrap/database.ts` |
+| `prepared-media/<sha256>.media` | User-managed prepared/transcoded media copies (excluded from disposable cache) | `apps/server/src/modules/media/artifacts/files.ts` |
+| `anishelf.sqlite` (`-wal`, `-shm`) | Primary SQLite database in WAL mode — 29 durable tables (see [Section 2](#2-current-server-sqlite-database)) | `apps/server/src/app/bootstrap/database.ts` |
 
-### 1.2 Current Caches, Workspaces, and Runtime State Under `dataDir`
+### 1.2 Caches, Workspaces, and Retired Files
 
-| Current Path (relative to `dataDir`) | Purpose | Target Disposition | Owner |
+| Path | Purpose | Disposition | Owner |
 | --- | --- | --- | --- |
-| `cache/metadata-artwork/<sha256>` | Cached provider covers and banners | Move to `<cacheDir>/metadata-artwork/` (WebP, 600px covers, 1,440px banners, shared 256 MiB LRU) | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
-| `cache/prepared-media/<sha256>.media` | Completed prepared/transcoded media copies | Move to `<dataDir>/prepared-media/`; excluded from disposable cache | `apps/server/src/modules/media/artifacts/files.ts` |
-| `cache/media-processing/job-*/` | Active transcode staging workspaces; cleared on startup | Move to `<cacheDir>/media-processing/` | `apps/server/src/modules/media/preparation/execution/infrastructure/files.ts` |
-| `acquisition/source-cooldowns.json` | Upstream rate-limit cooldown deadlines | Keep unexpired deadlines in durable state and restore them before polling | `apps/server/src/modules/acquisition/sources/infrastructure/cooldown-file.ts` |
+| `<cacheDir>/cache.sqlite` (`-wal`, `-shm`) | Disposable SQLite cache database (`synchronous = OFF`, auto-recreated on corruption) — 11 cache tables | Disposable cache | `apps/server/src/app/bootstrap/cache-database.ts` |
+| `<cacheDir>/metadata-artwork/<sha256>` | Cached provider covers and banners (WebP, 600px covers, 1,440px banners, 256 MiB disk LRU + 24 MiB in-memory hot-read LRU) | Disposable cache | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
+| `<cacheDir>/media-processing/job-*/` | Active transcode staging workspaces; cleared on startup | Disposable cache | `apps/server/src/modules/media/preparation/execution/infrastructure/files.ts` |
+| `acquisition/source-cooldowns.json` | Retired upstream rate-limit cooldown file | Replaced by pure in-memory cooldowns in `SourceRequestGate` | `apps/server/src/modules/acquisition/sources/application/gate.ts` |
 | `cache/subtitles/`, `subtitle-fonts/` | Retired on-disk subtitle and font caches | Actively removed on startup | `apps/server/src/modules/media/create.ts` |
 
-> Note: `JackettQueryCache` (`apps/server/src/modules/acquisition/sources/jackett/query-cache.ts`) is already strictly in-memory.
+> Note: `JackettQueryCache` (`apps/server/src/modules/acquisition/sources/jackett/query-cache.ts`) is strictly in-memory.
 
 ### 1.3 Logs and Container Companion Volumes
 
@@ -50,43 +50,55 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 
 ## 2. Current Server SQLite Database
 
-The primary database (`anishelf.sqlite`, WAL mode) stores the following table groups (see [Database Design](database-design.md)).
+The primary database (`anishelf.sqlite`, WAL mode) stores only **29 durable business tables** that cannot be rebuilt automatically (see [Database Design](database-design.md)). Rebuildable projections, snapshots, feeds, and inspection records live in the independent disposable cache database (`<cacheDir>/cache.sqlite`), while short-lived sessions, command receipts, and runtime diagnostics live purely in memory.
 
-### 2.1 Remain in Main Database (`anishelf.sqlite`)
+### 2.1 Durable Main Database (`anishelf.sqlite` — 29 Tables)
 
 | Domain | Tables | Retention / Growth Policy |
 | --- | --- | --- |
-| **Authentication** | `auth_sessions`, `auth_device_sessions` | Startup + daily scheduled expiration sweeps; lazy cleanup on write; 60s in-memory read-through LRU cache |
-| **External playback links** | `media_access_links` | Preserve issued links across restarts until expiry or revocation. A bounded read-through cache serves repeated Range requests. Limit each hit to the stored expiry and invalidate it on revocation or credential reset. |
+| **Authentication** | `auth_device_sessions` | Long-lived device Bearer credentials only. Startup + daily scheduled expiration sweeps; lazy cleanup on write; 60s in-memory read-through LRU cache |
 | **Resource identities** | `resource_roots`, `media_sources` | Permanent (scales with library) |
-| **Catalog & review** | `catalog_works`, `catalog_provider_links`, `catalog_episodes`, `catalog_associations`, `catalog_associations_raw_numbers` | Permanent (scales with library) |
-| **Catalog reviews & operations** | `catalog_reviews` (+ 20 child tables), `catalog_operations`, `catalog_operations_result_review_ids` | Pending reviews kept indefinitely; resolved/dismissed reviews older than **30 days** prune `proposals_*` child tables; `catalog_operations*` retain latest **90 days** (cap **2,000 rows**) |
-| **Playback history** | `playback_progress`, `playback_completions` | Retain the 10,000 most recently viewed sources across all roots. Prune older viewed progress when opening the database and when adding a newly viewed source. Commit completion observations with progress updates and retain them for tracking delivery. |
-| **Tracking state & intents** | `tracking_connection`, `tracking_intent_versions`, `tracking_operations`, `tracking_commands` | `tracking_operations` capped at **1,000 rows** (max 100 pending); `tracking_commands` retains latest **90 days** (cap **2,000 rows**); connection and intent versions permanent |
-| **Metadata identities & pinned/detail snapshots** | `metadata_references`, `metadata_works`, `metadata_pins`, `metadata_snapshots` (`detail` and `relations` kinds only) | `metadata_references` and pinned/referenced snapshots are permanent; unpinned `detail`/`relations` snapshots capped at **2,000 rows** LRU; `accessed_at` flushed every **5 min** + shutdown |
-| **Acquisition & downloads** | `acquisition_sources`, `acquisition_source_downloads`, `acquisition_feeds`, `acquisition_feeds_entries`, `acquisition_subscriptions`, `acquisition_authorizations`, `acquisition_watching_policy`, `acquisition_watching_members`, `acquisition_destination`, `acquisition_directories`, `acquisition_manual_episode_sources` | Retain feed entries with their validators across restarts, including entries that have rolled off the upstream feed. Preserve download inputs referenced by pending work. Active entities permanent; `acquisition_manual_episode_sources` pruned after **90 days** once unreferenced |
-| **Acquisition history & candidates** | `acquisition_candidates`, `acquisition_candidates_reasons`, `acquisition_requests`, `acquisition_request_commands`, `acquisition_episode_claims`, `acquisition_transfers`, `acquisition_transfer_files`, `acquisition_transfer_file_targets` | Retire replaced candidates and exclude them from active selection. Keep skipped or retired candidates and their reasons for up to **90 days**, capped at **500 rows** per subscription, and preserve candidates referenced by download requests. Prune completed (`available`/`missing`) requests older than **90 days** once their claims and transfers are inactive. Retain command receipts for **30 days** after creation and preserve receipts for active requests. |
-| **Preparation** | `prepared_artifacts`, `preparation_tasks` (+ 3 snapshot child tables) | `prepared_artifacts` reconciled with disk and missing sources every 2h; `preparation_tasks` retains active tasks, tasks linked to existing artifacts, and latest **30 days or 200** terminal tasks; live progress kept strictly in memory |
+| **Metadata identities** | `metadata_references` | Permanent one-to-one project/source identities; survives cache clearing |
+| **Catalog & review decisions** | `catalog_works`, `catalog_provider_links`, `catalog_episodes`, `catalog_associations`, `catalog_reviews` | Permanent durable mappings and review decisions. `catalog_associations.raw_numbers` is stored as inline JSON; `catalog_provider_links.snapshot_id` is a loose reference so cache clearing never violates foreign keys; `catalog_reviews` stores only the 9 core decision/provenance columns |
+| **Playback history** | `playback_progress`, `playback_completions` | Retain the 10,000 most recently viewed sources across all roots. `playback_progress` uses a memory-first write-behind buffer (60s interval, max 256 dirty sources; flushed immediately on first view, completion, observation, session release, history reads/prunes, and shutdown). `playback_completions` stores only pending/retryable delivery observations; terminal `accepted`/`ignored` rows are deleted immediately upon settlement |
+| **Tracking state & intents** | `tracking_connection`, `tracking_intent_versions`, `tracking_operations` | `tracking_operations` capped at **1,000 rows** (max 100 pending), with settled (`succeeded`/`cancelled`) rows pruned after **1 day**; connection and manual intent versions are permanent |
+| **Acquisition configuration & active work** | `acquisition_sources`, `acquisition_subscriptions`, `acquisition_authorizations`, `acquisition_watching_policy`, `acquisition_watching_members`, `acquisition_destination`, `acquisition_directories`, `acquisition_manual_episode_sources` | `acquisition_sources` stores only durable identity, binding, enabled state, and failure count; `acquisition_subscriptions` stores durable configuration/provenance without discovery diagnostics; `acquisition_manual_episode_sources.content` `.torrent` blobs are cleared immediately once all sibling requests move past submission (`bound`/`available`/`missing`) |
+| **Acquisition downloads & claims** | `acquisition_requests`, `acquisition_episode_claims`, `acquisition_transfers`, `acquisition_transfer_files`, `acquisition_transfer_file_targets` | Active claims, managed transfers, and confirmed file evidence survive restarts. Completed (`available`/`missing`) requests are pruned after **24 hours** once their claims and transfers are inactive |
+| **Preparation** | `prepared_artifacts`, `preparation_tasks` | User-managed prepared copies (`<dataDir>/prepared-media/`) and active/artifact-linked preparation tasks (`queued`, `processing`, `cancelling`, `ready`) with a single `extended_snapshot` JSON column. Reconciled with disk and missing sources every 2h |
 
-RSS polling sends conditional headers only when the matching local snapshot is available. A cache miss loads the durable snapshot or triggers an unconditional fetch. If a conditional response has no body and the snapshot is unavailable, retry without validators before marking the feed checked. Merge a fresh response with retained entries under the existing retention policy.
-
-### 2.2 Move to Disposable Cache Database (`cache.sqlite`)
+### 2.2 Disposable Cache Database (`cache.sqlite` — 11 Tables)
 
 | Tables | Retention & Notes |
 | --- | --- |
-| `media_inspections` | Snapshot-based orphan cleanup + safety-net LRU cap of **50,000 rows**. One-time `ATTACH DATABASE` copy from `anishelf.sqlite` during upgrade before dropping the old table. When the disk cache is unavailable, import into the temporary cache for that process. |
-| `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, up to 600px for covers and 1,440px for banners, shared **256 MiB** LRU budget). LRU order maintained purely in memory (seeded from file `mtime` on startup); `accessed_at` is no longer written on reads. |
-| `tracking_list_snapshots` | One snapshot per provider account, retained across normal restarts. Reads can trigger a background refresh after **15 minutes** and continue serving the last snapshot while refreshing. If the cache is cleared, the next successful sync rebuilds the snapshot. |
+| `media_inspections` | Memory-first LRU (**5,000** entries) backed by `cache.sqlite` (orphan cleanup + **50,000-row** safety-net cap). Read hits do not write `accessed_at` back to SQLite |
+| `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, up to 600px covers and 1,440px banners, **256 MiB** disk LRU + **24 MiB** bounded in-memory hot-read LRU with 2 MiB max entry). Disk LRU order is maintained in memory without per-read SQLite writes |
+| `metadata_snapshots` | Cached `detail` and `relations` provider snapshots (unpinned capped at **2,000 rows** LRU; `accessed_at` flushed every **5 min** + shutdown). Rebuilt on demand from the provider if `cache.sqlite` is cleared |
+| `metadata_works` | Memory-first (`Map`) shared work summary index backed by `cache.sqlite`. If cleared, catalog queries serve placeholder summaries and trigger background/on-demand refresh |
+| `tracking_list_snapshots` | Memory-first (`Map`) snapshot per provider account backed by `cache.sqlite`. Refreshed in the background after **15 minutes** or rebuilt on the next sync after cache clear |
+| `catalog_review_results` | JSON `IdentificationResult` payloads keyed by review ID. `proposals` are stripped once a review is decided (`confirmed`/`rejected`) |
+| `acquisition_source_snapshots` | Cached per-source feed/indexer snapshot JSON |
+| `acquisition_feeds`, `acquisition_feeds_entries` | RSS feed HTTP validators (`etag`, `last_modified`), poll schedules, and retained feed entries. Rebuilt via unconditional fetch if the cache is cleared |
+| `acquisition_candidates_cache` | Memory-first active poll candidates per subscription work key (no 90-day retired candidate history) |
+| `acquisition_source_downloads` | Memory-first LRU (capped at **10,000 rows**) caching resolved torrent/magnet download descriptors across normal restarts and legacy upgrades |
 
-### 2.3 Move to Pure In-Memory Storage (Drop Tables)
+RSS polling sends conditional headers only when the matching local snapshot is available in `cache.sqlite`. A cache miss triggers an unconditional fetch; if a conditional response has no body and the snapshot is unavailable, polling retries unconditionally before marking the feed checked.
 
-| Tables | Runtime Strategy |
+### 2.3 Pure In-Memory Storage (No Disk Persistence)
+
+| Data | Runtime Strategy |
 | --- | --- |
-| `metadata_snapshots` (`search` and `airing` kinds) | In-memory LRU caches retain **250** search entries up to **16 MiB** for seven days and **100** airing entries up to **8 MiB** for one hour. Each entry is limited to **1 MiB**. Existing provider freshness rules still determine refresh timing. |
+| `metadata_snapshots` (`search` and `airing` kinds) | In-memory LRU caches: **250** search entries (up to **16 MiB**, 7 days) and **100** airing entries (up to **8 MiB**, 1 hour), **1 MiB** max entry |
+| `metadata_pins` | In-memory `Map<string, Set<string>>` protecting active snapshots in `cache.sqlite` during runtime |
+| Web sessions & media access links (`auth_sessions`, `media_access_links`) | In-memory LRU caches (**2,048** web sessions; **1,024** scoped media access links). Cleared on server restart; long-lived device sessions remain durable in `auth_device_sessions` |
+| Short-lived command receipts (`catalog_operations`, `tracking_commands`, `acquisition_request_commands`) | In-memory LRU caches with **10-minute** TTL (**500** catalog operations; **2,000** tracking commands; **2,000** download request commands) for HTTP retry deduplication |
+| Subscription discovery diagnostics (`acquisition_subscriptions.discovery`) | In-memory `Map` keyed by work key |
+| Upstream source cooldowns (`source-cooldowns.json`) | In-memory rate-limit deadlines inside `SourceRequestGate` |
+| Preparation live progress & failed/cancelled task history | Live progress/speed/ETA kept strictly in memory; `failed` and `cancelled` terminal tasks retained in a bounded in-memory `LRUCache` (max **50**) and deleted from SQLite |
 
-### 2.4 Drop Retired Legacy Tables
+### 2.4 Retired Legacy Tables
 
-- `subtitle_assets`, `subtitle_font_sets`, `subtitle_font_sets_warnings`, `subtitle_font_assets`: Unused in runtime code; drop via Drizzle migration.
+- `subtitle_assets`, `subtitle_font_sets`, `subtitle_font_sets_warnings`, `subtitle_font_assets`: Dropped in earlier O24 migrations.
+- `auth_sessions`, `media_access_links`, `metadata_pins`, `catalog_operations`, `catalog_operations_result_review_ids`, `catalog_associations_raw_numbers`, 20 `catalog_reviews_result_*` child tables, `tracking_commands`, `acquisition_request_commands`, `acquisition_candidates`, `acquisition_candidates_reasons`, and 3 `preparation_tasks_snapshot_*` child tables: Dropped in migration `0037_storage_separation` after staging warm cache data into `cache.sqlite`.
 
 ---
 
@@ -196,11 +208,12 @@ Moving the main database to `synchronous = NORMAL` under WAL can lose recently a
 
 ### 6.2 Write-Amplification and Hot-Path Optimizations
 
-- **Artwork LRU (`metadata_artwork`)**: Maintain LRU recency purely in memory, seeded from file `mtime` on startup; stop writing `accessed_at` to SQLite on artwork reads.
+- **Artwork LRU & hot-read memory cache (`metadata_artwork`)**: Maintain disk LRU recency purely in memory (seeded from file `mtime` on startup; no `accessed_at` writes on read), and serve hot artwork payloads from a bounded **24 MiB** in-memory `LRUCache` (max **2 MiB** per entry) invalidated on prune, error, and shutdown.
+- **Media inspections hot-read cache (`media_inspections`)**: Keep a memory-first `LRUCache` (**5,000** entries) in front of `cache.sqlite` and stop issuing read-triggered `UPDATE accessed_at` writes on inspection lookups.
 - **Metadata snapshot `accessed_at`**: Buffer updates in an in-memory `Map<id, number>` and flush in batches every **5 minutes**, before `prune()`, and on graceful shutdown.
-- **Preparation live progress (`preparation_tasks`)**: Keep live progress/speed/ETA strictly in memory for polling; write to SQLite only on lifecycle state transitions (`queued` → `running` → `completed`/`failed`/`cancelled`).
-- **Playback progress heartbeats (`playback_progress`)**: The client already saves every **15 seconds**. Keep direct server writes and measure transactions per playback hour and WAL bytes written. Consider batching only if measurements show a material reduction. Any later design must define the crash-loss window, preserve generation and sequence ordering across session replacement, expose the latest acknowledged position to history readers, and commit progress with its completion observation. Specify immediate flushes on pause, seek-end, episode switch, completion and orderly shutdown.
-- **Authentication read-through cache**: Cache `auth_sessions` and `auth_device_sessions` lookups in a bounded in-memory LRU with **60-second** TTL; invalidate immediately on sign-out, password change, or device revocation.
+- **Preparation live progress & terminal history (`preparation_tasks`)**: Keep live progress/speed/ETA strictly in memory; persist only active and `ready` tasks in SQLite, while keeping `failed`/`cancelled` terminal task history in a bounded in-memory `LRUCache` (max **50**).
+- **Playback progress heartbeats (`playback_progress`)**: Buffer progress updates in a memory-first write-behind buffer (**60-second** flush interval, max **256** buffered sources) while exposing the latest buffered position immediately to `get()` and `listHistory()`. Flush immediately on first view, completion (`completed === true`), completion observation commits, session `release()`, `openGeneration()`, `listHistory()`, `pruneHistory()`, and graceful database shutdown.
+- **Authentication read-through cache**: Web sessions (`auth_sessions`, max **2,048**) and media access links (`media_access_links`, max **1,024**) live purely in memory; durable `auth_device_sessions` lookups are cached in a bounded in-memory LRU with **60-second** TTL and invalidated immediately on password change or device revocation.
 
 ### 6.3 Artwork Compression Policy
 
@@ -221,11 +234,12 @@ All changes upgrade forward-compatibly without breaking existing installations. 
 | --- | --- |
 | `dataDir/cache/metadata-artwork/`, `dataDir/cache/media-processing/` | Rebuild in `cacheDir`. After prepared-media migration, remove only recognized artwork files and abandoned job workspaces within these named legacy directories. Remove directories only when empty. |
 | `dataDir/cache/prepared-media/` | Migrate registered artifacts into the fixed `<dataDir>/prepared-media/` directory before orphan reconciliation or worker startup. Use the publication and recovery rules below. |
-| `acquisition/source-cooldowns.json` | Keep the file. Restore future deadlines before issuing upstream requests and discard expired entries. |
-| `media_inspections` | Perform a one-time `ATTACH DATABASE` copy from `anishelf.sqlite` into `cache.sqlite` during upgrade before dropping the table from `anishelf.sqlite`. |
-| `metadata_artwork`, `tracking_list_cache*`, retired `subtitle_*` | Earlier migrations dropped these tables. Artwork is rebuilt in `cache.sqlite`. |
-| `tracking_list_snapshots` | Add the account snapshot table. The next successful sync populates it. |
-| `metadata_snapshots` | Delete unpinned, unreferenced `search` and `airing` rows in Drizzle migration; retain all pinned/referenced rows and `detail`/`relations` snapshots. |
+| `acquisition/jackett-bootstrap.json` | Automatically migrated into `acquisition/jackett.json` (`bootstrap` and `configured` fields) and deleted once migrated. |
+| `acquisition/source-cooldowns.json` | Retired; upstream cooldowns are maintained purely in memory. |
+| `media_inspections` | One-time `ATTACH DATABASE` copy from `anishelf.sqlite` into `cache.sqlite` during upgrade before dropping the table from `anishelf.sqlite`. |
+| `metadata_snapshots`, `metadata_works`, `acquisition_feeds*`, `acquisition_sources.snapshot`, `acquisition_candidates`, `acquisition_source_downloads` | Staged from `anishelf.sqlite` during migration `0037_storage_separation` and flushed into `cache.sqlite` once the main migration commits, before dropping the legacy tables/columns from `anishelf.sqlite`. |
+| `metadata_artwork`, `tracking_list_cache*`, retired `subtitle_*` | Earlier migrations dropped these tables. Artwork and tracking list snapshots live in `cache.sqlite`. |
+| `auth_sessions`, `media_access_links`, `metadata_pins`, `catalog_operations*`, `catalog_reviews_result_*`, `tracking_commands`, `acquisition_request_commands` | Dropped from `anishelf.sqlite` in migration `0037_storage_separation`; runtime equivalents live in memory (or `catalog_review_results` in `cache.sqlite`). |
 | Deployment templates (`compose.yaml`, Quadlet) | Default container `ANISHELF_CACHE_DIR` to `/var/cache/anishelf`. Existing unedited Compose files keep working seamlessly; updated templates add an optional `anishelf-cache:/var/cache/anishelf` volume. |
 
 ### 7.2 Prepared Media Publication and Recovery
@@ -238,14 +252,13 @@ Use the same publication rules during migration. For a cross-device move, keep t
 
 1. **Phase 0 — Measure the baseline.** Use the same library, machine and workload for cold startup, completed scan, single-file update and concurrent cover requests. Record elapsed time and peak and settled server RSS, JavaScript heap and external buffer usage. Include a large-library run to capture the transient allocation when the resource index copies its maps for a small update. Record library size, concurrency, transaction count and WAL bytes written during a fixed playback session.
 2. **Phase 1 — Separate storage and verify recovery.** Introduce `StorageLayout`, the fixed prepared-media directory, and the disposable database. Migrate inspections, artwork and prepared files under the rules above. Redirect desktop Chromium disk cache and update Compose and Quadlet templates. Run the upgrade and cache-clear acceptance checks before enabling further optimizations.
-3. **Phase 2 — Apply retention and bounded caching.** Implement the retention rules in Section 2, including expiration sweeps and removal of retired subtitle tables. Move eligible tracking and metadata snapshots to memory. For each new in-memory cache, document total capacity, maximum entry size, concurrent loads, eviction and miss recovery. Coalesce simultaneous loads of the same key. Choose limits from Phase 0 measurements and repeat the workloads with the caches populated.
-4. **Phase 3 — Tune measured hot paths.** Evaluate the SQLite settings and write reductions in Section 6 independently. Implement artwork compression, HTTP validators and compression, Workbox limits, desktop offline DB WAL and browser key migration. Compare each performance change with the baseline before selecting defaults.
+3. **Phase 2 — Apply retention and bounded caching.** Implement the retention rules in Section 2, including expiration sweeps and removal of retired subtitle tables. Move eligible tracking, metadata, review-result, feed, and candidate caches into `cache.sqlite`, and move ephemeral sessions, command receipts, pins, cooldowns, and diagnostics strictly to memory.
+4. **Phase 3 — Tune measured hot paths.** Implement memory-first hot-read LRU caches (`media_inspections`, `metadata-artwork`, `metadata_works`, `tracking_list_snapshots`), write-behind batching for `playback_progress`, immediate terminal cleanup for `playback_completions` and manual `.torrent` blobs, artwork compression, HTTP validators and compression, Workbox limits, desktop offline DB WAL, and browser key migration.
 
 ### 7.4 Upgrade and Cache-Clear Acceptance
 
 - Upgrade an existing installation with prepared copies, pending operations and unknown files in legacy storage. Verify playback through existing artifact IDs and preservation of the unknown files. Exercise separate cache and data filesystems during ordinary preparation. Interrupt a cross-device migration during copying and again after publication. Retry with insufficient destination space, then restore space and confirm recovery.
-- Stop the backend, remove its disposable cache directory, then restart. Verify credentials, library associations, viewing history and pending operations survive. Play an existing prepared copy, resume pending work and request artwork and a media inspection to confirm both caches rebuild.
-- Restart with an unexpired media link, an active upstream cooldown and a retained RSS entry absent from the latest upstream response. Verify the link still serves authorized Range requests, polling observes the deadline, and the retained entry remains available. Exercise both a conditional feed hit and a missing snapshot.
+- Stop the backend, remove its disposable cache directory, then restart. Verify credentials, device sessions, library associations, viewing history, prepared copies, and pending operations survive. Verify catalog queries fall back gracefully and rebuild metadata snapshots, artwork, feeds, tracking lists, and media inspections on demand.
 - Exercise confirmed cache corruption, lock contention, a read-only cache directory and a full disk separately. Verify that only confirmed corruption triggers replacement and that diagnostic logs identify the failure and recovery action.
 
 ---
@@ -256,7 +269,6 @@ The following items are intentionally excluded from the current O24 implementati
 
 - **Online database hot backup** ([O27](../requirements.md#online-database-hot-backup-o27)): Exporting consistent `anishelf.sqlite` snapshots via `db.backup()` without stopping Backend.
 - **Persistent client query cache via IndexedDB** ([WI21](../requirements.md#persistent-client-query-cache-wi21)): Allowlisted TanStack Query + IndexedDB persistence for read-only library/detail views on slow/WAN networks.
-- **In-memory hot-read LRU caches for inspections and artwork bytes** ([WI22](../requirements.md#hot-read-in-memory-lru-caches-wi22)): Bounded server memory LRU for deserialized `media_inspections` and hot artwork buffers if profiling shows a need.
 
 ## 9. Local Baseline and Comparison
 

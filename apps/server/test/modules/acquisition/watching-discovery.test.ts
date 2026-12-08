@@ -166,18 +166,18 @@ test("empty discovery retains intent, freezes its creation scope, retries and su
 	f.snapshot.revision = "new";
 	await f.watching.tick();
 	expect(f.db.acquisition.subscription(workKey)?.startEpisode).toBe(3);
+	expect(f.subscriptions.get(workKey).discovery?.attempts).toEqual([
+		expect.objectContaining({ providerId: "nyaasi", outcome: "no_match" }),
+	]);
+	expect(
+		f.subscriptions.get(workKey, { includeDiagnostics: false }).discovery,
+	).toBeUndefined();
 	await f.watching.close();
 	await f.subscriptions.close();
 	await f.sources.runtime.close();
 	f.db.close();
 	const reopened = await f.open();
-	expect(reopened.subscriptions.get(workKey).discovery?.attempts).toEqual([
-		expect.objectContaining({ providerId: "nyaasi", outcome: "no_match" }),
-	]);
-	expect(
-		reopened.subscriptions.get(workKey, { includeDiagnostics: false })
-			.discovery,
-	).toBeUndefined();
+	expect(reopened.subscriptions.get(workKey).discovery).toBeUndefined();
 	f.advance();
 	await reopened.subscriptions.resolvePending();
 	expect(reopened.db.acquisition.authorization(workKey)?.startEpisode).toBe(3);

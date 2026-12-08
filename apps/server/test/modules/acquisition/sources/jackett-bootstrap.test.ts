@@ -116,9 +116,11 @@ test("Jackett owns native config; fresh setup imports a private key and configur
 	});
 	if (process.platform !== "win32")
 		expect(
-			(await stat(join(f.directory, "acquisition/jackett-bootstrap.json")))
-				.mode & 0o777,
+			(await stat(join(f.directory, "acquisition/jackett.json"))).mode & 0o777,
 		).toBe(0o600);
+	await expect(
+		stat(join(f.directory, "acquisition/jackett-bootstrap.json")),
+	).rejects.toMatchObject({ code: "ENOENT" });
 	await first.bootstrap.close();
 	f.request.mockClear();
 	const reopened = await f.open();
@@ -155,7 +157,7 @@ test.each([false, true])(
 	"legacy waiting records require a deployment marker (marker=%s)",
 	async (authorized) => {
 		const f = await fixture();
-		await f.state.write({ version: 1, instance: null, phase: "manual" });
+		await mkdir(join(f.directory, "acquisition"), { recursive: true });
 		await writeFile(
 			join(f.directory, "acquisition/jackett-bootstrap.json"),
 			JSON.stringify({ version: 1, instance: null, phase: "waiting" }),
