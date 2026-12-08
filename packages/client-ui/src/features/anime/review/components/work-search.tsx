@@ -4,7 +4,10 @@ import { Button } from "../../../../shared/components/ui/button.js";
 import { FieldError } from "../../../../shared/components/ui/field.js";
 import { Input } from "../../../../shared/components/ui/input.js";
 import { NativeSelect } from "../../../../shared/components/ui/native-select.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 
 import type { ReviewWorkSelection } from "../use-review-work-selection.js";
@@ -178,6 +181,10 @@ export function ReviewWorkSearch({
 							)}
 							<PaginationControls
 								page={searchPage}
+								totalPages={calculateTotalPages(
+									searchQuery.data.data.total,
+									searchQuery.data.data.perPage,
+								)}
 								fetching={searchQuery.isFetching}
 								hasNextPage={searchQuery.data.data.hasNextPage}
 								onPage={changeSearchPage}

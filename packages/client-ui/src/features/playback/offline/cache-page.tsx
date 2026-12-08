@@ -297,6 +297,7 @@ export function OfflineCachePage({
 					<div className="border-t pt-4">
 						<PaginationControls
 							page={page}
+							totalPages={pages}
 							fetching={false}
 							hasNextPage={page < pages}
 							onPage={(next) => change("page", next === 1 ? "" : String(next))}

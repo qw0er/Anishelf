@@ -42,6 +42,7 @@ export function mockAnime(detail: ReturnType<typeof animeFixture>) {
 					new URL(path, "http://localhost").searchParams.get("page") ?? 1,
 				),
 				perPage: 24,
+				total: 48,
 				hasNextPage: true,
 				localState: "available",
 				tracking: disconnectedList,
@@ -82,7 +83,7 @@ export function mockAnime(detail: ReturnType<typeof animeFixture>) {
 				stale: false,
 				refreshing: false,
 				refreshError: null,
-				data: { items: [], page: 1, perPage: 25, hasNextPage: false },
+				data: { items: [], page: 1, perPage: 25, total: 0, hasNextPage: false },
 			});
 		if (!fallback) throw new Error("Missing fetch fixture");
 		return fallback(input, init);

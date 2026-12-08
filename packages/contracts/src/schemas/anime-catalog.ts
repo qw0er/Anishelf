@@ -277,6 +277,7 @@ const page = <T extends ReturnType<typeof Type.Object>>(item: T) =>
 		items: Type.Array(item),
 		page: Type.Integer(),
 		perPage: Type.Integer(),
+		total: Type.Optional(Type.Integer({ minimum: 0 })),
 		hasNextPage: Type.Boolean(),
 	});
 const reviewGroupSummary = Type.Object({

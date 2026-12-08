@@ -10,7 +10,10 @@ import {
 } from "../../../../shared/components/ui/collapsible.js";
 import { ExternalLink } from "../../../../shared/components/ui/external-link.js";
 import { LoadingState } from "../../../../shared/components/ui/loading-state.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { relationsQuery } from "../../metadata/public.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 
@@ -118,6 +121,7 @@ export function RelatedWorks({
 				{(page > 1 || data?.hasNextPage) && (
 					<PaginationControls
 						page={page}
+						totalPages={calculateTotalPages(data?.total, data?.perPage ?? 25)}
 						fetching={relations.isFetching}
 						hasNextPage={!!data?.hasNextPage}
 						onPage={setPage}

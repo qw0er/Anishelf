@@ -66,6 +66,7 @@ test("typed OpenAPI search sends anime filter, pagination and identifying User-A
 		/^qw0er\/Anishelf\/.+github.com\/qw0er\/Anishelf/,
 	);
 	expect(result.hasNextPage).toBe(true);
+	expect(result.total).toBe(31);
 });
 test.each([null, undefined, "2026-01-16"])(
 	"search preserves mixed results when an air date is %s",
@@ -87,6 +88,7 @@ test.each([null, undefined, "2026-01-16"])(
 			reference: { id: "638133" },
 			year: date ? 2026 : null,
 		});
+		expect(result.data.total).toBe(2);
 		expect(result.data.hasNextPage).toBe(false);
 	},
 );
@@ -160,6 +162,7 @@ test("the relations API caches and paginates Bangumi anime and external works", 
 	const sequel = metadata.resolveReference("bangumi:anime:515759");
 	expect(data).toMatchObject({
 		page: 1,
+		total: 3,
 		hasNextPage: true,
 		items: [
 			{
@@ -190,6 +193,7 @@ test("the relations API caches and paginates Bangumi anime and external works", 
 	const next = await app.inject({ url: `${url}&page=2` });
 	expect(next.json().data).toMatchObject({
 		page: 2,
+		total: 3,
 		hasNextPage: false,
 		items: [{ type: "衍生" }],
 	});
@@ -305,6 +309,7 @@ test.each([
 		expect(result).toMatchObject({
 			page,
 			perPage: 50,
+			total,
 			hasNextPage: (page - 1) * 50 + count < total,
 		});
 		const urls = fetcher.mock.calls.map(

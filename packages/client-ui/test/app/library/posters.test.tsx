@@ -40,6 +40,7 @@ test("library cards expose the server next playback target", async () => {
 				],
 				page: 1,
 				perPage: 24,
+				total: 1,
 				hasNextPage: false,
 				localState: "available",
 				tracking: {
@@ -168,7 +169,7 @@ test("search and immediate filters reset pagination and preserve applied criteri
 	fireEvent.click(
 		await screen.findByRole("menuitemradio", { name: "Recently added" }),
 	);
-	await waitFor(() => expect(screen.getByText("Page 1")).toBeTruthy());
+	await waitFor(() => expect(screen.getByText("Page 1 / 2")).toBeTruthy());
 	await waitFor(() =>
 		expect(
 			fetcher.mock.calls.some(([path]) => {
@@ -240,4 +241,29 @@ test("poster sorting defaults to playback priority and exposes all four choices"
 			).toBe(sort === "unwatched" ? null : sort);
 		});
 	}
+});
+
+test("poster library displays total pages and jumps directly to a target page", async () => {
+	mockAnime(animeFixture());
+	renderApp("/");
+	await screen.findByRole("link", { name: "Frieren" });
+	const pagination = await screen.findByRole("navigation", {
+		name: "Library pages",
+	});
+	expect(within(pagination).getByText("Page 1 / 2")).toBeTruthy();
+	const jumpInput = within(pagination).getByLabelText("Go to page");
+	fireEvent.change(jumpInput, { target: { value: "2" } });
+	fireEvent.click(within(pagination).getByRole("button", { name: "Go" }));
+	await waitFor(() =>
+		expect(within(pagination).getByText("Page 2 / 2")).toBeTruthy(),
+	);
+	expect(
+		fetcher.mock.calls.some(([path]) => {
+			const url = new URL(String(path), "http://localhost");
+			return (
+				url.pathname === "/api/anime/library" &&
+				url.searchParams.get("page") === "2"
+			);
+		}),
+	).toBe(true);
 });

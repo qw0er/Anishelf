@@ -10,7 +10,10 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../../shared/components/ui/collapsible.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 import { workReviewsQuery } from "../queries.js";
@@ -75,6 +78,10 @@ export function UnresolvedResources({ workId }: { workId: string }) {
 										<PaginationControls
 											label={t("anime.unresolvedResources")}
 											page={page}
+											totalPages={calculateTotalPages(
+												query.data.total,
+												query.data.perPage,
+											)}
 											fetching={query.isFetching}
 											hasNextPage={query.data.hasNextPage}
 											onPage={setPage}

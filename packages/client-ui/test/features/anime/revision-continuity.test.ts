@@ -30,6 +30,7 @@ test("library retains cards across publications but isolates roots, accounts and
 		items: [],
 		page: 1,
 		perPage: 24,
+		total: 0,
 		hasNextPage: false,
 		localState: "available",
 		tracking: disconnectedList,

@@ -10,6 +10,7 @@ import {
 } from "../../../../shared/components/load-failure.js";
 import { PageHeader } from "../../../../shared/components/page-header.js";
 import { Button } from "../../../../shared/components/ui/button.js";
+import { calculateTotalPages } from "../../../../shared/components/ui/pagination-controls.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { clientStorageKeys } from "../../../../shared/storage-keys.js";
 import { TrackingFeedback } from "../../tracking/public.js";
@@ -218,6 +219,10 @@ export function AnimeLibrary({
 							)}
 							<LibraryPagination
 								page={filters.page}
+								totalPages={calculateTotalPages(
+									query.data.total,
+									query.data.perPage,
+								)}
 								fetching={query.isFetching}
 								hasNextPage={query.data.hasNextPage}
 								onPage={(page) =>

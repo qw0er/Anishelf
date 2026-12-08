@@ -9,7 +9,10 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../shared/components/ui/collapsible.js";
-import { PaginationControls } from "../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../shared/components/ui/pagination-controls.js";
 import { Progress } from "../../../shared/components/ui/progress.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
@@ -389,10 +392,11 @@ export function DownloadActivityPanel({
 							</CollapsibleContent>
 						</Collapsible>
 					)}
-					{!episode && (activity?.total ?? 0) > 20 && (
+					{!episode && (page > 1 || (activity?.total ?? 0) > 20) && (
 						<PaginationControls
 							label={t("settingsPage.sections.downloads")}
 							page={page}
+							totalPages={calculateTotalPages(activity?.total, 20)}
 							fetching={query.isFetching}
 							hasNextPage={page * 20 < (activity?.total ?? 0)}
 							onPage={setPage}
@@ -521,10 +525,11 @@ export function DownloadActivityPanel({
 									</Collapsible>
 								))
 							)}
-							{(releases.data?.total ?? 0) > 20 && (
+							{(releasePage > 1 || (releases.data?.total ?? 0) > 20) && (
 								<PaginationControls
 									label={t("acquisition.activity.diagnostics")}
 									page={releasePage}
+									totalPages={calculateTotalPages(releases.data?.total, 20)}
 									fetching={releases.isFetching}
 									hasNextPage={releasePage * 20 < (releases.data?.total ?? 0)}
 									onPage={setReleasePage}

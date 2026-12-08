@@ -13,7 +13,10 @@ import {
 	Button,
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
 import { ErrorMessage } from "../../shared/components/error-message.js";
 import { invalidateAnimeQueries } from "../../shared/query-keys.js";
@@ -228,6 +231,10 @@ export function ReviewGroupEditor({
 							{(page > 1 || data.hasNextPage) && (
 								<PaginationControls
 									page={page}
+									totalPages={calculateTotalPages(
+										data.total ?? data.group.fileCount,
+										data.perPage,
+									)}
 									fetching={busy || query.isFetching}
 									hasNextPage={data.hasNextPage}
 									onPage={(value) => {

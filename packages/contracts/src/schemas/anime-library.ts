@@ -85,6 +85,7 @@ export const AnimeLibrarySchema = Type.Object({
 	),
 	page: Type.Integer(),
 	perPage: Type.Integer(),
+	total: Type.Integer({ minimum: 0 }),
 	hasNextPage: Type.Boolean(),
 	localState: Type.Union([
 		Type.Literal("available"),

@@ -299,7 +299,13 @@ export class BangumiProvider implements MetadataProvider {
 				};
 			});
 		return {
-			data: { items, page, perPage, hasNextPage: related.length > end },
+			data: {
+				items,
+				page,
+				perPage,
+				total: related.length,
+				hasNextPage: related.length > end,
+			},
 		};
 	}
 	airing(): never {

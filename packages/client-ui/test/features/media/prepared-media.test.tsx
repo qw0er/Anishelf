@@ -190,6 +190,7 @@ test("search, availability, sort and page are sent to the server and clear selec
 				.disabled,
 		).toBe(false),
 	);
+	expect(screen.getByText("Page 1 / 2")).toBeTruthy();
 	fireEvent.click(screen.getByRole("button", { name: "Next" }));
 	await waitFor(() =>
 		expect(api.getPreparedMedia).toHaveBeenLastCalledWith(
@@ -198,6 +199,24 @@ test("search, availability, sort and page are sent to the server and clear selec
 		),
 	);
 	expect(screen.getByLabelText("Location").textContent).toContain("page=2");
+});
+
+test("displays total pages and jumps directly to a target page", async () => {
+	listing.total = 151;
+	show();
+	await screen.findByText("First.mkv");
+	expect(screen.getByText("Page 1 / 4")).toBeTruthy();
+	fireEvent.change(screen.getByLabelText("Go to page"), {
+		target: { value: "3" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Go" }));
+	await waitFor(() =>
+		expect(api.getPreparedMedia).toHaveBeenLastCalledWith(
+			expect.objectContaining({ page: "3" }),
+			expect.anything(),
+		),
+	);
+	expect(screen.getByLabelText("Location").textContent).toContain("page=3");
 });
 
 test("confirms bytes before batch deletion, retains partial failures and retries with cache refresh", async () => {

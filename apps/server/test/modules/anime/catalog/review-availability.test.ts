@@ -27,10 +27,12 @@ test.each(["confirmed", "rejected"] as const)(
 		const parked = join(f.base, "offline");
 		await rename(path, parked);
 
-		expect(await f.catalog.reviews({ decision, perPage: 1 })).toMatchObject({
+		const filtered = await f.catalog.reviews({ decision, perPage: 1 });
+		expect(filtered).toMatchObject({
 			items: [{ id: available.id, available: true, decision }],
 			hasNextPage: false,
 		});
+		expect(filtered.total).toBeUndefined();
 		expect(
 			await f.catalog.reviews({
 				decision,
@@ -39,6 +41,7 @@ test.each(["confirmed", "rejected"] as const)(
 			}),
 		).toMatchObject({
 			items: [{ id: missing.id, available: false, decision }],
+			total: 2,
 			hasNextPage: true,
 		});
 

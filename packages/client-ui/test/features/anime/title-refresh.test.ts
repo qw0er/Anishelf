@@ -38,6 +38,7 @@ function library(titlesRefreshing?: boolean): AnimeLibraryResponse {
 		],
 		page: 1,
 		perPage: 24,
+		total: 1,
 		hasNextPage: false,
 		localState: "available",
 		tracking: disconnectedList,

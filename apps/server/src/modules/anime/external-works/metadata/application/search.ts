@@ -33,7 +33,11 @@ export class MetadataSearch {
 			{
 				event: "metadata.search_completed",
 				provider,
+				page: result.data.page,
 				results: result.data.items.length,
+				...(result.data.total !== undefined
+					? { total: result.data.total }
+					: {}),
 			},
 			"Single-source metadata search completed.",
 		);

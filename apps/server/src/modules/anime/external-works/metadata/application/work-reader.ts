@@ -140,6 +140,7 @@ export class MetadataWorkReader {
 						items: [] as WorkRelation[],
 						page,
 						perPage,
+						total: 0,
 						hasNextPage: false,
 					}),
 				);

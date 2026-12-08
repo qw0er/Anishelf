@@ -274,6 +274,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			items,
 			page,
 			perPage,
+			total: filtered.length,
 			hasNextPage: filtered.length > page * perPage,
 			localState: index ? "available" : "unavailable",
 			tracking,

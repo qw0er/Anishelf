@@ -1681,7 +1681,11 @@
 		"previous": "Previous",
 		"next": "Next",
 		"previousLabel": "Go to previous page",
-		"nextLabel": "Go to next page"
+		"nextLabel": "Go to next page",
+		"page": "Page {{page}}",
+		"pageOf": "Page {{page}} / {{totalPages}}",
+		"jumpLabel": "Go to page",
+		"jumpAction": "Go"
 	},
 	"about": {
 		"description": "Your anime library, tracking and playback.",

@@ -3,11 +3,13 @@ import { PaginationControls } from "../../../../shared/components/ui/pagination-
 
 export function LibraryPagination({
 	page,
+	totalPages,
 	fetching,
 	hasNextPage,
 	onPage,
 }: {
 	page: number;
+	totalPages?: number | undefined;
 	fetching: boolean;
 	hasNextPage: boolean;
 	onPage(page: number): void;
@@ -16,6 +18,7 @@ export function LibraryPagination({
 	return (
 		<PaginationControls
 			page={page}
+			totalPages={totalPages}
 			fetching={fetching}
 			hasNextPage={hasNextPage}
 			onPage={onPage}

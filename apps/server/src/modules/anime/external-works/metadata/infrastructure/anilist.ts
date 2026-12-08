@@ -115,6 +115,7 @@ export class AniListProvider implements MetadataProvider {
 		const result = await this.read(() =>
 			this.client.search(query, page, perPage, signal),
 		);
+		// AniList GraphQL PageInfo.total and lastPage are documented inaccurate; omit total.
 		return {
 			data: { ...result.data, items: result.data.items.map(summary) },
 		};
@@ -189,6 +190,7 @@ export class AniListProvider implements MetadataProvider {
 				items,
 				page,
 				perPage,
+				total: result.data.length,
 				hasNextPage: result.data.length > end,
 			},
 		};

@@ -247,7 +247,8 @@ export class ReviewApplication {
 		const decision = options.decision;
 		if (decision && (decision === "pending" || !options.includeUnavailable)) {
 			// Availability can change after publication. Filter before paging so
-			// missing files cannot leave holes or create an empty next page.
+			// missing files cannot leave holes or create an empty next page, and stop
+			// once a next page is confirmed so we avoid stat-ing every review file.
 			const items: ReviewItem[] = [];
 			let offset = (pagination.page - 1) * pagination.perPage;
 			const grouped = options.grouped ? await this.pendingGroups(scope) : null;
@@ -320,6 +321,7 @@ export class ReviewApplication {
 			pagination.page,
 			pagination.perPage,
 			reference,
+			{ includeTotal: true },
 		);
 		const items: ReviewItem[] = [];
 		for (const item of result.items)
@@ -331,6 +333,17 @@ export class ReviewApplication {
 				),
 			);
 		this.context.options.sources.assertAccessRevision(scope.revision);
+		this.context.options.logger.debug(
+			{
+				event: "catalog.reviews_listed",
+				decision: options.decision ?? null,
+				...pagination,
+				total: result.total ?? null,
+				returned: items.length,
+				hasNextPage: result.hasNextPage,
+			},
+			"Review list loaded.",
+		);
 		return { ...result, items };
 	}
 	async group(id: string, pageNumber = 1): Promise<ReviewGroup> {
@@ -367,11 +380,24 @@ export class ReviewApplication {
 			}));
 		const suggestedWork = await this.suggestedGroupWork(scope, group);
 		this.context.options.sources.assertAccessRevision(scope.revision);
+		this.context.options.logger.debug(
+			{
+				event: "catalog.review_group_loaded",
+				groupId: group.summary.id,
+				page: currentPage,
+				perPage,
+				total: group.members.length,
+				returned: items.length,
+				hasNextPage: offset + perPage < group.members.length,
+			},
+			"Pending review group page loaded.",
+		);
 		return {
 			group: groupSummary(group),
 			items,
 			page: currentPage,
 			perPage,
+			total: group.members.length,
 			hasNextPage: offset + perPage < group.members.length,
 			...(suggestedWork ? { suggestedWork } : {}),
 		};

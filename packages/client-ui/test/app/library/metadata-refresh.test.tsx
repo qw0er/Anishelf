@@ -98,6 +98,7 @@ test.each(["retained response", "network"])(
 					items: [],
 					page: 1,
 					perPage: 24,
+					total: 0,
 					hasNextPage: false,
 					localState: "available",
 					tracking: snapshot,

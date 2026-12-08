@@ -143,32 +143,44 @@ export class CatalogRepository implements CatalogStore {
 		page: number,
 		perPage: number,
 		reference?: MetadataLink["reference"],
-		{ availableOnly, excludedIds }: Parameters<CatalogStore["reviews"]>[5] = {},
+		{
+			availableOnly,
+			excludedIds,
+			includeTotal,
+		}: Parameters<CatalogStore["reviews"]>[5] = {},
 	): Page<ReviewRecord> {
+		const condition = and(
+			inArray(mediaSources.rootId, [...scopeIds]),
+			decision ? eq(catalogReviews.decision, decision) : undefined,
+			decision === "pending" || availableOnly
+				? eq(catalogReviews.available, true)
+				: undefined,
+			reference
+				? sql`exists (select 1 from ${catalogReviewsResultProposals} where ${catalogReviewsResultProposals.parentId} = ${catalogReviews.id} and ${catalogReviewsResultProposals.candidateWorkReferenceId} = ${reference.id})`
+				: undefined,
+			excludedIds?.length
+				? sql`${catalogReviews.id} not in (select value from json_each(${JSON.stringify(excludedIds)}))`
+				: undefined,
+		);
 		const rows = this.reviewQuery()
-			.where(
-				and(
-					inArray(mediaSources.rootId, [...scopeIds]),
-					decision ? eq(catalogReviews.decision, decision) : undefined,
-					decision === "pending" || availableOnly
-						? eq(catalogReviews.available, true)
-						: undefined,
-					reference
-						? sql`exists (select 1 from ${catalogReviewsResultProposals} where ${catalogReviewsResultProposals.parentId} = ${catalogReviews.id} and ${catalogReviewsResultProposals.candidateWorkReferenceId} = ${reference.id})`
-						: undefined,
-					excludedIds?.length
-						? sql`${catalogReviews.id} not in (select value from json_each(${JSON.stringify(excludedIds)}))`
-						: undefined,
-				),
-			)
+			.where(condition)
 			.orderBy(asc(catalogReviews.id))
 			.limit(perPage + 1)
 			.offset((page - 1) * perPage)
 			.all();
+		const total = includeTotal
+			? (this.store
+					.select({ total: sql<number>`count(*)` })
+					.from(catalogReviews)
+					.innerJoin(mediaSources, eq(mediaSources.id, catalogReviews.id))
+					.where(condition)
+					.get()?.total ?? 0)
+			: undefined;
 		return {
 			items: rows.slice(0, perPage).map((row) => this.readReview(row)),
 			page,
 			perPage,
+			...(total !== undefined ? { total } : {}),
 			hasNextPage: rows.length > perPage,
 		};
 	}

@@ -268,7 +268,13 @@ export class BangumiClient implements BangumiMetadataApi {
 			total = result.total;
 			if (start + items.length >= total || result.data.length < limit) break;
 		}
-		return { items, page, perPage, hasNextPage: start + items.length < total };
+		return {
+			items,
+			page,
+			perPage,
+			total,
+			hasNextPage: start + items.length < total,
+		};
 	}
 
 	get(id: number, signal: AbortSignal) {

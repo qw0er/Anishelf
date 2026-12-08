@@ -75,6 +75,7 @@ export interface BangumiMetadataApi {
 		items: BangumiSubject[];
 		page: number;
 		perPage: number;
+		total: number;
 		hasNextPage: boolean;
 	}>;
 	get(id: number, signal: AbortSignal): Promise<BangumiSubject>;

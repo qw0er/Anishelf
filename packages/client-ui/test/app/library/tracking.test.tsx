@@ -74,6 +74,7 @@ test("AniList library shows status and remote-only details, keeps filters and re
 							],
 				page: 1,
 				perPage: 24,
+				total: params.get("scope") === "all" ? 2 : 1,
 				hasNextPage: false,
 				localState: "available",
 				tracking,

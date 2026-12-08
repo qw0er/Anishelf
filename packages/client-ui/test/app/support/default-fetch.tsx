@@ -55,6 +55,7 @@ export const defaultAppFetch: typeof fetch = async (input, init) => {
 			items: [],
 			page: 1,
 			perPage: 24,
+			total: 0,
 			hasNextPage: false,
 			localState: "available",
 			tracking: disconnectedList,

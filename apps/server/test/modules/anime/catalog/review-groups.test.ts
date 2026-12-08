@@ -60,6 +60,7 @@ test("the pending queue groups the full season before paging and serves bounded 
 		],
 		hasNextPage: true,
 	});
+	expect(list.json().total).toBeUndefined();
 	expect(
 		await f.catalog.reviews({ ...grouped, page: 2, perPage: 1 }),
 	).toMatchObject({
@@ -72,6 +73,7 @@ test("the pending queue groups the full season before paging and serves bounded 
 	expect(detail.statusCode).toBe(200);
 	const first = detail.json<ReviewGroup>();
 	expect(first.items).toHaveLength(100);
+	expect(first.total).toBe(103);
 	expect(first.items[0]).toMatchObject({
 		episode: "1",
 		titleSource: "filename",
@@ -83,6 +85,7 @@ test("the pending queue groups the full season before paging and serves bounded 
 	).toEqual([]);
 	const last = await f.catalog.reviewGroup(summary.id, 2);
 	expect(last.items.map((item) => item.episode)).toEqual(["101", "102", "103"]);
+	expect(last.total).toBe(103);
 	expect(last.hasNextPage).toBe(false);
 	const ungrouped = await f.catalog.reviews({ decision: "pending" });
 	expect(ungrouped.items).toHaveLength(20);

@@ -60,6 +60,7 @@ export interface LibraryResult {
 	items: LibraryCard[];
 	page: number;
 	perPage: number;
+	total: number;
 	hasNextPage: boolean;
 	localState: "available" | "unavailable";
 	tracking: Omit<TrackingListSnapshot, "entries"> | null;

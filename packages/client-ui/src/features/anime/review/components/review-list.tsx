@@ -22,7 +22,10 @@ import {
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
 import { LoadingState } from "../../../../shared/components/ui/loading-state.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { Switch } from "../../../../shared/components/ui/switch.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
@@ -286,6 +289,10 @@ export function ReviewList({
 						<div className="border-t pt-4">
 							<PaginationControls
 								page={page}
+								totalPages={calculateTotalPages(
+									query.data.total,
+									query.data.perPage,
+								)}
 								fetching={query.isFetching}
 								hasNextPage={query.data.hasNextPage}
 								onPage={onPage}

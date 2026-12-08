@@ -65,6 +65,7 @@ const page = <T extends TSchema>(item: T) =>
 		items: Type.Array(item),
 		page: Type.Integer(),
 		perPage: Type.Integer(),
+		total: Type.Optional(Type.Integer({ minimum: 0 })),
 		hasNextPage: Type.Boolean(),
 	});
 export const MetadataSearchResponseSchema = envelope(

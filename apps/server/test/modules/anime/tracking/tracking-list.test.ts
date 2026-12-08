@@ -311,10 +311,12 @@ function projection(
 test("library merges only exact IDs, preserves local identity, and paginates after filters", async () => {
 	const { app, cards, snapshot } = projection();
 	const local = await app.list();
+	expect(local.total).toBe(1);
 	expect(local.items.map((entry) => entry.id)).toEqual(["local"]);
 	expect(local.items[0]?.viewing?.progress).toBe(3);
 	expect(cards).toHaveBeenLastCalledWith(["local"], 1);
 	const all = await app.list({ scope: "all", perPage: 1 });
+	expect(all.total).toBe(2);
 	expect(all.hasNextPage).toBe(true);
 	expect(
 		(await app.list({ scope: "all", perPage: 1, page: 2 })).items,
@@ -472,6 +474,7 @@ test("unified Library HTTP validates filters and serializes merged cards", async
 			headers: { host: "127.0.0.1:3000" },
 		});
 		expect(response.statusCode).toBe(200);
+		expect(response.json().total).toBe(2);
 		expect(response.json().hasNextPage).toBe(true);
 		expect(response.json().items[0].viewing.progress).toBe(3);
 		expect(response.json().items[0]).toHaveProperty("coverUrl");
@@ -482,6 +485,7 @@ test("unified Library HTTP validates filters and serializes merged cards", async
 		});
 		expect(local.statusCode).toBe(200);
 		expect(local.json().tracking).toBeNull();
+		expect(local.json().total).toBe(1);
 		expect(local.json().items).toHaveLength(1);
 		expect(local.json().items[0]).toMatchObject({
 			id: "local",

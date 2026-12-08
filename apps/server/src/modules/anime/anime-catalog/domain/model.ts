@@ -168,6 +168,7 @@ export interface Page<T> {
 	items: T[];
 	page: number;
 	perPage: number;
+	total?: number;
 	hasNextPage: boolean;
 }
 export interface EpisodePlaybackTarget {

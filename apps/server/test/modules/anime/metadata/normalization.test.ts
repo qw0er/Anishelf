@@ -136,16 +136,20 @@ test("queried null lists are explicit unknowns rather than invalid or invented d
 
 test("relations and airing keep pagination and do not infer episode catalogs", async () => {
 	const { application } = await setup();
+	const search = await application.search({ query: "Frieren" });
+	expect(search.data.total).toBeUndefined();
 	const relations = await application.relations(reference, 1, 1);
 	expect(relations.data).toMatchObject({
 		page: 1,
 		perPage: 1,
+		total: 2,
 		hasNextPage: true,
 		items: [{ work: { reference: { id: "200" } } }],
 	});
 	const originals = await application.relations(reference, 2, 1);
 	expect(originals.data).toMatchObject({
 		page: 2,
+		total: 2,
 		hasNextPage: false,
 		items: [
 			{ type: "SOURCE", external: { url: "https://anilist.co/manga/300" } },

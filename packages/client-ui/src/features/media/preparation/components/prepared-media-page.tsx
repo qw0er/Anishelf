@@ -24,7 +24,10 @@ import {
 } from "../../../../shared/components/ui/dialog.js";
 import { Input } from "../../../../shared/components/ui/input.js";
 import { NativeSelect } from "../../../../shared/components/ui/native-select.js";
-import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
+import {
+	calculateTotalPages,
+	PaginationControls,
+} from "../../../../shared/components/ui/pagination-controls.js";
 import { RefreshButton } from "../../../../shared/components/ui/refresh-button.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
@@ -395,6 +398,10 @@ function PreparedMediaInventory({
 								<div className="border-t pt-4">
 									<PaginationControls
 										page={query.data.page}
+										totalPages={calculateTotalPages(
+											query.data.total,
+											query.data.pageSize,
+										)}
 										fetching={query.isFetching || mutation.isPending}
 										hasNextPage={
 											query.data.page * query.data.pageSize < query.data.total

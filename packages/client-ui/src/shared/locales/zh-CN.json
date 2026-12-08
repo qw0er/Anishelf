@@ -1655,7 +1655,11 @@
 		"previous": "上一页",
 		"next": "下一页",
 		"previousLabel": "前往上一页",
-		"nextLabel": "前往下一页"
+		"nextLabel": "前往下一页",
+		"page": "第 {{page}} 页",
+		"pageOf": "第 {{page}} / {{totalPages}} 页",
+		"jumpLabel": "跳转到页码",
+		"jumpAction": "跳转"
 	},
 	"about": {
 		"description": "您的动画媒体库、观看记录和播放器。",
