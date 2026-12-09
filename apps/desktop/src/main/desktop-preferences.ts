@@ -39,7 +39,7 @@ export class DesktopPreferenceStore {
 
 	constructor(profile: string, platform: NodeJS.Platform) {
 		this.path = join(profile, "desktop-preferences.json");
-		this.preferences = this.restore(profile, platform);
+		this.preferences = this.restore(platform);
 	}
 
 	get values(): Readonly<DesktopPreferences> {
@@ -59,10 +59,7 @@ export class DesktopPreferenceStore {
 		console.info("desktop.preference_saved", { key, enabled });
 	}
 
-	private restore(
-		profile: string,
-		platform: NodeJS.Platform,
-	): DesktopPreferences {
+	private restore(platform: NodeJS.Platform): DesktopPreferences {
 		const defaults = {
 			showTrayIcon: false,
 			keepRunningInBackground: platform === "darwin",
@@ -71,39 +68,10 @@ export class DesktopPreferenceStore {
 		try {
 			return parsePreferences(JSON.parse(readFileSync(this.path, "utf8")));
 		} catch (error) {
-			if (!isMissingFile(error)) {
-				console.warn("desktop.preferences_read_failed", { error });
-				return defaults;
-			}
-		}
-
-		// LEGACY_COMPAT(desktop-tray-json): Migrate legacy tray.json boolean file into preferences.json.
-		let legacyTray: boolean;
-		try {
-			const value: unknown = JSON.parse(
-				readFileSync(join(profile, "tray.json"), "utf8"),
-			);
-			if (typeof value !== "boolean")
-				throw new Error("Invalid tray preference.");
-			legacyTray = value;
-		} catch (error) {
 			if (!isMissingFile(error))
-				console.warn("desktop.legacy_tray_read_failed", { error });
+				console.warn("desktop.preferences_read_failed", { error });
 			return defaults;
 		}
-
-		const migrated = {
-			showTrayIcon: legacyTray,
-			keepRunningInBackground: legacyTray || defaults.keepRunningInBackground,
-			startHiddenAtLogin: legacyTray,
-		};
-		try {
-			this.write(migrated);
-			console.info("desktop.preferences_migrated", migrated);
-		} catch (error) {
-			console.warn("desktop.preferences_migration_failed", { error });
-		}
-		return migrated;
 	}
 
 	private write(preferences: DesktopPreferences): void {

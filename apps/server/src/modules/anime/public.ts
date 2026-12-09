@@ -71,7 +71,6 @@ export interface AnimeApi {
 		): Promise<AcceptedAcquisitionTarget>;
 		retainTarget?(target: AcceptedAcquisitionTarget, intentId: string): void;
 		releaseTarget?(target: AcceptedAcquisitionTarget, intentId: string): void;
-		recoverableReview?(identity: SourceIdentity): Promise<boolean>;
 		reviewAcquisition?(
 			identity: SourceIdentity,
 			target: AcceptedAcquisitionTarget,

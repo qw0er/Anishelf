@@ -1,10 +1,4 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -35,27 +29,19 @@ test.each([
 		expect(new DesktopPreferenceStore(profile, platform).values).toEqual(
 			defaults,
 		);
-
-		writeFileSync(join(profile, "tray.json"), "false\n");
-		expect(new DesktopPreferenceStore(profile, platform).values).toEqual(
-			defaults,
-		);
 	},
 );
 
-test("migrates close-to-tray and preserves the manual tray preference", () => {
-	const legacyPath = join(profile, "tray.json");
-	writeFileSync(legacyPath, "true\n");
+test("persists updated preferences across restarts", () => {
 	const store = new DesktopPreferenceStore(profile, "linux");
-	expect(store.values).toEqual({
+	store.set("showTrayIcon", true);
+	store.set("keepRunningInBackground", true);
+	store.set("startHiddenAtLogin", true);
+	expect(new DesktopPreferenceStore(profile, "linux").values).toEqual({
 		showTrayIcon: true,
 		keepRunningInBackground: true,
 		startHiddenAtLogin: true,
 	});
-	writeFileSync(legacyPath, "false\n");
-	expect(new DesktopPreferenceStore(profile, "linux").values).toEqual(
-		store.values,
-	);
 
 	store.set("showTrayIcon", false);
 	store.set("startHiddenAtLogin", false);

@@ -153,30 +153,6 @@ test("existing native config is imported without changing sites; disconnect pers
 	).rejects.toMatchObject({ code: "source_conflict" });
 });
 
-test.each([false, true])(
-	"legacy waiting records require a deployment marker (marker=%s)",
-	async (authorized) => {
-		const f = await fixture();
-		await mkdir(join(f.directory, "acquisition"), { recursive: true });
-		await writeFile(
-			join(f.directory, "acquisition/jackett-bootstrap.json"),
-			JSON.stringify({ version: 1, instance: null, phase: "waiting" }),
-		);
-		if (authorized)
-			await writeFile(
-				join(f.directory, ".anishelf-bootstrap.json"),
-				JSON.stringify({ version: 1, initialize: true }),
-			);
-		await f.write();
-		const active = await f.open();
-		active.bootstrap.start();
-		await vi.waitFor(() =>
-			expect(active.bootstrap.setup).toBe(authorized ? "complete" : "manual"),
-		);
-		if (!authorized) expect(f.request).not.toHaveBeenCalled();
-	},
-);
-
 test("Backend starting before Jackett waits without creating a legacy waiting journal", async () => {
 	vi.useFakeTimers();
 	const schedule = vi.spyOn(globalThis, "setTimeout");

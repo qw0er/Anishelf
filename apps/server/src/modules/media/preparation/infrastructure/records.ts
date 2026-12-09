@@ -1,54 +1,6 @@
-import {
-	legacyAudio,
-	legacyVideo,
-} from "@anishelf/media-tools/encoding-policy";
 import type { Store } from "../../../../platform/database/store.js";
-import type { PreparationSettingsSnapshot } from "../snapshot.js";
 import * as s from "./schema.js";
 import type { PreparationRecord } from "./task-record.js";
-
-// LEGACY_COMPAT(transcode-v1-snapshot): Normalize persisted v1 preparation snapshots into v2 encoding parameters at the SQLite read boundary.
-function normalizeSnapshot(
-	snapshot: PreparationSettingsSnapshot,
-): PreparationSettingsSnapshot {
-	if (snapshot.version !== 1 && snapshot.plan.compilerVersion === 2)
-		return snapshot;
-	const { plan } = snapshot;
-	return {
-		...snapshot,
-		plan: {
-			...plan,
-			...(plan.videoParameters
-				? {
-						videoParameters: legacyVideo(
-							plan.videoParameters as unknown as Record<string, unknown>,
-						),
-					}
-				: {}),
-			...(plan.audioParameters
-				? {
-						audioParameters: legacyAudio(
-							plan.audioParameters as unknown as Record<string, unknown>,
-						),
-					}
-				: {}),
-			...(plan.audioTracks
-				? {
-						audioTracks: plan.audioTracks.map((track) => ({
-							...track,
-							...(track.parameters
-								? {
-										parameters: legacyAudio(
-											track.parameters as unknown as Record<string, unknown>,
-										),
-									}
-								: {}),
-						})),
-					}
-				: {}),
-		},
-	};
-}
 
 export function readPreparationTasks(
 	_store: Store,
@@ -68,7 +20,7 @@ export function readPreparationTasks(
 		profileId: row.profileId,
 		profileFingerprint: row.profileFingerprint,
 		filename: row.filename,
-		snapshot: normalizeSnapshot(row.snapshot),
+		snapshot: row.snapshot,
 		status: row.status,
 		progress: null,
 		failureReason: null,

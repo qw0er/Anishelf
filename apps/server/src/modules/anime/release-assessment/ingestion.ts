@@ -66,17 +66,6 @@ export class AcquisitionIngestion {
 	releaseTarget(target: AcceptedAcquisitionTarget, intentId: string) {
 		this.metadata.release(target.snapshotId, `acquisition-target:${intentId}`);
 	}
-	async recoverableReview(identity: SourceIdentity) {
-		const review = (await this.catalog.fileReviews([identity.fileId]))[0];
-		return (
-			!!review &&
-			review.sourceVersion === identity.sourceVersion &&
-			review.decision === "pending" &&
-			review.decisionOrigin !== "manual" &&
-			!review.associations.length &&
-			review.unresolved.includes("download_target_conflict")
-		);
-	}
 	reviewAcquisition(
 		identity: SourceIdentity,
 		target: AcceptedAcquisitionTarget,

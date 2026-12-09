@@ -20,9 +20,7 @@ export class CompletedDownloadIngestion {
 		if (completed.manifest)
 			return this.manifest.run(execution, completed.manifest, completed);
 		let item = execution.current;
-		const wasLegacyReview = this.isLegacyReview(item);
-		if (item.ingestion === "failed" || this.shouldSkipLegacyReview(item))
-			return;
+		if (item.ingestion === "failed" || item.ingestion === "review") return;
 		const files = completed.files;
 		const selected = files.filter((file) => file.selected);
 		const videos = selected.filter((file) =>
@@ -91,11 +89,6 @@ export class CompletedDownloadIngestion {
 				item.sourceIdentity.sourceVersion !== identity.sourceVersion)
 		)
 			throw new DownloadError("source_changed");
-		if (
-			wasLegacyReview &&
-			!(await this.canRecoverLegacyReview(execution, item, identity))
-		)
-			return;
 		if (!item.acceptedTarget && this.context.options.ingestion.captureTarget) {
 			const acceptedTarget = await this.context.options.ingestion.captureTarget(
 				item.workKey,
@@ -154,39 +147,5 @@ export class CompletedDownloadIngestion {
 			ingestion: outcome,
 			error: outcome === "review" ? "association_requires_review" : null,
 		});
-	}
-
-	// LEGACY_COMPAT(download-legacy-review): Preserve pre-manifest download review records lacking an acceptedTarget.
-	private isLegacyReview(item: DownloadExecution["current"]): boolean {
-		return item.ingestion === "review";
-	}
-
-	// LEGACY_COMPAT(download-legacy-review): Skip legacy review records that already have an accepted target or a non-association error.
-	private shouldSkipLegacyReview(item: DownloadExecution["current"]): boolean {
-		return (
-			this.isLegacyReview(item) &&
-			(Boolean(item.acceptedTarget) ||
-				item.error !== "association_requires_review")
-		);
-	}
-
-	// LEGACY_COMPAT(download-legacy-review): Require manual review when a legacy review record cannot be automatically recovered.
-	private async canRecoverLegacyReview(
-		execution: DownloadExecution,
-		item: DownloadExecution["current"],
-		identity: Parameters<
-			NonNullable<
-				DownloadApplicationContext["options"]["ingestion"]["recoverableReview"]
-			>
-		>[0],
-	): Promise<boolean> {
-		if (await this.context.options.ingestion.recoverableReview?.(identity))
-			return true;
-		execution.save({
-			...item,
-			ingestion: "review",
-			error: "association_requires_manual_review",
-		});
-		return false;
 	}
 }

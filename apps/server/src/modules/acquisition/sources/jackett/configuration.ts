@@ -102,16 +102,6 @@ export class JackettConfigurationFile {
 			const legacy: unknown = JSON.parse(
 				await readFile(this.legacyBootstrapPath, "utf8"),
 			);
-			// LEGACY_COMPAT(jackett-waiting-phase): Legacy "waiting" absence observations are not first-run authorization.
-			if (
-				legacy &&
-				typeof legacy === "object" &&
-				"phase" in legacy &&
-				legacy.phase === "waiting"
-			) {
-				await rm(this.legacyBootstrapPath, { force: true }).catch(() => {});
-				return null;
-			}
 			if (!Check(bootstrapStateSchema, legacy))
 				throw new Error("Invalid bootstrap state");
 			await this.writeBootstrap(legacy);

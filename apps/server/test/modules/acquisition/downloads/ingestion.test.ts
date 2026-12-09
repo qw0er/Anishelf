@@ -360,29 +360,6 @@ test("target changes and their pins commit atomically", async () => {
 	).toThrow("pin failed");
 	expect(f.db.acquisitionDownloads.intent(item.id)).toEqual(item);
 });
-test("legacy filename-only review is retried once, while a protected review remains stopped", async () => {
-	const f = await fixture();
-	await f.configure();
-	await f.authorize();
-	await f.worker.tick();
-	f.complete();
-	f.ingestion.ingest.mockResolvedValueOnce("review");
-	await f.worker.tick();
-	const item = f.db.acquisitionDownloads.activity(key, 1, 100).items[0];
-	if (!item?.acceptedTarget) throw Error();
-	f.db.acquisitionDownloads.saveIntent({ ...item, acceptedTarget: null });
-	const acceptedTarget = item.acceptedTarget;
-	const capture = vi.fn(async () => acceptedTarget);
-	Object.assign(f.ingestion, {
-		captureTarget: capture,
-		recoverableReview: vi.fn(async () => true),
-	});
-	await f.worker.tick();
-	await f.worker.tick();
-	expect(capture).toHaveBeenCalledTimes(1);
-	expect(f.ingestion.ingest).toHaveBeenCalledTimes(2);
-	expect(f.worker.activity(key).items[0]?.ingestion).toBe("available");
-});
 test("catalog contention retries automatically instead of leaving an otherwise valid download failed", async () => {
 	const f = await fixture();
 	await f.configure();

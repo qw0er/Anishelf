@@ -39,21 +39,30 @@ it("updates legacy web sessions and rejects writes after rotation, expiry, or de
 	const id = "legacy-session-id";
 	const now = Date.now();
 	const expiresAt = now + 60_000;
-	const legacy = {
-		csrfToken: "legacy-token",
+	const initialGeneration = "initial-generation";
+	const initial = {
+		csrfToken: "initial-token",
 		cookie: { path: "/", httpOnly: true },
+		__fastifySessionMetadata: { generation: initialGeneration },
 	};
-	sessions.saveSession(id, JSON.stringify(legacy), expiresAt);
+	sessions.saveSession(id, JSON.stringify(initial), expiresAt);
 
 	const generation = "rotated-generation";
 	const rotated = JSON.stringify({
-		...legacy,
+		...initial,
 		csrfToken: "rotated-token",
 		__fastifySessionMetadata: { generation },
 	});
-	expect(sessions.compareAndSetSession(id, id, rotated, expiresAt)).toBe(true);
 	expect(
-		sessions.compareAndSetSession(id, id, JSON.stringify(legacy), expiresAt),
+		sessions.compareAndSetSession(id, initialGeneration, rotated, expiresAt),
+	).toBe(true);
+	expect(
+		sessions.compareAndSetSession(
+			id,
+			initialGeneration,
+			JSON.stringify(initial),
+			expiresAt,
+		),
 	).toBe(false);
 	expect(JSON.parse(sessions.readSession(id, now) ?? "null")).toMatchObject({
 		csrfToken: "rotated-token",
