@@ -20,13 +20,8 @@ export class CompletedDownloadIngestion {
 		if (completed.manifest)
 			return this.manifest.run(execution, completed.manifest, completed);
 		let item = execution.current;
-		// LEGACY_COMPAT(download-legacy-review): Preserve pre-manifest download review records lacking an acceptedTarget.
-		const legacyReview = item.ingestion === "review";
-		if (
-			item.ingestion === "failed" ||
-			(legacyReview &&
-				(item.acceptedTarget || item.error !== "association_requires_review"))
-		)
+		const wasLegacyReview = this.isLegacyReview(item);
+		if (item.ingestion === "failed" || this.shouldSkipLegacyReview(item))
 			return;
 		const files = completed.files;
 		const selected = files.filter((file) => file.selected);
@@ -97,16 +92,10 @@ export class CompletedDownloadIngestion {
 		)
 			throw new DownloadError("source_changed");
 		if (
-			legacyReview &&
-			!(await this.context.options.ingestion.recoverableReview?.(identity))
-		) {
-			execution.save({
-				...item,
-				ingestion: "review",
-				error: "association_requires_manual_review",
-			});
+			wasLegacyReview &&
+			!(await this.canRecoverLegacyReview(execution, item, identity))
+		)
 			return;
-		}
 		if (!item.acceptedTarget && this.context.options.ingestion.captureTarget) {
 			const acceptedTarget = await this.context.options.ingestion.captureTarget(
 				item.workKey,
@@ -165,5 +154,39 @@ export class CompletedDownloadIngestion {
 			ingestion: outcome,
 			error: outcome === "review" ? "association_requires_review" : null,
 		});
+	}
+
+	// LEGACY_COMPAT(download-legacy-review): Preserve pre-manifest download review records lacking an acceptedTarget.
+	private isLegacyReview(item: DownloadExecution["current"]): boolean {
+		return item.ingestion === "review";
+	}
+
+	// LEGACY_COMPAT(download-legacy-review): Skip legacy review records that already have an accepted target or a non-association error.
+	private shouldSkipLegacyReview(item: DownloadExecution["current"]): boolean {
+		return (
+			this.isLegacyReview(item) &&
+			(Boolean(item.acceptedTarget) ||
+				item.error !== "association_requires_review")
+		);
+	}
+
+	// LEGACY_COMPAT(download-legacy-review): Require manual review when a legacy review record cannot be automatically recovered.
+	private async canRecoverLegacyReview(
+		execution: DownloadExecution,
+		item: DownloadExecution["current"],
+		identity: Parameters<
+			NonNullable<
+				DownloadApplicationContext["options"]["ingestion"]["recoverableReview"]
+			>
+		>[0],
+	): Promise<boolean> {
+		if (await this.context.options.ingestion.recoverableReview?.(identity))
+			return true;
+		execution.save({
+			...item,
+			ingestion: "review",
+			error: "association_requires_manual_review",
+		});
+		return false;
 	}
 }

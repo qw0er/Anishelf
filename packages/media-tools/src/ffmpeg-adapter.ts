@@ -8,8 +8,6 @@ import { Check } from "typebox/value";
 import type { EncodingOptions } from "./encoding.ts";
 import {
 	filterName,
-	legacyAudio,
-	legacyVideo,
 	type OptionScope,
 	validateEncodingOptions,
 	validEncodingOptions,
@@ -150,13 +148,7 @@ export function compileFfmpegArguments(
 			invalid("Copied video cannot have encoding settings.");
 		args.push("-c:v", "copy");
 	} else {
-		const raw = plan.videoParameters;
-		// LEGACY_COMPAT(transcode-v1-snapshot): Adapt persisted v1 video parameters when compilerVersion !== 2.
-		const video =
-			raw &&
-			(plan.compilerVersion === 2
-				? raw
-				: legacyVideo(raw as unknown as Record<string, unknown>));
+		const video = plan.videoParameters;
 		if (
 			!video ||
 			!Check(TranscodeVideoSchema, video) ||
@@ -200,12 +192,7 @@ export function compileFfmpegArguments(
 			if (raw) invalid("Copied audio cannot have encoding settings.");
 			args.push(`-c${suffix}`, "copy");
 		} else {
-			// LEGACY_COMPAT(transcode-v1-snapshot): Adapt persisted v1 audio parameters when compilerVersion !== 2.
-			const audio =
-				raw &&
-				(plan.compilerVersion === 2
-					? raw
-					: legacyAudio(raw as unknown as Record<string, unknown>));
+			const audio = raw;
 			if (
 				!audio ||
 				!Check(TranscodeAudioSchema, audio) ||

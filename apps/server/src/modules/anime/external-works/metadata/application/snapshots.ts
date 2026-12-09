@@ -181,7 +181,7 @@ export class MetadataSnapshots {
 		);
 		return result;
 	}
-	private legacySummary(work: Source.WorkSummary): WorkSummary {
+	private summaryWithArtwork(work: Source.WorkSummary): WorkSummary {
 		const data = projectSummary(
 			work,
 			this.identities.referenceForExternal(work.reference),
@@ -190,13 +190,13 @@ export class MetadataSnapshots {
 			data.coverUrl = `/api/metadata/${data.reference.id}/artwork/cover/image`;
 		return data;
 	}
-	private legacyDetails(work: Source.WorkDetails): WorkDetails {
+	private detailsWithArtwork(work: Source.WorkDetails): WorkDetails {
 		const data = {
 			...projectDetails(
 				work,
 				this.identities.referenceForExternal(work.reference),
 			),
-			...this.legacySummary(work),
+			...this.summaryWithArtwork(work),
 		};
 		if (data.bannerUrl)
 			data.bannerUrl = `/api/metadata/${data.reference.id}/artwork/banner/image`;
@@ -209,13 +209,13 @@ export class MetadataSnapshots {
 				return {
 					kind: "search",
 					...projectEnvelope(snapshot, (data) =>
-						projectPage(data, (item) => this.legacySummary(item)),
+						projectPage(data, (item) => this.summaryWithArtwork(item)),
 					),
 				};
 			case "detail":
 				return {
 					kind: "detail",
-					...projectEnvelope(snapshot, (data) => this.legacyDetails(data)),
+					...projectEnvelope(snapshot, (data) => this.detailsWithArtwork(data)),
 				};
 			case "relations":
 				return {
@@ -224,7 +224,7 @@ export class MetadataSnapshots {
 						projectPage(data, (item) =>
 							"external" in item
 								? item
-								: { type: item.type, work: this.legacySummary(item.work) },
+								: { type: item.type, work: this.summaryWithArtwork(item.work) },
 						),
 					),
 				};

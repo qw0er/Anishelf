@@ -112,7 +112,7 @@ export class MetadataArtworkCache {
 		return url;
 	}
 	async get(
-		legacyKey: string,
+		baseKey: string,
 		url: string | null,
 		options: ReadOptions,
 		kind: "cover" | "banner" = "cover",
@@ -121,7 +121,7 @@ export class MetadataArtworkCache {
 		options.signal?.throwIfAborted();
 		if (!url || !this.ready)
 			return { id: null, status: "missing", failure: null };
-		const key = artworkCacheKey(legacyKey, kind);
+		const key = artworkCacheKey(baseKey, kind);
 		const existing = this.options.store.artworkByKey(key, url);
 		const usable = async (
 			asset: ArtworkRecord | null,
@@ -140,10 +140,10 @@ export class MetadataArtworkCache {
 			const current =
 				cached ?? (await usable(this.options.store.artworkByKey(key)));
 			if (current || kind !== "banner") return current;
-			// LEGACY_COMPAT(metadata-artwork-key): Fall back to unscoped legacyKey entries for previously cached banners.
+			// LEGACY_COMPAT(metadata-artwork-key): Fall back to unscoped baseKey entries for previously cached banners.
 			return (
-				(await usable(this.options.store.artworkByKey(legacyKey, url))) ??
-				usable(this.options.store.artworkByKey(legacyKey))
+				(await usable(this.options.store.artworkByKey(baseKey, url))) ??
+				usable(this.options.store.artworkByKey(baseKey))
 			);
 		};
 		if (options.cachedOnly)
