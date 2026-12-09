@@ -336,6 +336,18 @@ test("library merges only exact IDs, preserves local identity, and paginates aft
 	snapshot.fetchedAt = null;
 	expect((await app.list({ viewingStatus: "untracked" })).items).toEqual([]);
 });
+test("library excludes unavailable catalog works from local scope and falls back to tracked cards in all scope", async () => {
+	const { app, index } = projection();
+	const first = index.items[0];
+	expect(first).toBeDefined();
+	if (first) index.items[0] = { ...first, available: false };
+	expect((await app.list({ scope: "local" })).items).toEqual([]);
+	const all = await app.list({ scope: "all" });
+	expect(all.items.map((entry) => [entry.id, entry.localWorkId])).toEqual([
+		["anilist:anime:1", null],
+		["anilist:anime:2", null],
+	]);
+});
 test("library prioritizes only the last resumable work before pagination and respects filters and other sorts", async () => {
 	const target = { fileId: "file-2", sourceVersion: "v2", positionMs: 72000 };
 	const source = vi.fn<AnimeCatalogApi["source"]>(async () => ({

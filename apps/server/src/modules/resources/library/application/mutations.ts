@@ -13,6 +13,9 @@ export interface ResourceCommand {
 	destinationId?: string;
 }
 export class ResourceCommands {
+	private readonly deleteListeners = new Set<
+		(deleted: { scopeId: string; fileIds: readonly string[] }) => void
+	>();
 	constructor(
 		private readonly options: {
 			index: LibraryIndex;
@@ -22,6 +25,17 @@ export class ResourceCommands {
 			logger: Logger;
 		},
 	) {}
+	onDeleted(
+		listener: (deleted: {
+			scopeId: string;
+			fileIds: readonly string[];
+		}) => void,
+	): () => void {
+		this.deleteListeners.add(listener);
+		return () => {
+			this.deleteListeners.delete(listener);
+		};
+	}
 	private async prepare(input: ResourceCommand) {
 		if ((input.action === "move") !== Boolean(input.destinationId))
 			throw new DomainError(
@@ -109,12 +123,34 @@ export class ResourceCommands {
 					"Resource operation started.",
 				);
 				const { target, destination } = prepared;
+				const deletedFileIds =
+					input.action === "delete"
+						? this.options.index.collectFileIds(prepared.entry.id)
+						: [];
 				await prepared.access.execute(
 					prepared.entry.relativePath,
 					target && destination
 						? { access: target, path: destination.relativePath }
 						: undefined,
 				);
+				if (
+					input.action === "delete" &&
+					prepared.entry.scopeId &&
+					deletedFileIds.length > 0
+				) {
+					for (const listener of this.deleteListeners)
+						try {
+							listener({
+								scopeId: prepared.entry.scopeId,
+								fileIds: deletedFileIds,
+							});
+						} catch (err) {
+							this.options.logger.warn(
+								{ event: "resources.delete_listener_failed", err },
+								"Resource deletion listener failed.",
+							);
+						}
+				}
 				const healthy = await reconcile([
 					prepared.root,
 					...(prepared.targetRoot ? [prepared.targetRoot] : []),
@@ -124,9 +160,10 @@ export class ResourceCommands {
 						event: "resources.command_completed",
 						resourceId: input.id,
 						action: input.action,
+						deletedFiles: deletedFileIds.length,
 						refreshRequired: !healthy,
 					},
-					"Resource operation completed; durable history and decisions retained.",
+					"Resource operation completed.",
 				);
 				return { refreshRequired: !healthy };
 			} catch (error) {

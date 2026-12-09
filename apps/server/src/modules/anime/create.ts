@@ -116,11 +116,17 @@ export async function createAnimeModule(options: {
 				}
 			: undefined,
 	};
+	const unsubscribeDeleted = catalog
+		? library.onResourcesDeleted?.(({ scopeId, fileIds }) => {
+				catalog.purgeDeletedFiles(scopeId, fileIds);
+			})
+		: undefined;
 	const viewing = catalog ? externalWorks.createViewing(catalog) : undefined;
 	let stopped: Promise<void> | undefined;
 	let closed: Promise<void> | undefined;
 	const quiesce = () =>
 		(stopped ??= (async () => {
+			unsubscribeDeleted?.();
 			await Promise.all([
 				identification.close(),
 				catalog?.quiesce(),

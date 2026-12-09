@@ -44,6 +44,7 @@ export async function createResourcesModule(options: {
 			library.settings,
 		),
 		onSnapshotChanged: library.onSnapshotChanged.bind(library),
+		onResourcesDeleted: library.onResourcesDeleted.bind(library),
 		readDirectoryFiles: library.readDirectoryFiles.bind(library),
 		readFilePage: library.readFilePage.bind(library),
 		getStatus: library.getStatus.bind(library),

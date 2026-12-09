@@ -75,6 +75,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		const preference = this.options.titleDisplayPreference?.() ?? "native";
 		const localKeys = new Set<string>();
 		for (const work of index?.items ?? []) {
+			if (!work.available) continue;
 			const reference = this.options.identities?.externalReference(
 				work.reference,
 			);
@@ -83,8 +84,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			localKeys.add(key);
 			const viewing = tracked.get(key);
 			if (
-				(query.availability === "available" && !work.available) ||
-				(query.availability === "unavailable" && work.available) ||
+				query.availability === "unavailable" ||
 				(query.format && query.format !== work.format) ||
 				(query.year !== undefined && query.year !== work.year)
 			)

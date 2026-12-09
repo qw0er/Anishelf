@@ -70,7 +70,42 @@ test("replaced sources require new confirmation and missing files retain unavail
 	expect(
 		(await f.catalog.getLocalWorkDetail(result.workId)).work.availableEpisodes,
 	).toBe(0);
-	expect((await f.catalog.list()).items).toHaveLength(1);
+	expect((await f.catalog.list()).items).toHaveLength(0);
+	expect(
+		(await f.catalog.list({ availability: "unavailable" })).items[0]?.id,
+	).toBe(result.workId);
+	expect(await f.catalog.findLocalWork(project(f))).toBeNull();
+});
+
+test("explicit file deletion purges catalog associations, reviews and orphan works while retaining playback history", async () => {
+	const f = await fixture();
+	const unsubscribe = f.library.onResourcesDeleted(({ scopeId, fileIds }) => {
+		f.catalog.purgeDeletedFiles(scopeId, fileIds);
+	});
+	try {
+		const result = await confirm(f);
+		const detail = await f.catalog.getLocalWorkDetail(result.workId);
+		const version = required(detail.episodes[0]?.versions[0]);
+		f.database.playback.openGeneration(version.sourceId);
+		const progress = f.database.playback.get(version.sourceId);
+		expect(await f.catalog.findLocalWork(project(f))).toBe(result.workId);
+		await f.library.commands.execute({ id: version.fileId, action: "delete" });
+		await f.automatic.waitForCompletion();
+		expect((await f.catalog.list()).items).toHaveLength(0);
+		expect(
+			(await f.catalog.list({ availability: "unavailable" })).items,
+		).toHaveLength(0);
+		expect(
+			(await f.catalog.reviews({ includeUnavailable: true })).items,
+		).toEqual([]);
+		expect(await f.catalog.findLocalWork(project(f))).toBeNull();
+		await expect(
+			f.catalog.getLocalWorkDetail(result.workId),
+		).rejects.toMatchObject({ code: "CATALOG_NOT_FOUND" });
+		expect(f.database.playback.get(version.sourceId)).toEqual(progress);
+	} finally {
+		unsubscribe();
+	}
 });
 
 test("changed files and root switches invalidate pending previews without deleting other roots", async () => {
@@ -109,7 +144,10 @@ test("changed files and root switches invalidate pending previews without deleti
 	await updateResourceSettings(f.library, { resourceRoots: [f.root] });
 	await f.library.waitForCompletion();
 	await f.automatic.waitForCompletion();
-	expect((await f.catalog.list()).items).toHaveLength(1);
+	expect((await f.catalog.list()).items).toEqual([]);
+	expect(
+		(await f.catalog.list({ availability: "unavailable" })).items,
+	).toHaveLength(1);
 });
 
 test("root epoch conflicts remain visible rather than being disguised as unavailable sources", async () => {

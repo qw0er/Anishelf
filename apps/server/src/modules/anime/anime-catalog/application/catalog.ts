@@ -36,6 +36,7 @@ export class AnimeCatalogApplication implements AnimeCatalogApi {
 	readonly preview: AnimeCatalogApi["preview"];
 	readonly confirm: AnimeCatalogApi["confirm"];
 	readonly refresh: AnimeCatalogApi["refresh"];
+	readonly purgeDeletedFiles: AnimeCatalogApi["purgeDeletedFiles"];
 	constructor(options: CatalogOptions) {
 		this.context = new CatalogContext(options);
 		const queries = new CatalogQueries(this.context);
@@ -45,8 +46,10 @@ export class AnimeCatalogApplication implements AnimeCatalogApi {
 			return work &&
 				options.store
 					.episodes(work.id)
-					.some(
-						(episode) => options.store.versions(episode.id, scope.ids).length,
+					.some((episode) =>
+						options.store
+							.versions(episode.id, scope.ids)
+							.some(({ review }) => review.available),
 					)
 				? work.id
 				: null;
@@ -96,6 +99,30 @@ export class AnimeCatalogApplication implements AnimeCatalogApi {
 		this.preview = this.associations.preview.bind(this.associations);
 		this.confirm = this.associations.confirm.bind(this.associations);
 		this.refresh = work.refresh.bind(work);
+		this.purgeDeletedFiles = (scopeId, fileIds) => {
+			if (fileIds.length === 0) return;
+			this.context.open();
+			const result = options.store.purgeDeletedSources(scopeId, fileIds);
+			for (const { workId, snapshotId } of result.releasedSnapshots)
+				options.metadata.release(snapshotId, workId);
+			if (
+				result.associationsRemoved > 0 ||
+				result.reviewsRemoved > 0 ||
+				result.worksRemoved > 0
+			) {
+				options.logger.info(
+					{
+						event: "catalog.deleted_sources_purged",
+						scopeId,
+						files: fileIds.length,
+						associationsRemoved: result.associationsRemoved,
+						reviewsRemoved: result.reviewsRemoved,
+						worksRemoved: result.worksRemoved,
+					},
+					"Purged catalog associations and reviews for deleted files.",
+				);
+			}
+		};
 	}
 	close(): void {
 		this.refreshing.close();

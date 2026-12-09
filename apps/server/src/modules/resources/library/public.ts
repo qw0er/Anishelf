@@ -14,9 +14,18 @@ import type {
 	LibraryStatus,
 } from "./domain/model.js";
 import type { ScanState } from "./domain/scan-state.js";
+
+interface ResourcesDeleted {
+	scopeId: string;
+	fileIds: readonly string[];
+}
 export interface LibraryApi {
 	/** Published-snapshot notifications include root resets; listeners do not block scans. */
 	onSnapshotChanged(listener: (change: LibraryChange) => void): () => void;
+	/** Emitted after explicit in-app deletions so consumers can purge stale associations. */
+	onResourcesDeleted?(
+		listener: (deleted: ResourcesDeleted) => void,
+	): () => void;
 	readFilePage(
 		revision: number,
 		offset: number,

@@ -570,14 +570,12 @@ export class CatalogRepository implements CatalogStore {
 			);
 		const rows = this.workQuery()
 			.where(
-				and(
-					inArray(catalogWorks.id, rootWorks),
-					query.availability === "available"
-						? inArray(catalogWorks.id, availableWorks)
-						: query.availability === "unavailable"
-							? sql`${catalogWorks.id} not in (${availableWorks})`
-							: undefined,
-				),
+				query.availability === "unavailable"
+					? and(
+							inArray(catalogWorks.id, rootWorks),
+							sql`${catalogWorks.id} not in (${availableWorks})`,
+						)
+					: inArray(catalogWorks.id, availableWorks),
 			)
 			.all();
 		const needle = query.query?.toLowerCase();
@@ -699,6 +697,118 @@ export class CatalogRepository implements CatalogStore {
 					id: `${association.sourceId.length}:${association.sourceId}${association.episodeId}`,
 				});
 		});
+	}
+	purgeDeletedSources(
+		scopeId: string,
+		fileIds: readonly string[],
+	): {
+		associationsRemoved: number;
+		reviewsRemoved: number;
+		worksRemoved: number;
+		releasedSnapshots: { workId: string; snapshotId: string }[];
+	} {
+		const uniqueFileIds = [...new Set(fileIds)];
+		if (uniqueFileIds.length === 0)
+			return {
+				associationsRemoved: 0,
+				reviewsRemoved: 0,
+				worksRemoved: 0,
+				releasedSnapshots: [],
+			};
+		const sourceIds: string[] = [];
+		for (let offset = 0; offset < uniqueFileIds.length; offset += 500) {
+			const batch = uniqueFileIds.slice(offset, offset + 500);
+			for (const row of this.store
+				.select({ id: mediaSources.id })
+				.from(mediaSources)
+				.where(
+					and(
+						eq(mediaSources.rootId, scopeId),
+						inArray(mediaSources.fileId, batch),
+					),
+				)
+				.all())
+				sourceIds.push(row.id);
+		}
+		if (sourceIds.length === 0)
+			return {
+				associationsRemoved: 0,
+				reviewsRemoved: 0,
+				worksRemoved: 0,
+				releasedSnapshots: [],
+			};
+		let associationsRemoved = 0;
+		let reviewsRemoved = 0;
+		let worksRemoved = 0;
+		const releasedSnapshots: { workId: string; snapshotId: string }[] = [];
+		this.store.transaction((store) => {
+			const affectedWorkIds = new Set<string>();
+			for (let offset = 0; offset < sourceIds.length; offset += 500) {
+				const batch = sourceIds.slice(offset, offset + 500);
+				for (const row of store
+					.select({ workId: catalogEpisodes.workId })
+					.from(catalogAssociations)
+					.innerJoin(
+						catalogEpisodes,
+						eq(catalogEpisodes.id, catalogAssociations.episodeId),
+					)
+					.where(inArray(catalogAssociations.sourceId, batch))
+					.all())
+					affectedWorkIds.add(row.workId);
+				associationsRemoved += store
+					.delete(catalogAssociations)
+					.where(inArray(catalogAssociations.sourceId, batch))
+					.run().changes;
+				reviewsRemoved += store
+					.delete(catalogReviews)
+					.where(inArray(catalogReviews.id, batch))
+					.run().changes;
+			}
+			for (const workId of affectedWorkIds) {
+				const remaining = store
+					.select({ id: catalogAssociations.id })
+					.from(catalogAssociations)
+					.innerJoin(
+						catalogEpisodes,
+						eq(catalogEpisodes.id, catalogAssociations.episodeId),
+					)
+					.where(eq(catalogEpisodes.workId, workId))
+					.get();
+				if (remaining) continue;
+				const link = store
+					.select({ snapshotId: catalogMetadataLinks.snapshotId })
+					.from(catalogMetadataLinks)
+					.where(eq(catalogMetadataLinks.workId, workId))
+					.get();
+				if (link)
+					releasedSnapshots.push({ workId, snapshotId: link.snapshotId });
+				store
+					.delete(catalogEpisodes)
+					.where(eq(catalogEpisodes.workId, workId))
+					.run();
+				store
+					.delete(catalogMetadataLinks)
+					.where(eq(catalogMetadataLinks.workId, workId))
+					.run();
+				worksRemoved += store
+					.delete(catalogWorks)
+					.where(eq(catalogWorks.id, workId))
+					.run().changes;
+			}
+		});
+		for (let offset = 0; offset < sourceIds.length; offset += 500) {
+			const batch = sourceIds.slice(offset, offset + 500);
+			this.cacheStore
+				.delete(catalogReviewResults)
+				.where(inArray(catalogReviewResults.id, batch))
+				.run();
+		}
+		return {
+			associationsRemoved,
+			reviewsRemoved,
+			worksRemoved,
+			releasedSnapshots,
+		};
 	}
 	decide(
 		id: string,

@@ -97,5 +97,6 @@ export interface AnimeCatalogApi {
 	reject(id: string, revision: number, reason: string): Promise<ReviewItem>;
 	remove(id: string, revision: number, reason: string): Promise<ReviewItem>;
 	refresh(id: string, revision: number): Promise<LocalWorkDetail>;
+	purgeDeletedFiles(scopeId: string, fileIds: readonly string[]): void;
 	close(): void;
 }

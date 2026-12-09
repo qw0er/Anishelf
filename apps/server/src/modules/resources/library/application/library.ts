@@ -186,6 +186,14 @@ export class LibraryApplication<
 	onSnapshotChanged(listener: (change: LibraryChange) => void): () => void {
 		return this.synchronizer.onSnapshotChanged(listener);
 	}
+	onResourcesDeleted(
+		listener: (deleted: {
+			scopeId: string;
+			fileIds: readonly string[];
+		}) => void,
+	): () => void {
+		return this.commands.onDeleted(listener);
+	}
 	readDirectoryFiles(id: string): FileInfo[] {
 		try {
 			return this.options.index

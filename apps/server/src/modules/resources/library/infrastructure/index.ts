@@ -245,6 +245,26 @@ export class LibraryIndex {
 		return { files, nextOffset: null };
 	}
 
+	/** Collect all file IDs at or beneath an entry in the current snapshot. */
+	collectFileIds(id: ResourceId): string[] {
+		const entry = this.current.entriesById.get(id);
+		if (!entry) return [];
+		if (entry.kind === "file") return [entry.id];
+		const files: string[] = [];
+		const stack: ResourceId[] = [entry.id];
+		while (stack.length > 0) {
+			const current = stack.pop();
+			if (!current) continue;
+			for (const childId of this.current.childIdsByParent.get(current) ?? []) {
+				const child = this.current.entriesById.get(childId);
+				if (!child) continue;
+				if (child.kind === "file") files.push(child.id);
+				else stack.push(child.id);
+			}
+		}
+		return files;
+	}
+
 	/** Replace one mounted scope atomically, retaining all other roots. */
 	replaceScope(scopeId: string, entries: readonly LibraryEntry[]): string[] {
 		const retained = new Set(entries.map(({ id }) => id));

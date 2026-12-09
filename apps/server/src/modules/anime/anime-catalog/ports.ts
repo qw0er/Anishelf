@@ -81,6 +81,15 @@ export interface CatalogStore extends SourceRegistry {
 		scopeIds: readonly string[],
 	): { review: ReviewRecord; association: Association }[];
 	replaceAssociations(sourceId: string, associations: Association[]): void;
+	purgeDeletedSources(
+		scopeId: string,
+		fileIds: readonly string[],
+	): {
+		associationsRemoved: number;
+		reviewsRemoved: number;
+		worksRemoved: number;
+		releasedSnapshots: { workId: string; snapshotId: string }[];
+	};
 	decide(
 		id: string,
 		revision: number,
