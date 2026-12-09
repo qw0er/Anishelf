@@ -20,6 +20,7 @@ export class CompletedDownloadIngestion {
 		if (completed.manifest)
 			return this.manifest.run(execution, completed.manifest, completed);
 		let item = execution.current;
+		// LEGACY_COMPAT(download-legacy-review): Preserve pre-manifest download review records lacking an acceptedTarget.
 		const legacyReview = item.ingestion === "review";
 		if (
 			item.ingestion === "failed" ||

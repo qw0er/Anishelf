@@ -77,6 +77,7 @@ export class DesktopPreferenceStore {
 			}
 		}
 
+		// LEGACY_COMPAT(desktop-tray-json): Migrate legacy tray.json boolean file into preferences.json.
 		let legacyTray: boolean;
 		try {
 			const value: unknown = JSON.parse(

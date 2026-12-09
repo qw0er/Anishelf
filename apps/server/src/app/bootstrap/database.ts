@@ -145,7 +145,7 @@ export class ApplicationDatabase {
 			connection.pragma("journal_mode = WAL");
 			connection.pragma("synchronous = FULL");
 			const store = drizzle(connection, { schema });
-			// Migration-only identity functions preserve opaque, encoded provider IDs.
+			// LEGACY_COMPAT(sqlite-migration-udfs): Migration-only identity and backfill functions for SQL migrations 0002, 0019, and 0027.
 			connection.function("anishelf_work_key", (provider: string, id: string) =>
 				workKey({ provider, mediaType: "anime", id }),
 			);
@@ -176,6 +176,7 @@ export class ApplicationDatabase {
 				},
 			);
 			cache = openCacheDatabase(cacheDir, logger);
+			// LEGACY_COMPAT(cache-legacy-inspections): Copy legacy inspections out of the main DB before migration 0033 drops the table.
 			try {
 				copyLegacyInspections(cache, connection, logger);
 			} catch (error) {

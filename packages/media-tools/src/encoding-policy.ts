@@ -194,7 +194,7 @@ export function validEncodingOptions(
 	}
 }
 
-/** Adapt only persisted v1 execution snapshots, never administrator-authored v2 files. */
+// LEGACY_COMPAT(transcode-v1-snapshot): Adapt persisted v1 execution snapshots into v2 encoding options; never used for v2 YAML files.
 export function legacyVideo(value: Record<string, unknown>): VideoEncoding {
 	const {
 		crf,

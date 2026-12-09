@@ -225,6 +225,7 @@ export function openCacheDatabase(
 	}
 }
 
+// LEGACY_COMPAT(cache-legacy-inspections): Copy main-DB media_inspections into the disposable cache DB before migration 0033 drops the old table.
 export function copyLegacyInspections(
 	cache: Database.Database,
 	main: Database.Database,

@@ -102,7 +102,7 @@ export class JackettConfigurationFile {
 			const legacy: unknown = JSON.parse(
 				await readFile(this.legacyBootstrapPath, "utf8"),
 			);
-			// Legacy absence observations are not first-run authorization.
+			// LEGACY_COMPAT(jackett-waiting-phase): Legacy "waiting" absence observations are not first-run authorization.
 			if (
 				legacy &&
 				typeof legacy === "object" &&

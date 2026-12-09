@@ -67,6 +67,7 @@ export class AuthenticationRepository implements AuthenticationStore {
 			if (existing) this.sessions.delete(id);
 			return false;
 		}
+		// LEGACY_COMPAT(auth-session-generation): Fastify uses the store ID as the generation when session metadata lacks a generation.
 		if ((existing.generation ?? id) !== expectedGeneration) return false;
 		this.sessions.set(id, {
 			data,

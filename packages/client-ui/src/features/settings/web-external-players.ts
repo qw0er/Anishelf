@@ -188,6 +188,7 @@ export function readCustomPlayers(
 	storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
 ): CustomExternalPlayer[] {
 	const current = storage.getItem(externalPlayerPolicy.storageKey);
+	// LEGACY_COMPAT(web-external-players-key): Fall back to legacy dot-delimited storage key and migrate on read.
 	const raw = current ?? storage.getItem(legacyExternalPlayersKey);
 	if (raw === null) return [];
 	const data: unknown = JSON.parse(raw);

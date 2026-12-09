@@ -8,4 +8,5 @@ export const clientStorageKeys = {
 	libraryFilters: "anishelf:anime-library:filters",
 } as const;
 
+// LEGACY_COMPAT(web-external-players-key): Previous dot-delimited localStorage key migrated by readCustomPlayers().
 export const legacyExternalPlayersKey = "anishelf.external-players.v1";

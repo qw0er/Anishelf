@@ -151,6 +151,7 @@ export function compileFfmpegArguments(
 		args.push("-c:v", "copy");
 	} else {
 		const raw = plan.videoParameters;
+		// LEGACY_COMPAT(transcode-v1-snapshot): Adapt persisted v1 video parameters when compilerVersion !== 2.
 		const video =
 			raw &&
 			(plan.compilerVersion === 2
@@ -199,6 +200,7 @@ export function compileFfmpegArguments(
 			if (raw) invalid("Copied audio cannot have encoding settings.");
 			args.push(`-c${suffix}`, "copy");
 		} else {
+			// LEGACY_COMPAT(transcode-v1-snapshot): Adapt persisted v1 audio parameters when compilerVersion !== 2.
 			const audio =
 				raw &&
 				(plan.compilerVersion === 2

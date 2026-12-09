@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Logger } from "pino";
 import { removeFile } from "./filesystem.js";
 
+// LEGACY_COMPAT(storage-legacy-caches): Remove retired on-disk cache directories left by pre-v3.0.0 versions.
 export async function cleanupLegacyCaches(
 	dataDir: string,
 	logger: Logger,

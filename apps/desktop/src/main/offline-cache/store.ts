@@ -55,7 +55,7 @@ export class OfflineCacheStore {
 			connection.pragma("busy_timeout = 5000");
 			connection.pragma("journal_mode = WAL");
 			const db = drizzle(connection);
-			// Retain the existing strict table and row order when opening older indexes.
+			// LEGACY_COMPAT(desktop-cache-index): Retain the existing strict table and row order when opening older indexes.
 			db.run(sql`
 				CREATE TABLE IF NOT EXISTS entries (
 					id TEXT PRIMARY KEY,

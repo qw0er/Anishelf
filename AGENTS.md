@@ -7,4 +7,5 @@
 - Some tests require permissions to spwan child process and listen on localhost. If you wish to run these tests, please do so in an environment where these operations are permitted.
 - Provide a Git commit in chat window when changing code. Don't commit.
 - Review the [UI design docs](docs/development/design-system.md) and reference existing pages before changing the UI.
+- Tag transitional backwards-compatibility code with `LEGACY_COMPAT(<id>)` comments and register it in [legacy-compatibility.md](docs/development/legacy-compatibility.md).
 - Remember to add logs

@@ -140,6 +140,7 @@ export class MetadataArtworkCache {
 			const current =
 				cached ?? (await usable(this.options.store.artworkByKey(key)));
 			if (current || kind !== "banner") return current;
+			// LEGACY_COMPAT(metadata-artwork-key): Fall back to unscoped legacyKey entries for previously cached banners.
 			return (
 				(await usable(this.options.store.artworkByKey(legacyKey, url))) ??
 				usable(this.options.store.artworkByKey(legacyKey))
