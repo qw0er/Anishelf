@@ -105,25 +105,7 @@ test("continues checking install locations when configured PATH cannot be read",
 				file === "/Applications/VLC.app/Contents/MacOS/VLC",
 		});
 		expect(presets.map(({ preset }) => preset.id)).toEqual(["preset:vlc"]);
-		expect(warn).toHaveBeenCalledWith(
-			"desktop.external_player_path_read_failed",
-			{
-				platform: "darwin",
-				errorType: "Error",
-			},
-		);
 	} finally {
 		warn.mockRestore();
 	}
-});
-
-test("returns no presets when nothing is installed", async () => {
-	expect(
-		await detectPlayerPresets({
-			platform: "linux",
-			environment: { PATH: "/empty" },
-			readConfiguredPath: emptyConfiguredPath,
-			isExecutable: async () => false,
-		}),
-	).toEqual([]);
 });

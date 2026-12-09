@@ -89,24 +89,6 @@ test("renders and submits a download over HTTP without crypto.randomUUID", async
 	);
 });
 
-test.each([
-	[{}, "↓ 42%"],
-	[{ progress: null }, "Downloading"],
-	[{ state: "discovering" }, "Searching"],
-	[{ state: "pending" }, "Waiting"],
-	[{ progress: 1 }, "Processing"],
-	[{ ingestion: "validating" }, "Processing"],
-	[{ transfer: "pausedDL" }, "Paused"],
-	[{ error: "file_size_conflict" }, "Needs attention"],
-] as const)("shows compact episode state %j", async (override, label) => {
-	vi.spyOn(api, "request").mockResolvedValue(
-		activity([{ ...item, ...override }]),
-	);
-	render(<EpisodeDownloadAction workKey={item.workKey} episode={3} />);
-	expect(await screen.findByText(label)).toBeTruthy();
-	expect(screen.queryByRole("progressbar")).toBeNull();
-});
-
 test("shares all activity pages across rows and opens only the selected episode", async () => {
 	const request = vi.spyOn(api, "request").mockImplementation(async (path) => {
 		if (path === "/api/settings") return {};

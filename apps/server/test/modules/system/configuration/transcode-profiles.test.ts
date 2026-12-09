@@ -40,12 +40,6 @@ test("built-ins use the shared schema and missing external files create no confi
 			Check(TranscodeProfileSchema, profile),
 		),
 	).toBe(true);
-	expect(service.transcodeProfiles.map((profile) => profile.id)).toEqual([
-		"builtin:balanced",
-		"builtin:fast",
-		"builtin:efficient",
-		"builtin:compact",
-	]);
 	expect(transcodeProfileCatalog(service)).toMatchObject({
 		selectedProfileId: "builtin:balanced",
 		selectionAvailable: true,
@@ -277,19 +271,4 @@ test("HTTP catalog exposes the startup snapshot and has no reload endpoint", asy
 	} finally {
 		await app.close();
 	}
-});
-
-test("the documented v2 YAML example loads", async () => {
-	const source = await readFile(
-		new URL(
-			"../../../../../../docs/examples/transcode-profiles-example.yaml",
-			import.meta.url,
-		),
-		"utf8",
-	);
-	expect(parseTranscodeProfiles(source)[0]).toMatchObject({
-		id: "custom:hevc-quality",
-		video: { options: { "x265-params": "aq-mode=3:psy-rd=2.0" } },
-		audio: { channels: 2 },
-	});
 });

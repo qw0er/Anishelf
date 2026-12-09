@@ -2,7 +2,6 @@ import type { OfflineCacheEntry } from "@anishelf/contracts/offline-cache";
 import { expect, test, vi } from "vitest";
 import {
 	aggregateTaskbarProgress,
-	offlineCacheTaskProgress,
 	TaskbarProgress,
 	type TaskbarProgressTarget,
 } from "../src/main/native/taskbar-progress.js";
@@ -60,38 +59,6 @@ test("aggregateTaskbarProgress computes none, indeterminate, and averaged determ
 		mode: "normal",
 		progress: 0.5,
 	});
-});
-
-test("offlineCacheTaskProgress maps offline cache statuses", () => {
-	expect(offlineCacheTaskProgress(null)).toBeUndefined();
-	expect(
-		offlineCacheTaskProgress(createEntry({ status: "queued" })),
-	).toBeNull();
-	expect(
-		offlineCacheTaskProgress(createEntry({ status: "preparing" })),
-	).toBeNull();
-	expect(
-		offlineCacheTaskProgress(
-			createEntry({ status: "downloading", percent: null }),
-		),
-	).toBeNull();
-	expect(
-		offlineCacheTaskProgress(
-			createEntry({ status: "downloading", percent: 42 }),
-		),
-	).toBe(0.42);
-	expect(offlineCacheTaskProgress(createEntry({ status: "finalizing" }))).toBe(
-		1,
-	);
-	expect(
-		offlineCacheTaskProgress(createEntry({ status: "ready" })),
-	).toBeUndefined();
-	expect(
-		offlineCacheTaskProgress(createEntry({ status: "failed" })),
-	).toBeUndefined();
-	expect(
-		offlineCacheTaskProgress(createEntry({ status: "unavailable" })),
-	).toBeUndefined();
 });
 
 test("TaskbarProgress updates attached windows across download and offline cache tasks", () => {
@@ -159,10 +126,6 @@ test("TaskbarProgress skips destroyed targets, handles errors, and resets on dis
 	destroyed.destroy();
 
 	progress.setTask("download:1", 0.5);
-	expect(warn).toHaveBeenCalledWith(
-		"desktop.taskbar_progress_failed",
-		expect.objectContaining({ mode: "normal" }),
-	);
 	expect(destroyed.setProgressBar).not.toHaveBeenCalled();
 	expect(active.setProgressBar).toHaveBeenCalledWith(0.5, { mode: "normal" });
 

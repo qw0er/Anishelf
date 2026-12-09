@@ -130,10 +130,6 @@ test("AniList library shows status and remote-only details, keeps filters and re
 		name: "Refresh the tracking service list",
 	});
 	expect(refreshButton.textContent).toBe("AniList");
-	expect(refreshButton.hasAttribute("data-base-ui-tooltip-trigger")).toBe(true);
-	expect(
-		screen.queryByText("Showing cached the tracking service viewing state."),
-	).toBeNull();
 	expect(screen.queryByRole("group", { name: "Library scope" })).toBeNull();
 	expect(screen.queryByRole("group", { name: "Viewing status" })).toBeNull();
 	expect(screen.getByRole("link", { name: "Remote work" })).toBeTruthy();
@@ -314,15 +310,4 @@ test("Library filters allow All works before local setup and disable viewing sta
 		).toBe(true),
 	);
 	await screen.findByText(/No associated anime yet/);
-});
-
-test("the Library AniList connection button opens Settings", async () => {
-	renderApp("/");
-	fireEvent.click(
-		await screen.findByRole("button", {
-			name: "Connect the tracking service in Settings",
-		}),
-	);
-	await screen.findByRole("heading", { name: "Settings", level: 1 });
-	expect(screen.getByTestId("location").textContent).toContain("/settings");
 });

@@ -13,7 +13,7 @@ import type { SubscriptionsContext, SubscriptionsOptions } from "./context.js";
 import { inspectCoverage, shortlistPacks } from "./coverage.js";
 import { checkFallback } from "./fallback.js";
 
-export function decisionKey(candidate: Candidate): string {
+function decisionKey(candidate: Candidate): string {
 	return JSON.stringify({
 		status: candidate.status,
 		episode: candidate.episode,

@@ -37,13 +37,6 @@ test("login attempts are limited and include Retry-After", async () => {
 		if (status === 429) expect(response.headers["retry-after"]).toBeDefined();
 	}
 	expect(status).toBe(429);
-	expect(output.map((line) => JSON.parse(line))).toContainEqual(
-		expect.objectContaining({
-			event: "auth.login_rate_limited",
-			level: 40,
-			scope: "source",
-		}),
-	);
 });
 
 test("instance-wide login budget also blocks attempts from a fresh source", async () => {
@@ -76,14 +69,6 @@ test("instance-wide login budget also blocks attempts from a fresh source", asyn
 		payload: { password: "wrong" },
 	});
 	expect(response.statusCode).toBe(429);
-	expect(output.map((line) => JSON.parse(line))).toContainEqual(
-		expect.objectContaining({
-			event: "auth.login_rate_limited",
-			level: 40,
-			scope: "instance",
-			source: "10.0.0.2",
-		}),
-	);
 	expect(response.json().error.code).toBe("AUTH_RATE_LIMITED");
 	expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
 });

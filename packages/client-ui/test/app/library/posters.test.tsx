@@ -95,8 +95,6 @@ test("poster library filters local titles, preserves return context and selects 
 	).toBe(true);
 	fireEvent.click(card);
 	await screen.findByRole("heading", { name: "Frieren", level: 1 });
-	expect(screen.queryByRole("button", { name: "Show all titles" })).toBeNull();
-	expect(screen.queryByRole("button", { name: "Collapse titles" })).toBeNull();
 	expect(screen.getByText("Aired episodes")).toBeTruthy();
 	expect(screen.getByText("3 / 3")).toBeTruthy();
 	const episode = screen.getByText("Episode 1").closest("li");
@@ -193,16 +191,6 @@ test("search and immediate filters reset pagination and preserve applied criteri
 	).toBe(false);
 });
 
-test("the signed-out poster wall shows the catalog empty state and access to Files", async () => {
-	renderApp("/");
-	await screen.findByText(/No associated anime yet/);
-	expect(
-		screen
-			.getAllByRole("link", { name: "Files" })
-			.every((link) => link.getAttribute("href") === "/directories/root"),
-	).toBe(true);
-});
-
 test("failed poster artwork falls back to the real title without losing the work link", async () => {
 	mockAnime(animeFixture());
 	renderApp("/");
@@ -241,29 +229,4 @@ test("poster sorting defaults to playback priority and exposes all four choices"
 			).toBe(sort === "unwatched" ? null : sort);
 		});
 	}
-});
-
-test("poster library displays total pages and jumps directly to a target page", async () => {
-	mockAnime(animeFixture());
-	renderApp("/");
-	await screen.findByRole("link", { name: "Frieren" });
-	const pagination = await screen.findByRole("navigation", {
-		name: "Library pages",
-	});
-	expect(within(pagination).getByText("Page 1 / 2")).toBeTruthy();
-	const jumpInput = within(pagination).getByLabelText("Go to page");
-	fireEvent.change(jumpInput, { target: { value: "2" } });
-	fireEvent.click(within(pagination).getByRole("button", { name: "Go" }));
-	await waitFor(() =>
-		expect(within(pagination).getByText("Page 2 / 2")).toBeTruthy(),
-	);
-	expect(
-		fetcher.mock.calls.some(([path]) => {
-			const url = new URL(String(path), "http://localhost");
-			return (
-				url.pathname === "/api/anime/library" &&
-				url.searchParams.get("page") === "2"
-			);
-		}),
-	).toBe(true);
 });

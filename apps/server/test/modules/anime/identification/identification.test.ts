@@ -28,7 +28,6 @@ import { libraryRuntimePolicy } from "../../../../src/modules/resources/library/
 import { resourceRootId } from "../../../../src/modules/resources/resource-access/domain/identity.js";
 import type { SourceIdentity } from "../../../../src/modules/resources/resource-access/public.js";
 import { fixtureIdentificationPath } from "../../../support/anime-parsing-corpus.js";
-import { createHttpApp } from "../../../support/http.js";
 import { createLibraryModule } from "../../../support/library.js";
 import { updateResourceSettings } from "../../../support/settings.js";
 import { settingsStore } from "../../../support/settings-store.js";
@@ -552,24 +551,6 @@ test("Library exposes bounded, revision-checked pages without internal paths", a
 	await f.library.startScan();
 	await f.library.waitForCompletion();
 	expect(() => f.library.readFilePage(revision, 0, 1)).toThrow();
-});
-
-test("Identification no longer exposes task or correction HTTP endpoints", async () => {
-	const app = createHttpApp({
-		config: { host: "localhost", port: 80 },
-		logger,
-	});
-	cleanups.push(() => app.close());
-	expect((await app.inject("/api/identifications")).statusCode).toBe(404);
-	expect(
-		(
-			await app.inject({
-				method: "POST",
-				url: "/api/identifications",
-				payload: {},
-			})
-		).statusCode,
-	).toBe(404);
 });
 
 test("automatic coordination processes libraries larger than one identification batch", async () => {

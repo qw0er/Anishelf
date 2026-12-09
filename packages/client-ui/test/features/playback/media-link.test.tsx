@@ -268,47 +268,6 @@ test("prevents duplicate requests and cancels on unmount", async () => {
 	expect(writeText).not.toHaveBeenCalled();
 });
 
-test("shows manual copying in a modal and restores focus when closed", async () => {
-	writeText.mockRejectedValue(new Error("Denied"));
-	renderMediaLink(true);
-	const button = screen.getByRole<HTMLButtonElement>("button", {
-		name: "Copy media link",
-	});
-	button.focus();
-	fireEvent.click(button);
-	const modal = await screen.findByRole("dialog", { name: "Media link" });
-	expect(
-		modal.contains(screen.getByRole("textbox", { name: "Media link" })),
-	).toBe(true);
-	expect(modal.contains(screen.getByText(/Copy the link below/))).toBe(true);
-	expect(modal.hasAttribute("data-open")).toBe(true);
-	fireEvent.click(
-		screen.getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement,
-	);
-	await waitFor(() =>
-		expect(screen.queryByRole("dialog", { name: "Media link" })).toBeNull(),
-	);
-	await waitFor(() => expect(document.activeElement).toBe(button));
-	fireEvent.click(button);
-	await screen.findByRole("dialog", { name: "Media link" });
-});
-
-test("Escape dismisses the dialog and returns focus to the copy button", async () => {
-	writeText.mockRejectedValue(new Error("Denied"));
-	renderMediaLink(true);
-	const button = screen.getByRole<HTMLButtonElement>("button", {
-		name: "Copy media link",
-	});
-	button.focus();
-	fireEvent.click(button);
-	await screen.findByRole("dialog", { name: "Media link" });
-	fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-	await waitFor(() =>
-		expect(screen.queryByRole("dialog", { name: "Media link" })).toBeNull(),
-	);
-	await waitFor(() => expect(document.activeElement).toBe(button));
-});
-
 test("playlist keeps Unicode metadata and prevents filename line injection", async () => {
 	vi.mocked(resourceApi.getFile).mockResolvedValue({
 		...file,

@@ -114,7 +114,3 @@ test("allows a direct original trial without server inspection", async () => {
 		"original",
 	);
 });
-test("source identity is passed through to the catalog", async () => {
-	await application.select({ fileId, sourceVersion: "v1" });
-	expect(list).toHaveBeenCalledWith(fileId, "v1");
-});

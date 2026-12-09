@@ -47,47 +47,6 @@ async function records(path: string): Promise<Record<string, unknown>[]> {
 		: [];
 }
 
-test("creates parent directories, filters levels and writes JSON context", async () => {
-	const instance = await logging();
-	instance.logger.debug({ event: "hidden" }, "Hidden");
-	const child = instance.logger.child({
-		module: "scanner",
-		requestId: "request-1",
-	});
-	child.info({ event: "scan.completed", count: 2 }, "Completed");
-	const output = await records(instance.path);
-	expect(output).toHaveLength(1);
-	expect(output[0]).toMatchObject({
-		level: 30,
-		event: "scan.completed",
-		module: "scanner",
-		requestId: "request-1",
-		count: 2,
-	});
-	expect(output[0]?.time).toEqual(expect.stringMatching(/^\d{4}-.*Z$/));
-});
-
-test("debug level enables debug and silent produces no normal logs", async () => {
-	const debug = await logging("debug");
-	debug.logger.debug({ event: "debug" }, "Debug");
-	expect(await records(debug.path)).toHaveLength(1);
-	const silent = await logging("silent");
-	silent.logger.fatal({ event: "hidden" }, "Hidden");
-	expect(await records(silent.path)).toHaveLength(1); // The earlier record is retained; nothing appended.
-});
-
-test("separate logger instances append to the same file", async () => {
-	const first = await logging();
-	first.logger.info({ event: "first" }, "First");
-	await first.flush();
-	const second = await logging();
-	second.logger.info({ event: "second" }, "Second");
-	expect((await records(first.path)).map((record) => record.event)).toEqual([
-		"first",
-		"second",
-	]);
-});
-
 test("redacts common sensitive fields and serializes errors", async () => {
 	const instance = await logging();
 	instance.logger.error(

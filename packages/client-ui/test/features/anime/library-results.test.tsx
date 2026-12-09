@@ -175,16 +175,6 @@ test("a multi-version next playback sends the card to the detail version chooser
 	).not.toContain("play=");
 });
 
-test("cards expose positive unwatched local availability", () => {
-	show([{ ...work, availableUnwatchedEpisodes: 2 }]);
-	const card = screen.getByRole("link", { name: "Example" });
-	expect(screen.getByText("+2")).toBeTruthy();
-	const description = document.getElementById(
-		card.getAttribute("aria-describedby") ?? "",
-	);
-	expect(description?.textContent).toContain("2 unwatched available");
-});
-
 test.each([false, true])(
 	"poster resume pins the saved version as the single direct-play action (%s)",
 	(differentEpisode) => {

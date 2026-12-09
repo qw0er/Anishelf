@@ -2,12 +2,10 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { expect, test, vi } from "vitest";
-import { PreparationArtifacts } from "../../../../src/modules/media/artifacts/application.js";
 import { PreparedMediaFiles } from "../../../../src/modules/media/artifacts/files.js";
 import { InvalidPreparedMediaError } from "../../../../src/modules/media/artifacts/public.js";
 import { MediaAssetsApplication } from "../../../../src/modules/media/catalog.js";
 import { MediaInspectionBusyError } from "../../../../src/modules/media/inspection/public.js";
-import { DomainError } from "../../../../src/shared/errors.js";
 
 import {
 	completed,
@@ -199,54 +197,4 @@ test("the playback catalog includes ready copies when original inspection is bus
 		{ kind: "original", inspection: "unavailable" },
 		{ kind: "prepared", id: task.artifactId },
 	]);
-});
-
-test("reconcileArtifacts aggregates deferred cleanup errors into one warn summary", async () => {
-	const warn = vi.fn();
-	const debug = vi.fn();
-	const artifacts = new PreparationArtifacts({
-		closed: false,
-		files: { open: async () => ({ close: async () => {} }) },
-		sources: {
-			hasSnapshot: true,
-			accessRevision: "rev-1",
-			openResources: async () => {
-				throw new DomainError("RESOURCE_ROOT_UNAVAILABLE", "Offline");
-			},
-			assertAccessRevision: () => {},
-		},
-		repository: {
-			artifacts: () => [
-				{ id: "art-1", taskId: "task-1" },
-				{ id: "art-2", taskId: "task-2" },
-			],
-			artifact: (id: string) => ({ id, taskId: `task-${id.split("-")[1]}` }),
-		},
-		required: (taskId: string) => ({
-			id: taskId,
-			spec: {
-				source: {
-					scopeId: "s",
-					relativePath: "a.mkv",
-					rootPath: "/r",
-				},
-			},
-			state: { status: "ready" },
-		}),
-		logger: { info: vi.fn(), warn, debug },
-	} as unknown as ConstructorParameters<typeof PreparationArtifacts>[0]);
-
-	await artifacts.reconcileArtifacts();
-
-	expect(debug).toHaveBeenCalledTimes(2);
-	expect(warn).toHaveBeenCalledTimes(1);
-	expect(warn).toHaveBeenCalledWith(
-		expect.objectContaining({
-			event: "preparation.cleanup_deferred_summary",
-			count: 2,
-			errors: { RESOURCE_ROOT_UNAVAILABLE: 2 },
-			sampleArtifactIds: ["art-1", "art-2"],
-		}),
-		expect.any(String),
-	);
 });

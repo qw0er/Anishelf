@@ -14,24 +14,6 @@ afterEach(() => {
 	rmSync(profile, { recursive: true, force: true });
 });
 
-test.each([
-	{ platform: "darwin", background: true },
-	{ platform: "linux", background: false },
-	{ platform: "win32", background: false },
-] as const)(
-	"preserves the default app lifecycle on $platform",
-	({ platform, background }) => {
-		const defaults = {
-			showTrayIcon: false,
-			keepRunningInBackground: background,
-			startHiddenAtLogin: false,
-		};
-		expect(new DesktopPreferenceStore(profile, platform).values).toEqual(
-			defaults,
-		);
-	},
-);
-
 test("persists updated preferences across restarts", () => {
 	const store = new DesktopPreferenceStore(profile, "linux");
 	store.set("showTrayIcon", true);

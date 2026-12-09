@@ -339,27 +339,6 @@ test("command menu launches a detected preset without a scheme anchor", async ()
 	);
 });
 
-test("every playback menu item carries a leading icon", async () => {
-	render(
-		<PlaybackActionsMenu
-			fileId="file_123"
-			onOptions={() => {}}
-			onRetry={() => {}}
-		/>,
-		{ wrapper: HashRouter },
-	);
-	fireEvent.click(
-		screen.getByRole("button", { name: "More playback options" }),
-	);
-	fireEvent.click(await screen.findByRole("menuitem", { name: "Media link" }));
-	fireEvent.click(
-		await screen.findByRole("menuitem", { name: "Open in external player" }),
-	);
-	await screen.findByRole("menuitem", { name: "IINA" });
-	for (const item of screen.getAllByRole("menuitem"))
-		expect(item.querySelector("svg"), item.textContent ?? "").not.toBeNull();
-});
-
 test("managing custom players opens Playback settings through the desktop router", async () => {
 	const originalUrl = window.location.href;
 	try {

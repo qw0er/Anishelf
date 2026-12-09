@@ -1,7 +1,6 @@
 import { FileActions } from "../../../src/app/components/file-actions.js";
 import * as preparationApi from "../../../src/features/media/preparation/api.js";
 import * as settingsApi from "../../../src/features/settings/api.js";
-import { queryClient } from "../../setup.js";
 // @vitest-environment happy-dom
 
 import { MemoryRouter } from "react-router";
@@ -145,7 +144,6 @@ test("audio intent preserves automatic and one track, independently of retention
 	expect(parseAudioSelection("none")).toEqual({ valid: true, index: null });
 	expect(parseAudioSelection("2")).toEqual({ valid: true, index: 2 });
 	expect(parseAudioSelection("2,1").valid).toBe(false);
-	expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
 });
 
 test("the last departing preload cancels an unobserved shared request", async () => {

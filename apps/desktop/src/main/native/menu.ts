@@ -7,7 +7,7 @@ const guideUrl = `${repositoryUrl}/tree/main/docs/guide`;
 const issuesUrl = `${repositoryUrl}/issues`;
 const releasesUrl = `${repositoryUrl}/releases`;
 
-export interface MacMenuActions {
+interface MacMenuActions {
 	showWindow(): void;
 	navigate(path: string): void;
 	checkForUpdates(): void;
@@ -177,7 +177,7 @@ function openMenuLink(actions: MacMenuActions, url: string) {
 }
 
 /** Build the macOS application menu template for the current locale. */
-export function buildMacMenuTemplate(
+function buildMacMenuTemplate(
 	options: MacMenuOptions,
 ): MenuItemConstructorOptions[] {
 	const locale = resolveDesktopLocale(options.locale);

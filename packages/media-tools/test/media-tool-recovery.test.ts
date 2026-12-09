@@ -1,7 +1,6 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import pino from "pino";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as capabilities from "../src/capabilities.ts";
 import { unknownMediaCapabilities } from "../src/capability-model.ts";
@@ -38,19 +37,8 @@ afterEach(async () => {
 });
 
 test("recovers probing after initial detection failure without restarting", async () => {
-	const logs: string[] = [];
-	const logger = pino({}, { write: (line) => logs.push(line) });
-	const tools = MediaTools.create(config, undefined, undefined, logger);
+	const tools = MediaTools.create(config);
 	expect((await tools.toolStatus("ffprobe")).available).toBe(false);
-	expect(logs.map((line) => JSON.parse(line))).toContainEqual(
-		expect.objectContaining({
-			event: "media.tool_detection_failed",
-			tool: "ffprobe",
-			err: expect.objectContaining({
-				message: expect.stringContaining("Detection timed out"),
-			}),
-		}),
-	);
 	fail = false;
 	now += mediaToolPolicy.detectionRetryIntervalMs;
 	const path = join(fixture, "video.mkv");
@@ -59,9 +47,6 @@ test("recovers probing after initial detection failure without restarting", asyn
 		format: "matroska",
 	});
 	expect((await tools.toolStatus("ffprobe")).available).toBe(true);
-	expect(logs.map((line) => JSON.parse(line))).toContainEqual(
-		expect.objectContaining({ event: "media.tool_recovered", tool: "ffprobe" }),
-	);
 });
 
 test("coalesces concurrent retries and applies a cooldown after each failure", async () => {

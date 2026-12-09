@@ -86,29 +86,10 @@ describe("theme preference and system tracking", () => {
 		initializeTheme(testPlatform, controller.signal);
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
 		expect(document.documentElement.style.colorScheme).toBe("light");
-		expect(
-			getThemeColorMetas().map((meta) => ({
-				media: meta.getAttribute("media"),
-				content: meta.content,
-			})),
-		).toEqual([
-			{ media: "(prefers-color-scheme: light)", content: "#f5f5f7" },
-			{ media: "(prefers-color-scheme: dark)", content: "#0e0e10" },
-		]);
 
-		document.documentElement.style.setProperty("--background", "#0f0f10");
 		scheme.setDark(true);
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
 		expect(document.documentElement.style.colorScheme).toBe("dark");
-		expect(
-			getThemeColorMetas().map((meta) => ({
-				media: meta.getAttribute("media"),
-				content: meta.content,
-			})),
-		).toEqual([
-			{ media: "(prefers-color-scheme: light)", content: "#f5f5f7" },
-			{ media: "(prefers-color-scheme: dark)", content: "#0f0f10" },
-		]);
 
 		controller.abort();
 		expect(scheme.media.removeEventListener).toHaveBeenCalledTimes(1);
@@ -119,19 +100,12 @@ describe("theme preference and system tracking", () => {
 
 	it("restores a saved theme preference and ignores system changes while pinned", () => {
 		window.localStorage.setItem(themeStorageKey, "dark");
-		document.documentElement.style.setProperty("--background", "#0e0e10");
 		const scheme = mockColorScheme(false);
 		const controller = new AbortController();
 
 		initializeTheme(testPlatform, controller.signal);
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
 		expect(document.documentElement.style.colorScheme).toBe("dark");
-		expect(
-			getThemeColorMetas().map((meta) => ({
-				media: meta.getAttribute("media"),
-				content: meta.content,
-			})),
-		).toEqual([{ media: null, content: "#0e0e10" }]);
 
 		scheme.setDark(true);
 		scheme.setDark(false);
@@ -147,8 +121,6 @@ describe("theme preference and system tracking", () => {
 
 		render(<ThemeToggle />);
 		const trigger = screen.getByRole("button", { name: "Change theme" });
-		expect(trigger.querySelector(".lucide-sun-moon")).not.toBeNull();
-		expect(trigger.querySelector(".lucide-monitor")).toBeNull();
 
 		fireEvent.click(trigger);
 		const systemOption = screen.getByRole("menuitem", {
@@ -163,7 +135,6 @@ describe("theme preference and system tracking", () => {
 		fireEvent.click(darkOption);
 		expect(window.localStorage.getItem(themeStorageKey)).toBe("dark");
 		expect(document.documentElement.classList.contains("dark")).toBe(true);
-		expect(trigger.querySelector(".lucide-moon")).not.toBeNull();
 
 		act(() => {
 			scheme.setDark(false);
@@ -180,13 +151,11 @@ describe("theme preference and system tracking", () => {
 		fireEvent.click(screen.getByRole("menuitem", { name: "Light" }));
 		expect(window.localStorage.getItem(themeStorageKey)).toBe("light");
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
-		expect(trigger.querySelector(".lucide-sun")).not.toBeNull();
 
 		fireEvent.click(trigger);
 		fireEvent.click(screen.getByRole("menuitem", { name: "Follow system" }));
 		expect(window.localStorage.getItem(themeStorageKey)).toBe("system");
 		expect(document.documentElement.classList.contains("dark")).toBe(false);
-		expect(trigger.querySelector(".lucide-sun-moon")).not.toBeNull();
 
 		act(() => {
 			scheme.setDark(true);

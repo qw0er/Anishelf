@@ -23,7 +23,7 @@ function clampFraction(value: number): number {
 	return value;
 }
 
-export function offlineCacheTaskProgress(
+function offlineCacheTaskProgress(
 	entry: OfflineCacheEntry | null,
 ): number | null | undefined {
 	if (!entry) return undefined;

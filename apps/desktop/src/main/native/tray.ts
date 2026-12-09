@@ -31,7 +31,7 @@ const trayCopyByLocale: Record<DesktopLocale, { open: string; quit: string }> =
 	};
 
 /** Build the system tray context menu template for the current locale. */
-export function buildTrayMenuTemplate(options: {
+function buildTrayMenuTemplate(options: {
 	locale: string;
 	actions: TrayMenuActions;
 	pendingReviewCount?: number;

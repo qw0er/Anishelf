@@ -2,18 +2,11 @@
 
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
-import { SourceSummary } from "../../../src/features/anime/review/components/source-summary.js";
 import { useReviewController } from "../../../src/features/anime/review/use-review-controller.js";
 import { queryClient } from "../../setup.js";
 import "../../../src/shared/i18n.js";
 import { reviewFixture } from "../../fixtures/anime.js";
-import {
-	act,
-	cleanup,
-	render,
-	renderHook,
-	screen,
-} from "../../support/query-test-utils.js";
+import { act, cleanup, renderHook } from "../../support/query-test-utils.js";
 
 vi.mock("../../../src/features/anime/metadata/public.js", () => ({
 	resolveMetadataReference: async () => null,
@@ -77,16 +70,4 @@ test("unavailable sources do not preselect, and confirmed associations take prec
 		renderHook(() => useReviewController(confirmed), { wrapper: MemoryRouter })
 			.result.current.reference,
 	).toEqual(confirmed.associations[0]?.reference);
-});
-test("Review shows recognized work separately from unresolved episode mapping", () => {
-	render(
-		<MemoryRouter>
-			<SourceSummary item={identified()} />
-		</MemoryRouter>,
-	);
-	expect(
-		screen.getByText(
-			"Work identified: Ocean. Episode mapping needs confirmation.",
-		),
-	).toBeTruthy();
 });

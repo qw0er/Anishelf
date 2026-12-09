@@ -14,7 +14,7 @@ export interface DesktopDockMenuOptions {
 }
 
 /** Build the macOS Dock menu template for the current locale. */
-export function buildDockMenuTemplate(options: {
+function buildDockMenuTemplate(options: {
 	locale: string;
 	navigate(path: string): void;
 	pendingReviewCount?: number;

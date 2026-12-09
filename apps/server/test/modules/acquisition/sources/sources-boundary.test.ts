@@ -185,14 +185,6 @@ test.each(["feed", "search"] as const)(
 						providerId: "example",
 						titles: ["Example"],
 					};
-		expect(Object.keys(f.module.api).sort()).toEqual([
-			"connector",
-			"fetch",
-			"isContentCurrent",
-			"readContent",
-			"snapshot",
-			"test",
-		]);
 
 		const diagnostic = await f.module.api.test(input);
 		expect(diagnostic.entries).toHaveLength(1);

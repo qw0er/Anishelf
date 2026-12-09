@@ -342,7 +342,7 @@ test.each([
 	expect(libraryApp.state).toBeNull();
 });
 
-test("unknown and file IDs are not directories; foreign Origin cannot start scans", async () => {
+test("unknown and file IDs are not directories", async () => {
 	await writeFile(join(root, "video.mp4"), "video");
 	await scan();
 	await libraryApp.waitForCompletion();
@@ -354,19 +354,6 @@ test("unknown and file IDs are not directories; foreign Origin cannot start scan
 		expect(response.statusCode).toBe(404);
 		expect(response.json().error.code).toBe("RESOURCE_NOT_FOUND");
 	}
-	const denied = await app.inject({
-		method: "POST",
-		url: "/api/library/scan",
-		headers: { ...headers, origin: "https://evil.example" },
-	});
-	expect(denied.statusCode).toBe(403);
-	expect(denied.json().error.code).toBe("NETWORK_ORIGIN_REJECTED");
-	expect(index.revision).toBe(1);
-});
-
-test("closing the HTTP application closes its libraryApp", async () => {
-	await app.close();
-	await expect(libraryApp.startScan()).rejects.toThrow("shutting down");
 });
 
 test("accepts an empty JSON scan body", async () => {

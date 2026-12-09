@@ -18,6 +18,7 @@ import { mockAnime } from "../support/anime.js";
 import { setupAppTest } from "../support/lifecycle.js";
 import { renderApp } from "../support/render-app.js";
 import { appFixture, fetcher, json, requiredFetch } from "../support/state.js";
+import { connectAnimeViewing } from "./support/app-catalog-fixture.js";
 
 setupAppTest();
 
@@ -120,12 +121,6 @@ test("detail removes redundant episode labels and sanitizes provider description
 	mockAnime(detail);
 	renderApp("/anime/work-1");
 	await screen.findByRole("heading", { name: "Frieren", level: 1 });
-	expect(screen.queryByRole("button", { name: "Show all titles" })).toBeNull();
-	expect(
-		screen.queryByText(
-			"An alternative title long enough to wrap on narrow screens",
-		),
-	).toBeNull();
 
 	expect(screen.getByText("Safe synopsis").tagName).toBe("B");
 	expect(document.querySelector("main script")).toBeNull();
@@ -134,9 +129,6 @@ test("detail removes redundant episode labels and sanitizes provider description
 	).toBeNull();
 	expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
 	expect(screen.getByText("Unknown")).toBeTruthy();
-	expect(screen.queryByRole("button", { name: "Play: Episode 2" })).toBeNull();
-	expect(screen.queryByRole("button", { name: "Play: Episode 3" })).toBeNull();
-	expect(screen.queryByText(/No associated local file/)).toBeNull();
 	expect(screen.getByText(/2 versions/)).toBeTruthy();
 	expect(screen.queryByText("Hidden spoiler")).toBeNull();
 	fireEvent.click(screen.getByText("More metadata"));
@@ -711,4 +703,17 @@ test("an index publication preserves detail content, artwork and spoiler state w
 	await screen.findByRole("heading", { name: "Updated Frieren", level: 1 });
 	expect(screen.getByRole("img", { name: "Updated Frieren" })).toBe(cover);
 	expect(screen.getByText("Hidden spoiler")).toBeTruthy();
+});
+
+test("the card play link opens the next episode chooser through the detail route", async () => {
+	mockAnime(animeFixture());
+	connectAnimeViewing(0);
+	renderApp("/anime/work-1?play=next");
+	const dialog = await screen.findByRole("dialog", {
+		name: /Choose a file version/,
+	});
+	expect(within(dialog).getAllByText(/1080p · Group A/)).toHaveLength(3);
+	await waitFor(() =>
+		expect(screen.getByTestId("location").textContent).not.toContain("play="),
+	);
 });

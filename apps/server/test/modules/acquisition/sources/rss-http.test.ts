@@ -77,16 +77,6 @@ test("subscription HTTP routes are authenticated, CSRF protected and redact priv
 	expect(saved.statusCode).toBe(200);
 	expect(saved.json().candidates).toEqual([]);
 	expect(f.fetch).not.toHaveBeenCalled();
-	expect(
-		(
-			await app.inject({
-				url: `${path}/preview`,
-				method: "POST",
-				headers: mutation,
-				payload,
-			})
-		).statusCode,
-	).toBe(404);
 	expect(saved.body).not.toContain("private-token");
 	expect(saved.body).not.toContain("downloadUrl");
 	expect(

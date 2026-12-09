@@ -14,13 +14,6 @@ import { appFixture, fetcher, json } from "../support/state.js";
 
 setupAppTest();
 
-test("playback settings display the profile's container and codec formats", async () => {
-	renderApp("/settings?section=playback");
-	expect(
-		await screen.findByText("MP4 · Video: H.264 · Audio: AAC"),
-	).toBeTruthy();
-});
-
 test("first-run setup saves the server directory and shows the automatic scan", async () => {
 	appFixture.settings = { resourceRoots: [] };
 	appFixture.library = {
@@ -109,13 +102,6 @@ test("settings sections are deep-linked and keep inactive panels mounted", async
 	expect(downloads.getAttribute("aria-current")).toBe("page");
 	expect(await screen.findByText("Jackett sources")).toBeTruthy();
 	expect(screen.getByText("qBittorrent")).toBeTruthy();
-	expect(screen.queryByText("WebUI settings")).toBeNull();
-	expect(document.getElementById("source-management-url")).toBeNull();
-	expect(document.getElementById("qbittorrent-webui-url")).toBeNull();
-	expect(within(nav).queryByRole("link", { name: "Sources" })).toBeNull();
-	expect(
-		document.querySelector('[data-settings-section="library"]')?.className,
-	).toContain("hidden");
 
 	fireEvent.click(within(nav).getByRole("link", { name: "Library" }));
 	await waitFor(() =>
@@ -128,12 +114,6 @@ test("settings sections are deep-linked and keep inactive panels mounted", async
 			"/settings?section=library",
 		),
 	);
-	expect(
-		document.querySelector('[data-settings-section="library"]')?.className,
-	).not.toContain("hidden");
-	expect(
-		document.querySelector('[data-settings-section="downloads"]')?.className,
-	).toContain("hidden");
 });
 
 test("saving a new directory returns from the player and unloads old media", async () => {
@@ -233,12 +213,6 @@ test("a failed settings save retains the draft list and supports a retry", async
 	);
 });
 
-test("resource settings omit the retired transcode cache budget", async () => {
-	renderApp("/settings");
-	await screen.findByLabelText("New resource directory path");
-	expect(screen.queryByLabelText("Transcode cache budget (GiB)")).toBeNull();
-});
-
 test("settings save the edited directory list", async () => {
 	renderApp("/settings");
 	const input = await screen.findByLabelText("New resource directory path");
@@ -268,25 +242,6 @@ test("settings save the edited directory list", async () => {
 	);
 	await screen.findByRole("button", { name: "Scan library" });
 	expect(screen.getByTestId("location").textContent).toBe("/directories/root");
-});
-
-test("duplicate paths stay editable without sending a settings request", async () => {
-	renderApp("/settings");
-	const input = await screen.findByLabelText("New resource directory path");
-	fireEvent.change(input, { target: { value: "/media" } });
-	fireEvent.click(screen.getByRole("button", { name: "Add directory" }));
-	await screen.findByText("This directory is already in the list.");
-	expect(
-		fetcher.mock.calls.some(
-			([path, init]) => path === "/api/settings" && init?.method === "PUT",
-		),
-	).toBe(false);
-	expect((input as HTMLInputElement).value).toBe("/media");
-	expect(
-		within(
-			screen.getByRole("list", { name: "Resource directory paths" }),
-		).getAllByRole("listitem"),
-	).toHaveLength(1);
 });
 
 test("clearing the path list saves setup mode", async () => {

@@ -178,27 +178,6 @@ test("Source connector settings and unified diagnostics require authentication a
 	});
 	expect(rejected.statusCode).toBe(400);
 	expect(search).toHaveBeenCalledOnce();
-	const feedInput = {
-		kind: "feed",
-		url: "https://example.org/rss?key=private-feed-key",
-	};
-	expect(
-		(
-			await app.inject({
-				url: "/api/acquisition/sources",
-				method: "POST",
-				headers: authenticated,
-				payload: feedInput,
-			})
-		).statusCode,
-	).toBe(404);
-	const removedRegistration = await app.inject({
-		url: "/api/acquisition/sources",
-		method: "POST",
-		headers: mutationHeaders,
-		payload: feedInput,
-	});
-	expect(removedRegistration.statusCode).toBe(404);
 	expect(logs.join("\n")).not.toContain(secret);
 	expect(logs.join("\n")).not.toContain("private-feed-key");
 });

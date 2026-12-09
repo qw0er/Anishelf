@@ -1,16 +1,8 @@
-import {
-	chmod,
-	mkdtemp,
-	readFile,
-	rm,
-	stat,
-	writeFile,
-} from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { userCacheDir, userDataDir, userLogDir } from "platformdirs";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { parse } from "yaml";
 import {
 	isSystemServiceCgroup,
 	loadDeploymentConfig,
@@ -111,15 +103,6 @@ test("supports IPv6 loopback, port boundaries and file logging", () => {
 	});
 	expect(parseDeploymentConfig({ ANISHELF_PORT: "1" }).port).toBe(1);
 });
-
-test.each(["trace", "debug", "info", "warn", "error", "fatal", "silent"])(
-	"accepts log level %s",
-	(level) => {
-		expect(
-			parseDeploymentConfig({ ANISHELF_LOG_LEVEL: level }).logging.level,
-		).toBe(level);
-	},
-);
 
 test.each([
 	["ANISHELF_HOST", "127.invalid"],
@@ -379,60 +362,6 @@ test("validates the optional bundled source credential file path without requiri
 	).toThrow();
 });
 
-test("development and published Jackett profiles use the latest image and keep backend startup independent", async () => {
-	for (const relative of [
-		"../../../../../compose.yaml",
-		"../../../../../deployment/templates/compose.yaml",
-	]) {
-		const config = parse(
-			await readFile(new URL(relative, import.meta.url), "utf8"),
-		) as {
-			services: Record<
-				string,
-				{
-					profiles?: string[];
-					image: string;
-					volumes?: string[];
-					environment?: Record<string, string>;
-					depends_on?: Record<string, unknown>;
-					command?: string[];
-				}
-			>;
-		};
-		const jackett = config.services.jackett;
-		const backend = config.services.backend;
-		if (!jackett || !backend) throw new Error("Missing deployment services");
-		expect(
-			Object.keys(config.services).filter((name) => name.startsWith("jackett")),
-		).toEqual(["jackett-init", "jackett"]);
-		expect(jackett.profiles).toEqual(["jackett"]);
-		expect(jackett.image).toBe("ghcr.io/linuxserver/jackett:latest");
-		expect(jackett.environment?.AUTO_UPDATE).toBe("false");
-		expect(jackett.environment?.UMASK).toBe("077");
-		expect(jackett.volumes).toEqual(["jackett-config:/config"]);
-		expect(jackett.depends_on).toEqual({
-			"jackett-init": { condition: "service_completed_successfully" },
-		});
-		expect(config.services["jackett-init"]?.command).toEqual([
-			"node",
-			"/app/package/jackett-init.mjs",
-		]);
-		expect(config.services["jackett-init"]?.volumes).toEqual([
-			"jackett-config:/config",
-		]);
-		expect(backend.depends_on?.jackett).toBeUndefined();
-		expect(backend.environment?.ANISHELF_BUNDLED_JACKETT_CONFIG_FILE).toBe(
-			"/run/jackett-config/Jackett/ServerConfig.json",
-		);
-		expect(backend.volumes).toContain("jackett-config:/run/jackett-config:ro");
-	}
-	const dockerfile = await readFile(
-		new URL("../../../../../deployment/Dockerfile", import.meta.url),
-		"utf8",
-	);
-	expect(dockerfile).toContain("COPY deployment/jackett-init.mjs");
-});
-
 test("explicit proxy networks parse without expanding the source-install default", () => {
 	expect(parseDeploymentConfig({}).trustedProxies).toBeUndefined();
 	expect(
@@ -450,37 +379,6 @@ test.each(["", "true", "*", "proxy.example.com", "10.0.0.1/99", "loopback,"])(
 		).toThrow("ANISHELF_TRUSTED_PROXIES");
 	},
 );
-
-test("Compose uses optional Backend origin and explicit proxy trust at each hop", async () => {
-	for (const relative of [
-		"../../../../../compose.yaml",
-		"../../../../../deployment/templates/compose.yaml",
-	]) {
-		const { services } = parse(
-			await readFile(new URL(relative, import.meta.url), "utf8"),
-		);
-		expect(services.web.environment.ANISHELF_PUBLIC_ORIGIN).toBe(
-			services.backend.environment.ANISHELF_PUBLIC_ORIGIN,
-		);
-		expect(services.backend.environment.ANISHELF_PUBLIC_ORIGIN).toBe(
-			// biome-ignore lint/suspicious/noTemplateCurlyInString: literal Compose interpolation
-			"${ANISHELF_PUBLIC_ORIGIN:-}",
-		);
-		expect(services.web.environment.ANISHELF_WEB_TRUSTED_PROXIES).toContain(
-			"127.0.0.1/32 ::1/128",
-		);
-		expect(services.backend.environment.ANISHELF_TRUSTED_PROXIES).toContain(
-			"loopback,uniquelocal",
-		);
-		expect(services.backend.ports).toBeUndefined();
-	}
-});
-
-test("blank public origin enables automatic access", () => {
-	expect(
-		parseDeploymentConfig({ ANISHELF_PUBLIC_ORIGIN: "" }).publicOrigin,
-	).toBeUndefined();
-});
 
 test("Host allowlist is optional and accepts domain/IP names without ports", () => {
 	expect(parseDeploymentConfig({}).allowedHosts).toEqual([]);

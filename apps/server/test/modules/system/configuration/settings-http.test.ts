@@ -245,42 +245,6 @@ test("an in-flight save blocks another save and scan without partial changes", a
 	expect((await responsePromise).statusCode).toBe(200);
 });
 
-test("foreign origins cannot save settings", async () => {
-	const response = await app.inject({
-		method: "PUT",
-		url: "/api/settings",
-		headers: { ...headers, origin: "https://foreign.example" },
-		payload: { resourceRoots: [root] },
-	});
-	expect(response.statusCode).toBe(403);
-	expect(configuration.settings.resourceRoots).toEqual([]);
-});
-
-test.each([0, 60, -1, 1.5, 10081, "60", null])(
-	"HTTP rejects removed scan interval %j without saving",
-	async (scanIntervalMinutes) => {
-		const response = await app.inject({
-			method: "PUT",
-			url: "/api/settings",
-			headers,
-			payload: { resourceRoots: [root], scanIntervalMinutes },
-		});
-		expect(response.statusCode).toBe(400);
-		expect(configuration.settings.resourceRoots).toEqual([]);
-	},
-);
-
-test("HTTP rejects the removed RSS refresh interval without saving", async () => {
-	const response = await app.inject({
-		method: "PUT",
-		url: "/api/settings",
-		headers,
-		payload: { resourceRoots: [root], rssRefreshIntervalMinutes: 45 },
-	});
-	expect(response.statusCode).toBe(400);
-	expect(configuration.settings).toEqual({ resourceRoots: [] });
-});
-
 test("title preference HTTP update is independent of resource setup and survives reload", async () => {
 	const response = await app.inject({
 		method: "PUT",

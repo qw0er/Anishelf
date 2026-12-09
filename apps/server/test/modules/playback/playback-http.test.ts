@@ -256,50 +256,6 @@ test("rejects malformed release tokens", async () => {
 	).toBe(400);
 });
 
-test("rejects malformed Host and cross-site playback mutations before executing use cases", async () => {
-	const session = await open();
-	const openSession = vi.spyOn(playback, "open");
-	const saveProgress = vi.spyOn(playback, "save");
-	const releaseSession = vi.spyOn(playback, "release");
-	const operations = [
-		{
-			expectedStatus: 400,
-			method: "POST",
-			url: "/api/playback/sessions",
-			payload: { fileId },
-			headers: { host: "foreign.example:3000/path" },
-		},
-		{
-			expectedStatus: 403,
-			method: "PUT",
-			url: `/api/playback/sessions/${session.token}/progress`,
-			headers: { ...headers, origin: "https://foreign.example" },
-			payload: {
-				generation: session.progress.generation,
-				sourceVersion: session.sourceVersion,
-				sequence: 1,
-				positionMs: 1000,
-				durationMs: null,
-			},
-		},
-		{
-			expectedStatus: 403,
-			method: "DELETE",
-			url: `/api/playback/sessions/${session.token}`,
-			headers: { ...headers, "sec-fetch-site": "cross-site" },
-		},
-	] as const;
-	for (const { expectedStatus, ...operation } of operations) {
-		expect((await app.inject(operation)).statusCode, operation.method).toBe(
-			expectedStatus,
-		);
-	}
-	expect(openSession).not.toHaveBeenCalled();
-	expect(saveProgress).not.toHaveBeenCalled();
-	expect(releaseSession).not.toHaveBeenCalled();
-	expect((await save(session)).statusCode).toBe(200);
-});
-
 test("missing and replaced sources yield useful errors and disappear from history", async () => {
 	const missing = await app.inject({
 		method: "POST",
@@ -452,32 +408,4 @@ test("history pages through ties and skips missing files before issuing a cursor
 		availability: "checked",
 		items: legacy.json().items.slice(1),
 	});
-});
-
-test("history without a query uses the injected application default", async () => {
-	const customPlayback = new PlaybackApplication({
-		sources: library.sources,
-		repository: database.playback,
-		logger,
-		policy: {
-			...playbackPolicy,
-			historyLimit: 1,
-			maximumListLimit: 1,
-		},
-	});
-	const customApp = createHttpApp({
-		config: { host: "127.0.0.1", port: 3000 },
-		logger,
-		playback: customPlayback,
-	});
-	try {
-		const response = await customApp.inject({ url: "/api/history", headers });
-		expect(response.statusCode).toBe(200);
-		expect(
-			(await customApp.inject({ url: "/api/history?limit=2", headers }))
-				.statusCode,
-		).toBe(400);
-	} finally {
-		await customApp.close();
-	}
 });

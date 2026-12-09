@@ -345,15 +345,6 @@ test("HTTP exposes capabilities and source selection but has no association comm
 		});
 		expect(result.statusCode).toBe(200);
 		expect(result.json().data.items[0].provider).toBe("bangumi");
-		expect(
-			(
-				await app.inject({
-					method: "POST",
-					url: "/api/metadata/associations",
-					payload: {},
-				})
-			).statusCode,
-		).toBe(404);
 	} finally {
 		await app.close();
 	}

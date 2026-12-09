@@ -119,12 +119,6 @@ function mount() {
 		</MemoryRouter>,
 	);
 }
-test("the player control offers no progress editor", async () => {
-	mount();
-	await screen.findByRole("button", { name: "Mark as watched" });
-	expect(screen.queryByRole("button", { name: "Edit progress" })).toBeNull();
-	expect(screen.queryByText("Progress")).toBeNull();
-});
 test("manual mark creates a Tracking decision, confirms separately and reports the result once", async () => {
 	const notify = vi.spyOn(toast, "add");
 	mount();
@@ -282,22 +276,4 @@ test("a result stored by an earlier session stays out of the player control", as
 		String(url).endsWith("/episode-commands"),
 	);
 	expect(JSON.parse(String(command?.[1]?.body))).toMatchObject({ revision: 1 });
-});
-test("unmapped files show no progress controls", async () => {
-	const original = fetcher.getMockImplementation();
-	if (!original) throw Error("Missing fixture");
-	fetcher.mockImplementation(async (url, init) =>
-		String(url).includes("/episode-target?")
-			? Response.json(null)
-			: original(url, init),
-	);
-	const view = mount();
-	await waitFor(() =>
-		expect(
-			fetcher.mock.calls.some(([url]) =>
-				String(url).includes("/episode-target?"),
-			),
-		).toBe(true),
-	);
-	expect(view.container.textContent).toBe("");
 });

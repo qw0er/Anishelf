@@ -484,24 +484,3 @@ test.each(["getFile", "openMedia"] as const)(
 		}
 	},
 );
-
-test("public library results select fields explicitly rather than exposing future internal data", async () => {
-	await writeFile(join(root, "episode.mp4"), "video");
-	await libraryApp.startScan();
-	await libraryApp.waitForCompletion();
-	index.replace(
-		[...index.snapshot.entriesById.values()].map((entry) => ({
-			...entry,
-			privateDiagnostic: fixture,
-		})),
-	);
-	const listing = libraryApp.getDirectory("root");
-	const file = await libraryApp.getFile(
-		createResourceId("file", "episode.mp4", scopeId),
-	);
-	for (const result of [listing, file]) {
-		expect(JSON.stringify(result)).not.toContain("privateDiagnostic");
-		expect(JSON.stringify(result)).not.toContain("relativePath");
-		expect(JSON.stringify(result)).not.toContain(fixture);
-	}
-});

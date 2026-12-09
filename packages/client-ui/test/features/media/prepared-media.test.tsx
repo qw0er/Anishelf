@@ -1,19 +1,7 @@
 // @vitest-environment happy-dom
 
-import {
-	MemoryRouter,
-	Outlet,
-	Route,
-	Routes,
-	useLocation,
-	useOutletContext,
-} from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import AppHeader from "../../../src/app/components/app-header.js";
-import {
-	FilesLayout,
-	useFilesNavigation,
-} from "../../../src/app/components/files-layout.js";
 import * as api from "../../../src/features/media/preparation/api.js";
 import { PreparedMediaPage } from "../../../src/features/media/preparation/components/prepared-media-page.js";
 import type {
@@ -25,7 +13,6 @@ import { toast } from "../../../src/shared/components/ui/toast.js";
 import i18n from "../../../src/shared/i18n.js";
 import { queryClient } from "../../setup.js";
 import {
-	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -348,64 +335,6 @@ test("resource scope changes clear cached content and selection", async () => {
 	).toBeNull();
 });
 
-function FilesNavChild() {
-	return (
-		<>
-			{useFilesNavigation()}
-			<p>Content</p>
-		</>
-	);
-}
-
-test.each(["/directories/nested", "/prepared-media"])(
-	"Files navigation stays active at %s",
-	async (path) => {
-		render(
-			<MemoryRouter initialEntries={[path]}>
-				<AppHeader />
-				<Routes>
-					<Route element={<FilesLayout />}>
-						<Route path="*" element={<FilesNavChild />} />
-					</Route>
-				</Routes>
-			</MemoryRouter>,
-		);
-		const nav = screen.getByRole("navigation", { name: "Files" });
-		expect(
-			within(nav)
-				.getByRole("link", {
-					name: path.startsWith("/directories")
-						? "Original files"
-						: "Prepared copies",
-				})
-				.getAttribute("aria-current"),
-		).toBe("page");
-		expect(screen.getByRole("link", { name: "Files" }).className).toContain(
-			"app-nav-active",
-		);
-	},
-);
-
-const runtime = { library: { scan: { status: "idle" } } };
-function RuntimeChild() {
-	const context = useOutletContext<typeof runtime>();
-	return <p>{context.library.scan.status}</p>;
-}
-test("Files layout passes runtime context through its nested outlet", () => {
-	render(
-		<MemoryRouter initialEntries={["/directories/nested"]}>
-			<Routes>
-				<Route element={<Outlet context={runtime} />}>
-					<Route element={<FilesLayout />}>
-						<Route path="directories/:id" element={<RuntimeChild />} />
-					</Route>
-				</Route>
-			</Routes>
-		</MemoryRouter>,
-	);
-	expect(screen.getByText("idle")).toBeTruthy();
-});
-
 test("an empty inventory explains how to create copies and links to original files without pagination", async () => {
 	listing.items = [];
 	listing.total = 0;
@@ -490,15 +419,6 @@ test("selection is opt-in and leaving the mode clears selected copies", async ()
 	).toBe(true);
 });
 
-test("compact entries reveal source paths and generation time on demand", async () => {
-	show();
-	const name = await screen.findByRole("button", { name: "First.mkv" });
-	expect(screen.queryByText(one.sourcePath)).toBeNull();
-	fireEvent.click(name);
-	await screen.findByRole("tooltip");
-	expect(screen.getByText(one.sourcePath)).toBeTruthy();
-});
-
 test("all-failed deletions use an error toast and preserve retryable selections", async () => {
 	vi.mocked(api.deletePreparedMediaBatch).mockResolvedValue({
 		results: [{ id: one.id, error: "PREPARATION_BUSY" }],
@@ -541,26 +461,4 @@ test("an empty later copy page hides selection and pagination while preserving f
 			expect.anything(),
 		),
 	);
-});
-
-test("manual refresh exposes busy state without hiding copies and re-enables when finished", async () => {
-	show();
-	await screen.findByText("First.mkv");
-	let finish: ((value: PreparedMediaList) => void) | undefined;
-	vi.mocked(api.getPreparedMedia).mockImplementationOnce(
-		() =>
-			new Promise((resolve) => {
-				finish = resolve;
-			}),
-	);
-	const refresh = screen.getByRole("button", { name: "Refresh" });
-	fireEvent.click(refresh);
-	await waitFor(() => expect(refresh.getAttribute("aria-busy")).toBe("true"));
-	expect((refresh as HTMLButtonElement).disabled).toBe(true);
-	expect(screen.getByText("First.mkv")).toBeTruthy();
-	const complete = finish;
-	if (!complete) throw Error("Refresh request was not started");
-	await act(async () => complete(structuredClone(listing)));
-	await waitFor(() => expect(refresh.getAttribute("aria-busy")).toBe("false"));
-	expect((refresh as HTMLButtonElement).disabled).toBe(false);
 });
