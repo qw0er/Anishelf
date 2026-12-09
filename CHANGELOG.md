@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.7
+
+### Changed
+
+- Upgrade `libmedia-react-player` to `1.7.2` to display the loading spinner
+  during player startup and guard styled subtitle loading.
+
+### Removed
+
+- Retire remaining v2.x legacy compatibility shims for v1 preparation snapshots,
+  session records without a generation, pre-manifest review download records,
+  legacy `waiting` Jackett bootstrap phases, and desktop `tray.json` migration.
+
 ## 3.0.6
 
 ### Fixed
