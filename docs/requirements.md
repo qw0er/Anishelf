@@ -81,6 +81,9 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | M08 | Read per-episode metadata and display episode titles on anime detail pages | Not started | Deferred | [Per-episode metadata and detail-page titles](#per-episode-metadata-m08); no active iteration assigned | — |
 | M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
 | M11 | View upcoming broadcast schedule across currently watching anime | Not started | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
+| M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
+| M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
+| M14 | Optimize cross-database correspondence with offline ID mapping datasets | Not started | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14) | — |
 
 See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
 
@@ -166,6 +169,24 @@ mobile screens as well as with keyboard navigation. Validate chronological
 grouping, time-zone display, freshness and unconfirmed states, provider capability
 differences, refresh failure recovery and navigation context preservation.
 
+#### Additional Vertical Anime Providers (M12)
+
+Expand support for single-season vertical anime databases beyond AniList and Bangumi—prioritizing MyAnimeList (MAL) for broader international tracking coverage, while evaluating other vertical databases (such as AniDB or Kitsu) selectively according to API constraints, rate limits and community value.
+
+Each vertical provider must preserve capability honesty rather than inventing unsupported fields, keep permanent local work identities isolated per source, and isolate authentication, rate-limit and outage handling so one provider's failure never blocks local browsing or other providers. Vertical providers may also participate as auxiliary peers in verified cross-source enrichment without altering primary work identities or manual associations.
+
+#### Supplemental Metadata Sources (M13)
+
+Support enrichment-only sources that complement vertical anime providers without becoming primary catalog or tracking providers—for example, TMDB for multilingual episode titles, descriptions, episode stills and clean artwork; Fanart.tv for clear logos and artwork; and Syoboi Calendar for precise Japanese broadcast schedules and delay updates.
+
+Restrict supplemental sources to the specific capabilities they provide and handle structural model differences explicitly (such as multi-season TV entries, specials seasons and episode offsets) instead of assuming 1:1 numbering with single-season anime entries. Outages, missing capabilities or ambiguous alignments must degrade gracefully to the primary work's own metadata, and cached enrichments must retain verifiable provenance so stale or invalidated evidence refreshes cleanly.
+
+#### Cross-database ID Mapping (M14)
+
+Incorporate maintained cross-database ID mapping datasets (such as community anime ID maps linking AniList, Bangumi, MAL, AniDB and TMDB with season and episode offsets, as well as `bangumi-data`) as an internal correspondence evidence layer rather than user-facing providers.
+
+Resolve cross-source correspondence in layered priority: explicit user-confirmed links take highest precedence, followed by verified offline ID mappings (cross-checked against source metadata to guard against stale or erroneous community entries), and falling back to live cross-source search with bidirectional uniqueness verification for newly airing or unmapped works. Offline mappings reduce redundant online searches and enable season/offset alignment, while never merging permanent work identities or writing unconfirmed cross-source tracking updates to external accounts; unavailable or outdated mapping datasets must degrade cleanly.
+
 ### 2.3 Web Playback and Subtitles
 
 | ID | Item | Delivery | Status | Details | First release |
@@ -213,10 +234,24 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 | W09 | Rate works through the connected tracking service | Not started | Optional | Read and update the work's rating using the connected provider | — |
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
+| W13 | Manually bind works across providers to the connected external tracking service | Not started | Planned | [Manual cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13) | — |
+| W14 | Maintain low-priority local work tracking as an optional fallback below cloud tracking | Not started | Optional | [Local fallback tracking](#local-fallback-tracking-w14) | — |
 
 #### Delivery Notes (W)
 
 - See [shared playback history (W06)](implemented-requirements.md#shared-playback-history-and-resume-w06-c05) for supported clients. Dedicated mobile client integration is tracked under C08.
+
+#### Manual Cross-Provider Tracking Binding (W13)
+
+Under Anishelf's cloud-first tracking model, works from the same provider as the connected external tracking account sync automatically, while works whose primary metadata comes from another provider require an explicit user-confirmed binding to a target entry on the connected tracking service. Persist confirmed bindings in durable storage, with an optional episode offset when numbering differs between sources.
+
+Cross-database correspondence and offline ID mapping (M14) may recommend candidate targets alongside direct search or ID/URL lookup, but automatic matching must never write unconfirmed cross-source updates to external tracking accounts. Users must be able to inspect, replace or remove a binding without altering the work's primary metadata identity or losing local playback history.
+
+#### Local Fallback Tracking (W14)
+
+Optionally maintain lightweight local work-level tracking state (viewing status and episode progress) strictly as a lower-priority fallback below cloud tracking. Whenever an external tracking account is connected and the work resolves to a same-provider or confirmed cross-provider target (W13), cloud tracking remains the authoritative source of truth; local fallback state must never silently overwrite cloud progress or introduce automatic bidirectional conflict merging.
+
+Local fallback tracking applies when no external tracking account is connected or when a work has no confirmed cloud target. If a user later connects a cloud account or confirms a cross-provider binding, cloud tracking takes precedence without destructive data loss.
 
 ### 2.5 Subscriptions and Resource Discovery
 
