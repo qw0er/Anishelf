@@ -44,6 +44,7 @@ export function PaginationControls({
 	const canJump =
 		knownTotalPages !== undefined && (knownTotalPages > 1 || page > 1);
 	const [draft, setDraft] = useState(String(page));
+	const isModified = canJump && draft.trim() !== String(page);
 
 	useEffect(() => {
 		setDraft(String(page));
@@ -70,58 +71,81 @@ export function PaginationControls({
 	}
 
 	return (
-		<Pagination className="justify-start" aria-label={label}>
-			<PaginationContent className="flex-wrap gap-2">
-				<PaginationItem>
-					<Button
-						variant="outline"
-						disabled={page <= 1 || fetching}
-						onClick={() => onPage(page - 1)}
-					>
-						{t("pagination.previous")}
-					</Button>
-				</PaginationItem>
-				<PaginationItem aria-live="polite" className="text-sm tabular-nums">
-					{knownTotalPages !== undefined
-						? t("pagination.pageOf", { page, totalPages: knownTotalPages })
-						: t("pagination.page", { page })}
-				</PaginationItem>
-				<PaginationItem>
-					<Button
-						variant="outline"
-						disabled={!hasNextPage || fetching}
-						onClick={() => onPage(page + 1)}
-					>
-						{t("pagination.next")}
-					</Button>
-				</PaginationItem>
-				{canJump && (
+		<Pagination aria-label={label}>
+			<span className="sr-only" aria-live="polite">
+				{knownTotalPages !== undefined
+					? t("pagination.pageOf", { page, totalPages: knownTotalPages })
+					: t("pagination.page", { page })}
+			</span>
+			<form noValidate onSubmit={handleJumpSubmit}>
+				<PaginationContent className="flex-wrap justify-center gap-2">
 					<PaginationItem>
-						<form
-							className="flex items-center gap-1.5"
-							noValidate
-							onSubmit={handleJumpSubmit}
+						<Button
+							type="button"
+							variant="outline"
+							disabled={page <= 1 || fetching}
+							onClick={() => onPage(page - 1)}
 						>
-							<Input
-								id={jumpInputId}
-								type="number"
-								inputMode="numeric"
-								min={1}
-								max={knownTotalPages}
-								step={1}
-								className="w-20 text-center tabular-nums"
-								aria-label={t("pagination.jumpLabel")}
-								value={draft}
+							{t("pagination.previous")}
+						</Button>
+					</PaginationItem>
+					<PaginationItem className="flex items-center gap-1.5">
+						{canJump ? (
+							<>
+								<Input
+									id={jumpInputId}
+									type="text"
+									inputMode="numeric"
+									className="w-14 px-2 text-center tabular-nums"
+									aria-label={t("pagination.jumpLabel")}
+									value={draft}
+									disabled={fetching}
+									onChange={(event) => setDraft(event.target.value)}
+									onKeyDown={(event) => {
+										if (event.key === "Escape") {
+											setDraft(String(page));
+										}
+									}}
+								/>
+								<span
+									aria-hidden="true"
+									className="text-sm text-muted-foreground tabular-nums"
+								>
+									/ {knownTotalPages}
+								</span>
+							</>
+						) : (
+							<span aria-hidden="true" className="px-1 text-sm tabular-nums">
+								{knownTotalPages !== undefined
+									? `${page} / ${knownTotalPages}`
+									: page}
+							</span>
+						)}
+					</PaginationItem>
+					<PaginationItem>
+						{isModified ? (
+							<Button
+								type="submit"
+								variant="outline"
+								className="min-w-18"
 								disabled={fetching}
-								onChange={(event) => setDraft(event.target.value)}
-							/>
-							<Button type="submit" variant="outline" disabled={fetching}>
+							>
 								{t("pagination.jumpAction")}
 							</Button>
-						</form>
+						) : (
+							<Button
+								type="button"
+								variant="outline"
+								className="min-w-18"
+								disabled={!hasNextPage || fetching}
+								onClick={() => onPage(page + 1)}
+							>
+								{t("pagination.next")}
+							</Button>
+						)}
 					</PaginationItem>
-				)}
-			</PaginationContent>
+				</PaginationContent>
+			</form>
 		</Pagination>
 	);
 }
