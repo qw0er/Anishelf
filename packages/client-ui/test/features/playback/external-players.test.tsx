@@ -40,7 +40,7 @@ const file = {
 		parentId: "root",
 		name: "Episode.mp4",
 		sizeBytes: 10,
-		modifiedAt: "date",
+		modifiedAt: 0,
 		mimeType: "video/mp4",
 	},
 	originalMediaUrl: "/api/media/file_123",

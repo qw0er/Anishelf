@@ -37,7 +37,7 @@ test("a directory uses one metadata batch and no file task/detail requests befor
 		id: `f${index}`,
 		name: `Episode ${index}.mp4`,
 		parentId: "root",
-		modifiedAt: "today",
+		modifiedAt: 0,
 		sizeBytes: 100,
 		mimeType: "video/mp4",
 	}));

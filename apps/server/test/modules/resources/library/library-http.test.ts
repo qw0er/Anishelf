@@ -157,7 +157,7 @@ test("scans, navigates direct children, and reflects repeat/add/remove scans", a
 			name: "nested.mp4",
 			sourceVersion: expect.any(String),
 			sizeBytes: 6,
-			modifiedAt: expect.any(String),
+			modifiedAt: expect.any(Number),
 			mimeType: "video/mp4",
 		},
 	]);

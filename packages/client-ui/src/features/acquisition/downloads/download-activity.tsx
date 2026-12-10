@@ -17,6 +17,7 @@ import { Progress } from "../../../shared/components/ui/progress.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
+import { formatDateTime } from "../../../shared/lib/time.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
 import { SubscriptionSchedule } from "../subscriptions/subscription-schedule.js";
 import {
@@ -433,9 +434,10 @@ export function DownloadActivityPanel({
 								<div className="space-y-2 text-sm">
 									<p className="text-muted-foreground">
 										{t("acquisition.subscription.lastDiscovery", {
-											time: new Date(
+											time: formatDateTime(
 												releases.data.discovery.checkedAt,
-											).toLocaleString(i18n.language),
+												i18n.language,
+											),
 										})}
 									</p>
 									{releases.data.discovery.attempts.map((attempt) => (

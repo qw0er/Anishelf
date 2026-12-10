@@ -242,7 +242,7 @@ test("details hide upcoming empty episodes while retaining playable files and un
 					items: [2, 3].map((episode) => ({
 						id: String(episode),
 						episode,
-						airingAt: Math.floor(Date.now() / 1000) + 86400,
+						airingAt: Date.now() + 86_400_000,
 					})),
 					page: 1,
 					perPage: 25,
@@ -296,12 +296,12 @@ test("airing pagination shows future plans while omitting future download rows",
 									{
 										id: "ep2",
 										episode: 2,
-										airingAt: Math.floor(Date.now() / 1000) - 86400,
+										airingAt: Date.now() - 86_400_000,
 									},
 									{
 										id: "ep3",
 										episode: 3,
-										airingAt: Math.floor(Date.now() / 1000) + 86400,
+										airingAt: Date.now() + 86_400_000,
 									},
 								],
 					page,

@@ -1,5 +1,9 @@
 import { Type } from "typebox";
-import { NonnegativeIntegerSchema, ResourceIdSchema } from "./common.ts";
+import {
+	EpochMsSchema,
+	NonnegativeIntegerSchema,
+	ResourceIdSchema,
+} from "./common.ts";
 
 export const ScanWarningSummaryDtoSchema = Type.Object(
 	{ count: NonnegativeIntegerSchema, messages: Type.Array(Type.String()) },
@@ -18,7 +22,7 @@ export const LibraryIssueDtoSchema = Type.Object(
 );
 const scanFields = {
 	id: Type.String(),
-	startedAt: Type.String(),
+	startedAt: EpochMsSchema,
 	visitedCount: NonnegativeIntegerSchema,
 	matchedCount: NonnegativeIntegerSchema,
 	warnings: ScanWarningSummaryDtoSchema,
@@ -32,7 +36,7 @@ export const ScanStateDtoSchema = Type.Union([
 		{
 			...scanFields,
 			status: Type.Literal("completed"),
-			finishedAt: Type.String(),
+			finishedAt: EpochMsSchema,
 		},
 		{ additionalProperties: false },
 	),
@@ -40,7 +44,7 @@ export const ScanStateDtoSchema = Type.Union([
 		{
 			...scanFields,
 			status: Type.Literal("cancelled"),
-			finishedAt: Type.String(),
+			finishedAt: EpochMsSchema,
 		},
 		{ additionalProperties: false },
 	),
@@ -48,7 +52,7 @@ export const ScanStateDtoSchema = Type.Union([
 		{
 			...scanFields,
 			status: Type.Literal("failed"),
-			finishedAt: Type.String(),
+			finishedAt: EpochMsSchema,
 			error: LibraryIssueDtoSchema,
 		},
 		{ additionalProperties: false },
@@ -70,7 +74,7 @@ export const FileDtoSchema = Type.Object(
 		parentId: ResourceIdSchema,
 		name: Type.String(),
 		sizeBytes: Type.Number({ minimum: 0 }),
-		modifiedAt: Type.String(),
+		modifiedAt: EpochMsSchema,
 		mimeType: Type.String(),
 		sourceVersion: Type.Optional(Type.String()),
 	},

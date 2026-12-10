@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import { SyntaxValidator } from "fast-xml-validator";
+import { parseDateMs } from "../../../../shared/time.js";
 import {
 	sourcePolicy as policy,
 	type SourceEntry,
@@ -110,7 +111,7 @@ export function parseRss(xml: string): SourceEntry[] {
 					? `download:${downloadUrl}`
 					: `entry:${guid || link || title}`;
 			const nestedTorrent = object(item.torrent);
-			const published = Date.parse(
+			const published = parseDateMs(
 				text(item.pubDate) || text(nestedTorrent.pubDate),
 			);
 			const seedersText =
@@ -127,7 +128,7 @@ export function parseRss(xml: string): SourceEntry[] {
 				seeders,
 				observationId: digest(guid || link || identity),
 				title,
-				publishedAt: Number.isFinite(published) ? published : null,
+				publishedAt: published,
 				downloadUrl,
 				hash,
 			};

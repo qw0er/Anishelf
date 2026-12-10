@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { LocalWorkDetailResponse } from "../../../../shared/api/contracts.js";
 import { Artwork } from "../../../../shared/components/artwork.js";
-import { airedEpisodeCount, fuzzyDate } from "../detail-format.js";
+import { formatFuzzyDate } from "../../../../shared/lib/time.js";
+import { airedEpisodeCount } from "../detail-format.js";
 
 export function WorkMetadataHeader({
 	data,
@@ -34,8 +35,8 @@ export function WorkMetadataHeader({
 		airedCount === undefined
 			? airedEpisodeCount(info, metadata.fetchedAt)
 			: airedCount;
-	const startDate = fuzzyDate(info.startDate);
-	const endDate = fuzzyDate(info.endDate);
+	const startDate = formatFuzzyDate(info.startDate);
+	const endDate = formatFuzzyDate(info.endDate);
 	const airedValue =
 		aired === null
 			? null

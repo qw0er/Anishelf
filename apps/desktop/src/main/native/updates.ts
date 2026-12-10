@@ -92,7 +92,7 @@ export class DesktopUpdateChecker {
 			if (response.status === 404)
 				return {
 					status: "no-release",
-					checkedAt: new Date().toISOString(),
+					checkedAt: Date.now(),
 					latest: null,
 				};
 			throw new Error(`GitHub returned HTTP ${response.status}.`);
@@ -115,7 +115,7 @@ export class DesktopUpdateChecker {
 
 		const tag = encodeURIComponent(release.tag_name);
 		const result = {
-			checkedAt: new Date().toISOString(),
+			checkedAt: Date.now(),
 			latest: { version: release.tag_name, url: `${releasesUrl}/tag/${tag}` },
 		};
 		if (!this.build.stable || !valid(this.build.version))

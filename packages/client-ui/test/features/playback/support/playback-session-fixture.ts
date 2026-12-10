@@ -22,7 +22,7 @@ export const session: PlaybackSessionResponse = {
 		parentId: "root",
 		name: "Video.mp4",
 		sizeBytes: 100,
-		modifiedAt: "date",
+		modifiedAt: 0,
 		mimeType: "video/mp4",
 	},
 	progress: {

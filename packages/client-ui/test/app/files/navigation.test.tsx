@@ -31,14 +31,14 @@ test("Files searches the current directory and sorts files while keeping directo
 				id: "a",
 				name: "Episode 2.mp4",
 				sizeBytes: 200,
-				modifiedAt: "2026-01-02T00:00:00.000Z",
+				modifiedAt: Date.UTC(2026, 0, 2),
 			},
 			{
 				...file.file,
 				id: "b",
 				name: "Episode 10.mp4",
 				sizeBytes: 100,
-				modifiedAt: "2026-01-01T00:00:00.000Z",
+				modifiedAt: Date.UTC(2026, 0, 1),
 			},
 		],
 	});

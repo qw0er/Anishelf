@@ -22,6 +22,7 @@ import {
 } from "../../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
+import { formatDateTime } from "../../../../shared/lib/time.js";
 import { libraryReturnPath } from "../../../../shared/navigation.js";
 import { airingQuery } from "../../metadata/public.js";
 import {
@@ -330,9 +331,7 @@ function LocalWorkDetail({
 					<div className="space-y-1 px-1 text-xs text-muted-foreground">
 						<p>
 							{t("anime.metadataUpdated", {
-								time: new Date(metadata.fetchedAt).toLocaleString(
-									i18n.language,
-								),
+								time: formatDateTime(metadata.fetchedAt, i18n.language),
 							})}
 						</p>
 						{metadata.stale && <p role="status">{t("anime.stale")}</p>}

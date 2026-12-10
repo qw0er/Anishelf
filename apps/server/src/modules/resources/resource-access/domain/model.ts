@@ -4,7 +4,7 @@ export interface FileInfo {
 	parentId: string;
 	name: string;
 	sizeBytes: number;
-	modifiedAt: string;
+	modifiedAt: number;
 	mimeType: string;
 	sourceVersion?: string;
 }

@@ -1,5 +1,5 @@
-/** ISO 8601 UTC timestamp serialized as a string. */
-export type Timestamp = string;
+/** Unix epoch timestamp in milliseconds. */
+export type Timestamp = number;
 
 export interface ScanWarningSummary {
 	count: number;

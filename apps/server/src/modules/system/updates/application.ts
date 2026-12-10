@@ -64,7 +64,7 @@ export class UpdateChecker {
 				signal: AbortSignal.timeout(10_000),
 			},
 		);
-		const checkedAt = new Date().toISOString();
+		const checkedAt = Date.now();
 		let result: UpdateCheck;
 		if (response.status === 404)
 			result = { status: "no-release", checkedAt, latest: null };

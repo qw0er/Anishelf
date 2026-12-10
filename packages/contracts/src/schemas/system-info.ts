@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { EpochMsSchema } from "./common.ts";
 
 export const BuildInfoSchema = Type.Object({
 	version: Type.String(),
@@ -9,7 +10,7 @@ export const BuildInfoSchema = Type.Object({
 		Type.Literal("testing"),
 		Type.Literal("development"),
 	]),
-	builtAt: Type.Union([Type.String(), Type.Null()]),
+	builtAt: Type.Union([EpochMsSchema, Type.Null()]),
 });
 export const UpdateCheckSchema = Type.Object({
 	status: Type.Union([
@@ -19,7 +20,7 @@ export const UpdateCheckSchema = Type.Object({
 		Type.Literal("uncomparable"),
 		Type.Literal("no-release"),
 	]),
-	checkedAt: Type.String(),
+	checkedAt: EpochMsSchema,
 	latest: Type.Union([
 		Type.Object({ version: Type.String(), url: Type.String() }),
 		Type.Null(),

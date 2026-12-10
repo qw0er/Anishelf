@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { formatDateTime } from "../../../shared/lib/time.js";
 export function TrackingRefreshHint({
 	snapshot,
 	refreshing,
@@ -15,7 +16,7 @@ export function TrackingRefreshHint({
 			{snapshot?.fetchedAt != null && (
 				<span>
 					{t("trackingList.updatedAt", {
-						time: new Date(snapshot.fetchedAt).toLocaleString(i18n.language),
+						time: formatDateTime(snapshot.fetchedAt, i18n.language),
 					})}
 				</span>
 			)}

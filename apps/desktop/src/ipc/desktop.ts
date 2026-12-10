@@ -53,7 +53,7 @@ export interface DesktopUpdateCheck {
 		| "uncomparable"
 		| "no-release"
 		| "no-package";
-	checkedAt: string;
+	checkedAt: number;
 	latest: { version: string; url: string } | null;
 	downloads?: readonly { name: string; url: string }[];
 }

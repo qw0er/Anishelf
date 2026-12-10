@@ -4,6 +4,7 @@ import type { Logger } from "pino";
 import { type Static, type TSchema, Type } from "typebox";
 import { Check, Errors } from "typebox/value";
 import { buildInfo } from "../../../../platform/build-info.js";
+import { parseRetryAfterMs } from "../../../../shared/time.js";
 import {
 	BangumiError,
 	type BangumiMetadataApi,
@@ -95,17 +96,8 @@ export class BangumiClient implements BangumiMetadataApi {
 				await response.body?.cancel();
 				if (response.status === 429 || response.status >= 500) {
 					const raw = response.headers.get("Retry-After");
-					const seconds =
-						raw && /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : null;
-					const requested =
-						seconds === null
-							? Date.parse(raw ?? "")
-							: Date.now() + seconds * 1000;
-					this.retryAt = Math.max(
-						this.retryAt,
-						Date.now() + 60000,
-						Number.isFinite(requested) ? requested : 0,
-					);
+					const requested = parseRetryAfterMs(raw, Date.now(), 60_000);
+					this.retryAt = Math.max(this.retryAt, Date.now() + 60000, requested);
 					this.blockedCode =
 						response.status === 429 ? "rate-limited" : "unavailable";
 					this.options.logger.warn(

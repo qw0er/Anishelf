@@ -53,10 +53,7 @@ export function airedEpisodeCount(
 	if (input.status === "FINISHED") return input.episodeCount;
 	const next = input.nextAiringEpisode;
 	if (!next) return null;
-	const aired = Math.max(
-		0,
-		next.episode - (next.airingAt * 1000 > now ? 1 : 0),
-	);
+	const aired = Math.max(0, next.episode - (next.airingAt > now ? 1 : 0));
 	return input.episodeCount === null
 		? aired
 		: Math.min(aired, input.episodeCount);

@@ -139,7 +139,7 @@ export class LibrarySynchronizer {
 				const progress: RunningScan = {
 					id: randomUUID(),
 					status: "running",
-					startedAt: new Date().toISOString(),
+					startedAt: Date.now(),
 					finishedAt: null,
 					visitedCount: 0,
 					matchedCount: 0,
@@ -189,7 +189,7 @@ export class LibrarySynchronizer {
 				},
 			);
 			if (entries === null || signal.aborted) return;
-			const finishedAt = new Date().toISOString();
+			const finishedAt = Date.now();
 			if (
 				!this.publish(settings, signal, () => {
 					this.options.index.replace(entries, finishedAt);
@@ -221,7 +221,7 @@ export class LibrarySynchronizer {
 			this.latest = {
 				...progress,
 				status: "failed",
-				finishedAt: new Date().toISOString(),
+				finishedAt: Date.now(),
 				error: {
 					code,
 					message:
@@ -244,7 +244,7 @@ export class LibrarySynchronizer {
 				this.latest = {
 					...progress,
 					status: "cancelled",
-					finishedAt: new Date().toISOString(),
+					finishedAt: Date.now(),
 				};
 				this.options.logger.info(
 					{

@@ -72,7 +72,7 @@ test("details expose the next scheduled episode for aired progress", async () =>
 	const detail = (await application.get(reference)).data;
 	expect(detail.nextAiringEpisode).toEqual({
 		episode: 8,
-		airingAt: 1700000000,
+		airingAt: 1700000000000,
 	});
 });
 
@@ -160,7 +160,7 @@ test("relations and airing keep pagination and do not infer episode catalogs", a
 		page: 2,
 		perPage: 10,
 		hasNextPage: false,
-		items: [{ id: "100", episode: 1, airingAt: 1700000000 }],
+		items: [{ id: "100", episode: 1, airingAt: 1700000000000 }],
 	});
 });
 
@@ -292,7 +292,7 @@ test("aired episode count uses provider status and the next scheduled episode", 
 			{
 				status: "RELEASING",
 				episodeCount: 12,
-				nextAiringEpisode: { episode: 8, airingAt: now / 1000 + 60 },
+				nextAiringEpisode: { episode: 8, airingAt: now + 60_000 },
 			},
 			now,
 		),
@@ -302,7 +302,7 @@ test("aired episode count uses provider status and the next scheduled episode", 
 			{
 				status: "RELEASING",
 				episodeCount: 12,
-				nextAiringEpisode: { episode: 8, airingAt: now / 1000 - 60 },
+				nextAiringEpisode: { episode: 8, airingAt: now - 60_000 },
 			},
 			now,
 		),

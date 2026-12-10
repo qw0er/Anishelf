@@ -16,7 +16,7 @@ const root: DirectoryEntry = {
 	name: "Media",
 	relativePath: "",
 };
-const scannedAt = "2026-09-28T12:00:00.000Z";
+const scannedAt = Date.parse("2026-09-28T12:00:00.000Z");
 function directory(name: string): DirectoryEntry {
 	return {
 		kind: "directory",
@@ -189,7 +189,7 @@ test.each([
 
 test("rejects an invalid scan timestamp without advancing revision", () => {
 	const index = new LibraryIndex();
-	expect(() => index.replace([root], "invalid time")).toThrow();
+	expect(() => index.replace([root], -1)).toThrow();
 	expect(index.revision).toBe(0);
 });
 

@@ -2,6 +2,7 @@ import { dirname, isAbsolute, sep, win32 } from "node:path";
 import { DomainError } from "../../../../shared/errors.js";
 import type { DeepReadonly } from "../../../../shared/policy.js";
 import { nameCollator } from "../../../../shared/sorting.js";
+import { isValidEpochMs } from "../../../../shared/time.js";
 import type {
 	DirectoryEntry,
 	FileEntry,
@@ -204,9 +205,9 @@ export class LibraryIndex {
 	/** Publish only after the complete candidate passes structural validation. */
 	replace(
 		entries: readonly LibraryEntry[],
-		scannedAt: Timestamp = new Date().toISOString(),
+		scannedAt: Timestamp = Date.now(),
 	): void {
-		if (!Number.isFinite(Date.parse(scannedAt))) invalidSnapshot();
+		if (!isValidEpochMs(scannedAt)) invalidSnapshot();
 		this.current = buildSnapshot(
 			entries,
 			this.current.revision + 1,

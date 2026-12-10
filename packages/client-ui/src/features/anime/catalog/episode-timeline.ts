@@ -18,12 +18,12 @@ export function confirmedEpisodeCount(
 	for (const page of pages) {
 		const cutoff = Math.min(now, page.fetchedAt);
 		for (const item of page.data.items) {
-			if (!page.stale && !page.refreshError && item.airingAt * 1000 > cutoff)
+			if (!page.stale && !page.refreshError && item.airingAt > cutoff)
 				upcoming = Math.min(upcoming, item.episode - 1);
 			if (
 				Number.isSafeInteger(item.episode) &&
 				item.episode > 0 &&
-				item.airingAt * 1000 <= cutoff
+				item.airingAt <= cutoff
 			)
 				count = Math.max(count ?? 0, item.episode);
 		}

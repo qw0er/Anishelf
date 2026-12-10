@@ -67,10 +67,13 @@ test.each([
 		version: "1.2.3",
 		commit: "abc123",
 		channel,
-		builtAt: "2026-10-24T00:00:00Z",
+		builtAt: Date.parse("2026-10-24T00:00:00Z"),
 	});
 });
-test("blocks mismatched release versions and untagged stable builds", () => {
+test("blocks mismatched release versions, untagged stable builds, and invalid build times", () => {
 	expect(build({ ANISHELF_BUILD_TAG: "v1.2.4" }).result.status).not.toBe(0);
 	expect(build({ ANISHELF_BUILD_CHANNEL: "stable" }).result.status).not.toBe(0);
+	expect(build({ ANISHELF_BUILD_TIME: "not-a-date" }).result.status).not.toBe(
+		0,
+	);
 });

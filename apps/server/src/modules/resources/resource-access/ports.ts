@@ -13,7 +13,7 @@ import type {
 } from "./domain/model.js";
 export interface ResourceFileMetadata {
 	sizeBytes: number;
-	modifiedAt: string;
+	modifiedAt: number;
 	mimeType: string;
 }
 

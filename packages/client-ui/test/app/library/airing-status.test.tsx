@@ -72,10 +72,10 @@ test("future plans lead with the nearest broadcast and aired history is collapse
 	render(
 		<Harness
 			data={schedule([
-				{ episode: 4, airingAt: now / 1000 + 600 },
-				{ episode: 1, airingAt: now / 1000 - 1200 },
-				{ episode: 3, airingAt: now / 1000 + 300 },
-				{ episode: 2, airingAt: now / 1000 - 600 },
+				{ episode: 4, airingAt: now + 600_000 },
+				{ episode: 1, airingAt: now - 1_200_000 },
+				{ episode: 3, airingAt: now + 300_000 },
+				{ episode: 2, airingAt: now - 600_000 },
 			])}
 		/>,
 	);
@@ -107,9 +107,9 @@ test("next metadata remains visible while early schedule pages contain only hist
 	metadata.stale = false;
 	metadata.data.nextAiringEpisode = {
 		episode: 100,
-		airingAt: now / 1000 + 3600,
+		airingAt: now + 3_600_000,
 	};
-	const data = schedule([{ episode: 1, airingAt: now / 1000 - 3600 }]);
+	const data = schedule([{ episode: 1, airingAt: now - 3_600_000 }]);
 	data.data.hasNextPage = true;
 	render(<Harness data={data} metadata={metadata} />);
 	expect(screen.getByText("Episode 100")).toBeTruthy();
@@ -122,7 +122,7 @@ test("next metadata remains visible while early schedule pages contain only hist
 test("elapsed plans await confirmation at airtime and only refreshed evidence moves them to history", async () => {
 	vi.useFakeTimers();
 	vi.setSystemTime(now);
-	const data = schedule([{ episode: 3, airingAt: now / 1000 + 1 }]);
+	const data = schedule([{ episode: 3, airingAt: now + 1000 }]);
 	const view = render(<Harness data={data} />);
 	expect(screen.getByText("Next")).toBeTruthy();
 	await act(async () => {
@@ -147,7 +147,7 @@ test("cached future plans survive a failed refresh and remain unverified", () =>
 	vi.spyOn(Date, "now").mockReturnValue(now);
 	render(
 		<Harness
-			data={schedule([{ episode: 3, airingAt: now / 1000 + 300 }], {
+			data={schedule([{ episode: 3, airingAt: now + 300_000 }], {
 				stale: true,
 				refreshError: {
 					code: "unavailable",

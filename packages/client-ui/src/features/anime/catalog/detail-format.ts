@@ -43,19 +43,6 @@ export function releaseInfo(version: Version): string {
 		),
 	].join(" · ");
 }
-export function fuzzyDate(
-	date: LocalWorkDetailResponse["metadata"]["data"]["startDate"],
-): string | null {
-	if (!date?.year) return null;
-	return [
-		date.year,
-		date.month?.toString().padStart(2, "0"),
-		date.day?.toString().padStart(2, "0"),
-	]
-		.filter((value) => value !== null && value !== undefined)
-		.join("-");
-}
-
 export function airedEpisodeCount(
 	info: Pick<
 		MetadataDetailsResponse["data"],
@@ -67,10 +54,7 @@ export function airedEpisodeCount(
 	if (info.status === "FINISHED") return info.episodeCount;
 	const next = info.nextAiringEpisode;
 	if (!next) return null;
-	const aired = Math.max(
-		0,
-		next.episode - (next.airingAt * 1000 > now ? 1 : 0),
-	);
+	const aired = Math.max(0, next.episode - (next.airingAt > now ? 1 : 0));
 	return info.episodeCount === null
 		? aired
 		: Math.min(aired, info.episodeCount);

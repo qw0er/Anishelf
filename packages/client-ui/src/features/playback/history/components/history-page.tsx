@@ -20,6 +20,12 @@ import { RefreshButton } from "../../../../shared/components/ui/refresh-button.j
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
+import {
+	type DayBucket,
+	formatDateTime,
+	getDayBucket,
+	toIsoDateTime,
+} from "../../../../shared/lib/time.js";
 import { animePlayerPath, filePath } from "../../../../shared/navigation.js";
 import { historyQuery } from "../queries.js";
 
@@ -38,32 +44,20 @@ function isCompletedPlayback(
 }
 
 type HistoryItem = HistoryResponse["items"][number];
-type HistoryGroupKey = "today" | "yesterday" | "earlier";
 
 function groupHistoryItems(
 	items: readonly HistoryItem[],
-): { key: HistoryGroupKey; items: HistoryItem[] }[] {
-	const now = new Date();
-	const startOfToday = new Date(
-		now.getFullYear(),
-		now.getMonth(),
-		now.getDate(),
-	).getTime();
-	const startOfYesterday = startOfToday - 86_400_000;
-	const buckets: Record<HistoryGroupKey, HistoryItem[]> = {
+): { key: DayBucket; items: HistoryItem[] }[] {
+	const referenceDate = new Date();
+	const buckets: Record<DayBucket, HistoryItem[]> = {
 		today: [],
 		yesterday: [],
 		earlier: [],
 	};
 	for (const item of items) {
-		const viewedAt = item.progress.lastViewedAtMs;
-		if (viewedAt !== null && viewedAt >= startOfToday) {
-			buckets.today.push(item);
-		} else if (viewedAt !== null && viewedAt >= startOfYesterday) {
-			buckets.yesterday.push(item);
-		} else {
-			buckets.earlier.push(item);
-		}
+		buckets[getDayBucket(item.progress.lastViewedAtMs, referenceDate)].push(
+			item,
+		);
 	}
 	return (["today", "yesterday", "earlier"] as const)
 		.filter((key) => buckets[key].length > 0)
@@ -233,13 +227,14 @@ function HistoryInventory({
 															{progress.lastViewedAtMs !== null && (
 																<time
 																	className="shrink-0 text-xs text-muted-foreground tabular-nums"
-																	dateTime={new Date(
+																	dateTime={toIsoDateTime(
 																		progress.lastViewedAtMs,
-																	).toISOString()}
+																	)}
 																>
-																	{new Date(
+																	{formatDateTime(
 																		progress.lastViewedAtMs,
-																	).toLocaleString(i18n.language)}
+																		i18n.language,
+																	)}
 																</time>
 															)}
 														</div>

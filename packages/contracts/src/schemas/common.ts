@@ -18,6 +18,10 @@ export const NonnegativeIntegerSchema = Type.Integer({
 	minimum: 0,
 	maximum: Number.MAX_SAFE_INTEGER,
 });
+export const EpochMsSchema = Type.Integer({
+	minimum: 0,
+	maximum: Number.MAX_SAFE_INTEGER,
+});
 export const PositiveIntegerSchema = Type.Integer({
 	minimum: 1,
 	maximum: Number.MAX_SAFE_INTEGER,

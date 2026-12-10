@@ -69,7 +69,7 @@ test("returns current file metadata and a working same-origin playback URL", asy
 			parentId: expect.any(String),
 			name: "episode 01.MP4",
 			sizeBytes: 13,
-			modifiedAt: expect.any(String),
+			modifiedAt: expect.any(Number),
 			mimeType: "video/mp4",
 		},
 		originalMediaUrl: `/api/media/${id}`,

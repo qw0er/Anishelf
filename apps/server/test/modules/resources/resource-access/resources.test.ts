@@ -51,7 +51,8 @@ test("reads root and nested directories and preserves original files", async () 
 	try {
 		expect(file.sizeBytes).toBe(12);
 		expect(file.mimeType).toBe("video/mp4");
-		expect(new Date(file.modifiedAt).toISOString()).toBe(file.modifiedAt);
+		expect(Number.isSafeInteger(file.modifiedAt)).toBe(true);
+		expect(file.modifiedAt).toBeGreaterThanOrEqual(0);
 		expect(await file.handle.readFile("utf8")).toBe("sample-video");
 		await expect(file.handle.writeFile("modified")).rejects.toMatchObject({
 			code: "EBADF",

@@ -58,7 +58,7 @@ function accessError(cause: unknown): DomainError {
 function metadata(info: Stats, mimeType: string): ResourceFileMetadata {
 	return {
 		sizeBytes: info.size,
-		modifiedAt: info.mtime.toISOString(),
+		modifiedAt: Math.max(0, Math.floor(info.mtimeMs)),
 		mimeType,
 	};
 }
@@ -200,7 +200,7 @@ export class ResourceAccess {
 			.digest("base64url");
 		return {
 			sizeBytes: Number(info.size),
-			modifiedAt: new Date(Number(info.mtimeMs)).toISOString(),
+			modifiedAt: Math.max(0, Math.floor(Number(info.mtimeMs))),
 			mimeType: file.mimeType,
 			sourceVersion,
 		};

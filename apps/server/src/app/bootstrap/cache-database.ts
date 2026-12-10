@@ -7,8 +7,9 @@ import type { Logger } from "pino";
 /**
  * Bump when cached JSON payload formats change incompatibly without altering SQL DDL.
  * SQL DDL changes automatically invalidate the schema fingerprint.
+ * v2: metadata airingAt / next_airing_at normalized to epoch milliseconds.
  */
-const cacheSchemaVersion = 1;
+const cacheSchemaVersion = 2;
 
 const cacheSchema = `
 	CREATE TABLE IF NOT EXISTS media_inspections (
@@ -354,6 +355,44 @@ export function writeStagedLegacyCache(
 				acquisitionCandidates: 0,
 				acquisitionSourceDownloads: 0,
 			};
+			const normalizeLegacyAiringMs = (value: number): number =>
+				value < 100_000_000_000 ? value * 1000 : value;
+			const normalizeLegacySnapshotData = (
+				kind: string,
+				rawData: string,
+			): string => {
+				if (kind !== "detail" && kind !== "airing") return rawData;
+				const parsed = JSON.parse(rawData) as Record<string, unknown>;
+				if (
+					kind === "detail" &&
+					parsed.nextAiringEpisode &&
+					typeof parsed.nextAiringEpisode === "object"
+				) {
+					const next = parsed.nextAiringEpisode as {
+						episode?: unknown;
+						airingAt?: unknown;
+					};
+					if (typeof next.airingAt === "number") {
+						next.airingAt = normalizeLegacyAiringMs(next.airingAt);
+					}
+					return JSON.stringify(parsed);
+				}
+				if (kind === "airing" && Array.isArray(parsed.items)) {
+					for (const item of parsed.items) {
+						if (
+							item &&
+							typeof item === "object" &&
+							typeof (item as { airingAt?: unknown }).airingAt === "number"
+						) {
+							(item as { airingAt: number }).airingAt = normalizeLegacyAiringMs(
+								(item as { airingAt: number }).airingAt,
+							);
+						}
+					}
+					return JSON.stringify(parsed);
+				}
+				return rawData;
+			};
 			const insertSnapshot = cache.prepare(`
 				INSERT OR IGNORE INTO metadata_snapshots (
 					id, key, kind, fetched_at, expires_at, accessed_at,
@@ -385,7 +424,7 @@ export function writeStagedLegacyCache(
 					row.failure_code,
 					row.failure_message,
 					row.failure_retry_at,
-					row.data,
+					normalizeLegacySnapshotData(row.kind, row.data),
 				).changes;
 			}
 
@@ -425,7 +464,9 @@ export function writeStagedLegacyCache(
 					row.episode_count,
 					row.status,
 					row.next_airing_episode,
-					row.next_airing_at,
+					row.next_airing_at !== null
+						? normalizeLegacyAiringMs(row.next_airing_at)
+						: null,
 					row.cover_url,
 					row.fetched_at,
 					row.detail,

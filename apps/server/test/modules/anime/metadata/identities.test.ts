@@ -103,7 +103,7 @@ test("relations and airing snapshots use project references and episode identiti
 	);
 	const airing = await publicMetadata.airing(identity);
 	expect(airing.data.items).toEqual([
-		{ id: "1", episode: 1, airingAt: 1700000000 },
+		{ id: "1", episode: 1, airingAt: 1700000000000 },
 	]);
 	expect(publicMetadata.snapshot(airing.snapshotId).data).toEqual(airing.data);
 });

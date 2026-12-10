@@ -39,7 +39,7 @@ async function fixture() {
 			name: "episode.mp4",
 			relativePath: "episode.mp4",
 			sizeBytes: 0,
-			modifiedAt: "",
+			modifiedAt: 0,
 			mimeType: "video/mp4",
 		}),
 	};

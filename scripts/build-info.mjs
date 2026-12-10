@@ -38,11 +38,19 @@ if (
 		"Stable builds require a matching release tag; invalid build channel.",
 	);
 }
+function resolveBuildTime(raw) {
+	if (!raw) return Date.now();
+	const parsed = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+	if (!Number.isSafeInteger(parsed) || parsed < 0) {
+		throw new Error(`Invalid ANISHELF_BUILD_TIME: ${raw}`);
+	}
+	return parsed;
+}
 const info = {
 	version,
 	commit,
 	channel,
-	builtAt: process.env.ANISHELF_BUILD_TIME || new Date().toISOString(),
+	builtAt: resolveBuildTime(process.env.ANISHELF_BUILD_TIME?.trim()),
 };
 const workspaces =
 	process.argv[2] === "apps/desktop"

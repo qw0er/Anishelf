@@ -27,6 +27,7 @@
 		"class-variance-authority": "^0.7.1",
 		"cn": "^0.5.2",
 		"codemirror-json-schema": "^0.8.1",
+		"date-fns": "^4.4.0",
 		"i18next": "^27.2.11",
 		"libmedia-react-player": "1.7.3",
 		"lucide-react": "^1.87.0",

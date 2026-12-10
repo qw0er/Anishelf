@@ -20,6 +20,7 @@ import {
 } from "../../../shared/components/ui/collapsible.js";
 import { ExternalLink as ExternalAnchor } from "../../../shared/components/ui/external-link.js";
 import { toast } from "../../../shared/components/ui/toast.js";
+import { formatDateTime } from "../../../shared/lib/time.js";
 import type { ClientUpdateCheck } from "../../../shared/platform.js";
 
 const repository = "https://github.com/qw0er/Anishelf";
@@ -44,10 +45,10 @@ function BuildDetails({ label, info }: { label: string; info: BuildInfo }) {
 				v{info.version} · {info.channel}
 			</span>
 			{info.commit && <code className="break-all">{info.commit}</code>}
-			{info.builtAt && (
+			{info.builtAt !== null && (
 				<span>
 					{t("about.built", {
-						time: new Date(info.builtAt).toLocaleString(i18n.language),
+						time: formatDateTime(info.builtAt, i18n.language),
 					})}
 				</span>
 			)}
@@ -212,9 +213,7 @@ export function AboutSettings({
 							))}
 							<span className="text-xs text-muted-foreground">
 								{t("about.checked", {
-									time: new Date(updates.data.checkedAt).toLocaleString(
-										i18n.language,
-									),
+									time: formatDateTime(updates.data.checkedAt, i18n.language),
 								})}
 							</span>
 						</div>

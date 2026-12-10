@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { workKey, workReference } from "@anishelf/contracts/references";
 import { DomainError } from "../../../../../shared/errors.js";
 import { externalId } from "../../../../../shared/external-reference.js";
+import { parseDateMs } from "../../../../../shared/time.js";
 import { type BangumiClient, BangumiError } from "../../bangumi/public.js";
 import {
 	type TrackingLease,
@@ -68,8 +69,8 @@ function subjectId(mediaId: string) {
 }
 
 function toRemote(entry: Collection): TrackingRemoteState {
-	const updatedAt = Date.parse(entry.updated_at);
-	if (!Number.isFinite(updatedAt))
+	const updatedAt = parseDateMs(entry.updated_at);
+	if (updatedAt === null)
 		throw new TrackingProviderError("invalid-response", null);
 	return {
 		id: externalId("bangumi", String(entry.subject_id)),

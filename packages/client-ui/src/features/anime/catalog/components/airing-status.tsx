@@ -18,6 +18,12 @@ import {
 import { StatusBadge } from "../../../../shared/components/ui/status-badge.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
+import {
+	formatDate,
+	formatTime,
+	getShortTimeZoneName,
+	toIsoDateTime,
+} from "../../../../shared/lib/time.js";
 import { type AiringRecord, airingSchedule } from "../airing-schedule.js";
 
 export function AiringStatus({
@@ -42,9 +48,7 @@ export function AiringStatus({
 		now,
 	);
 	const boundary = Math.min(
-		...plans
-			.filter((item) => item.airingAt * 1000 > now)
-			.map((item) => item.airingAt * 1000),
+		...plans.filter((item) => item.airingAt > now).map((item) => item.airingAt),
 	);
 	useEffect(() => {
 		if (!Number.isFinite(boundary)) return;
@@ -58,11 +62,7 @@ export function AiringStatus({
 		plans.some((item) => item.stale) ||
 		history.some((item) => item.stale) ||
 		query.data?.pages.some((page) => page.stale || page.refreshError);
-	const timeZone = new Intl.DateTimeFormat(i18n.language, {
-		timeZoneName: "short",
-	})
-		.formatToParts(now)
-		.find((part) => part.type === "timeZoneName")?.value;
+	const timeZone = getShortTimeZoneName(now, i18n.language);
 	const refreshing =
 		query.isFetching || query.data?.pages.some((page) => page.refreshing);
 	return (
@@ -225,7 +225,6 @@ function AiringTable({
 				</thead>
 				<tbody className="divide-y">
 					{records.map((item) => {
-						const date = new Date(item.airingAt * 1000);
 						const isNext = planned && item === next;
 						return (
 							<tr
@@ -236,19 +235,22 @@ function AiringTable({
 									{t("player.episodeTitle", { number: item.episode })}
 								</th>
 								<td className="px-2 py-2 text-muted-foreground tabular-nums">
-									<time dateTime={date.toISOString()} className="grid gap-0.5">
+									<time
+										dateTime={toIsoDateTime(item.airingAt)}
+										className="grid gap-0.5"
+									>
 										<span>
-											{date.toLocaleDateString(i18n.language, {
+											{formatDate(item.airingAt, i18n.language, {
 												month: "short",
 												day: "numeric",
 												year: "numeric",
 											})}
 										</span>
 										<span>
-											{date.toLocaleDateString(i18n.language, {
+											{formatDate(item.airingAt, i18n.language, {
 												weekday: "short",
 											})}{" "}
-											{date.toLocaleTimeString(i18n.language, {
+											{formatTime(item.airingAt, i18n.language, {
 												hour: "2-digit",
 												minute: "2-digit",
 											})}

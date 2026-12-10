@@ -39,9 +39,7 @@ export function useEpisodeTimeline(
 		...[
 			metadata?.data.nextAiringEpisode?.airingAt,
 			...pages.flatMap((page) => page.data.items.map((item) => item.airingAt)),
-		]
-			.filter((time): time is number => time != null && time * 1000 > now)
-			.map((time) => time * 1000),
+		].filter((time): time is number => time != null && time > now),
 	);
 	useEffect(() => {
 		if (!Number.isFinite(boundary)) return;

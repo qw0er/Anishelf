@@ -149,7 +149,7 @@ export class MetadataCacheReader {
 		if (entry.kind === "airing") {
 			const next = Math.min(
 				...(entry.data as Page<AiringEpisode>).items
-					.map((item) => item.airingAt * 1000)
+					.map((item) => item.airingAt)
 					.filter((time) => time > entry.fetchedAt),
 			);
 			return Math.min(entry.expiresAt, next);

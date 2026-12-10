@@ -19,7 +19,7 @@ test("a stale failed refresh preserves confirmed rows and does not advance from 
 	metadata.stale = false;
 	metadata.data.episodeCount = null;
 	metadata.data.status = "RELEASING";
-	metadata.data.nextAiringEpisode = { episode: 4, airingAt: 3000 };
+	metadata.data.nextAiringEpisode = { episode: 4, airingAt: 3_000_000 };
 	const hook = renderHook(
 		({ snapshot }) => useEpisodeTimeline("remote", snapshot, [], []),
 		{ initialProps: { snapshot: metadata } },
@@ -32,7 +32,7 @@ test("a stale failed refresh preserves confirmed rows and does not advance from 
 		message: "Unavailable",
 		retryAt: null,
 	};
-	failed.data.nextAiringEpisode = { episode: 9, airingAt: 3000 };
+	failed.data.nextAiringEpisode = { episode: 9, airingAt: 3_000_000 };
 	hook.rerender({ snapshot: failed });
 	expect(hook.result.current.episodes).toHaveLength(3);
 });
@@ -47,7 +47,7 @@ test("an open detail invalidates its metadata and schedule at a known airtime", 
 	metadata.fetchedAt = Date.now();
 	metadata.stale = false;
 	metadata.data.status = "RELEASING";
-	metadata.data.nextAiringEpisode = { episode: 3, airingAt: 2001 };
+	metadata.data.nextAiringEpisode = { episode: 3, airingAt: 2_001_000 };
 	const hook = renderHook(
 		({ snapshot }) => useEpisodeTimeline("remote", snapshot, [], []),
 		{ initialProps: { snapshot: metadata } },

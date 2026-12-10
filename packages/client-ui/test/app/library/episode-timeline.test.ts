@@ -61,7 +61,7 @@ test("unknown totals use the confirmed aired range without inventing future plac
 	metadata.fetchedAt = now;
 	metadata.data.status = "RELEASING";
 	metadata.data.episodeCount = null;
-	metadata.data.nextAiringEpisode = { episode: 8, airingAt: now / 1000 + 100 };
+	metadata.data.nextAiringEpisode = { episode: 8, airingAt: now + 100_000 };
 	const aired = confirmedEpisodeCount(metadata, [], now);
 	expect(aired).toBe(7);
 	expect(
@@ -79,7 +79,7 @@ test("fresh future schedules constrain empty slots but never hide a playable loc
 	const detail = animeFixture();
 	const aired = confirmedEpisodeCount(
 		detail.metadata,
-		[schedule([{ episode: 1, airingAt: now / 1000 + 100 }])],
+		[schedule([{ episode: 1, airingAt: now + 100_000 }])],
 		now,
 	);
 	expect(aired).toBe(0);
@@ -98,7 +98,7 @@ test("stale metadata and schedule clocks do not advance an episode when its old 
 	const metadata = animeFixture().metadata;
 	metadata.data.status = "RELEASING";
 	metadata.data.episodeCount = null;
-	metadata.data.nextAiringEpisode = { episode: 8, airingAt: 1500 };
+	metadata.data.nextAiringEpisode = { episode: 8, airingAt: 1_500_000 };
 	expect(confirmedEpisodeCount(metadata, [], now)).toBe(7);
 	metadata.stale = false;
 	metadata.fetchedAt = 1_600_000;
@@ -107,14 +107,14 @@ test("stale metadata and schedule clocks do not advance an episode when its old 
 	expect(
 		confirmedEpisodeCount(
 			metadata,
-			[schedule([{ episode: 8, airingAt: 1500 }], true)],
+			[schedule([{ episode: 8, airingAt: 1_500_000 }], true)],
 			now,
 		),
 	).toBeNull();
 	expect(
 		confirmedEpisodeCount(
 			metadata,
-			[schedule([{ episode: 7, airingAt: 500 }], true)],
+			[schedule([{ episode: 7, airingAt: 500_000 }], true)],
 			now,
 		),
 	).toBe(7);

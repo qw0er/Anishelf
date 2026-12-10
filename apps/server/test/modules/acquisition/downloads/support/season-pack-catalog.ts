@@ -51,7 +51,7 @@ export async function packCatalog(
 				kind: "file",
 				parentId: "directory",
 				sizeBytes,
-				modifiedAt: new Date(0).toISOString(),
+				modifiedAt: 0,
 				mimeType: "video/x-matroska",
 			},
 			accessRevision: 0,

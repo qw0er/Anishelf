@@ -34,6 +34,7 @@ import {
 	DropdownMenuTrigger,
 } from "../../../shared/components/ui/dropdown-menu.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
+import { formatDateTime } from "../../../shared/lib/time.js";
 import { cn } from "../../../shared/lib/utils.js";
 import {
 	type AnimeStatusState,
@@ -138,7 +139,7 @@ export function SubscriptionPanel({
 		summary = t("acquisition.subscription.completed");
 	else if (cooling && sub)
 		summary = t("acquisition.subscription.cooldownUntil", {
-			time: new Date(sub.nextAttemptAt).toLocaleString(i18n.language),
+			time: formatDateTime(sub.nextAttemptAt, i18n.language),
 		});
 	else if (state.needsAttention) summary = state.label;
 	else if (sub && !sub.enabled) summary = t("acquisition.subscription.paused");
@@ -464,9 +465,7 @@ export function SubscriptionPanel({
 							{view && query.dataUpdatedAt > 0 && (
 								<p>
 									{t("acquisition.activity.lastUpdated", {
-										time: new Date(query.dataUpdatedAt).toLocaleString(
-											i18n.language,
-										),
+										time: formatDateTime(query.dataUpdatedAt, i18n.language),
 									})}
 								</p>
 							)}
@@ -551,7 +550,7 @@ export function SubscriptionPanel({
 								</dt>
 								<dd>
 									{sub.checkedAt
-										? new Date(sub.checkedAt).toLocaleString(i18n.language)
+										? formatDateTime(sub.checkedAt, i18n.language)
 										: t("acquisition.manager.notChecked")}
 								</dd>
 							</dl>

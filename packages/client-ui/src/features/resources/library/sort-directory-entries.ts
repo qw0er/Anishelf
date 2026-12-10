@@ -12,10 +12,8 @@ export function sortDirectoryEntries(
 			if (a.kind === "directory" || b.kind === "directory") return 0;
 			if (sort === "size-asc") return a.sizeBytes - b.sizeBytes;
 			if (sort === "size-desc") return b.sizeBytes - a.sizeBytes;
-			if (sort === "modified-asc")
-				return a.modifiedAt.localeCompare(b.modifiedAt);
-			if (sort === "modified-desc")
-				return b.modifiedAt.localeCompare(a.modifiedAt);
+			if (sort === "modified-asc") return a.modifiedAt - b.modifiedAt;
+			if (sort === "modified-desc") return b.modifiedAt - a.modifiedAt;
 			return 0;
 		});
 		if (sort === "name-desc") {

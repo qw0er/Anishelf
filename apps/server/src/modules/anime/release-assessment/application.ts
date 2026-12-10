@@ -69,7 +69,7 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 				nextEpisode: data.nextAiringEpisode
 					? {
 							episode: data.nextAiringEpisode.episode,
-							airingAt: data.nextAiringEpisode.airingAt * 1000,
+							airingAt: data.nextAiringEpisode.airingAt,
 						}
 					: null,
 				fetchedAt: snapshot.fetchedAt,

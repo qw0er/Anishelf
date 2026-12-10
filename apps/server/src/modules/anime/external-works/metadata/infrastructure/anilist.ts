@@ -1,3 +1,4 @@
+import { secondsToMs } from "../../../../../shared/time.js";
 import {
 	AniListError,
 	type AniListMediaSummary,
@@ -133,7 +134,7 @@ export class AniListProvider implements MetadataProvider {
 			nextAiringEpisode: media.nextAiringEpisode
 				? {
 						episode: media.nextAiringEpisode.episode,
-						airingAt: media.nextAiringEpisode.airingAt,
+						airingAt: secondsToMs(media.nextAiringEpisode.airingAt),
 					}
 				: null,
 			description: media.description,
@@ -155,7 +156,8 @@ export class AniListProvider implements MetadataProvider {
 			})),
 			averageScore: media.averageScore,
 			siteUrl: media.siteUrl,
-			providerUpdatedAt: media.updatedAt,
+			providerUpdatedAt:
+				media.updatedAt !== null ? secondsToMs(media.updatedAt) : null,
 			streamingEpisodes: media.streamingEpisodes ?? [],
 			episodeCatalog: "unavailable",
 		};
@@ -210,6 +212,7 @@ export class AniListProvider implements MetadataProvider {
 				items: result.data.items.map((episode) => ({
 					...episode,
 					id: String(episode.id),
+					airingAt: secondsToMs(episode.airingAt),
 				})),
 			},
 		};

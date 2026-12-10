@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser } from "fast-xml-parser";
 import { SyntaxValidator } from "fast-xml-validator";
+import { parseDateMs } from "../../../../shared/time.js";
 import type { ReleaseDownload } from "../domain/download.js";
 import { type SourceEntry, SourceError } from "../domain/model.js";
 import type { JackettCapabilities } from "./model.js";
@@ -146,17 +147,17 @@ export function releases(
 		const identity =
 			hash || guid || (descriptor ? JSON.stringify(descriptor) : title);
 		const id = digest(`${source.generation}:${source.id}:${identity || title}`);
-		const published = Date.parse(text(row.pubDate));
+		const published = parseDateMs(text(row.pubDate));
 		return {
 			id,
 			observationId: digest(
-				`${id}:${title}:${published}:${JSON.stringify(descriptor)}`,
+				`${id}:${title}:${published ?? Number.NaN}:${JSON.stringify(descriptor)}`,
 			),
 			title,
 			guid,
 			sourceId: source.id,
 			generation: source.generation,
-			publishedAt: Number.isFinite(published) ? published : null,
+			publishedAt: published,
 			size: number(attrs.get("size") ?? row.size ?? enclosure?.["@length"]),
 			seeders: number(attrs.get("seeders")),
 			peers: number(attrs.get("peers")),

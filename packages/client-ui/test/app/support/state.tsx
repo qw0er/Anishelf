@@ -23,7 +23,7 @@ export const appFixture = {} as {
 export const runningScan: ScanStateDto = {
 	id: "scan-1",
 	status: "running",
-	startedAt: "2026-09-29T00:00:00.000Z",
+	startedAt: Date.UTC(2026, 8, 29),
 	finishedAt: null,
 	visitedCount: 2,
 	matchedCount: 1,
@@ -33,7 +33,7 @@ export const runningScan: ScanStateDto = {
 export const completedScan: ScanStateDto = {
 	...runningScan,
 	status: "completed",
-	finishedAt: "2026-09-29T00:00:01.000Z",
+	finishedAt: Date.UTC(2026, 8, 29, 0, 0, 1),
 };
 
 export const file: FileResponse = {
@@ -43,7 +43,7 @@ export const file: FileResponse = {
 		parentId: "season-1",
 		name: "Episode 01.mp4",
 		sizeBytes: 100,
-		modifiedAt: "2026-09-29T00:00:00.000Z",
+		modifiedAt: Date.UTC(2026, 8, 29),
 		mimeType: "video/mp4",
 	},
 	originalMediaUrl: "/api/media/file-1",

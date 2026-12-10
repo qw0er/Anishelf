@@ -28,19 +28,23 @@ test("rescheduled broadcasts use the newest snapshot and deduplicate overlapping
 	const metadata = animeFixture().metadata;
 	metadata.fetchedAt = 1000;
 	metadata.stale = false;
-	metadata.data.nextAiringEpisode = { episode: 10, airingAt: 20 };
+	metadata.data.nextAiringEpisode = { episode: 10, airingAt: 20_000 };
 	const result = airingSchedule(
-		[page(10, 30, 2000), page(10, 20, 1000)],
+		[page(10, 30_000, 2000), page(10, 20_000, 1000)],
 		metadata,
 		3000,
 	);
 	expect(result.plans).toHaveLength(1);
-	expect(result.plans[0]?.airingAt).toBe(30);
+	expect(result.plans[0]?.airingAt).toBe(30_000);
 });
 
 test("fresh evidence wins snapshot ties and stale history still confirms its past", () => {
 	const result = airingSchedule(
-		[page(2, 30, 2000), page(2, 30, 2000, true), page(1, 1, 2000, true)],
+		[
+			page(2, 30_000, 2000),
+			page(2, 30_000, 2000, true),
+			page(1, 1000, 2000, true),
+		],
 		null,
 		3000,
 	);
@@ -54,7 +58,7 @@ test("fresh evidence wins snapshot ties and stale history still confirms its pas
 
 test("announced future broadcasts precede elapsed plans awaiting confirmation", () => {
 	const result = airingSchedule(
-		[page(1, 2, 1000), page(2, 20, 1000)],
+		[page(1, 2000, 1000), page(2, 20_000, 1000)],
 		null,
 		3000,
 	);

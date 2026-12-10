@@ -1,5 +1,6 @@
 import type { SubscriptionView } from "../../../shared/api/contracts.js";
 import i18n from "../../../shared/i18n.js";
+import { formatAiringDateTime } from "../../../shared/lib/time.js";
 
 type Schedule = NonNullable<
 	NonNullable<SubscriptionView["subscription"]>["schedule"]
@@ -20,13 +21,7 @@ export function airingWaitLabel(schedule: Schedule | null | undefined) {
 		: null;
 }
 /** Format absolute instants in an explicit IANA zone; never parse calendar-only dates. */
-export function formatAiringTime(
-	time: number,
-	locale = i18n.language,
-	timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
-) {
-	return `${new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "long", timeZone }).format(time)} · ${timeZone}`;
-}
+export const formatAiringTime = formatAiringDateTime;
 export function SubscriptionSchedule({
 	schedule,
 }: {

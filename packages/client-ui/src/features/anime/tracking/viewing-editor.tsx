@@ -27,6 +27,7 @@ import {
 	NativeSelectOption,
 } from "../../../shared/components/ui/native-select.js";
 import { Spinner } from "../../../shared/components/ui/spinner.js";
+import { formatTime } from "../../../shared/lib/time.js";
 import { operationsQuery } from "./operations.js";
 import { useTrackingMutation } from "./use-tracking-mutation.js";
 import type { ViewingState } from "./use-viewing-state.js";
@@ -96,7 +97,7 @@ function ViewingForm({
 	snapshot: TrackingEntryResponse;
 	operation: TrackingOperationResponse | undefined;
 }) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const progressId = useId();
 	const statusId = useId();
 	const pending =
@@ -330,7 +331,7 @@ function ViewingForm({
 						{operation.retryAt !== null && (
 							<p>
 								{t("trackingUpdate.retryAt", {
-									time: new Date(operation.retryAt).toLocaleTimeString(),
+									time: formatTime(operation.retryAt, i18n.language),
 								})}
 							</p>
 						)}

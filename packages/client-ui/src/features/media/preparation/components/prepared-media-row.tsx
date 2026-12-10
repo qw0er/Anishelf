@@ -8,6 +8,7 @@ import {
 } from "../../../../shared/components/ui/button.js";
 import { Checkbox } from "../../../../shared/components/ui/checkbox.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
+import { formatDateTime } from "../../../../shared/lib/time.js";
 import { formatFileSize } from "../../../resources/public.js";
 
 function watchPath(item: PreparedMediaItem) {
@@ -62,7 +63,7 @@ export function PreparedMediaRow({
 					content={
 						<div className="space-y-1 break-all">
 							<p>{item.sourcePath}</p>
-							<p>{new Date(item.createdAtMs).toLocaleString(i18n.language)}</p>
+							<p>{formatDateTime(item.createdAtMs, i18n.language)}</p>
 						</div>
 					}
 				>

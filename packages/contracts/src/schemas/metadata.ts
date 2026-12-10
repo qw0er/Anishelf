@@ -1,4 +1,5 @@
 import { type TSchema, Type } from "typebox";
+import { EpochMsSchema } from "./common.ts";
 
 const text = Type.Union([Type.String(), Type.Null()]);
 const integer = Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]);
@@ -33,7 +34,7 @@ const summary = {
 		Type.Union([
 			Type.Object({
 				episode: Type.Integer({ minimum: 1 }),
-				airingAt: Type.Integer({ minimum: 0 }),
+				airingAt: EpochMsSchema,
 			}),
 			Type.Null(),
 		]),
@@ -53,7 +54,7 @@ const failure = Type.Object({
 const envelope = <T extends ReturnType<typeof Type.Object>>(data: T) =>
 	Type.Object({
 		snapshotId: Type.String(),
-		fetchedAt: Type.Integer(),
+		fetchedAt: EpochMsSchema,
 		stale: Type.Boolean(),
 		refreshing: Type.Boolean(),
 		refreshError: Type.Union([failure, Type.Null()]),
@@ -119,7 +120,7 @@ export const MetadataAiringResponseSchema = envelope(
 		Type.Object({
 			id: Type.String(),
 			episode: Type.Integer(),
-			airingAt: Type.Integer(),
+			airingAt: EpochMsSchema,
 		}),
 	),
 );

@@ -7,7 +7,7 @@ import {
 	CollapsibleContent,
 	CollapsibleTrigger,
 } from "../../../../shared/components/ui/collapsible.js";
-import { fuzzyDate } from "../detail-format.js";
+import { formatFuzzyDate } from "../../../../shared/lib/time.js";
 import type { LocalWorkDetailController } from "../use-local-work-detail.js";
 export function WorkMetadataExtras({
 	data,
@@ -34,8 +34,8 @@ export function WorkMetadataExtras({
 			<CollapsibleContent keepMounted>
 				<dl className="grid gap-3 text-sm sm:grid-cols-2">
 					{[
-						["startDate", fuzzyDate(info.startDate)],
-						["endDate", fuzzyDate(info.endDate)],
+						["startDate", formatFuzzyDate(info.startDate)],
+						["endDate", formatFuzzyDate(info.endDate)],
 						["genres", info.genres.join(", ") || null],
 						[
 							"studios",

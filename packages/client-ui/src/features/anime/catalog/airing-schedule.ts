@@ -27,9 +27,9 @@ export function airingSchedule(
 			fetchedAt: snapshot.fetchedAt,
 			stale: snapshot.stale || Boolean(snapshot.refreshError),
 			status:
-				item.airingAt * 1000 <= Math.min(now, snapshot.fetchedAt)
+				item.airingAt <= Math.min(now, snapshot.fetchedAt)
 					? "aired"
-					: item.airingAt * 1000 > now
+					: item.airingAt > now
 						? "scheduled"
 						: "unconfirmed",
 		};
