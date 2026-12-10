@@ -51,19 +51,15 @@ function mockColorScheme(initialDark: boolean) {
 	};
 }
 
-function getThemeColorMetas() {
-	return Array.from(
-		document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'),
-	);
-}
-
 describe("theme preference and system tracking", () => {
+	let themeColorMeta: HTMLMetaElement;
+
 	beforeEach(() => {
 		window.localStorage.clear();
 		document.documentElement.classList.remove("dark");
 		document.documentElement.style.colorScheme = "";
 		document.documentElement.style.setProperty("--background", "#f5f5f7");
-		const themeColorMeta = document.createElement("meta");
+		themeColorMeta = document.createElement("meta");
 		themeColorMeta.name = "theme-color";
 		themeColorMeta.content = "#f5f5f7";
 		document.head.appendChild(themeColorMeta);
@@ -71,7 +67,7 @@ describe("theme preference and system tracking", () => {
 
 	afterEach(() => {
 		cleanup();
-		for (const node of getThemeColorMetas()) node.remove();
+		themeColorMeta.remove();
 		window.localStorage.clear();
 		document.documentElement.classList.remove("dark");
 		document.documentElement.style.colorScheme = "";

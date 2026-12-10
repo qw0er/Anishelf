@@ -9,10 +9,7 @@ export type ThemePreference = "system" | "light" | "dark";
 type ResolvedTheme = "light" | "dark";
 type ThemeChangeSource = "init" | "system" | "user" | "storage";
 
-const lightMediaQuery = "(prefers-color-scheme: light)";
 const darkMediaQuery = "(prefers-color-scheme: dark)";
-const defaultLightThemeColor = "#f5f5f7";
-const defaultDarkThemeColor = "#0e0e10";
 const listeners = new Set<() => void>();
 
 let currentPreference: ThemePreference = "system";
@@ -43,48 +40,15 @@ function resolveTheme(preference: ThemePreference): ResolvedTheme {
 	return preference === "system" ? getSystemTheme() : preference;
 }
 
-function createThemeColorMeta(
-	content: string,
-	media?: string,
-): HTMLMetaElement {
-	const meta = document.createElement("meta");
-	meta.name = "theme-color";
-	meta.content = content;
-	if (media) meta.setAttribute("media", media);
-	return meta;
-}
-
-/**
- * Replace theme-color meta tags instead of mutating content in place so iOS
- * standalone PWAs reliably repaint the status bar on theme changes.
- */
-function syncBrowserThemeColor(
-	preference: ThemePreference,
-	resolved: ResolvedTheme,
-): void {
-	if (!document.head) return;
+function syncBrowserThemeColor(): void {
 	const background = getComputedStyle(document.documentElement)
 		.getPropertyValue("--background")
 		.trim();
-	const activeColor =
-		background ||
-		(resolved === "dark" ? defaultDarkThemeColor : defaultLightThemeColor);
-	const existing = document.head.querySelectorAll<HTMLMetaElement>(
+	if (!background) return;
+	const meta = document.querySelector<HTMLMetaElement>(
 		'meta[name="theme-color"]',
 	);
-	if (existing.length === 0 && !background) return;
-	for (const node of existing) node.remove();
-	if (preference === "system") {
-		const lightColor =
-			resolved === "light" ? activeColor : defaultLightThemeColor;
-		const darkColor = resolved === "dark" ? activeColor : defaultDarkThemeColor;
-		document.head.append(
-			createThemeColorMeta(lightColor, lightMediaQuery),
-			createThemeColorMeta(darkColor, darkMediaQuery),
-		);
-		return;
-	}
-	document.head.append(createThemeColorMeta(activeColor));
+	if (meta) meta.content = background;
 }
 
 function readStoredThemePreference(
@@ -122,7 +86,7 @@ function applyThemePreference(
 	if (typeof document !== "undefined") {
 		document.documentElement.classList.toggle("dark", resolved === "dark");
 		document.documentElement.style.colorScheme = resolved;
-		syncBrowserThemeColor(preference, resolved);
+		syncBrowserThemeColor();
 	}
 
 	if (previousPreference !== preference || previousResolved !== resolved) {

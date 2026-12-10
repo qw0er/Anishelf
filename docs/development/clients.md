@@ -103,6 +103,13 @@ Existing player plugins should be assessed against the required events, track an
 subtitle behavior, maintenance and licensing before adoption. Picture-in-picture,
 background playback and offline viewing remain optional later work.
 
+On iOS home-screen standalone PWAs, WebKit caches the native status bar appearance
+at launch and does not reliably repaint the status bar when the system light or
+dark appearance changes while the app is running (force-closing and reopening the
+PWA picks up the new system appearance). Anishelf intentionally uses standard
+in-place `meta[name="theme-color"]` updates without iOS-specific meta-replacement
+workarounds or `black-translucent` status bar overrides.
+
 ## Playback and server integration
 
 Clients should report or otherwise establish actual player capabilities and prefer
