@@ -1,9 +1,11 @@
+import type { Logger } from "pino";
 import { AniListAccountClient } from "../anilist/infrastructure/account-client.js";
 import { AniListListsClient } from "../anilist/infrastructure/lists-client.js";
 import { AniListMetadataClient } from "../anilist/infrastructure/metadata-client.js";
 import { AniListUpdatesClient } from "../anilist/infrastructure/updates-client.js";
-import type { AniListClient } from "../anilist/public.js";
+import { type AniListClient, AniListWrapper } from "../anilist/public.js";
 import { AniListProvider } from "../metadata/infrastructure/anilist.js";
+import type { ExternalWorkSource } from "../sources.js";
 import { AniListAccountProvider } from "../tracking/infrastructure/account-provider.js";
 import { AniListListProvider } from "../tracking/infrastructure/list-provider.js";
 import { aniListTracking } from "../tracking/infrastructure/provider-mapping.js";
@@ -24,5 +26,18 @@ export function createAniListMetadata(client: AniListClient) {
 		providers: [new AniListProvider(new AniListMetadataClient(client))],
 		defaultProvider: "anilist",
 		artworkHosts: ["s4.anilist.co"],
+	};
+}
+
+export function createAniListSource(logger: Logger): ExternalWorkSource {
+	const client = new AniListWrapper({ logger });
+	return {
+		key: "anilist",
+		metadata: {
+			provider: new AniListProvider(new AniListMetadataClient(client)),
+			artworkHosts: ["s4.anilist.co"],
+		},
+		tracking: createAniListTracking(client),
+		close: () => client.close(),
 	};
 }

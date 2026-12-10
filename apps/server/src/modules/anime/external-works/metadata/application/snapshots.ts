@@ -10,10 +10,11 @@ import type {
 	WorkReference,
 	WorkSummary,
 } from "../domain/model.js";
-import type {
-	ArtworkEvidence,
-	NameEvidence,
-	ProjectDocument,
+import {
+	type ArtworkEvidence,
+	type CollaborationEvidence,
+	type ProjectDocument,
+	readDocumentEvidences,
 } from "../domain/project-document.js";
 import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
@@ -40,6 +41,12 @@ export class MetadataSnapshots {
 			"referenceForExternal"
 		>,
 		private readonly logger?: Logger,
+		private readonly policyVersion: (
+			capability: string,
+		) => string | undefined = (capability) =>
+			capability === "titles"
+				? metadataDefaults.nameVerificationVersion
+				: undefined,
 	) {}
 	private storage<T>(operation: () => T): T {
 		return metadataStorage(operation, this.logger);
@@ -60,75 +67,84 @@ export class MetadataSnapshots {
 		const document = entry.data as ProjectDocument;
 		return document.project.kind === "detail" ? document : null;
 	}
-	/** Reuse verified names after restart only while both immutable source versions agree. */
+	/** Reuse verified collaboration results after restart only while all immutable source versions agree. */
 	reuseDetail(
 		document: ProjectDocument | null,
 		value: CachedMetadata<Source.WorkDetails>,
 	): CachedMetadata<WorkDetails> | null {
-		const proof = document?.nameEvidence;
-		if (
-			document?.project.kind !== "detail" ||
-			!proof ||
-			proof.originSnapshotId !== value.snapshotId
-		)
-			return null;
-		if (
-			proof.verificationVersion !== metadataDefaults.nameVerificationVersion
-		) {
-			this.logger?.debug(
-				{
-					event: "metadata.persisted_names_invalidated",
-					reason: "verification-policy-changed",
-					verificationVersion: proof.verificationVersion ?? null,
-					expectedVersion: metadataDefaults.nameVerificationVersion,
-				},
-				"Persisted supplemental titles require verification under the current policy.",
-			);
-			return null;
-		}
-		const peer = this.source.current(proof.peer);
-		if (!peer || peer.snapshotId !== proof.peerSnapshotId) {
-			this.logger?.debug(
-				{
-					event: "metadata.persisted_names_invalidated",
-					reason: "peer-source-changed-or-missing",
-				},
-				"Persisted supplemental titles require unchanged peer source evidence.",
-			);
-			return null;
+		const evidences = readDocumentEvidences(document);
+		if (document?.project.kind !== "detail" || !evidences.length) return null;
+		const peerEntries: CachedMetadata<Source.WorkDetails>[] = [];
+		for (const proof of evidences) {
+			if (proof.originSnapshotId !== value.snapshotId || !proof.peers.length)
+				return null;
+			const expectedVersion = this.policyVersion(proof.capability);
+			if (proof.verificationVersion !== expectedVersion) {
+				this.logger?.debug(
+					{
+						event: "metadata.persisted_names_invalidated",
+						capability: proof.capability,
+						reason: "verification-policy-changed",
+						verificationVersion: proof.verificationVersion ?? null,
+						expectedVersion: expectedVersion ?? null,
+					},
+					"Persisted collaboration evidence requires verification under the current policy.",
+				);
+				return null;
+			}
+			for (const entry of proof.peers) {
+				const peer = this.source.current(entry.peer);
+				if (!peer || peer.snapshotId !== entry.snapshotId) {
+					this.logger?.debug(
+						{
+							event: "metadata.persisted_names_invalidated",
+							capability: proof.capability,
+							reason: "peer-source-changed-or-missing",
+						},
+						"Persisted collaboration evidence requires unchanged peer source evidence.",
+					);
+					return null;
+				}
+				peerEntries.push(peer);
+			}
 		}
 		this.logger?.trace(
 			{
 				event: "metadata.persisted_names_reused",
 				workId: document.project.data.reference.id,
 			},
-			"Supplemental titles restored from unchanged source evidence.",
+			"Collaboration evidence restored from unchanged source snapshots.",
 		);
 		return this.save(
 			"detail",
 			{
 				...value,
 				data: document.project.data,
-				stale: value.stale || peer.stale,
-				refreshing: value.refreshing || peer.refreshing,
-				refreshError: value.refreshError ?? peer.refreshError,
+				stale: value.stale || peerEntries.some((peer) => peer.stale),
+				refreshing:
+					value.refreshing || peerEntries.some((peer) => peer.refreshing),
+				refreshError:
+					value.refreshError ??
+					peerEntries.find((peer) => peer.refreshError)?.refreshError ??
+					null,
 			},
 			document.artwork,
-			proof,
+			evidences,
 		);
 	}
 	save<T>(
 		kind: MetadataSnapshot["kind"],
 		value: CachedMetadata<T>,
 		artwork: ArtworkEvidence = {},
-		nameEvidence?: NameEvidence,
+		evidences: readonly CollaborationEvidence[] = [],
 	): CachedMetadata<T> {
+		const activeEvidences = evidences.length ? [...evidences] : undefined;
 		// Self-contained, immutable project evidence survives source cache eviction and later refreshes.
 		const id = `project:${createHash("sha256")
 			.update(
 				JSON.stringify(
-					nameEvidence
-						? [kind, value.snapshotId, value.data, artwork, nameEvidence]
+					activeEvidences
+						? [kind, value.snapshotId, value.data, artwork, activeEvidences]
 						: [kind, value.snapshotId, value.data, artwork],
 				),
 			)
@@ -140,7 +156,7 @@ export class MetadataSnapshots {
 			previous.project.stale === result.stale &&
 			previous.project.refreshing === result.refreshing &&
 			isDeepStrictEqual(previous.project.refreshError, result.refreshError) &&
-			isDeepStrictEqual(previous.nameEvidence, nameEvidence)
+			isDeepStrictEqual(previous.evidences, activeEvidences)
 		) {
 			// The ID covers the payload. Check stored proof too because older rows can lack verified names.
 			this.storage(() => this.store.touch(id, Date.now()));
@@ -149,7 +165,9 @@ export class MetadataSnapshots {
 		const sourceIds = [
 			...new Set([
 				...value.snapshotId.split(":").filter(Boolean),
-				...(nameEvidence ? [nameEvidence.peerSnapshotId] : []),
+				...(activeEvidences?.flatMap((evidence) =>
+					evidence.peers.map((peer) => peer.snapshotId),
+				) ?? []),
 			]),
 		];
 		const entries = sourceIds.flatMap((id) => {
@@ -157,7 +175,7 @@ export class MetadataSnapshots {
 			return entry ? [entry] : [];
 		});
 		const data: ProjectDocument = {
-			...(nameEvidence ? { nameEvidence } : {}),
+			...(activeEvidences ? { evidences: activeEvidences } : {}),
 			sourceIds,
 			project: { kind, ...result } as MetadataSnapshot,
 			artwork,

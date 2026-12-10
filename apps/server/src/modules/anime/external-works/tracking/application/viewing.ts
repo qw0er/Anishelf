@@ -39,7 +39,10 @@ export class TrackingViewingCommands {
 		private readonly resolver: TrackingTargetResolver = new ExactTrackingTargets(),
 		private readonly logger?: Logger,
 		private readonly identities?: MetadataIdentitiesApi,
-		private readonly supportsMovie?: (mediaId: string) => Promise<boolean>,
+		private readonly supportsMovie?: (
+			mediaId: string,
+			providerKey?: string,
+		) => Promise<boolean>,
 	) {}
 	async resolveTarget(
 		fileId: string,
@@ -87,7 +90,12 @@ export class TrackingViewingCommands {
 							try {
 								if (account.state !== "connected")
 									return { state: "unavailable", target: null };
-								if (!(await this.supportsMovie?.(result.mediaId)))
+								if (
+									!(await this.supportsMovie?.(
+										result.mediaId,
+										account.provider.key,
+									))
+								)
 									return { state: "unsupported", target: null };
 							} catch {
 								this.logger?.debug(

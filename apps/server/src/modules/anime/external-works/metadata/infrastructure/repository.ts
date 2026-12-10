@@ -7,7 +7,11 @@ import type { Logger } from "pino";
 import type { Store } from "../../../../../platform/database/store.js";
 import { metadataDefaults } from "../defaults.js";
 import type { MetadataTitle } from "../domain/model.js";
-import type { NameEvidence } from "../domain/project-document.js";
+import {
+	type CollaborationEvidence,
+	type LegacyNameEvidence,
+	readDocumentEvidences,
+} from "../domain/project-document.js";
 import type {
 	MetadataFailure,
 	Page,
@@ -157,33 +161,58 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 				projectSnapshotIds.push(project.detailSnapshotId);
 			matched.push({ source, project });
 		}
-		const proofs = new Map<string, NameEvidence>();
+		const proofs = new Map<string, CollaborationEvidence[]>();
 		for (let offset = 0; offset < projectSnapshotIds.length; offset += 200) {
 			const batch = projectSnapshotIds.slice(offset, offset + 200);
 			for (const row of this.cacheStore
 				.select({
 					id: metadataSnapshots.id,
-					proof: sql<
+					evidences: sql<
+						string | null
+					>`json_extract(${metadataSnapshots.data}, '$.evidences')`,
+					// LEGACY_COMPAT(metadata-name-evidence): Read pre-refactor single-peer nameEvidence snapshots.
+					legacyProof: sql<
 						string | null
 					>`json_extract(${metadataSnapshots.data}, '$.nameEvidence')`,
 				})
 				.from(metadataSnapshots)
 				.where(inArray(metadataSnapshots.id, batch))
-				.all())
-				if (row.proof)
-					proofs.set(row.id, JSON.parse(row.proof) as NameEvidence);
+				.all()) {
+				const parsed = readDocumentEvidences({
+					...(row.evidences
+						? {
+								evidences: JSON.parse(row.evidences) as CollaborationEvidence[],
+							}
+						: {}),
+					// LEGACY_COMPAT(metadata-name-evidence): Fallback to legacy nameEvidence field when evidences is absent.
+					...(row.legacyProof
+						? {
+								nameEvidence: JSON.parse(row.legacyProof) as LegacyNameEvidence,
+							}
+						: {}),
+				});
+				if (parsed.length) proofs.set(row.id, parsed);
+			}
 		}
 		for (const { source, project } of matched) {
-			const evidence = project?.detailSnapshotId
-				? (proofs.get(project.detailSnapshotId) ?? null)
-				: null;
-			const valid =
-				!evidence ||
-				(evidence.verificationVersion ===
-					metadataDefaults.nameVerificationVersion &&
+			const evidences = project?.detailSnapshotId
+				? (proofs.get(project.detailSnapshotId) ?? [])
+				: [];
+			const titleEvidences = evidences.filter(
+				(evidence) => evidence.capability === "titles",
+			);
+			const valid = titleEvidences.every(
+				(evidence) =>
+					evidence.verificationVersion ===
+						metadataDefaults.nameVerificationVersion &&
 					evidence.originSnapshotId === source.detailSnapshotId &&
-					works.get(workKey(evidence.peer))?.detailSnapshotId ===
-						evidence.peerSnapshotId);
+					evidence.peers.length > 0 &&
+					evidence.peers.every(
+						(peer) =>
+							works.get(workKey(peer.peer))?.detailSnapshotId ===
+							peer.snapshotId,
+					),
+			);
 			result.set(
 				source.key,
 				valid && project?.titles.length ? project.titles : source.titles,
@@ -330,9 +359,16 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 					const document = entry.data as {
 						project: { data: import("../domain/model.js").WorkDetails };
 						sourceIds: string[];
-						nameEvidence?: NameEvidence;
+						evidences?: CollaborationEvidence[];
+						// LEGACY_COMPAT(metadata-name-evidence): Exclude legacy peer snapshot ID from fetchedAt calculation.
+						nameEvidence?: LegacyNameEvidence;
 						artwork: { cover?: WorkSummary };
 					};
+					const peerSnapshotIds = new Set(
+						readDocumentEvidences(document).flatMap((evidence) =>
+							evidence.peers.map((peer) => peer.snapshotId),
+						),
+					);
 					const work = document.project.data;
 					saveWorkSummary(
 						cache,
@@ -349,7 +385,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 						Math.max(
 							entry.fetchedAt,
 							...(document.sourceIds ?? [])
-								.filter((id) => id !== document.nameEvidence?.peerSnapshotId)
+								.filter((id) => !peerSnapshotIds.has(id))
 								.map(
 									(sourceId) =>
 										this.get(sourceId)?.fetchedAt ?? entry.fetchedAt,

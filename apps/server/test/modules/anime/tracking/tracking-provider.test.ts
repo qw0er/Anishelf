@@ -101,27 +101,31 @@ async function fixture(persistent = false) {
 			store: database.tracking,
 			listStore: database.trackingLists,
 			operationStore: database.trackingOperations,
-			descriptor: provider,
-			accountProvider: {
-				viewer: async () => ({
-					id: externalId(provider.key, "user/alpha"),
-					name: "Fixture",
-				}),
-			},
-			listProvider: {
-				read: async () => [
-					{
-						...decode(),
-						mediaId,
-						titles: ["Fixture work"],
-						format: "TV",
-						year: 2026,
-						episodeCount: 12,
-						coverUrl: null,
+			providers: [
+				{
+					descriptor: provider,
+					accountProvider: {
+						viewer: async () => ({
+							id: externalId(provider.key, "user/alpha"),
+							name: "Fixture",
+						}),
 					},
-				],
-			},
-			updateProvider: { get, save },
+					listProvider: {
+						read: async () => [
+							{
+								...decode(),
+								mediaId,
+								titles: ["Fixture work"],
+								format: "TV",
+								year: 2026,
+								episodeCount: 12,
+								coverUrl: null,
+							},
+						],
+					},
+					updateProvider: { get, save },
+				},
+			],
 		});
 	let module = await construct();
 	cleanup.push(() => module.close());

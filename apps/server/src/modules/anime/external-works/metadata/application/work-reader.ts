@@ -12,14 +12,12 @@ import type { ProjectDocument } from "../domain/project-document.js";
 import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
 import type { SourceMetadataApi } from "../ports.js";
+import type { MetadataEnrichmentPipeline } from "./enrichment.js";
 import type { MetadataIdentities } from "./identities.js";
-import type {
-	MetadataNameEnrichment,
-	NameVerificationOptions,
-} from "./name-enrichment.js";
 import { readMetadata } from "./operations.js";
 import { combineResults, projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
+import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
 
 export class MetadataWorkReader {
 	constructor(
@@ -35,7 +33,10 @@ export class MetadataWorkReader {
 			MetadataSnapshots,
 			"save" | "currentDetail" | "reuseDetail"
 		>,
-		private readonly names?: MetadataNameEnrichment,
+		private readonly enrichments?: Pick<
+			MetadataEnrichmentPipeline,
+			"cached" | "enrich" | "proofs"
+		>,
 	) {}
 	private sourceReference(reference: WorkReference) {
 		const [source] = this.identities.references(reference);
@@ -52,8 +53,8 @@ export class MetadataWorkReader {
 		value: CachedMetadata<Source.WorkDetails>,
 		previous: ProjectDocument | null,
 	): CachedMetadata<WorkDetails> {
-		const proof = this.names?.proof(value);
-		if (!proof) {
+		const proofs = this.enrichments?.proofs(value) ?? [];
+		if (!proofs.length) {
 			const reused = this.snapshots.reuseDetail(previous, value);
 			if (reused) return reused;
 		}
@@ -66,21 +67,21 @@ export class MetadataWorkReader {
 				),
 			),
 			{ cover: value.data, banner: value.data },
-			proof,
+			proofs,
 		);
 	}
 	async get(
 		reference: WorkReference,
 		options: ReadOptions = {},
-		verification: NameVerificationOptions = {},
+		verification: CorrespondenceVerificationOptions = {},
 	): Promise<CachedMetadata<WorkDetails>> {
 		const previous = this.snapshots.currentDetail(reference);
 		const value = await readMetadata(() =>
 			this.source.get(this.sourceReference(reference), options),
 		);
 		return this.project(
-			this.names
-				? await this.names.enrich(
+			this.enrichments
+				? await this.enrichments.enrich(
 						value,
 						{ ...options, refresh: false },
 						verification,
@@ -93,7 +94,7 @@ export class MetadataWorkReader {
 		const previous = this.snapshots.currentDetail(reference);
 		const value = this.source.current(this.sourceReference(reference));
 		return value
-			? this.project(this.names?.cached(value) ?? value, previous)
+			? this.project(this.enrichments?.cached(value) ?? value, previous)
 			: null;
 	}
 

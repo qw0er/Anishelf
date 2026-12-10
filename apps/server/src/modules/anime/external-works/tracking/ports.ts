@@ -79,6 +79,7 @@ export interface TrackingProvider {
 	accountProvider: TrackingAccountProvider;
 	listProvider: TrackingListProvider;
 	updateProvider: TrackingUpdateProvider;
+	supportsMovie?(mediaId: string, signal: AbortSignal): Promise<boolean>;
 }
 export interface TrackingAccountProvider {
 	viewer(credential: string, signal: AbortSignal): Promise<TrackingAccount>;

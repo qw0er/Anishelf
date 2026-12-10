@@ -63,6 +63,7 @@ function provider(
 	const api: MetadataProvider = {
 		capabilities: {
 			key,
+			name: key === "anilist" ? "AniList" : key === "bangumi" ? "Bangumi" : key,
 			version: "test",
 			search: true,
 			details: true,
@@ -114,6 +115,7 @@ async function fixture(
 			store: database.metadata,
 			providers: [first.api, second.api],
 			defaultProvider,
+			trackingProviders: ["anilist"],
 			titleDisplayPreference,
 			artworkHosts: ["images.example"],
 			fetch: fetcher,
@@ -348,6 +350,36 @@ test("HTTP exposes capabilities and source selection but has no association comm
 	} finally {
 		await app.close();
 	}
+});
+
+test("metadata.providers() exposes capabilities.name for third-party providers without hardcoded mapping", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "anishelf-three-providers-"));
+	cleanup.push(() => rm(directory, { recursive: true, force: true }));
+	const database = ApplicationDatabase.openMemory();
+	const tmdb = provider("tmdb", "30");
+	tmdb.api.capabilities.name = "TMDB";
+	const metadata = await createMetadataModule({
+		dataDir: directory,
+		store: database.metadata,
+		providers: [
+			provider("anilist", "10").api,
+			provider("bangumi", "20").api,
+			tmdb.api,
+		],
+		defaultProvider: "anilist",
+		trackingProviders: ["anilist", "bangumi"],
+		artworkHosts: [],
+		logger,
+	});
+	cleanup.push(async () => {
+		await metadata.close();
+		database.close();
+	});
+	expect(metadata.providers()).toEqual([
+		{ key: "anilist", name: "AniList", metadata: true, tracking: true },
+		{ key: "bangumi", name: "Bangumi", metadata: true, tracking: true },
+		{ key: "tmdb", name: "TMDB", metadata: true, tracking: false },
+	]);
 });
 
 test.each([false, true])(

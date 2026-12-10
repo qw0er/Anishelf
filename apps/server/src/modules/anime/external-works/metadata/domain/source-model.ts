@@ -53,6 +53,7 @@ export type MetadataSnapshot =
 
 export interface ProviderCapabilities {
 	key: string;
+	name: string;
 	version: string;
 	search: true;
 	details: true;

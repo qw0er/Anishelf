@@ -13,20 +13,35 @@ import { TrackingCredentialFiles } from "./infrastructure/credentials.js";
 import type {
 	TrackingAccountProvider,
 	TrackingCredentials,
-	TrackingListProvider,
 	TrackingListStore,
 	TrackingOperationStore,
 	TrackingProvider,
 	TrackingStore,
-	TrackingUpdateProvider,
 } from "./ports.js";
 
+function indexTrackingProviders<
+	T extends { descriptor: TrackingProviderDescriptor },
+>(providers: readonly T[]): Map<string, T> {
+	if (!providers.length)
+		throw new Error("At least one tracking provider is required.");
+	const byKey = new Map<string, T>();
+	for (const provider of providers) {
+		if (byKey.has(provider.descriptor.key))
+			throw new Error(
+				`Duplicate tracking provider key: ${provider.descriptor.key}.`,
+			);
+		byKey.set(provider.descriptor.key, provider);
+	}
+	return byKey;
+}
+
 export interface TrackingAccountAssemblyOptions {
-	descriptor: TrackingProviderDescriptor;
+	providers: readonly {
+		descriptor: TrackingProviderDescriptor;
+		accountProvider: TrackingAccountProvider;
+	}[];
 	store: TrackingStore;
 	credentials: TrackingCredentials;
-	provider: TrackingAccountProvider;
-	additionalProviders?: readonly TrackingProvider[];
 	now?: () => number;
 	logger?: Logger;
 }
@@ -36,21 +51,17 @@ export function createTrackingAccounts(
 	const logger = options.logger?.child({
 		module: "tracking",
 	});
-	const providerFor = (key: string) =>
-		key === options.descriptor.key
-			? options.provider
-			: options.additionalProviders?.find(
-					({ descriptor }) => descriptor.key === key,
-				)?.accountProvider;
+	const providers = indexTrackingProviders(options.providers);
+	const defaultProvider = options.providers[0];
+	if (!defaultProvider)
+		throw new Error("At least one tracking provider is required.");
+	const providerFor = (key: string) => providers.get(key)?.accountProvider;
 	let authorizations: TrackingAuthorizations;
 	const connection = new TrackingConnectionState({
-		authorization: { provider: options.descriptor },
-		...(options.additionalProviders
+		authorization: { provider: defaultProvider.descriptor },
+		...(options.providers.length > 1
 			? {
-					providers: [
-						options.descriptor,
-						...options.additionalProviders.map(({ descriptor }) => descriptor),
-					],
+					providers: options.providers.map(({ descriptor }) => descriptor),
 				}
 			: {}),
 		store: options.store,
@@ -85,43 +96,34 @@ export interface TrackingModuleOptions {
 	store: TrackingStore;
 	listStore: TrackingListStore;
 	operationStore: TrackingOperationStore;
-	descriptor: TrackingProviderDescriptor;
-	accountProvider: TrackingAccountProvider;
-	listProvider: TrackingListProvider;
-	updateProvider: TrackingUpdateProvider;
-	additionalProviders?: readonly TrackingProvider[];
+	providers: readonly TrackingProvider[];
 	logger?: Logger;
 }
 export async function createTrackingModule(
 	options: TrackingModuleOptions,
 ): Promise<TrackingModule> {
 	const logger = options.logger?.child({ module: "tracking" });
+	const providers = indexTrackingProviders(options.providers);
+	const defaultProvider = options.providers[0];
+	if (!defaultProvider)
+		throw new Error("At least one tracking provider is required.");
 	const credentials = new TrackingCredentialFiles(options.dataDir);
 	const accounts = createTrackingAccounts({
-		descriptor: options.descriptor,
+		providers: options.providers,
 		store: options.store,
 		credentials,
-		provider: options.accountProvider,
-		...(options.additionalProviders
-			? { additionalProviders: options.additionalProviders }
-			: {}),
 		...(logger ? { logger } : {}),
 	});
 	await credentials.initialize(options.store.get()?.credentialId ?? null);
 	await accounts.initialize();
 	const sourceFor = (accountId: string) =>
-		options.additionalProviders?.find(
-			({ descriptor }) =>
-				descriptor.key === externalIdParts(accountId).provider,
-		);
+		providers.get(externalIdParts(accountId).provider) ?? defaultProvider;
 	const lists = new TrackingListReader({
 		access: accounts,
 		store: options.listStore,
 		provider: {
 			read: (...args) =>
-				(
-					sourceFor(args[0].accountId)?.listProvider ?? options.listProvider
-				).read(...args),
+				sourceFor(args[0].accountId).listProvider.read(...args),
 		},
 		...(logger ? { logger } : {}),
 	});
@@ -130,24 +132,21 @@ export async function createTrackingModule(
 		store: options.operationStore,
 		provider: {
 			get: (...args) =>
-				(
-					sourceFor(args[0].accountId)?.updateProvider ?? options.updateProvider
-				).get(...args),
+				sourceFor(args[0].accountId).updateProvider.get(...args),
 			inspectProgress: async (...args) =>
-				(
-					sourceFor(args[0].accountId)?.updateProvider ?? options.updateProvider
-				).inspectProgress?.(...args),
+				sourceFor(args[0].accountId).updateProvider.inspectProgress?.(...args),
 			save: (...args) =>
-				(
-					sourceFor(args[0].accountId)?.updateProvider ?? options.updateProvider
-				).save(...args),
+				sourceFor(args[0].accountId).updateProvider.save(...args),
 		},
 		confirmed: (accountId, mediaId, remote) =>
 			lists.confirmed(accountId, mediaId, remote),
 		...(logger ? { logger } : {}),
 	});
 	logger?.debug(
-		{ event: "tracking.services_configured" },
+		{
+			event: "tracking.services_configured",
+			providers: [...providers.keys()],
+		},
 		"Tracking account, list and update services configured.",
 	);
 	return new TrackingModule(accounts, lists, updates);

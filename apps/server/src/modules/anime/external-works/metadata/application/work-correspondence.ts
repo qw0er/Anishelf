@@ -1,0 +1,463 @@
+import { workKey } from "@anishelf/contracts/references";
+import { LRUCache } from "lru-cache";
+import type { Logger } from "pino";
+import { abortable } from "../../../../../shared/abortable.js";
+import { metadataDefaults } from "../defaults.js";
+import {
+	type CachedMetadata,
+	MetadataError,
+	type ReadOptions,
+} from "../domain/model.js";
+import {
+	nameCorrespondence,
+	nameFingerprint,
+	relatedNames,
+} from "../domain/name-correspondence.js";
+import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
+import type { SourceMetadataApi } from "../ports.js";
+
+const normalizeName = (value: string) =>
+	value.normalize("NFKC").trim().replace(/\s+/gu, " ");
+const native = (work: WorkSummary) =>
+	normalizeName(
+		work.titles.find((title) => title.kind === "native")?.value ?? "",
+	);
+
+/** Only source-declared primary title roles can establish correspondence. */
+function explicitNames(work: WorkSummary): string[] {
+	return [
+		...new Set(
+			work.titles
+				.filter(
+					(title) =>
+						title.kind === "native" ||
+						title.kind === "english" ||
+						title.kind === "romaji",
+				)
+				.map((title) => normalizeName(title.value))
+				.filter(Boolean),
+		),
+	];
+}
+
+const fresh = (value: CachedMetadata<unknown>) =>
+	!value.stale && !value.refreshing && !value.refreshError;
+
+interface Evidence {
+	ownSignature: string;
+	peerSignature: string;
+	peer: WorkDetails["reference"];
+	expiresAt: number;
+}
+
+export type CorrespondenceSource = Pick<
+	SourceMetadataApi,
+	"get" | "current" | "search" | "providers"
+>;
+
+export interface WorkCorrespondenceOptions {
+	freshMs?: number;
+	maxEntries?: number;
+}
+
+export interface CorrespondenceVerificationOptions {
+	timeoutMs?: number;
+	throwOnFailure?: boolean;
+}
+
+export interface VerifiedCorrespondence {
+	own: CachedMetadata<WorkDetails>;
+	peer: CachedMetadata<WorkDetails>;
+	policyVersion: string;
+}
+
+/** Verifies bidirectional unique correspondence across registered metadata providers. */
+export class WorkCorrespondenceService {
+	private readonly freshMs: number;
+	private readonly evidence: LRUCache<string, Evidence>;
+	private readonly pending = new Map<string, Promise<void>>();
+
+	constructor(
+		private readonly source: CorrespondenceSource,
+		private readonly logger?: Logger,
+		options: WorkCorrespondenceOptions = {},
+	) {
+		this.freshMs = options.freshMs ?? metadataDefaults.nameEvidenceFreshMs;
+		this.evidence = new LRUCache<string, Evidence>({
+			max: options.maxEntries ?? metadataDefaults.nameEvidenceMaximumEntries,
+			ttl: this.freshMs,
+		});
+	}
+
+	cached(
+		value: CachedMetadata<WorkSummary>,
+		peerProviders?: readonly string[],
+	): VerifiedCorrespondence[] {
+		if (!fresh(value)) return [];
+		const own = this.source.current(value.data.reference);
+		if (
+			!own ||
+			!fresh(own) ||
+			native(value.data) !== native(own.data) ||
+			value.data.format !== own.data.format ||
+			value.data.episodeCount !== own.data.episodeCount
+		)
+			return [];
+		const ownSignature = nameFingerprint(own.data);
+		if (!ownSignature) return [];
+
+		const peers = this.eligiblePeers(
+			value.data.reference.provider,
+			peerProviders,
+		);
+		const now = Date.now();
+		const matches: VerifiedCorrespondence[] = [];
+		for (const peerProvider of peers) {
+			const cacheKey = this.cacheKey(value.data.reference, peerProvider);
+			const entry = this.evidence.get(cacheKey);
+			if (!entry) continue;
+			if (entry.expiresAt <= now) {
+				this.evidence.delete(cacheKey);
+				this.logger?.debug(
+					{
+						event: "metadata.name_evidence_expired",
+						provider: value.data.reference.provider,
+						peerProvider,
+					},
+					"Cached cross-source correspondence expired.",
+				);
+				continue;
+			}
+			const peer = this.source.current(entry.peer);
+			if (
+				!peer ||
+				!fresh(peer) ||
+				ownSignature !== entry.ownSignature ||
+				nameFingerprint(peer.data) !== entry.peerSignature
+			)
+				continue;
+			matches.push({
+				own,
+				peer,
+				policyVersion: metadataDefaults.nameVerificationVersion,
+			});
+		}
+		return matches;
+	}
+
+	async verify(
+		value: CachedMetadata<WorkSummary>,
+		options: ReadOptions = {},
+		verification: CorrespondenceVerificationOptions = {},
+		peerProviders?: readonly string[],
+	): Promise<VerifiedCorrespondence[]> {
+		const peers = this.eligiblePeers(
+			value.data.reference.provider,
+			peerProviders,
+		);
+		if (!peers.length || !explicitNames(value.data).length || !fresh(value))
+			return [];
+		const cached = this.cached(value, peers);
+		const cachedProviders = new Set(
+			cached.map((match) => match.peer.data.reference.provider),
+		);
+		const missingPeers = peers.filter((key) => !cachedProviders.has(key));
+		if (!missingPeers.length || options.cachedOnly) return cached;
+
+		options.signal?.throwIfAborted();
+		const pendingKey = `${workKey(value.data.reference)}\0${missingPeers.join(",")}`;
+		let task = this.pending.get(pendingKey);
+		if (!task) {
+			// A foreground subscriber must not shorten or cancel a shared background verification.
+			task = this.verifyPeers(value.data, missingPeers, {
+				signal: AbortSignal.timeout(metadataDefaults.nameVerificationTimeoutMs),
+			}).finally(() => this.pending.delete(pendingKey));
+			this.pending.set(pendingKey, task);
+		}
+		const signal = AbortSignal.any([
+			AbortSignal.timeout(verification.timeoutMs ?? 5000),
+			...(options.signal ? [options.signal] : []),
+		]);
+		try {
+			await abortable(task, signal);
+		} catch (error) {
+			this.logger?.debug(
+				{
+					event: "metadata.name_enrichment_skipped",
+					provider: value.data.reference.provider,
+					reason: signal.aborted ? "cancelled-or-timeout" : "source-failure",
+					err: error,
+				},
+				"Optional cross-source correspondence verification did not complete.",
+			);
+			options.signal?.throwIfAborted();
+			if (verification.throwOnFailure) throw error;
+		}
+		options.signal?.throwIfAborted();
+		return this.cached(value, peers);
+	}
+
+	private cacheKey(
+		reference: WorkSummary["reference"],
+		peerProvider: string,
+	): string {
+		return `${workKey(reference)}\0${peerProvider}`;
+	}
+
+	private eligiblePeers(
+		originProvider: string,
+		requested?: readonly string[],
+	): string[] {
+		const allowed = requested ? new Set(requested) : null;
+		return this.source
+			.providers()
+			.filter(
+				(provider) =>
+					provider.key !== originProvider &&
+					provider.search &&
+					provider.details &&
+					(!allowed || allowed.has(provider.key)),
+			)
+			.map((provider) => provider.key);
+	}
+
+	private async candidates(
+		provider: string,
+		origin: WorkDetails,
+		options: ReadOptions,
+		read: Pick<SourceMetadataApi, "search" | "get">,
+	): Promise<WorkDetails[] | null> {
+		const results = await Promise.all(
+			explicitNames(origin).map(async (query) => {
+				const request = { provider, query, page: 1, perPage: 50 };
+				const value = await read.search(request, options);
+				return !fresh(value) && !value.refreshError && !options.cachedOnly
+					? read.search(request, { ...options, refresh: true })
+					: value;
+			}),
+		);
+		const searchFailure = results.find(
+			(result) => result.refreshError,
+		)?.refreshError;
+		if (searchFailure) throw new MetadataError(searchFailure);
+		// A partial search cannot establish that the correspondence is unique.
+		if (results.some((result) => !fresh(result) || result.data.hasNextPage))
+			return null;
+		const unique = new Map(
+			results
+				.flatMap((result) => result.data.items)
+				.filter((work) => relatedNames(work, origin))
+				.map((work) => [workKey(work.reference), work]),
+		);
+		if (unique.size > 5) return null;
+		const details = await Promise.all(
+			[...unique.values()].map(async (work) => {
+				const value = await read.get(work.reference, options);
+				return !fresh(value) && !value.refreshError && !options.cachedOnly
+					? read.get(work.reference, { ...options, refresh: true })
+					: value;
+			}),
+		);
+		const detailFailure = details.find(
+			(detail) => detail.refreshError,
+		)?.refreshError;
+		if (detailFailure) throw new MetadataError(detailFailure);
+		// An unreadable/incomplete candidate cannot be ruled out as another match.
+		if (details.some((detail) => !fresh(detail))) return null;
+		const decisions = details.map((detail) => ({
+			detail,
+			decision: nameCorrespondence(origin, detail.data),
+		}));
+		for (const { detail, decision } of decisions)
+			this.logger?.debug(
+				{
+					event: "metadata.name_candidate_assessed",
+					originId: origin.reference.id,
+					provider,
+					providerId: detail.data.reference.id,
+					...decision,
+				},
+				"Names-only candidate evidence assessed.",
+			);
+		// Insufficient evidence is still a plausible competitor, not evidence of uniqueness.
+		if (decisions.some(({ decision }) => decision.state === "insufficient"))
+			return null;
+		return decisions
+			.filter(({ decision }) => decision.state === "confirmed")
+			.map(({ detail }) => detail.data);
+	}
+
+	private async verifyPeers(
+		work: WorkSummary,
+		missingPeers: readonly string[],
+		options: ReadOptions,
+	): Promise<void> {
+		const origin = await this.source.get(work.reference, options);
+		if (origin.refreshError) throw new MetadataError(origin.refreshError);
+		const basis = nameFingerprint(origin.data);
+		if (
+			!fresh(origin) ||
+			!basis ||
+			native(work) !== native(origin.data) ||
+			work.format !== origin.data.format ||
+			work.episodeCount !== origin.data.episodeCount
+		) {
+			this.logger?.debug(
+				{
+					event: "metadata.name_enrichment_rejected",
+					provider: work.reference.provider,
+					reason: "origin-evidence-incomplete-or-changed",
+				},
+				"Name verification requires current source identity evidence.",
+			);
+			return;
+		}
+		const searches = new Map<string, ReturnType<SourceMetadataApi["search"]>>();
+		const details = new Map<string, ReturnType<SourceMetadataApi["get"]>>([
+			[`${workKey(work.reference)}:false`, Promise.resolve(origin)],
+		]);
+		const read: Pick<SourceMetadataApi, "search" | "get"> = {
+			search: (request, readOptions) => {
+				const key = JSON.stringify([request, readOptions?.refresh === true]);
+				let value = searches.get(key);
+				if (!value) {
+					value = this.source.search(request, readOptions);
+					searches.set(key, value);
+				}
+				return value;
+			},
+			get: (reference, readOptions) => {
+				const key = `${workKey(reference)}:${readOptions?.refresh === true}`;
+				let value = details.get(key);
+				if (!value) {
+					value = this.source.get(reference, readOptions);
+					details.set(key, value);
+				}
+				return value;
+			},
+		};
+		const ownProvider = work.reference.provider;
+		const forward = await Promise.allSettled([
+			this.candidates(ownProvider, origin.data, options, read),
+			...missingPeers.map((peerProvider) =>
+				this.candidates(peerProvider, origin.data, options, read),
+			),
+		]);
+		const ownResult = forward[0];
+		if (!ownResult || ownResult.status === "rejected")
+			throw ownResult?.reason ?? new Error("Origin candidate check failed.");
+		const own = ownResult.value;
+		if (
+			!own?.[0] ||
+			own.length !== 1 ||
+			workKey(own[0].reference) !== workKey(work.reference)
+		) {
+			this.logger?.debug(
+				{
+					event: "metadata.name_enrichment_rejected",
+					provider: ownProvider,
+					reason: "candidate-evidence-incomplete-or-ambiguous",
+					state: own && own.length > 1 ? "ambiguous" : "insufficient",
+					candidateCounts: [own?.length ?? null],
+				},
+				"Name evidence is incomplete or not unique in origin source.",
+			);
+			return;
+		}
+
+		let firstError: unknown;
+		for (let index = 0; index < missingPeers.length; index++) {
+			const peerProvider = missingPeers[index];
+			const peerResult = forward[index + 1];
+			if (!peerProvider || !peerResult) continue;
+			if (peerResult.status === "rejected") {
+				firstError ??= peerResult.reason;
+				continue;
+			}
+			const peer = peerResult.value;
+			if (peer?.length !== 1) {
+				this.logger?.debug(
+					{
+						event: "metadata.name_enrichment_rejected",
+						provider: ownProvider,
+						peerProvider,
+						reason: "candidate-evidence-incomplete-or-ambiguous",
+						state: peer && peer.length > 1 ? "ambiguous" : "insufficient",
+						candidateCounts: [own.length, peer?.length ?? null],
+					},
+					"Name evidence is incomplete or not unique in both sources.",
+				);
+				continue;
+			}
+			const other = peer[0];
+			if (!other) continue;
+			try {
+				// The peer may declare another primary spelling; it must uniquely resolve back too.
+				const [reverseOwn, reversePeer] = await Promise.all([
+					this.candidates(ownProvider, other, options, read),
+					this.candidates(peerProvider, other, options, read),
+				]);
+				const reverseOrigin = reverseOwn?.[0];
+				const reverseOther = reversePeer?.[0];
+				if (
+					!reverseOrigin ||
+					!reverseOther ||
+					reverseOwn?.length !== 1 ||
+					reversePeer?.length !== 1 ||
+					workKey(reverseOrigin.reference) !== workKey(work.reference) ||
+					workKey(reverseOther.reference) !== workKey(other.reference)
+				) {
+					this.logger?.debug(
+						{
+							event: "metadata.name_enrichment_rejected",
+							provider: ownProvider,
+							peerProvider,
+							reason: "reverse-evidence-incomplete-or-ambiguous",
+							state:
+								(reverseOwn && reverseOwn.length > 1) ||
+								(reversePeer && reversePeer.length > 1)
+									? "ambiguous"
+									: "insufficient",
+							candidateCounts: [
+								reverseOwn?.length ?? null,
+								reversePeer?.length ?? null,
+							],
+						},
+						"Name evidence must uniquely resolve back to the originating work.",
+					);
+					continue;
+				}
+				const otherBasis = nameFingerprint(other);
+				if (!otherBasis) continue;
+				const now = Date.now();
+				this.evidence.set(this.cacheKey(work.reference, peerProvider), {
+					ownSignature: basis,
+					peerSignature: otherBasis,
+					peer: other.reference,
+					expiresAt: now + this.freshMs,
+				});
+				this.evidence.set(this.cacheKey(other.reference, ownProvider), {
+					ownSignature: otherBasis,
+					peerSignature: basis,
+					peer: work.reference,
+					expiresAt: now + this.freshMs,
+				});
+				this.logger?.debug(
+					{
+						event: "metadata.names_verified",
+						provider: ownProvider,
+						peerProvider,
+						matchedTitleCount: explicitNames(origin.data).filter((name) =>
+							explicitNames(other).includes(name),
+						).length,
+						ttlMs: this.freshMs,
+					},
+					"Unique names-only correspondence verified with corroborated titles and release-scope safeguards.",
+				);
+			} catch (error) {
+				firstError ??= error;
+			}
+		}
+		if (firstError !== undefined) throw firstError;
+	}
+}

@@ -2,16 +2,14 @@ import type { Logger } from "pino";
 import type { SystemApi } from "../../system/public.js";
 import type { AnimeCatalogApi } from "../anime-catalog/public.js";
 import type { AnimePersistence } from "../persistence.js";
-import {
-	createAniListMetadata,
-	createAniListTracking,
-} from "./adapters/anilist.js";
-import { createBangumiSources } from "./adapters/bangumi.js";
-import { AniListWrapper } from "./anilist/public.js";
+import { createAniListSource } from "./adapters/anilist.js";
+import { createBangumiSource } from "./adapters/bangumi.js";
 import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
+import type { ExternalWorkSource } from "./sources.js";
 import { TrackingViewingCommands } from "./tracking/application/viewing.js";
 import { createTrackingModule } from "./tracking/create.js";
+
 export async function createExternalWorks(options: {
 	system: SystemApi;
 	database: AnimePersistence;
@@ -19,35 +17,49 @@ export async function createExternalWorks(options: {
 	cacheReady?: boolean;
 }) {
 	const { system, database, logger } = options;
-	const requests = new AniListWrapper({ logger });
-	const bangumi = createBangumiSources(logger);
+	const sources: ExternalWorkSource[] = [
+		createAniListSource(logger),
+		createBangumiSource(logger),
+	];
+	const trackingProviders = sources.flatMap((source) =>
+		source.tracking ? [source.tracking] : [],
+	);
+	const metadataSources = sources.flatMap((source) =>
+		source.metadata ? [source.metadata] : [],
+	);
+	if (!trackingProviders.length)
+		throw new Error("At least one tracking source is required.");
+	const defaultMetadata = metadataSources[0];
+	if (!defaultMetadata)
+		throw new Error("At least one metadata source is required.");
+
 	const tracking = await createTrackingModule({
 		dataDir: system.deployment.dataDir,
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
-		...createAniListTracking(requests),
-		additionalProviders: [bangumi.tracking],
+		providers: trackingProviders,
 		logger,
 	});
-	const metadataSources = createAniListMetadata(requests);
+	const trackingByKey = new Map(
+		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
+	);
 	let metadata: MetadataModule | undefined;
 	try {
+		const defaultProvider = defaultMetadata.provider.capabilities.key;
 		metadata = await createMetadataModule({
 			dataDir: system.deployment.dataDir,
 			artworkDir: system.deployment.artworkDir,
 			artworkDisabled: options.cacheReady === false,
 			store: database.metadata,
-			...metadataSources,
-			trackingProviders: tracking.status().providers?.map(({ key }) => key) ?? [
-				tracking.status().provider.key,
-			],
-			providers: [...metadataSources.providers, bangumi.provider],
-			artworkHosts: [...metadataSources.artworkHosts, "lain.bgm.tv"],
+			defaultProvider,
+			trackingProviders: [...trackingByKey.keys()],
+			providers: metadataSources.map((source) => source.provider),
+			artworkHosts: metadataSources.flatMap((source) => source.artworkHosts),
 			titleDisplayPreference: () =>
 				system.snapshot.settings.titleDisplayPreference ?? "native",
 			defaultSearchProvider: () =>
-				system.snapshot.settings.defaultMetadataProvider ?? "anilist",
+				system.snapshot.settings.defaultMetadataProvider ?? defaultProvider,
 			logger,
 		});
 	} catch (err) {
@@ -67,15 +79,21 @@ export async function createExternalWorks(options: {
 				undefined,
 				logger,
 				metadata?.identities,
-				bangumi.supportsMovie,
+				(mediaId, providerKey) => {
+					const check = providerKey
+						? trackingByKey.get(providerKey)?.supportsMovie
+						: undefined;
+					return check
+						? check(mediaId, AbortSignal.timeout(30_000))
+						: Promise.resolve(false);
+				},
 			),
 		metadata,
 		tracking,
 		close: async () => {
 			await quiesce();
 			await metadata?.close();
-			await bangumi.close();
-			await requests.close();
+			await Promise.all(sources.map((source) => source.close()));
 		},
 	};
 }

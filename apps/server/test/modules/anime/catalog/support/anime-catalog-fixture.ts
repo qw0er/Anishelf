@@ -96,6 +96,7 @@ export async function fixture(
 	const provider: MetadataProvider = {
 		capabilities: {
 			key: "fixture",
+			name: "Fixture",
 			version: "1",
 			search: true,
 			details: true,

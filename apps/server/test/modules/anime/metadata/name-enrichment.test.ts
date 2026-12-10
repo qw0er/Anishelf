@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
+import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
@@ -61,6 +62,7 @@ function fixture() {
 				(key) =>
 					({
 						key,
+						name: key,
 						version: "test",
 						search: true,
 						details: true,
@@ -554,6 +556,7 @@ test("evidence cache uses LRU eviction when exceeding maxEntries", async () => {
 				(key) =>
 					({
 						key,
+						name: key,
 						version: "test",
 						search: true,
 						details: true,
@@ -619,4 +622,158 @@ test("evidence cache uses LRU eviction when exceeding maxEntries", async () => {
 		kind: "alias",
 		language: null,
 	});
+});
+
+function threeProviderFixture() {
+	const one = work("one");
+	const two = work("two");
+	const three = work("three");
+	two.titles.push({
+		value: "中文标题",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	three.titles.push({
+		value: "English Title",
+		kind: "english",
+		language: "en",
+	});
+	const items = [one, two, three];
+	const source: Pick<
+		SourceMetadataApi,
+		"providers" | "search" | "get" | "current"
+	> = {
+		providers: () =>
+			["one", "two", "three"].map(
+				(key) =>
+					({
+						key,
+						name: key,
+						version: "test",
+						search: true,
+						details: true,
+						relations: false,
+						airing: false,
+						streamingLinks: false,
+						canonicalEpisodes: false,
+					}) satisfies ProviderCapabilities,
+			),
+		search: vi.fn(async (request) =>
+			envelope({
+				items: items.filter(
+					(item) =>
+						item.reference.provider === request.provider &&
+						item.titles.some((title) => title.value === request.query),
+				),
+				page: 1,
+				perPage: 50,
+				hasNextPage: false,
+			}),
+		),
+		get: vi.fn(async (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			if (!found) throw new Error("Not found");
+			return envelope(found);
+		}),
+		current: (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			return found ? envelope(found) : null;
+		},
+	};
+	return {
+		one,
+		two,
+		three,
+		items,
+		source,
+		correspondence: new WorkCorrespondenceService(source),
+		names: new MetadataNameEnrichment(source),
+	};
+}
+
+test("three-provider enrichment merges titles from all verified peers and records multi-peer proof", async () => {
+	const f = threeProviderFixture();
+	const enriched = await f.names.enrich(envelope(f.one));
+	expect(enriched.data.titles).toContainEqual({
+		value: "two alias",
+		kind: "alias",
+		language: null,
+	});
+	expect(enriched.data.titles).toContainEqual({
+		value: "中文标题",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	expect(enriched.data.titles).toContainEqual({
+		value: "English Title",
+		kind: "alias",
+		language: "en",
+		searchKind: "english",
+	});
+	expect(f.names.proof(enriched)).toEqual({
+		capability: "titles",
+		verificationVersion: metadataDefaults.nameVerificationVersion,
+		originSnapshotId: "source-snapshot",
+		peers: [
+			{ peer: f.two.reference, snapshotId: "source-snapshot" },
+			{ peer: f.three.reference, snapshotId: "source-snapshot" },
+		],
+	});
+});
+
+test("three-provider enrichment still applies healthy peers when another peer is missing or fails", async () => {
+	const f = threeProviderFixture();
+	vi.mocked(f.source.search).mockImplementation(async (request) => {
+		if (request.provider === "three") throw new Error("Third provider offline");
+		return envelope({
+			items: f.items.filter(
+				(item) =>
+					item.reference.provider === request.provider &&
+					item.titles.some((title) => title.value === request.query),
+			),
+			page: 1,
+			perPage: 50,
+			hasNextPage: false,
+		});
+	});
+	const foreground = await f.names.enrich(envelope(f.one));
+	expect(foreground.data.titles).toContainEqual({
+		value: "中文标题",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	expect(foreground.data.titles).not.toContainEqual(
+		expect.objectContaining({ value: "English Title" }),
+	);
+	await expect(
+		f.names.enrich(envelope(f.one), {}, { throwOnFailure: true }),
+	).rejects.toThrow("Third provider offline");
+});
+
+test("WorkCorrespondenceService caches bidirectional peers across three providers and invalidates changed peers independently", async () => {
+	const f = threeProviderFixture();
+	const matches = await f.correspondence.verify(envelope(f.one));
+	expect(matches.map((item) => item.peer.data.reference.provider)).toEqual([
+		"two",
+		"three",
+	]);
+	expect(
+		f.correspondence
+			.cached(envelope(f.two))
+			.map((item) => item.peer.data.reference.provider),
+	).toEqual(["one"]);
+	f.two.format = "ONA";
+	expect(
+		f.correspondence
+			.cached(envelope(f.one))
+			.map((item) => item.peer.data.reference.provider),
+	).toEqual(["three"]);
 });

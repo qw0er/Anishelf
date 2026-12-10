@@ -221,25 +221,29 @@ test("confirmation switches provider across restart and recovers partial writes 
 			store: db.tracking,
 			listStore: db.trackingLists,
 			operationStore: db.trackingOperations,
-			descriptor: aniListTracking,
-			accountProvider: {
-				viewer: async () => ({ id: "anilist:7", name: "AniList viewer" }),
-			},
-			listProvider: {
-				read: async (_lease, signal) => {
-					oldSignal = signal;
-					return new Promise((resolve) => {
-						signal.addEventListener("abort", () => resolve([]), { once: true });
-					});
+			providers: [
+				{
+					descriptor: aniListTracking,
+					accountProvider: {
+						viewer: async () => ({ id: "anilist:7", name: "AniList viewer" }),
+					},
+					listProvider: {
+						read: async (_lease, signal) => {
+							oldSignal = signal;
+							return new Promise((resolve) => {
+								signal.addEventListener("abort", () => resolve([]), {
+									once: true,
+								});
+							});
+						},
+					},
+					updateProvider: {
+						get: async () => null,
+						save: async () => {
+							throw new Error("Unexpected AniList write");
+						},
+					},
 				},
-			},
-			updateProvider: {
-				get: async () => null,
-				save: async () => {
-					throw new Error("Unexpected AniList write");
-				},
-			},
-			additionalProviders: [
 				{
 					descriptor: bangumiTracking,
 					accountProvider: provider,

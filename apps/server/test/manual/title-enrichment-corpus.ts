@@ -283,8 +283,10 @@ export async function testTitleEnrichmentCorpus(split?: string) {
 				{ throwOnFailure: true },
 			);
 			const proof = matcher.proof(enriched);
-			selectedBangumiId =
-				proof?.peer.provider === "bangumi" ? Number(proof.peer.id) : null;
+			const bangumiPeer = proof?.peers.find(
+				(item) => item.peer.provider === "bangumi",
+			);
+			selectedBangumiId = bangumiPeer ? Number(bangumiPeer.peer.id) : null;
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : String(cause);
 		}

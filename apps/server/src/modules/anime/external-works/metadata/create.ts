@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import { MetadataArtworkReader } from "./application/artwork.js";
+import { MetadataEnrichmentPipeline } from "./application/enrichment.js";
 import { MetadataIdentities } from "./application/identities.js";
 import { MetadataLibraryTitles } from "./application/library-titles.js";
 import { MetadataNameEnrichment } from "./application/name-enrichment.js";
@@ -7,6 +8,7 @@ import { MetadataSearch } from "./application/search.js";
 import { MetadataSnapshots } from "./application/snapshots.js";
 import { SourceMetadataApplication } from "./application/source-metadata.js";
 import { MetadataTitles } from "./application/titles.js";
+import { WorkCorrespondenceService } from "./application/work-correspondence.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
 import type { TitleDisplayPreference } from "./domain/model.js";
@@ -72,16 +74,29 @@ export function createMetadataApplication(
 	source: SourceMetadataApi,
 	store: MetadataStore,
 	logger?: Logger,
-	defaultSearchProvider: () => string = () =>
-		source.providers()[0]?.key ?? "anilist",
+	defaultSearchProvider: () => string = () => source.providers()[0]?.key ?? "",
 	titleDisplayPreference: () => TitleDisplayPreference = () => "native",
-	trackingProviders: readonly string[] = ["anilist"],
+	trackingProviders: readonly string[] = [],
 ): MetadataModule {
 	const identities = new MetadataIdentities(source, store, logger);
 	const titles = new MetadataTitles(titleDisplayPreference);
-	const snapshots = new MetadataSnapshots(source, store, identities, logger);
-	const names = new MetadataNameEnrichment(source, logger);
-	const works = new MetadataWorkReader(source, identities, snapshots, names);
+	const correspondence = new WorkCorrespondenceService(source, logger);
+	const enrichments = new MetadataEnrichmentPipeline([
+		new MetadataNameEnrichment(correspondence),
+	]);
+	const snapshots = new MetadataSnapshots(
+		source,
+		store,
+		identities,
+		logger,
+		(capability) => enrichments.policyVersion(capability),
+	);
+	const works = new MetadataWorkReader(
+		source,
+		identities,
+		snapshots,
+		enrichments,
+	);
 	const libraryTitles = new MetadataLibraryTitles({
 		store,
 		...(logger ? { logger } : {}),
@@ -112,7 +127,7 @@ export function createMetadataApplication(
 		snapshots,
 		logger,
 		defaultSearchProvider,
-		names,
+		enrichments,
 	);
 	const artwork = new MetadataArtworkReader(
 		source,
@@ -149,9 +164,9 @@ export function createMetadataApplication(
 		identities,
 		libraryTitles,
 		providers: () =>
-			source.providers().map(({ key }) => ({
+			source.providers().map(({ key, name }) => ({
 				key,
-				name: key === "anilist" ? "AniList" : "Bangumi",
+				name,
 				metadata: true as const,
 				tracking: trackingProviders.includes(key),
 			})),

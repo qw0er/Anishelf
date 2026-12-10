@@ -604,21 +604,23 @@ test("assembled Tracking facade uses protocol adapters, preserves cache on malfo
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
-		...createAniListTracking({
-			request: async (query) => {
-				if (query.includes("Viewer"))
-					return { Viewer: { id: 7, name: "Fixture" } };
-				if (mode === "unauthorized")
-					throw new AniListError({
-						code: "unauthorized",
-						message: "private-provider-sentinel",
-						retryAt: null,
-					});
-				return mode === "malformed"
-					? { MediaListCollection: null }
-					: chunk([raw()]);
-			},
-		}),
+		providers: [
+			createAniListTracking({
+				request: async (query) => {
+					if (query.includes("Viewer"))
+						return { Viewer: { id: 7, name: "Fixture" } };
+					if (mode === "unauthorized")
+						throw new AniListError({
+							code: "unauthorized",
+							message: "private-provider-sentinel",
+							retryAt: null,
+						});
+					return mode === "malformed"
+						? { MediaListCollection: null }
+						: chunk([raw()]);
+				},
+			}),
+		],
 	});
 	try {
 		const preview = await module.preview(

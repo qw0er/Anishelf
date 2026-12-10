@@ -61,6 +61,7 @@ async function fixture() {
 	const providers: MetadataProvider[] = data.map((item) => ({
 		capabilities: {
 			key: item.reference.provider,
+			name: item.reference.provider,
 			version: "test",
 			search: true,
 			details: true,
@@ -213,9 +214,10 @@ test.each([undefined, "older-policy"])(
 		const entry = f.database.metadata.get(before.snapshotId);
 		if (!entry) throw new Error("Missing project fixture");
 		const document = structuredClone(entry.data) as ProjectDocument;
-		if (!document.nameEvidence) throw new Error("Missing name evidence");
-		if (version === undefined) delete document.nameEvidence.verificationVersion;
-		else document.nameEvidence.verificationVersion = version;
+		const evidence = document.evidences?.[0];
+		if (!evidence) throw new Error("Missing collaboration evidence");
+		if (version === undefined) delete evidence.verificationVersion;
+		else evidence.verificationVersion = version;
 		f.database.metadata.save({ ...entry, data: document });
 		await f.restart();
 		const calls = f.search.mock.calls.length;
@@ -234,8 +236,123 @@ test.each([undefined, "older-policy"])(
 		const restored = await f.metadata.get(reference, { cachedOnly: true });
 		const restoredDocument = f.database.metadata.get(restored.snapshotId)
 			?.data as ProjectDocument;
-		expect(restoredDocument.nameEvidence?.verificationVersion).toBe(
+		expect(restoredDocument.evidences?.[0]?.verificationVersion).toBe(
 			metadataDefaults.nameVerificationVersion,
 		);
 	},
 );
+
+// LEGACY_COMPAT(metadata-name-evidence): Verify pre-refactor single-peer nameEvidence snapshots remain readable and are rewritten under evidences.
+test("legacy single-peer nameEvidence snapshots are reused when valid and rewritten under evidences on refresh", async () => {
+	const f = await fixture();
+	const reference = f.metadata.resolveReference("one:anime:1");
+	const before = await f.metadata.get(reference);
+	const entry = f.database.metadata.get(before.snapshotId);
+	if (!entry) throw new Error("Missing project fixture");
+	const document = structuredClone(entry.data) as ProjectDocument;
+	const currentEvidence = document.evidences?.[0];
+	const peer = currentEvidence?.peers[0];
+	if (!currentEvidence || !peer)
+		throw new Error("Missing collaboration evidence");
+	document.nameEvidence = {
+		...(currentEvidence.verificationVersion !== undefined
+			? { verificationVersion: currentEvidence.verificationVersion }
+			: {}),
+		originSnapshotId: currentEvidence.originSnapshotId,
+		peerSnapshotId: peer.snapshotId,
+		peer: peer.peer,
+	};
+	delete document.evidences;
+	f.database.metadata.save({ ...entry, data: document });
+	await f.restart();
+	expect(f.metadata.current(reference)?.data.displayTitle).toBe("中文标题");
+	expect(
+		f.database.metadata
+			.titles([{ provider: "one", mediaType: "anime", id: "1" }])
+			.get("one:anime:1"),
+	).toContainEqual({ value: "中文标题", kind: "alias", language: "zh-Hans" });
+	const refreshed = await f.metadata.get(reference, { refresh: true });
+	const refreshedDocument = f.database.metadata.get(refreshed.snapshotId)
+		?.data as ProjectDocument;
+	expect(refreshedDocument.nameEvidence).toBeUndefined();
+	expect(refreshedDocument.evidences?.[0]?.peers).toEqual([peer]);
+});
+
+test("three-provider evidences survive restart and invalidating one peer invalidates persisted project titles", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "anishelf-three-proof-"));
+	const one = work("one");
+	const two = work("two");
+	const three = {
+		...work("three"),
+		titles: [
+			{ value: "Original", kind: "native" as const, language: null },
+			{ value: "English Title", kind: "english" as const, language: "en" },
+		],
+	};
+	const data = [one, two, three];
+	const providers: MetadataProvider[] = data.map((item) => ({
+		capabilities: {
+			key: item.reference.provider,
+			name: item.reference.provider,
+			version: "test",
+			search: true,
+			details: true,
+			relations: false,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+		},
+		get: async (ref) => ({
+			data: structuredClone(
+				data.find((entry) => entry.reference.provider === ref.provider) ?? one,
+			),
+		}),
+		search: async () => ({
+			data: {
+				items: [structuredClone(item)],
+				page: 1,
+				perPage: 50,
+				hasNextPage: false,
+			},
+		}),
+		relations: async () => ({
+			data: { items: [], page: 1, perPage: 25, hasNextPage: false },
+		}),
+		airing: async () => ({
+			data: { items: [], page: 1, perPage: 25, hasNextPage: false },
+		}),
+	}));
+	let database = ApplicationDatabase.open(directory);
+	const build = () =>
+		createMetadataModule({
+			dataDir: directory,
+			store: database.metadata,
+			providers,
+			defaultProvider: "one",
+			artworkHosts: [],
+			titleDisplayPreference: () => "chinese",
+			logger: pino({ enabled: false }),
+		});
+	let metadata = await build();
+	cleanup.push(async () => {
+		await metadata.close();
+		database.close();
+		await rm(directory, { recursive: true, force: true });
+	});
+
+	const reference = metadata.resolveReference("one:anime:1");
+	const threeRef = metadata.resolveReference("three:anime:1");
+	const before = await metadata.get(reference);
+	expect(before.data.displayTitle).toBe("中文标题");
+	expect(before.data.titles).toContainEqual(
+		expect.objectContaining({ value: "English Title" }),
+	);
+	await metadata.close();
+	database.close();
+	database = ApplicationDatabase.open(directory);
+	metadata = await build();
+	expect(metadata.current(reference)?.snapshotId).toBe(before.snapshotId);
+	three.startDate = { year: 2027, month: 3, day: 1 };
+	await metadata.get(threeRef, { refresh: true });
+	expect(metadata.current(reference)?.data.displayTitle).toBe("Original");
+});

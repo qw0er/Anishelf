@@ -58,6 +58,7 @@ function summary(raw: AniListMediaSummary): WorkSummary {
 export class AniListProvider implements MetadataProvider {
 	readonly capabilities = {
 		key: "anilist",
+		name: "AniList",
 		version: "anilist-v1",
 		search: true,
 		details: true,

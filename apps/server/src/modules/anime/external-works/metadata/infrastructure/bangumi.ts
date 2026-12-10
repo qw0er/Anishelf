@@ -127,6 +127,7 @@ function summary(
 export class BangumiProvider implements MetadataProvider {
 	readonly capabilities = {
 		key: "bangumi",
+		name: "Bangumi",
 		version: "bangumi-v0-v2",
 		search: true,
 		details: true,

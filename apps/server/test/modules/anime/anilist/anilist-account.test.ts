@@ -41,9 +41,15 @@ function createAccounts({
 	...options
 }: AccountTestOptions): TrackingAccountApplication {
 	return createTrackingAccounts({
-		descriptor: aniListTracking,
+		providers: [
+			{
+				descriptor: aniListTracking,
+				accountProvider: new AniListAccountProvider(
+					new AniListAccountClient(client),
+				),
+			},
+		],
 		...options,
-		provider: new AniListAccountProvider(new AniListAccountClient(client)),
 	});
 }
 
@@ -68,7 +74,7 @@ async function setup(
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
-		...createAniListTracking(client),
+		providers: [createAniListTracking(client)],
 		...(logger ? { logger } : {}),
 	});
 	cleanup.push(() => app.close());
@@ -106,9 +112,11 @@ test("credentials survive restart, remain private and never enter SQLite or publ
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
-		...createAniListTracking({
-			request: async () => ({ Viewer: { id: 7, name: "First" } }),
-		}),
+		providers: [
+			createAniListTracking({
+				request: async () => ({ Viewer: { id: 7, name: "First" } }),
+			}),
+		],
 	});
 	cleanup.push(() => restarted.close());
 	expect(restarted.status().account?.id).toBe("anilist:7");
@@ -237,11 +245,13 @@ test("missing/mismatched credential fails closed on startup; unreferenced files 
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
-		...createAniListTracking({
-			request: async () => {
-				throw new Error("Must not query an invalid credential");
-			},
-		}),
+		providers: [
+			createAniListTracking({
+				request: async () => {
+					throw new Error("Must not query an invalid credential");
+				},
+			}),
+		],
 	});
 	cleanup.push(() => restarted.close());
 	expect(restarted.status().state).toBe("authorization-required");
