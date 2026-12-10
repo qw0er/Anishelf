@@ -28,7 +28,7 @@
 		"cn": "^0.5.2",
 		"codemirror-json-schema": "^0.8.1",
 		"i18next": "^27.2.11",
-		"libmedia-react-player": "1.7.2",
+		"libmedia-react-player": "1.7.3",
 		"lucide-react": "^1.87.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
