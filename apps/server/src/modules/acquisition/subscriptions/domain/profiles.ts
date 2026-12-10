@@ -29,19 +29,19 @@ export const builtinAcquisitionProfiles: [
 		id: "builtin:efficient",
 		name: "Efficient codecs preferred",
 		description:
-			"Wait 120 minutes for HEVC / AV1 at 1080p / 2160p; accept other codecs after 180 minutes and 720p after 240 minutes.",
+			"Wait 240 minutes for HEVC / AV1 at 1080p / 2160p; accept other codecs after 480 minutes and 720p after 720 minutes.",
 		levels: [
 			{
 				name: "HEVC / AV1",
 				match: { resolutions, videoCodecs: ["hevc", "av1"] },
-				acceptAfterMinutes: 120,
+				acceptAfterMinutes: 240,
 			},
 			{
 				name: "Other or unknown codecs",
 				match: { resolutions },
-				acceptAfterMinutes: 180,
+				acceptAfterMinutes: 480,
 			},
-			{ name: "720p", match: { resolutions: [720] }, acceptAfterMinutes: 240 },
+			{ name: "720p", match: { resolutions: [720] }, acceptAfterMinutes: 720 },
 		],
 	},
 	{

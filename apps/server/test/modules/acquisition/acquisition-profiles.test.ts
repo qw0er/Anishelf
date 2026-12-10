@@ -274,12 +274,12 @@ test("waiting survives re-evaluation and new candidates; a preferred release sti
 	expect(chosen(first)).toEqual([]);
 	expect(first[0]?.reasons).toContain("waiting_for_level");
 	expect(
-		chosen(select([avc], profile, 1000 + 180 * 60_000, structuredClone(first))),
+		chosen(select([avc], profile, 1000 + 480 * 60_000, structuredClone(first))),
 	).toEqual(["avc"]);
 	const later = select(
 		[avc, entry("avc2", "[2160p AVC]")],
 		profile,
-		1000 + 179 * 60_000,
+		1000 + 479 * 60_000,
 		first,
 	);
 	expect(
@@ -293,7 +293,7 @@ test("waiting survives re-evaluation and new candidates; a preferred release sti
 			select(
 				[avc, entry("hevc", "[1080p HEVC]")],
 				profile,
-				1000 + 120 * 60_000,
+				1000 + 240 * 60_000,
 				first,
 			),
 		),
@@ -304,15 +304,15 @@ test("unreserved choices can improve, while reserved choices stay locked", () =>
 	const profile = builtinAcquisitionProfiles[1];
 	const avc = entry("avc", "[1080p AVC]");
 	const first = select([avc], profile, 1000);
-	const ready = select([avc], profile, 10_801_000, first);
+	const ready = select([avc], profile, 28_801_000, first);
 	const entries = [avc, entry("hevc", "[1080p HEVC]")];
-	expect(chosen(select(entries, profile, 10_901_000, ready))).toEqual(["hevc"]);
+	expect(chosen(select(entries, profile, 28_901_000, ready))).toEqual(["hevc"]);
 	expect(
 		chosen(
 			select(
 				entries,
 				profile,
-				10_901_000,
+				28_901_000,
 				ready,
 				ready.map((candidate) => candidate.id),
 			),
@@ -431,7 +431,7 @@ test("persisted waiting and profile selection survive database/module restart an
 		await module.close();
 		database.close();
 		database = ApplicationDatabase.open(dir);
-		now += 180 * 60_000;
+		now += 480 * 60_000;
 		xml = null;
 		module = await create();
 		const refreshed = await module.api.subscriptions.refresh(
@@ -441,7 +441,7 @@ test("persisted waiting and profile selection survive database/module restart an
 		expect(refreshed.subscription?.profileId).toBe("builtin:efficient");
 		expect(refreshed.candidates[0]).toMatchObject({
 			status: "selected",
-			selection: { firstSeenAt: 1000, eligibleAt: 10_801_000 },
+			selection: { firstSeenAt: 1000, eligibleAt: 28_801_000 },
 		});
 	} finally {
 		await module.close();
@@ -482,7 +482,7 @@ test("same-group revisions resolve before deterministic publication ties", () =>
 test("built-in collection windows unlock at their declared thresholds", () => {
 	const expected = [
 		[60, 120],
-		[120, 180, 240],
+		[240, 480, 720],
 		[60, 120],
 		[60, 120, 120],
 	];

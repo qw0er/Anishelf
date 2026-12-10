@@ -15,7 +15,7 @@ profile or follow-default behavior. See [Subscriptions and Watching](watching-au
 | ID | Preference and wait from first eligible observation |
 | --- | --- |
 | `builtin:general` (default) | 1080p/2160p after 60 minutes; 720p after 120 |
-| `builtin:efficient` | HEVC/AV1 at 1080p/2160p after 120 minutes; any codec at those resolutions after 180; 720p after 240 |
+| `builtin:efficient` | HEVC/AV1 at 1080p/2160p after 240 minutes; any codec at those resolutions after 480; 720p after 720 |
 | `builtin:chinese` | Explicit Simplified/Traditional Chinese subtitles required; 1080p/2160p after 60 minutes; 720p after 120 |
 | `builtin:compatible` | H.264/VP9 at 1080p/2160p after 60 minutes; any codec at those resolutions and 720p after 120 |
 
