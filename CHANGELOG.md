@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.2
+
+### Fixed
+
+- Fix an intermittent Web end-to-end test failure by checking the selected seek
+  position and verifying that playback continues afterward.
+- Wait until the metadata provider's rate-limit cooldown expires before
+  automatically retrying a request on the anime details page.
+
 ## 3.1.1
 
 ### Fixed
