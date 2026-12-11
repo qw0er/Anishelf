@@ -67,7 +67,19 @@ async function confirmEpisode(page: Page, fileName: string, number: string) {
 	await page
 		.getByRole("button", { name: "Confirm association", exact: true })
 		.click();
-	await page.getByRole("button", { name: "Open anime", exact: true }).click();
+	const showEvidence = page.getByRole("button", { name: /Show evidence/ });
+	if (await showEvidence.isVisible()) await showEvidence.click();
+	// The link appears after the review reloads with the saved association and
+	// remains available after the success notification expires.
+	const associatedWork = page.getByRole("link", {
+		name: fixtureWork,
+		exact: true,
+	});
+	await expect(
+		associatedWork,
+		`Saved association for ${fileName}`,
+	).toBeVisible();
+	await associatedWork.click();
 	await expect(
 		page.getByRole("heading", { name: fixtureWork, exact: true }),
 	).toBeVisible();
