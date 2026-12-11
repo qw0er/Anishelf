@@ -83,7 +83,8 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | M11 | View upcoming broadcast schedule across currently watching anime | Not started | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
 | M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
 | M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
-| M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService`, pending W13/M13 consumers | Unreleased |
+| M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService` for W13, pending M13 consumers | 3.1.0 |
+| M15 | Change the metadata source of an existing library work | Not started | Optional | [Per-work metadata source changes](#per-work-metadata-source-changes-m15) | — |
 
 See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
 
@@ -187,6 +188,19 @@ Incorporate maintained cross-database ID mapping datasets (currently `anibridge/
 
 Resolve cross-source correspondence in layered priority: explicit user-confirmed links take highest precedence, followed by verified offline ID mappings (cross-checked against source metadata to guard against stale or erroneous community entries), and falling back to live cross-source search with bidirectional uniqueness verification for newly airing or unmapped works. Offline mappings reduce redundant online searches and enable season/offset alignment, while never merging permanent work identities or writing unconfirmed cross-source tracking updates to external accounts; unavailable or outdated mapping datasets must degrade cleanly.
 
+#### Per-work Metadata Source Changes (M15)
+
+Let users replace the metadata source of an existing library work when another
+provider has more suitable titles, artwork or episode information. From the work
+detail page, let users select the target entry and review affected file and
+episode associations before confirming the replacement. Require users to resolve
+ambiguous season or episode mappings, and preserve playback history for episodes
+that can be mapped reliably.
+
+The action applies to one work at a time. The default metadata source continues
+to apply to future searches and recognition. Tracking account selection remains
+independent of the work's metadata source.
+
 ### 2.3 Web Playback and Subtitles
 
 | ID | Item | Delivery | Status | Details | First release |
@@ -234,7 +248,7 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 | W09 | Rate works through the connected tracking service | Not started | Optional | Read and update the work's rating using the connected provider | — |
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
-| W13 | Bind works across providers to the connected external tracking service with automatic verified correspondence and manual fallback | Partial | Planned | [Cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13); backend, durable table, and UI implemented | Unreleased |
+| W13 | Bind works across providers to the connected external tracking service with automatic verified correspondence and manual fallback | Partial | Planned | [Cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13); backend, durable table, and UI implemented | 3.1.0 |
 | W14 | Maintain low-priority local work tracking as an optional fallback below cloud tracking | Not started | Optional | [Local fallback tracking](#local-fallback-tracking-w14) | — |
 
 #### Delivery Notes (W)

@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+
+- Support cross-provider tracking bindings: select your tracking service in
+  Account settings independently of the default metadata source, resolve
+  cross-provider works automatically through verified correspondence or manually
+  bind works with an optional episode offset from anime details.
+- Integrate offline cross-database ID mapping datasets (`anibridge-mappings` and
+  `BangumiExtLinker`) into `cache.sqlite` to accelerate cross-source
+  correspondence alongside bidirectional metadata verification.
+- Show relative timestamps with live minute updates and full-date tooltips in
+  schedules, download activity, playback history, airing status, tracking refresh
+  hints, and version details.
+
+### Changed
+
+- Generalize external work source registration and switch cross-source metadata
+  enrichment to request-driven short-circuiting when required titles are already
+  present.
+- Unify persisted and API timestamps to epoch milliseconds and centralize
+  client-side date and time formatting.
+- Extend the `builtin:efficient` acquisition profile wait windows to 240, 480,
+  and 720 minutes.
+- Compact centered pagination controls with an inline page input and Next/Go
+  toggle.
+- Upgrade `libmedia-react-player` to `1.7.3` to fix iOS PWA playback issues, and
+  remove the iOS PWA `theme-color` workaround.
+
+### Fixed
+
+- Exclude unavailable works from the local library and purge orphaned catalog
+  records when deleting library resources.
+- Show aired broadcast history when no upcoming broadcasts are scheduled.
+
 ## 3.0.7
 
 ### Changed

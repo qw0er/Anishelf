@@ -18,7 +18,7 @@
 | 1. Sign in | Read the initial password from Backend logs |
 | 2. Add media | Configure Settings resource roots; containers initially use `/data/media` |
 | 3. Review Library | Browse posters/files and resolve uncertain matches in Review |
-| 4. Connect a tracking account (optional) | Choose the default metadata source in Library settings. In Account settings, paste its access token and connect. Confirm when switching accounts. |
+| 4. Connect a tracking account (optional) | In Account settings, choose a tracking service, paste its access token, and connect. Confirm when switching accounts. |
 | 5. Add downloads | Configure Sources, qBittorrent and a validated destination; Subscribe on a work |
 | 6. Follow progress | Use Activity/Diagnostics; manage transfers in qBittorrent WebUI |
 
