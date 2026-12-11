@@ -165,15 +165,22 @@ function TrackedDetail({
 
 	useEffect(() => {
 		if (!retryScheduled || fetchStatus !== "idle") return;
-		const delay = Math.max(1000 * 2 ** retries, (retryAt ?? 0) - Date.now());
-		const timer = setTimeout(() => {
+		const deadline = Math.max(Date.now() + 1000 * 2 ** retries, retryAt ?? 0);
+		let timer = setTimeout(retryWhenReady, deadline - Date.now());
+		function retryWhenReady() {
+			// A timer can fire before the wall clock reaches the provider deadline.
+			const remaining = deadline - Date.now();
+			if (remaining > 0) {
+				timer = setTimeout(retryWhenReady, remaining);
+				return;
+			}
 			console.debug("UI metadata retry requested", {
 				attempt: retries + 1,
 				code: failureCode,
 			});
 			setRetries(retries + 1);
 			void retry();
-		}, delay);
+		}
 		return () => clearTimeout(timer);
 	}, [retryScheduled, fetchStatus, retries, retryAt, failureCode, retry]);
 
