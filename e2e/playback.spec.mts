@@ -18,11 +18,16 @@ test("plays authenticated media and continues after seeking", async ({
 }) => {
 	await playFromFiles(page, backend.password);
 	const timeline = position(page);
-	const playingAt = Number(await timeline.inputValue());
-	await seek(page, 0.6);
+	const seekFraction = 0.6;
+	const seekTargetMs =
+		Number(await timeline.getAttribute("max")) * seekFraction;
+	await seek(page, seekFraction);
 	await expect
-		.poll(async () => Number(await timeline.inputValue()), { timeout: 5_000 })
-		.toBeGreaterThan(playingAt + 7_000);
+		.poll(async () => Number(await timeline.inputValue()), {
+			message: `Playback should reach the seek target near ${seekTargetMs}ms`,
+			timeout: 5_000,
+		})
+		.toBeGreaterThanOrEqual(seekTargetMs - 500);
 	const seekedAt = Number(await timeline.inputValue());
 	await expect
 		.poll(async () => Number(await timeline.inputValue()))
