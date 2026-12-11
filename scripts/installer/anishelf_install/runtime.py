@@ -7,9 +7,6 @@ import platform
 import shlex
 import shutil
 import subprocess
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 from .config import Settings
@@ -365,45 +362,6 @@ def pull_quadlet_images(bundle: dict[str, str], engine: str) -> None:
             log(f"Pulling Quadlet image: {image}")
             run([engine, "pull", image])
             pulled.add(image)
-
-
-def health_check(settings: Settings) -> None:
-    host = settings.bind_address
-    if host == "0.0.0.0":
-        host = "127.0.0.1"
-    url = f"http://{host}:{settings.app_port}/api/health"
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    request = urllib.request.Request(
-        url,
-        headers={"Host": f"localhost:{settings.app_port}"},
-    )
-    log(f"Waiting for application health at {url}")
-    for _ in range(30):
-        try:
-            with opener.open(request, timeout=3) as response:
-                status = getattr(response, "status", 200)
-                if status < 400:
-                    if not settings.web:
-                        log("Backend is healthy; Web service is disabled.")
-                        return
-                    log(
-                        "Deployment is healthy. Open "
-                        f"{settings.public_origin or f'http://localhost:{settings.app_port}'}; "
-                        "configure external services in Settings."
-                    )
-                    if settings.bind_address == "0.0.0.0" and not settings.public_origin:
-                        log(
-                            f"LAN access: open http://SERVER_IP:{settings.app_port} "
-                            "from another device."
-                        )
-                    return
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
-        time.sleep(2)
-    raise InstallerError(
-        "Services started but local HTTP health did not pass. "
-        "Configuration and data are retained; inspect service logs."
-    )
 
 
 def report_linger() -> None:

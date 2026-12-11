@@ -997,7 +997,7 @@ class InstallerTests(unittest.TestCase):
             any(call["name"] == "docker" and "config" in call["args"] for call in calls)
         )
 
-    def test_compose_startup_validates_pulls_starts_and_checks_health(self) -> None:
+    def test_compose_startup_validates_pulls_and_starts(self) -> None:
         fixture = Fixture(self)
         port = self.health_server()
         result = self.install(
@@ -1029,7 +1029,7 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(all(call["profiles"] is None for call in compose_calls))
         self.assertTrue(all("--profile" not in call["args"] for call in compose_calls))
         self.assertIn(
-            "Deployment is healthy",
+            "Services started.",
             (fixture.target / "install.log").read_text(encoding="utf-8"),
         )
 

@@ -27,7 +27,6 @@ from .runtime import (
     BackupManager,
     compose,
     detect_engine,
-    health_check,
     need,
     preflight,
     publish_unit,
@@ -647,8 +646,19 @@ class Installer:
                 f"journalctl --user -u {settings.stack}-backend.service"
             )
 
-        LOG.phase = "checking application health"
-        health_check(settings)
+        if not settings.web:
+            log("Backend service started; Web service is disabled.")
+            return
+        log(
+            "Services started. Open "
+            f"{settings.public_origin or f'http://localhost:{settings.app_port}'}; "
+            "configure external services in Settings."
+        )
+        if settings.bind_address == "0.0.0.0" and not settings.public_origin:
+            log(
+                f"LAN access: open http://SERVER_IP:{settings.app_port} "
+                "from another device."
+            )
 
     def _report_management(self) -> None:
         """Print native commands for the actual deployment namespace and images."""
