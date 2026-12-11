@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.1
+
+### Fixed
+
+- Prevent Web end-to-end test timeouts after confirming an episode association
+  by opening the anime from the saved association in the review page.
+
 ## 3.1.0
 
 ### Added
