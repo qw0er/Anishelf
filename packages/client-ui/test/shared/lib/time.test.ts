@@ -4,6 +4,7 @@ import {
 	formatDate,
 	formatDateTime,
 	formatFuzzyDate,
+	formatRelativeTime,
 	formatTime,
 	getDayBucket,
 	getShortTimeZoneName,
@@ -37,6 +38,29 @@ describe("shared time utilities", () => {
 			"Asia/Tokyo",
 		);
 		expect(getShortTimeZoneName(instant, "en-US")).toBeTruthy();
+	});
+
+	test("localizes recent times and countdowns within seven days", () => {
+		const now = Date.UTC(2026, 10, 1, 5, 30);
+		const week = 7 * 24 * 60 * 60_000;
+		expect(formatRelativeTime(now - 59_999, now, "elapsed", "zh-CN")).toBe(
+			"刚刚",
+		);
+		expect(formatRelativeTime(now - 60_000, now, "elapsed", "en")).toBe(
+			"1 minute ago",
+		);
+		expect(formatRelativeTime(now + 1, now, "countdown", "en")).toBe(
+			"in 1 minute",
+		);
+		expect(formatRelativeTime(now + week, now, "countdown", "zh-CN")).toBe(
+			"7天后",
+		);
+		expect(
+			formatRelativeTime(now + week + 1, now, "countdown", "en"),
+		).toBeNull();
+		expect(formatRelativeTime(now - week - 1, now, "elapsed", "en")).toBeNull();
+		expect(formatRelativeTime(now, now, "countdown", "en")).toBeNull();
+		expect(formatRelativeTime(now + 1, now, "elapsed", "en")).toBeNull();
 	});
 
 	test("formatFuzzyDate formats partial calendar dates", () => {

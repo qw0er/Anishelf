@@ -1,4 +1,9 @@
 import { isSameDay, subDays } from "date-fns";
+import {
+	millisecondsInDay,
+	millisecondsInHour,
+	millisecondsInMinute,
+} from "date-fns/constants";
 import i18n from "../i18n.js";
 
 export type DayBucket = "today" | "yesterday" | "earlier";
@@ -12,6 +17,40 @@ export interface FuzzyDate {
 /** Format an epoch millisecond timestamp as a localized date and time string. */
 export function formatDateTime(time: number, locale = i18n.language): string {
 	return new Date(time).toLocaleString(locale);
+}
+
+/** Format recent timestamps and near deadlines, leaving other instants to the absolute formatter. */
+export function formatRelativeTime(
+	time: number,
+	now: number,
+	direction: "elapsed" | "countdown",
+	locale = i18n.language,
+): string | null {
+	const remaining = time - now;
+	const countdown = direction === "countdown";
+	const distance = countdown ? remaining : -remaining;
+	if (distance < 0 || distance > 7 * millisecondsInDay) return null;
+	if (countdown && distance === 0) return null;
+	if (!countdown && distance < millisecondsInMinute) {
+		return i18n.t("time.justNow", { lng: locale });
+	}
+
+	const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+	const sign = countdown ? 1 : -1;
+	if (distance >= millisecondsInDay)
+		return formatter.format(
+			sign * Math.floor(distance / millisecondsInDay),
+			"day",
+		);
+	if (distance >= millisecondsInHour)
+		return formatter.format(
+			sign * Math.floor(distance / millisecondsInHour),
+			"hour",
+		);
+	return formatter.format(
+		sign * Math.max(1, Math.floor(distance / millisecondsInMinute)),
+		"minute",
+	);
 }
 
 /** Format an epoch millisecond timestamp as a localized date string. */

@@ -86,6 +86,8 @@ test("future plans lead with the nearest broadcast and aired history is collapse
 			.map((row) => row.textContent),
 	).toEqual(["Episode 3", "Episode 4"]);
 	expect(screen.getByText("Next")).toBeTruthy();
+	expect(within(table).getByText("in 5 minutes")).toBeTruthy();
+	expect(within(table).queryByText("in 10 minutes")).toBeNull();
 	expect(screen.queryByText("Episode 1")).toBeNull();
 	fireEvent.click(
 		screen.getByRole("button", { name: "Aired history (2 episodes)" }),
@@ -160,4 +162,5 @@ test("cached future plans survive a failed refresh and remain unverified", () =>
 	expect(screen.getByText("Episode 3")).toBeTruthy();
 	expect(screen.getByText("Stale")).toBeTruthy();
 	expect(screen.queryByText("Next")).toBeNull();
+	expect(screen.queryByText("in 5 minutes")).toBeNull();
 });

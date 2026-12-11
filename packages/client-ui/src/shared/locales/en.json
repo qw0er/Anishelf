@@ -1,4 +1,7 @@
 {
+	"time": {
+		"justNow": "just now"
+	},
 	"app": {
 		"name": "Anishelf",
 		"library": "Library",
@@ -914,7 +917,7 @@
 		"keepRemote": "Keep the tracking service value",
 		"submitLocal": "Submit my change",
 		"failure": "Submission needs attention ({{code}}).",
-		"retryAt": "Automatic retry after {{time}}",
+		"retryAt": "Automatic retry: {{time}}",
 		"states": {
 			"decision-required": "Review the progress change",
 			"pending": "Progress change queued",
@@ -1354,7 +1357,7 @@
 			"subscribed": "Subscribed",
 			"notSubscribed": "Not subscribed",
 			"activity": "Subscription details",
-			"cooldownUntil": "Source rate limited; retry after {{time}}",
+			"cooldownUntil": "Source rate limited. Retry: {{time}}",
 			"waitingForReleases": "Waiting for releases",
 			"findingSource": "Finding a source",
 			"setupSources": "Configure resource sites first.",

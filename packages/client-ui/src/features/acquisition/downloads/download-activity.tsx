@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { SubscriptionView } from "../../../shared/api/contracts.js";
+import { Timestamp } from "../../../shared/components/timestamp.js";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
 import {
 	Collapsible,
@@ -17,7 +18,6 @@ import { Progress } from "../../../shared/components/ui/progress.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
-import { formatDateTime } from "../../../shared/lib/time.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
 import { SubscriptionSchedule } from "../subscriptions/subscription-schedule.js";
 import {
@@ -161,7 +161,7 @@ export function DownloadActivityPanel({
 	checking?: boolean;
 	releasePagination?: ReactNode;
 }) {
-	const { t, i18n } = useTranslation(),
+	const { t } = useTranslation(),
 		client = useQueryClient();
 	const [page, setPage] = useState(1),
 		[diagnostics, setDiagnostics] = useState(false),
@@ -433,12 +433,12 @@ export function DownloadActivityPanel({
 							{releases.data?.discovery && (
 								<div className="space-y-2 text-sm">
 									<p className="text-muted-foreground">
-										{t("acquisition.subscription.lastDiscovery", {
-											time: formatDateTime(
-												releases.data.discovery.checkedAt,
-												i18n.language,
-											),
-										})}
+										<Timestamp
+											time={releases.data.discovery.checkedAt}
+											label={(time) =>
+												t("acquisition.subscription.lastDiscovery", { time })
+											}
+										/>
 									</p>
 									{releases.data.discovery.attempts.map((attempt) => (
 										<div

@@ -5,6 +5,7 @@ import Markdown from "react-markdown";
 import { request } from "../../../shared/api/client.js";
 import { getClientRuntime } from "../../../shared/api/connection.js";
 import type { BuildInfo } from "../../../shared/api/contracts.js";
+import { Timestamp } from "../../../shared/components/timestamp.js";
 import { ActionButton } from "../../../shared/components/ui/action-button.js";
 import {
 	Card,
@@ -63,7 +64,7 @@ export function AboutSettings({
 	autoCheckKey?: string | null;
 	onAutoCheckStarted?: () => void;
 } = {}) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	const { buildInfo: clientBuild, changelog, platform } = getClientRuntime();
 	const desktop = platform.updates.kind === "desktop";
 	const updateKey = ["system", "updates", platform.updates.kind];
@@ -189,11 +190,10 @@ export function AboutSettings({
 						</p>
 					)}
 					{updates.data && (
-						<div
-							className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm"
-							aria-live="polite"
-						>
-							<span>{t(`about.status.${updates.data.status}`)}</span>
+						<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+							<span aria-live="polite">
+								{t(`about.status.${updates.data.status}`)}
+							</span>
 							{updates.data.latest && (
 								<ExternalAnchor
 									className="underline underline-offset-4"
@@ -212,9 +212,10 @@ export function AboutSettings({
 								</ExternalAnchor>
 							))}
 							<span className="text-xs text-muted-foreground">
-								{t("about.checked", {
-									time: formatDateTime(updates.data.checkedAt, i18n.language),
-								})}
+								<Timestamp
+									time={updates.data.checkedAt}
+									label={(time) => t("about.checked", { time })}
+								/>
 							</span>
 						</div>
 					)}

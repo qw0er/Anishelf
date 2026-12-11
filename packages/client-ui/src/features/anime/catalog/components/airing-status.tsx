@@ -17,9 +17,12 @@ import {
 } from "../../../../shared/components/ui/collapsible.js";
 import { StatusBadge } from "../../../../shared/components/ui/status-badge.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
+import { useMinuteClock } from "../../../../shared/hooks/use-minute-clock.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
 import {
+	formatAiringDateTime,
 	formatDate,
+	formatRelativeTime,
 	formatTime,
 	getShortTimeZoneName,
 	toIsoDateTime,
@@ -190,6 +193,7 @@ function AiringTable({
 	planned?: boolean;
 }) {
 	const { t, i18n } = useTranslation();
+	const now = useMinuteClock();
 	const next = records.find(
 		(item) => item.status === "scheduled" && !item.stale,
 	);
@@ -226,6 +230,14 @@ function AiringTable({
 				<tbody className="divide-y">
 					{records.map((item) => {
 						const isNext = planned && item === next;
+						const countdown = isNext
+							? formatRelativeTime(
+									item.airingAt,
+									now,
+									"countdown",
+									i18n.language,
+								)
+							: null;
 						return (
 							<tr
 								key={item.episode}
@@ -237,6 +249,11 @@ function AiringTable({
 								<td className="px-2 py-2 text-muted-foreground tabular-nums">
 									<time
 										dateTime={toIsoDateTime(item.airingAt)}
+										title={
+											isNext
+												? formatAiringDateTime(item.airingAt, i18n.language)
+												: undefined
+										}
 										className="grid gap-0.5"
 									>
 										<span>
@@ -255,6 +272,7 @@ function AiringTable({
 												minute: "2-digit",
 											})}
 										</span>
+										{countdown && <span>{countdown}</span>}
 									</time>
 								</td>
 								<td className="px-2 py-2">

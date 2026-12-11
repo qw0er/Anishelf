@@ -12,6 +12,7 @@ import {
 	queryLoadFailure,
 } from "../../../../shared/components/load-failure.js";
 import { PageHeader } from "../../../../shared/components/page-header.js";
+import { Timestamp } from "../../../../shared/components/timestamp.js";
 import { buttonStyles } from "../../../../shared/components/ui/button.js";
 import { Card, CardContent } from "../../../../shared/components/ui/card.js";
 import { PaginationControls } from "../../../../shared/components/ui/pagination-controls.js";
@@ -19,13 +20,9 @@ import { Progress } from "../../../../shared/components/ui/progress.js";
 import { RefreshButton } from "../../../../shared/components/ui/refresh-button.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
+import { useMinuteClock } from "../../../../shared/hooks/use-minute-clock.js";
 import { useRefreshError } from "../../../../shared/hooks/use-refresh-error.js";
-import {
-	type DayBucket,
-	formatDateTime,
-	getDayBucket,
-	toIsoDateTime,
-} from "../../../../shared/lib/time.js";
+import { type DayBucket, getDayBucket } from "../../../../shared/lib/time.js";
 import { animePlayerPath, filePath } from "../../../../shared/navigation.js";
 import { historyQuery } from "../queries.js";
 
@@ -47,8 +44,8 @@ type HistoryItem = HistoryResponse["items"][number];
 
 function groupHistoryItems(
 	items: readonly HistoryItem[],
+	referenceDate: Date,
 ): { key: DayBucket; items: HistoryItem[] }[] {
-	const referenceDate = new Date();
 	const buckets: Record<DayBucket, HistoryItem[]> = {
 		today: [],
 		yesterday: [],
@@ -82,7 +79,8 @@ function HistoryInventory({
 	scope: string;
 	loadRecovery?: ReactNode;
 }) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
+	const now = useMinuteClock();
 	const [previousCursors, setPreviousCursors] = useState<string[]>([]);
 	const panel = useRef<HTMLDivElement>(null);
 	const cursor = previousCursors.at(-1) ?? "";
@@ -110,7 +108,7 @@ function HistoryInventory({
 			<Skeleton className="h-14 w-full rounded-xl" />
 		</div>
 	);
-	const groups = history ? groupHistoryItems(history.items) : [];
+	const groups = history ? groupHistoryItems(history.items, new Date(now)) : [];
 	return (
 		<section className="stack-page" aria-labelledby="history-title">
 			<PageHeader
@@ -225,17 +223,15 @@ function HistoryInventory({
 																</Link>
 															</Tooltip>
 															{progress.lastViewedAtMs !== null && (
-																<time
+																<Timestamp
 																	className="shrink-0 text-xs text-muted-foreground tabular-nums"
-																	dateTime={toIsoDateTime(
-																		progress.lastViewedAtMs,
-																	)}
-																>
-																	{formatDateTime(
-																		progress.lastViewedAtMs,
-																		i18n.language,
-																	)}
-																</time>
+																	time={progress.lastViewedAtMs}
+																	mode={
+																		group.key === "today"
+																			? "elapsed"
+																			: "absolute"
+																	}
+																/>
 															)}
 														</div>
 														<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">

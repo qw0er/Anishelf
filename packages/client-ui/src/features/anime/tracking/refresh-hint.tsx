@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "../../../shared/lib/time.js";
+import { Timestamp } from "../../../shared/components/timestamp.js";
 export function TrackingRefreshHint({
 	snapshot,
 	refreshing,
@@ -7,18 +7,17 @@ export function TrackingRefreshHint({
 	snapshot: { fetchedAt: number | null; stale: boolean } | undefined;
 	refreshing: boolean;
 }) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	return (
 		<span className="grid gap-1">
 			<span>
 				{t(refreshing ? "trackingList.refreshing" : "trackingList.refresh")}
 			</span>
 			{snapshot?.fetchedAt != null && (
-				<span>
-					{t("trackingList.updatedAt", {
-						time: formatDateTime(snapshot.fetchedAt, i18n.language),
-					})}
-				</span>
+				<Timestamp
+					time={snapshot.fetchedAt}
+					label={(time) => t("trackingList.updatedAt", { time })}
+				/>
 			)}
 			{snapshot?.stale && snapshot.fetchedAt !== null && (
 				<span>{t("trackingList.stale")}</span>

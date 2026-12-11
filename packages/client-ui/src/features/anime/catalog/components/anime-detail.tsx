@@ -17,13 +17,13 @@ import {
 	LoadFailure,
 	queryLoadFailure,
 } from "../../../../shared/components/load-failure.js";
+import { Timestamp } from "../../../../shared/components/timestamp.js";
 import {
 	Button,
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../../shared/components/ui/skeleton.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
-import { formatDateTime } from "../../../../shared/lib/time.js";
 import { libraryReturnPath } from "../../../../shared/navigation.js";
 import { airingQuery } from "../../metadata/public.js";
 import {
@@ -128,7 +128,7 @@ function LocalWorkDetail({
 	renderEpisodeAction?: AnimeEpisodeActionSlot;
 	renderWorkDownload?: AnimeWorkDownloadSlot;
 }) {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	const airing = useInfiniteQuery(airingQuery(data.metadata.data.reference.id));
 	const timeline = useEpisodeTimeline(
 		data.work.id,
@@ -339,9 +339,10 @@ function LocalWorkDetail({
 				metadataStatus={
 					<div className="space-y-1 px-1 text-xs text-muted-foreground">
 						<p>
-							{t("anime.metadataUpdated", {
-								time: formatDateTime(metadata.fetchedAt, i18n.language),
-							})}
+							<Timestamp
+								time={metadata.fetchedAt}
+								label={(time) => t("anime.metadataUpdated", { time })}
+							/>
 						</p>
 						{metadata.stale && <p role="status">{t("anime.stale")}</p>}
 					</div>

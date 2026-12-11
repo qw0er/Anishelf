@@ -1,4 +1,7 @@
 {
+	"time": {
+		"justNow": "刚刚"
+	},
 	"app": {
 		"name": "Anishelf",
 		"library": "媒体库",
@@ -894,7 +897,7 @@
 		"keepRemote": "保留观看记录服务的值",
 		"submitLocal": "提交我的更改",
 		"failure": "提交需要处理（{{code}}）。",
-		"retryAt": "将在 {{time}} 后自动重试",
+		"retryAt": "自动重试：{{time}}",
 		"progressHelp": "剧集进度帮助",
 		"states": {
 			"decision-required": "审核进度更改",
@@ -1335,7 +1338,7 @@
 			"subscribed": "已订阅",
 			"notSubscribed": "未订阅",
 			"activity": "订阅详情",
-			"cooldownUntil": "来源已限流；{{time}} 后重试",
+			"cooldownUntil": "来源已限流，重试时间：{{time}}",
 			"waitingForReleases": "等待发布",
 			"findingSource": "正在查找来源",
 			"setupSources": "请先配置资源站点。",

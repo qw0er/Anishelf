@@ -12,7 +12,7 @@ import {
 	Trash2,
 	TriangleAlert,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getClientRuntime } from "../../../shared/api/connection.js";
 import type {
@@ -20,6 +20,7 @@ import type {
 	SubscriptionView,
 } from "../../../shared/api/contracts.js";
 import { useQueryScope } from "../../../shared/api/queries.js";
+import { Timestamp } from "../../../shared/components/timestamp.js";
 import { Button } from "../../../shared/components/ui/button.js";
 import {
 	Dialog,
@@ -34,7 +35,7 @@ import {
 	DropdownMenuTrigger,
 } from "../../../shared/components/ui/dropdown-menu.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
-import { formatDateTime } from "../../../shared/lib/time.js";
+import { useMinuteClock } from "../../../shared/hooks/use-minute-clock.js";
 import { cn } from "../../../shared/lib/utils.js";
 import {
 	type AnimeStatusState,
@@ -126,11 +127,12 @@ export function SubscriptionPanel({
 			: [];
 	const pending = !inventory && query.isPending;
 	const failed = !inventory && query.isError;
-	const state = subscriptionStatus(sub ?? null);
+	const now = useMinuteClock();
+	const state = subscriptionStatus(sub ?? null, now);
 	const { cooling } = state;
 	const needsAttention = failed || state.needsAttention;
 
-	let summary = t(
+	let summary: ReactNode = t(
 		sub
 			? "acquisition.subscription.subscribed"
 			: "acquisition.subscription.notSubscribed",
@@ -138,9 +140,13 @@ export function SubscriptionPanel({
 	if (sub?.runState === "completed")
 		summary = t("acquisition.subscription.completed");
 	else if (cooling && sub)
-		summary = t("acquisition.subscription.cooldownUntil", {
-			time: formatDateTime(sub.nextAttemptAt, i18n.language),
-		});
+		summary = (
+			<Timestamp
+				time={sub.nextAttemptAt}
+				mode="countdown"
+				label={(time) => t("acquisition.subscription.cooldownUntil", { time })}
+			/>
+		);
 	else if (state.needsAttention) summary = state.label;
 	else if (sub && !sub.enabled) summary = t("acquisition.subscription.paused");
 	else if (
@@ -464,9 +470,12 @@ export function SubscriptionPanel({
 							<p>{statusLabel}</p>
 							{view && query.dataUpdatedAt > 0 && (
 								<p>
-									{t("acquisition.activity.lastUpdated", {
-										time: formatDateTime(query.dataUpdatedAt, i18n.language),
-									})}
+									<Timestamp
+										time={query.dataUpdatedAt}
+										label={(time) =>
+											t("acquisition.activity.lastUpdated", { time })
+										}
+									/>
 								</p>
 							)}
 						</div>
@@ -549,9 +558,11 @@ export function SubscriptionPanel({
 									{t("acquisition.manager.lastCheck")}
 								</dt>
 								<dd>
-									{sub.checkedAt
-										? formatDateTime(sub.checkedAt, i18n.language)
-										: t("acquisition.manager.notChecked")}
+									{sub.checkedAt != null ? (
+										<Timestamp time={sub.checkedAt} />
+									) : (
+										t("acquisition.manager.notChecked")
+									)}
 								</dd>
 							</dl>
 							{sub.management !== "watching" && (
