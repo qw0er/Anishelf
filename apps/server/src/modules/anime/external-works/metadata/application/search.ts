@@ -25,8 +25,14 @@ export class MetadataSearch {
 		const items = await Promise.all(
 			result.data.items.map(async (work) =>
 				this.enrichments
-					? (await this.enrichments.enrich({ ...result, data: work }, options))
-							.data
+					? (
+							await this.enrichments.enrich(
+								{ ...result, data: work },
+								options,
+								undefined,
+								{ surface: "search" },
+							)
+						).data
 					: work,
 			),
 		);

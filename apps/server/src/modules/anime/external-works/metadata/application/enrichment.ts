@@ -3,6 +3,10 @@ import type { CollaborationEvidence } from "../domain/project-document.js";
 import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
 import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
 
+export interface EnrichmentContext {
+	surface: "search" | "detail";
+}
+
 export interface MetadataEnricher {
 	readonly capability: string;
 	readonly policyVersion: string;
@@ -11,6 +15,7 @@ export interface MetadataEnricher {
 		value: CachedMetadata<T>,
 		options?: ReadOptions,
 		verification?: CorrespondenceVerificationOptions,
+		context?: EnrichmentContext,
 	): Promise<CachedMetadata<T>>;
 	proof(value: CachedMetadata<WorkDetails>): CollaborationEvidence | undefined;
 }
@@ -43,10 +48,11 @@ export class MetadataEnrichmentPipeline {
 		value: CachedMetadata<T>,
 		options: ReadOptions = {},
 		verification: CorrespondenceVerificationOptions = {},
+		context?: EnrichmentContext,
 	): Promise<CachedMetadata<T>> {
 		let current = value;
 		for (const enricher of this.enrichers)
-			current = await enricher.enrich(current, options, verification);
+			current = await enricher.enrich(current, options, verification, context);
 		return current;
 	}
 

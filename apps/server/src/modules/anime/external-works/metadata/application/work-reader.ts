@@ -85,6 +85,7 @@ export class MetadataWorkReader {
 						value,
 						{ ...options, refresh: false },
 						verification,
+						{ surface: "detail" },
 					)
 				: value,
 			previous,

@@ -82,7 +82,9 @@ export function createMetadataApplication(
 	const titles = new MetadataTitles(titleDisplayPreference);
 	const correspondence = new WorkCorrespondenceService(source, logger);
 	const enrichments = new MetadataEnrichmentPipeline([
-		new MetadataNameEnrichment(correspondence),
+		new MetadataNameEnrichment(correspondence, logger, {
+			titleDisplayPreference,
+		}),
 	]);
 	const snapshots = new MetadataSnapshots(
 		source,

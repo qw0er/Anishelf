@@ -777,3 +777,81 @@ test("WorkCorrespondenceService caches bidirectional peers across three provider
 			.map((item) => item.peer.data.reference.provider),
 	).toEqual(["three"]);
 });
+
+test("search surface skips cross-source verification when the preferred display title is already present", async () => {
+	const f = threeProviderFixture();
+	const names = new MetadataNameEnrichment(f.source, undefined, {
+		titleDisplayPreference: () => "native",
+	});
+	const result = await names.enrich(
+		envelope(f.one),
+		{},
+		{},
+		{
+			surface: "search",
+		},
+	);
+	expect(result.data.titles).toEqual(f.one.titles);
+	expect(f.source.search).not.toHaveBeenCalled();
+	expect(f.source.get).not.toHaveBeenCalled();
+});
+
+test("search surface runs cross-source verification when the preferred display title is missing", async () => {
+	const f = threeProviderFixture();
+	const names = new MetadataNameEnrichment(f.source, undefined, {
+		titleDisplayPreference: () => "chinese",
+	});
+	const result = await names.enrich(
+		envelope(f.one),
+		{},
+		{},
+		{
+			surface: "search",
+		},
+	);
+	expect(result.data.titles).toContainEqual({
+		value: "中文标题",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	expect(f.source.search).toHaveBeenCalled();
+});
+
+test("detail surface skips verification only when all core title roles are already present", async () => {
+	const f = threeProviderFixture();
+	const complete = new MetadataNameEnrichment(f.source, undefined, {
+		titleDisplayPreference: () => "native",
+	});
+	f.one.titles.push(
+		{ value: "Original Romaji", kind: "romaji", language: null },
+		{ value: "Original English", kind: "english", language: "en" },
+		{ value: "原名中文", kind: "alias", language: "zh-Hans" },
+	);
+	await complete.enrich(envelope(f.one), {}, {}, { surface: "detail" });
+	expect(f.source.search).not.toHaveBeenCalled();
+
+	const missingChinese = threeProviderFixture();
+	missingChinese.one.titles.push(
+		{ value: "Original Romaji", kind: "romaji", language: null },
+		{ value: "Original English", kind: "english", language: "en" },
+	);
+	const incomplete = new MetadataNameEnrichment(
+		missingChinese.source,
+		undefined,
+		{
+			titleDisplayPreference: () => "native",
+		},
+	);
+	const enriched = await incomplete.enrich(
+		envelope(missingChinese.one),
+		{},
+		{},
+		{ surface: "detail" },
+	);
+	expect(enriched.data.titles).toContainEqual({
+		value: "中文标题",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	expect(missingChinese.source.search).toHaveBeenCalled();
+});

@@ -276,7 +276,7 @@ test("assembled content methods keep their service receivers when passed directl
 });
 
 test("search keeps identities source-specific while allowing optional name verification", async () => {
-	const f = await fixture();
+	const f = await fixture("anilist", () => "chinese");
 	f.second.data.titles = f.first.data.titles;
 	const first = await f.metadata.search({ query: "Same title" });
 	expect(first.data.items).toHaveLength(1);
@@ -852,4 +852,14 @@ test("background title requests await a stale origin refresh instead of cooling 
 			"english",
 		),
 	).toBe(false);
+});
+
+test("search does not query peer providers when titleDisplayPreference is already satisfied", async () => {
+	const f = await fixture("anilist", () => "native");
+	const result = await f.metadata.search({ query: "Same title" });
+	expect(result.data.items).toHaveLength(1);
+	expect(result.data.items[0]?.displayTitle).toBe("Same title");
+	expect(f.first.search).toHaveBeenCalledTimes(1);
+	expect(f.second.search).not.toHaveBeenCalled();
+	expect(f.second.get).not.toHaveBeenCalled();
 });

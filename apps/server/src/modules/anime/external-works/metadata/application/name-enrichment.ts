@@ -1,9 +1,15 @@
 import type { Logger } from "pino";
 import { metadataDefaults } from "../defaults.js";
-import type { CachedMetadata, ReadOptions } from "../domain/model.js";
+import {
+	type CachedMetadata,
+	type MetadataTitle,
+	preferredWorkTitle,
+	type ReadOptions,
+	type TitleDisplayPreference,
+} from "../domain/model.js";
 import type { CollaborationEvidence } from "../domain/project-document.js";
 import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
-import type { MetadataEnricher } from "./enrichment.js";
+import type { EnrichmentContext, MetadataEnricher } from "./enrichment.js";
 import {
 	type CorrespondenceSource,
 	type CorrespondenceVerificationOptions,
@@ -12,21 +18,40 @@ import {
 	WorkCorrespondenceService,
 } from "./work-correspondence.js";
 
+interface MetadataNameEnrichmentOptions extends WorkCorrespondenceOptions {
+	titleDisplayPreference?: () => TitleDisplayPreference;
+}
+
+function hasCoreDetailTitles(titles: readonly MetadataTitle[]): boolean {
+	return (
+		Boolean(preferredWorkTitle(titles, "native")) &&
+		Boolean(preferredWorkTitle(titles, "romaji")) &&
+		Boolean(preferredWorkTitle(titles, "english")) &&
+		Boolean(preferredWorkTitle(titles, "chinese"))
+	);
+}
+
 /** Names-only enricher. Never associates identities, fields, episodes or Tracking targets. */
 export class MetadataNameEnrichment implements MetadataEnricher {
 	readonly capability = "titles";
 	readonly policyVersion = metadataDefaults.nameVerificationVersion;
 	private readonly correspondence: WorkCorrespondenceService;
+	private readonly logger: Logger | undefined;
+	private readonly titleDisplayPreference:
+		| (() => TitleDisplayPreference)
+		| undefined;
 
 	constructor(
 		source: WorkCorrespondenceService | CorrespondenceSource,
 		logger?: Logger,
-		options: WorkCorrespondenceOptions = {},
+		options: MetadataNameEnrichmentOptions = {},
 	) {
 		this.correspondence =
 			source instanceof WorkCorrespondenceService
 				? source
 				: new WorkCorrespondenceService(source, logger, options);
+		this.logger = logger;
+		this.titleDisplayPreference = options.titleDisplayPreference;
 	}
 
 	cached<T extends WorkSummary>(value: CachedMetadata<T>): CachedMetadata<T> {
@@ -54,9 +79,40 @@ export class MetadataNameEnrichment implements MetadataEnricher {
 		value: CachedMetadata<T>,
 		options: ReadOptions = {},
 		verification: CorrespondenceVerificationOptions = {},
+		context?: EnrichmentContext,
 	): Promise<CachedMetadata<T>> {
+		const cached = this.cached(value);
+		if (this.isSatisfied(cached.data.titles, context)) {
+			this.logger?.debug(
+				{
+					event: "metadata.name_enrichment_skipped",
+					provider: value.data.reference.provider,
+					reason: "already-satisfied",
+					surface: context?.surface,
+				},
+				"Cross-source name enrichment skipped because required titles are already present.",
+			);
+			return cached;
+		}
 		await this.correspondence.verify(value, options, verification);
 		return this.cached(value);
+	}
+
+	private isSatisfied(
+		titles: readonly MetadataTitle[],
+		context?: EnrichmentContext,
+	): boolean {
+		if (!context) return false;
+		if (context.surface === "search")
+			return Boolean(
+				this.titleDisplayPreference &&
+					preferredWorkTitle(titles, this.titleDisplayPreference()),
+			);
+		return (
+			hasCoreDetailTitles(titles) &&
+			(!this.titleDisplayPreference ||
+				Boolean(preferredWorkTitle(titles, this.titleDisplayPreference())))
+		);
 	}
 
 	private mergeTitles<T extends WorkSummary>(
