@@ -83,7 +83,7 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | M11 | View upcoming broadcast schedule across currently watching anime | Not started | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
 | M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
 | M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
-| M14 | Optimize cross-database correspondence with offline ID mapping datasets | Not started | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14) | — |
+| M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService`, pending W13/M13 consumers | Unreleased |
 
 See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
 
@@ -183,7 +183,7 @@ Restrict supplemental sources to the specific capabilities they provide and hand
 
 #### Cross-database ID Mapping (M14)
 
-Incorporate maintained cross-database ID mapping datasets (such as community anime ID maps linking AniList, Bangumi, MAL, AniDB and TMDB with season and episode offsets, as well as `bangumi-data`) as an internal correspondence evidence layer rather than user-facing providers.
+Incorporate maintained cross-database ID mapping datasets (currently `anibridge/anibridge-mappings` and `Rhilip/BangumiExtLinker` linking AniList, Bangumi, MAL, AniDB, TMDB, TVDB and IMDb with season and episode offsets) as an internal correspondence evidence layer stored in `cache.sqlite` rather than user-facing providers.
 
 Resolve cross-source correspondence in layered priority: explicit user-confirmed links take highest precedence, followed by verified offline ID mappings (cross-checked against source metadata to guard against stale or erroneous community entries), and falling back to live cross-source search with bidirectional uniqueness verification for newly airing or unmapped works. Offline mappings reduce redundant online searches and enable season/offset alignment, while never merging permanent work identities or writing unconfirmed cross-source tracking updates to external accounts; unavailable or outdated mapping datasets must degrade cleanly.
 

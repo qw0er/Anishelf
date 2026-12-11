@@ -18,7 +18,10 @@ import type {
 	WorkDetails,
 	WorkSummary,
 } from "../domain/source-model.js";
-import type { SourceMetadataApi } from "../ports.js";
+import type {
+	OfflineCorrespondenceLookup,
+	SourceMetadataApi,
+} from "../ports.js";
 
 const normalizeName = (value: string) =>
 	value.normalize("NFKC").trim().replace(/\s+/gu, " ");
@@ -62,6 +65,7 @@ export type CorrespondenceSource = Pick<
 export interface WorkCorrespondenceOptions {
 	freshMs?: number;
 	maxEntries?: number;
+	offlineMappings?: OfflineCorrespondenceLookup;
 }
 
 export interface CorrespondenceVerificationOptions {
@@ -78,6 +82,7 @@ export interface VerifiedCorrespondence {
 /** Verifies bidirectional unique correspondence across registered metadata providers. */
 export class WorkCorrespondenceService {
 	private readonly freshMs: number;
+	private readonly offlineMappings: OfflineCorrespondenceLookup | undefined;
 	private readonly evidence: LRUCache<string, Evidence>;
 	private readonly pending = new Map<string, Promise<void>>();
 
@@ -87,6 +92,7 @@ export class WorkCorrespondenceService {
 		options: WorkCorrespondenceOptions = {},
 	) {
 		this.freshMs = options.freshMs ?? metadataDefaults.nameEvidenceFreshMs;
+		this.offlineMappings = options.offlineMappings;
 		this.evidence = new LRUCache<string, Evidence>({
 			max: options.maxEntries ?? metadataDefaults.nameEvidenceMaximumEntries,
 			ttl: this.freshMs,
@@ -427,6 +433,113 @@ export class WorkCorrespondenceService {
 			.map(({ detail }) => detail.data);
 	}
 
+	private async verifyPeerFromOfflineMappings(
+		origin: WorkDetails,
+		basis: string,
+		peerProvider: string,
+		options: ReadOptions,
+		read: Pick<SourceMetadataApi, "get">,
+	): Promise<boolean> {
+		const lookup = this.offlineMappings?.lookup(origin.reference, peerProvider);
+		if (!lookup?.candidates.length) return false;
+
+		const byId = new Map<string, (typeof lookup.candidates)[number]>();
+		for (const candidate of lookup.candidates) {
+			if (!byId.has(candidate.id)) byId.set(candidate.id, candidate);
+		}
+		const uniqueCandidates = [...byId.values()];
+		if (uniqueCandidates.length > 5) return false;
+
+		const details = await Promise.all(
+			uniqueCandidates.map(async (candidate) => {
+				const reference = {
+					provider: peerProvider,
+					mediaType: origin.reference.mediaType,
+					id: candidate.id,
+				};
+				const value = await read.get(reference, options);
+				return !fresh(value) && !value.refreshError && !options.cachedOnly
+					? read.get(reference, { ...options, refresh: true })
+					: value;
+			}),
+		);
+		const detailFailure = details.find(
+			(detail) => detail.refreshError,
+		)?.refreshError;
+		if (detailFailure || details.some((detail) => !fresh(detail))) {
+			this.logger?.debug(
+				{
+					event: "metadata.offline_correspondence_skipped",
+					provider: origin.reference.provider,
+					peerProvider,
+					reason: "candidate-detail-unavailable",
+				},
+				"Offline mapping verification could not load fresh candidate details; falling back to search.",
+			);
+			return false;
+		}
+
+		const assessments = details.map((detail, index) => ({
+			detail,
+			candidate: uniqueCandidates[index],
+			decision: nameCorrespondence(origin, detail.data),
+		}));
+		for (const { detail, decision } of assessments) {
+			this.logger?.debug(
+				{
+					event: "metadata.offline_candidate_assessed",
+					originId: origin.reference.id,
+					provider: peerProvider,
+					providerId: detail.data.reference.id,
+					...decision,
+				},
+				"Offline mapping candidate evidence assessed.",
+			);
+		}
+		if (assessments.some(({ decision }) => decision.state === "insufficient")) {
+			return false;
+		}
+		const confirmed = assessments.filter(
+			({ decision }) => decision.state === "confirmed",
+		);
+		if (confirmed.length !== 1) return false;
+
+		const match = confirmed[0];
+		if (!match) return false;
+		const other = match.detail.data;
+		const otherBasis = nameFingerprint(other);
+		if (!otherBasis) return false;
+
+		const now = Date.now();
+		this.evidence.set(this.cacheKey(origin.reference, peerProvider), {
+			ownSignature: basis,
+			peerSignature: otherBasis,
+			peer: other.reference,
+			expiresAt: now + this.freshMs,
+		});
+		this.evidence.set(
+			this.cacheKey(other.reference, origin.reference.provider),
+			{
+				ownSignature: otherBasis,
+				peerSignature: basis,
+				peer: origin.reference,
+				expiresAt: now + this.freshMs,
+			},
+		);
+		this.logger?.debug(
+			{
+				event: "metadata.offline_correspondence_verified",
+				provider: origin.reference.provider,
+				peerProvider,
+				datasets: match.candidate?.datasets ?? [],
+				hopCount: match.candidate?.hopCount ?? 1,
+				ttlMs: this.freshMs,
+			},
+			"Cross-source correspondence verified via offline ID mapping.",
+		);
+		return true;
+	}
+
 	private async verifyPeers(
 		work: WorkSummary,
 		missingPeers: readonly string[],
@@ -477,9 +590,22 @@ export class WorkCorrespondenceService {
 			},
 		};
 		const ownProvider = work.reference.provider;
+		const remainingPeers: string[] = [];
+		for (const peerProvider of missingPeers) {
+			const resolvedOffline = await this.verifyPeerFromOfflineMappings(
+				origin.data,
+				basis,
+				peerProvider,
+				options,
+				read,
+			);
+			if (!resolvedOffline) remainingPeers.push(peerProvider);
+		}
+		if (!remainingPeers.length) return;
+
 		const forward = await Promise.allSettled([
 			this.candidates(ownProvider, origin.data, options, read),
-			...missingPeers.map((peerProvider) =>
+			...remainingPeers.map((peerProvider) =>
 				this.candidates(peerProvider, origin.data, options, read),
 			),
 		]);
@@ -506,8 +632,8 @@ export class WorkCorrespondenceService {
 		}
 
 		let firstError: unknown;
-		for (let index = 0; index < missingPeers.length; index++) {
-			const peerProvider = missingPeers[index];
+		for (let index = 0; index < remainingPeers.length; index++) {
+			const peerProvider = remainingPeers[index];
 			const peerResult = forward[index + 1];
 			if (!peerProvider || !peerResult) continue;
 			if (peerResult.status === "rejected") {

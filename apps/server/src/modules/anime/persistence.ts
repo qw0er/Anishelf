@@ -3,6 +3,10 @@ import type { Store } from "../../platform/database/store.js";
 import type { SourceRegistry } from "../resources/public.js";
 import { CatalogRepository } from "./anime-catalog/infrastructure/repository.js";
 import type { CatalogStore } from "./anime-catalog/ports.js";
+import {
+	IdMappingRepository,
+	type IdMappingStore,
+} from "./external-works/id-mapping/create.js";
 import { MetadataRepository } from "./external-works/metadata/infrastructure/repository.js";
 import type { MetadataStore } from "./external-works/metadata/ports.js";
 
@@ -35,6 +39,7 @@ export interface AnimePersistence {
 	trackingLists: TrackingListStore;
 	catalog: CatalogStore;
 	metadata: MetadataStore;
+	idMappings: IdMappingStore;
 }
 
 export function createAnimePersistence(
@@ -50,6 +55,7 @@ export function createAnimePersistence(
 		trackingOperations: new TrackingOperationRepository(store),
 		trackingLists: new TrackingListRepository(cache, metadata),
 		metadata,
+		idMappings: new IdMappingRepository(cache),
 	};
 }
 

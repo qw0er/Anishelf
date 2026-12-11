@@ -4,6 +4,7 @@ import type { AnimeCatalogApi } from "../anime-catalog/public.js";
 import type { AnimePersistence } from "../persistence.js";
 import { createAniListSource } from "./adapters/anilist.js";
 import { createBangumiSource } from "./adapters/bangumi.js";
+import { createIdMappingModule } from "./id-mapping/create.js";
 import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
 import type { ExternalWorkSource } from "./sources.js";
@@ -44,6 +45,11 @@ export async function createExternalWorks(options: {
 	const trackingByKey = new Map(
 		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
 	);
+	const idMapping = createIdMappingModule({
+		store: database.idMappings,
+		cacheReady: options.cacheReady,
+		logger,
+	});
 	let metadata: MetadataModule | undefined;
 	try {
 		const defaultProvider = defaultMetadata.provider.capabilities.key;
@@ -60,6 +66,7 @@ export async function createExternalWorks(options: {
 				system.snapshot.settings.titleDisplayPreference ?? "native",
 			defaultSearchProvider: () =>
 				system.snapshot.settings.defaultMetadataProvider ?? defaultProvider,
+			offlineMappings: idMapping,
 			logger,
 		});
 	} catch (err) {
@@ -92,6 +99,7 @@ export async function createExternalWorks(options: {
 		tracking,
 		close: async () => {
 			await quiesce();
+			await idMapping.close();
 			await metadata?.close();
 			await Promise.all(sources.map((source) => source.close()));
 		},

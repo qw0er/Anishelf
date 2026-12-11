@@ -149,3 +149,19 @@ export interface SourceMetadataApi {
 		kind: "cover" | "banner",
 	): Promise<string | null>;
 }
+
+interface OfflineCorrespondenceCandidate {
+	id: string;
+	datasets: readonly string[];
+	hopCount: 1 | 2 | 3;
+}
+
+export interface OfflineCorrespondenceLookup {
+	lookup(
+		source: { provider: string; id: string },
+		targetProvider: string,
+	): {
+		candidates: readonly OfflineCorrespondenceCandidate[];
+		conflicted: boolean;
+	};
+}

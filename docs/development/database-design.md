@@ -8,7 +8,7 @@ columns with a JSON projection and adds durable media inspections.
 the Catalog and per-account Tracking description copies.
 `0037_storage_separation` separates rebuildable caches and ephemeral runtime state
 from durable data: the main database (`anishelf.sqlite`) now has **29 durable business tables**,
-while the independent disposable cache database (`cache.sqlite`) has **11 cache tables**.
+while the independent disposable cache database (`cache.sqlite`) has **13 cache tables**.
 Drizzle’s journal is infrastructure.
 SQLite `user_version = 1` identifies this supported database family.
 
@@ -56,7 +56,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `preparation_tasks` | Active (`queued`/`processing`/`cancelling`) and artifact-linked (`ready`) preparation specifications stored with a single `extended_snapshot` JSON document; live progress and `failed`/`cancelled` terminal history live strictly in memory |
 | `prepared_artifacts` | Artifact identity, task provenance, positive size, MIME type and actual output inspection snapshot paired with `<dataDir>/prepared-media/` |
 
-### Disposable Cache Database (`cache.sqlite` — 11 Tables)
+### Disposable Cache Database (`cache.sqlite` — 13 Tables)
 
 | Table | Cache representation |
 | --- | --- |
@@ -70,6 +70,8 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `acquisition_feeds` and `acquisition_feeds_entries` | Feed validators (`etag`, `last_modified`), poll schedules and ordered retained entries |
 | `acquisition_candidates_cache` | Memory-first active poll candidates per subscription work key |
 | `acquisition_source_downloads` | Memory-first LRU (max 10,000 rows) caching resolved download descriptors |
+| `id_mapping_datasets` | Sync validators (`etag`, `last_modified`), schedules and failure state per offline ID mapping dataset |
+| `id_mapping_edges` | Normalized directed cross-database ID mapping edges with optional season and episode offset metadata |
 
 Repository mappers expose domain objects; database record types remain inside infrastructure.
 Metadata projections, review results, preparation snapshots and FFprobe results are immutable documents that the

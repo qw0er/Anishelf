@@ -53,6 +53,7 @@ export class ApplicationDatabase {
 	readonly trackingLists: AnimePersistence["trackingLists"];
 	readonly tracking: AnimePersistence["tracking"];
 	readonly metadata: AnimePersistence["metadata"];
+	readonly idMappings: AnimePersistence["idMappings"];
 	readonly catalog: AnimePersistence["catalog"];
 	readonly playback: PlaybackPersistence["playback"];
 	readonly inspections: MediaPersistence["inspections"];
@@ -87,6 +88,7 @@ export class ApplicationDatabase {
 		this.trackingLists = anime.trackingLists;
 		this.trackingOperations = anime.trackingOperations;
 		this.metadata = anime.metadata;
+		this.idMappings = anime.idMappings;
 		this.playback = playback.playback;
 		this.preparation = media.preparation;
 		this.inspections = media.inspections;

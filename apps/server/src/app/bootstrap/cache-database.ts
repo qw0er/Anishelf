@@ -109,6 +109,30 @@ const cacheSchema = `
 		generation TEXT,
 		descriptor TEXT NOT NULL CHECK(json_valid(descriptor))
 	);
+	CREATE TABLE IF NOT EXISTS id_mapping_datasets (
+		dataset_id TEXT PRIMARY KEY NOT NULL,
+		etag TEXT,
+		last_modified TEXT,
+		fetched_at INTEGER,
+		next_attempt_at INTEGER NOT NULL CHECK(next_attempt_at >= 0),
+		failures INTEGER NOT NULL CHECK(failures >= 0),
+		entry_count INTEGER NOT NULL CHECK(entry_count >= 0),
+		error TEXT
+	);
+	CREATE TABLE IF NOT EXISTS id_mapping_edges (
+		dataset_id TEXT NOT NULL,
+		source_provider TEXT NOT NULL,
+		source_id TEXT NOT NULL,
+		target_provider TEXT NOT NULL,
+		target_id TEXT NOT NULL,
+		season INTEGER,
+		episode_offset INTEGER,
+		episode_ranges TEXT CHECK(episode_ranges IS NULL OR json_valid(episode_ranges))
+	);
+	CREATE INDEX IF NOT EXISTS id_mapping_edges_lookup
+		ON id_mapping_edges(source_provider, source_id, target_provider);
+	CREATE INDEX IF NOT EXISTS id_mapping_edges_dataset
+		ON id_mapping_edges(dataset_id);
 `;
 
 function computeSchemaFingerprint(version: number, ddl: string): number {

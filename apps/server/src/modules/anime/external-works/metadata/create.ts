@@ -17,6 +17,7 @@ import { MetadataArtworkCache } from "./infrastructure/artwork.js";
 import type {
 	MetadataProvider,
 	MetadataStore,
+	OfflineCorrespondenceLookup,
 	SourceMetadataApi,
 } from "./ports.js";
 import type { MetadataModule } from "./public.js";
@@ -34,6 +35,7 @@ export async function createMetadataModule(options: {
 	defaultSearchProvider?: () => string;
 	titleDisplayPreference?: () => TitleDisplayPreference;
 	trackingProviders?: readonly string[];
+	offlineMappings?: OfflineCorrespondenceLookup;
 }): Promise<MetadataModule> {
 	const artwork = new MetadataArtworkCache({
 		hosts: options.artworkHosts,
@@ -66,6 +68,7 @@ export async function createMetadataModule(options: {
 		options.defaultSearchProvider ?? (() => options.defaultProvider),
 		options.titleDisplayPreference,
 		options.trackingProviders,
+		options.offlineMappings,
 	);
 }
 
@@ -77,10 +80,13 @@ export function createMetadataApplication(
 	defaultSearchProvider: () => string = () => source.providers()[0]?.key ?? "",
 	titleDisplayPreference: () => TitleDisplayPreference = () => "native",
 	trackingProviders: readonly string[] = [],
+	offlineMappings?: OfflineCorrespondenceLookup,
 ): MetadataModule {
 	const identities = new MetadataIdentities(source, store, logger);
 	const titles = new MetadataTitles(titleDisplayPreference);
-	const correspondence = new WorkCorrespondenceService(source, logger);
+	const correspondence = new WorkCorrespondenceService(source, logger, {
+		...(offlineMappings ? { offlineMappings } : {}),
+	});
 	const enrichments = new MetadataEnrichmentPipeline([
 		new MetadataNameEnrichment(correspondence),
 	]);
