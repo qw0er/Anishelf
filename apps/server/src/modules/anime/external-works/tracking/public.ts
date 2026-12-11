@@ -60,6 +60,10 @@ export interface TrackingApi
 
 export interface TrackingEpisodeCommand {
 	mappingRevision: number;
+	expectedTarget?: {
+		mediaId: string;
+		episode: number;
+	};
 	commandId: string;
 	generation: string;
 	revision: number | null;
@@ -94,4 +98,67 @@ export interface TrackingViewingApi {
 		sourceVersion: string,
 	): Promise<import("./domain/operation.js").TrackingEpisodeTarget | null>;
 	mark(input: TrackingEpisodeCommand): Promise<TrackingOperation>;
+}
+
+type TrackingBindingMode =
+	| "same-provider"
+	| "manual"
+	| "automatic"
+	| "unmapped";
+
+export interface TrackingBindingSummary {
+	mode: TrackingBindingMode;
+	sourceKey: string;
+	targetProvider: string;
+	targetMediaId: string | null;
+	targetTitle: string | null;
+	episodeOffset: number;
+}
+
+export interface TrackingBindingRecommendation {
+	mediaId: string;
+	provider: string;
+	id: string;
+	title: string | null;
+	year: number | null;
+	format: string | null;
+	episodeCount: number | null;
+	coverUrl: string | null;
+	episodeOffset: number;
+	datasets: string[];
+	hopCount: number;
+}
+
+export interface TrackingBindingInspection {
+	binding: TrackingBindingSummary;
+	recommendations: TrackingBindingRecommendation[];
+}
+
+export interface TrackingBindingsApi {
+	resolveSync(
+		sourceKey: string,
+		targetProvider?: string,
+	): TrackingBindingSummary;
+	resolve(
+		sourceKey: string,
+		options?: {
+			targetProvider?: string | undefined;
+			signal?: AbortSignal | undefined;
+			timeoutMs?: number | undefined;
+		},
+	): Promise<TrackingBindingSummary>;
+	warm(sourceKeys: readonly string[], targetProvider?: string): void;
+	inspect(
+		sourceKey: string,
+		options?: { signal?: AbortSignal | undefined },
+	): Promise<TrackingBindingInspection>;
+	save(
+		sourceKey: string,
+		input: { target: string; episodeOffset?: number | undefined },
+		options?: { signal?: AbortSignal | undefined },
+	): Promise<TrackingBindingInspection>;
+	remove(
+		sourceKey: string,
+		options?: { signal?: AbortSignal | undefined },
+	): Promise<TrackingBindingInspection>;
 }

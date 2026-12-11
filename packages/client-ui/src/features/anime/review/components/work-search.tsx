@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../../../shared/components/ui/button.js";
 import { FieldError } from "../../../../shared/components/ui/field.js";
 import { Input } from "../../../../shared/components/ui/input.js";
-import { NativeSelect } from "../../../../shared/components/ui/native-select.js";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "../../../../shared/components/ui/native-select.js";
 import {
 	calculateTotalPages,
 	PaginationControls,
@@ -53,11 +56,13 @@ export function ReviewWorkSearch({
 						disabled={busy || !providersQuery.data}
 						onChange={(event) => changeSearchProvider(event.target.value)}
 					>
-						<option value="">{t("metadataSource.default")}</option>
+						<NativeSelectOption value="">
+							{t("metadataSource.default")}
+						</NativeSelectOption>
 						{providersQuery.data?.map((provider) => (
-							<option key={provider.key} value={provider.key}>
+							<NativeSelectOption key={provider.key} value={provider.key}>
 								{provider.name}
-							</option>
+							</NativeSelectOption>
 						))}
 					</NativeSelect>
 				</label>

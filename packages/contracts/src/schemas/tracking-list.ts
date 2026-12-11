@@ -1,4 +1,5 @@
 import { Type } from "typebox";
+import { TrackingBindingSummarySchema } from "./tracking-binding.ts";
 import { TrackingProviderSchema } from "./tracking-provider.ts";
 export const ViewingStatusSchema = Type.Union([
 	Type.Literal("watching"),
@@ -53,6 +54,7 @@ export const TrackingListSchema = Type.Object({
 export const TrackingEntrySchema = Type.Object({
 	...TrackingListEnvelopeSchema.properties,
 	entry: Type.Union([entry, Type.Null()]),
+	binding: Type.Optional(TrackingBindingSummarySchema),
 });
 export const TrackingGenerationSchema = Type.Object(
 	{ generation: Type.Optional(Type.String({ format: "uuid" })) },

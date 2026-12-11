@@ -23,7 +23,10 @@ import {
 	DialogTitle,
 } from "../../../../shared/components/ui/dialog.js";
 import { Input } from "../../../../shared/components/ui/input.js";
-import { NativeSelect } from "../../../../shared/components/ui/native-select.js";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "../../../../shared/components/ui/native-select.js";
 import {
 	calculateTotalPages,
 	PaginationControls,
@@ -245,11 +248,13 @@ function PreparedMediaInventory({
 							disabled={mutation.isPending}
 							onChange={(event) => change("status", event.target.value)}
 						>
-							<option value="">{t("preparedMedia.all")}</option>
+							<NativeSelectOption value="">
+								{t("preparedMedia.all")}
+							</NativeSelectOption>
 							{(["ready", "unknown", "unavailable"] as const).map((status) => (
-								<option key={status} value={status}>
+								<NativeSelectOption key={status} value={status}>
 									{t(`preparedMedia.states.${status}`)}
-								</option>
+								</NativeSelectOption>
 							))}
 						</NativeSelect>
 					</div>
@@ -259,8 +264,12 @@ function PreparedMediaInventory({
 						disabled={mutation.isPending}
 						onChange={(event) => change("sort", event.target.value)}
 					>
-						<option value="newest">{t("preparedMedia.newest")}</option>
-						<option value="size">{t("preparedMedia.largest")}</option>
+						<NativeSelectOption value="newest">
+							{t("preparedMedia.newest")}
+						</NativeSelectOption>
+						<NativeSelectOption value="size">
+							{t("preparedMedia.largest")}
+						</NativeSelectOption>
 					</NativeSelect>
 					<div className="flex shrink-0 items-center gap-1">
 						{items.length > 0 && (

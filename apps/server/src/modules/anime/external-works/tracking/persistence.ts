@@ -1,4 +1,5 @@
 export {
+	trackingBindings,
 	trackingConnection,
 	trackingIntentVersions,
 	trackingOperations,

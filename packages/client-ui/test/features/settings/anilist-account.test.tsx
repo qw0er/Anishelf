@@ -89,7 +89,7 @@ test.each([disconnected, connected])(
 		queryClient.setQueryData(oldLibraryKey, { private: true });
 		const detailKey = ["anime-detail", "root", "local", "work-1"];
 		queryClient.setQueryData(detailKey, { public: true });
-		render(<TrackingAccountSettings metadataProvider="anilist" />);
+		render(<TrackingAccountSettings />);
 		const connect = await screen.findByRole("button", {
 			name: "Connect AniList",
 		});
@@ -162,7 +162,7 @@ test("switching accounts requires confirmation in a dialog and can be cancelled"
 		if (path === "/api/tracking/account/confirm") return confirm();
 		throw new Error(`Unexpected route: ${path}`);
 	});
-	render(<TrackingAccountSettings metadataProvider="anilist" />);
+	render(<TrackingAccountSettings />);
 	const connect = await screen.findByRole("button", {
 		name: "Connect AniList",
 	});
@@ -218,7 +218,7 @@ test("a stale connection view cannot replace another session's account", async (
 		if (path === "/api/tracking/account/confirm") return confirm();
 		throw new Error(`Unexpected route: ${path}`);
 	});
-	render(<TrackingAccountSettings metadataProvider="anilist" />);
+	render(<TrackingAccountSettings />);
 	const connect = await screen.findByRole("button", {
 		name: "Connect AniList",
 	});
@@ -263,7 +263,7 @@ test("disconnect uses connection generation and authorization failure offers rec
 		}
 		return json(status);
 	});
-	render(<TrackingAccountSettings metadataProvider="anilist" />);
+	render(<TrackingAccountSettings />);
 	await screen.findByText("Account: Fixture");
 	fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
 	await waitFor(() =>
@@ -324,10 +324,15 @@ test("a Bangumi credential is previewed for the selected source before switching
 		if (path === "/api/tracking/account/confirm") return confirm();
 		throw new Error(`Unexpected route: ${path}`);
 	});
-	render(<TrackingAccountSettings metadataProvider="bangumi" />);
+	render(<TrackingAccountSettings />);
+	await screen.findByRole("combobox", { name: "Tracking service" });
+	expect(screen.getAllByRole("combobox")).toHaveLength(1);
+	fireEvent.change(
+		await screen.findByRole("combobox", { name: "Tracking service" }),
+		{ target: { value: "bangumi" } },
+	);
 	await screen.findByRole("button", { name: "Connect Bangumi" });
 	expect(screen.getByRole("heading", { name: "Bangumi" })).toBeTruthy();
-	expect(screen.queryByRole("combobox")).toBeNull();
 	expect(screen.queryByRole("button", { name: "Connect AniList" })).toBeNull();
 	expect(
 		screen
@@ -353,6 +358,6 @@ test("a Bangumi credential is previewed for the selected source before switching
 	fireEvent.click(
 		within(reopened).getByRole("button", { name: "Switch account" }),
 	);
-	await screen.findByText("Account: Bangumi viewer");
+	await screen.findByText(/Account: Bangumi viewer/);
 	expect(confirm).toHaveBeenCalledOnce();
 });

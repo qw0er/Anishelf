@@ -2,6 +2,10 @@ import type { Logger } from "pino";
 import { externalIdParts } from "../../../../shared/external-reference.js";
 import { TrackingAccountApplication } from "./application/account.js";
 import { TrackingAuthorizations } from "./application/authorizations.js";
+import {
+	TrackingBindingService,
+	type TrackingBindingServiceOptions,
+} from "./application/bindings.js";
 import { TrackingConnectionState } from "./application/connection.js";
 import { TrackingConnectionCheck } from "./application/connection-check.js";
 import { TrackingDiagnostics } from "./application/diagnostics.js";
@@ -150,4 +154,10 @@ export async function createTrackingModule(
 		"Tracking account, list and update services configured.",
 	);
 	return new TrackingModule(accounts, lists, updates);
+}
+
+export function createTrackingBindings(
+	options: TrackingBindingServiceOptions,
+): TrackingBindingService {
+	return new TrackingBindingService(options);
 }

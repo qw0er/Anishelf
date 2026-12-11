@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { v4 as uuidv4 } from "uuid";
-import { isRequestCancelled } from "../../../shared/api/client.js";
+import {
+	ApiClientError,
+	isRequestCancelled,
+} from "../../../shared/api/client.js";
 import type {
 	TrackingAccountResponse,
 	TrackingOperationResponse,
@@ -63,6 +66,8 @@ export function useTrackingMutation<T>(
 		},
 		onError: (error: Error, input) => {
 			if (isRequestCancelled(error) || !mounted.current) return;
+			if (error instanceof ApiClientError && error.code === "TRACKING_CONFLICT")
+				void client.invalidateQueries({ queryKey: ["tracking", "target"] });
 			console.warn("[Tracking] Command submission failed.", {
 				generation: identity.generation,
 			});

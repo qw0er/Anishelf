@@ -77,7 +77,7 @@ export function ViewingEditor({
 						<p role="status">{t("anime.loading")}</p>
 					) : (
 						<ViewingForm
-							key={`${snapshot.generation}:${operation?.revision ?? 0}`}
+							key={`${snapshot.generation}:${mediaId}:${operation?.revision ?? 0}`}
 							mediaId={mediaId}
 							snapshot={snapshot}
 							operation={operation}
@@ -157,6 +157,10 @@ function ViewingForm({
 						...body,
 						commandId,
 						mappingRevision: operation.target.mappingRevision,
+						expectedTarget: {
+							mediaId: operation.target.mediaId,
+							episode: operation.target.episode,
+						},
 						fileId: operation.target.fileId,
 						sourceVersion: operation.target.sourceVersion,
 						action: command === "keep" ? "keep" : "mark",

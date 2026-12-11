@@ -89,6 +89,7 @@
 			"ROUTE_NOT_FOUND": "找不到请求的接口。",
 			"INTERNAL_ERROR": "服务器发生意外错误。",
 			"PLAYBACK_CONFLICT": "播放会话或文件已更改，请重试以重新打开会话。",
+			"TRACKING_CONFLICT": "观看记录连接或观看状态已更改，请重新加载后再试。",
 			"PLAYBACK_UNAVAILABLE": "播放进度不可用，您可以继续观看并稍后重试。",
 			"PREPARATION_UNAVAILABLE": "服务器上的媒体准备功能不可用。",
 			"PREPARATION_BUSY": "准备队列已满或准备好的副本正在使用中，请稍后重试。",
@@ -805,8 +806,10 @@
 		"createToken": "创建 Bangumi 令牌",
 
 		"title": "观看记录账户",
+		"service": "观看记录服务",
+		"serviceRecommendation": "建议优先选择与元数据来源相同的服务，可直接精确同步，减少跨源匹配与手动关联。",
 		"actions": "观看记录服务账户操作",
-		"description": "为默认元数据来源连接观看记录账户。",
+		"description": "连接外部观看记录账户，可与元数据来源独立选择。",
 		"loading": "正在加载观看记录服务连接…",
 		"account": "账户：{{name}}",
 		"disconnected": "尚未连接账户。",
@@ -1824,5 +1827,28 @@
 		"audio": "音轨 {{count}}",
 		"deleted_other": "已删除 {{count}} 个副本",
 		"deleteFailed_other": "未能删除 {{count}} 个副本"
+	},
+	"trackingBinding": {
+		"title": "关联到 {{provider}}",
+		"unlinked": "未关联到 {{provider}}",
+		"linkAction": "手动关联",
+		"autoBadge": "自动关联",
+		"manualBadge": "已关联",
+		"manageLabel": "管理与 {{provider}} 的观看记录关联",
+		"currentAutomatic": "已自动匹配到 {{target}}。",
+		"currentManual": "已手动关联到 {{target}}。",
+		"currentUnmapped": "未能自动匹配到 {{provider}} 条目，请在下方选择推荐或搜索目标。",
+		"recommendations": "推荐匹配",
+		"searchLabel": "在 {{provider}} 中搜索",
+		"searchPlaceholder": "输入 {{provider}} 上的作品标题",
+		"searchAction": "搜索",
+		"targetLabel": "目标条目 ID 或链接",
+		"targetPlaceholder": "粘贴 {{provider}} ID/链接，或点击上方结果",
+		"offsetLabel": "集数偏移",
+		"offsetHelp": "同步到 {{provider}} 时会在本地集数上加此偏移量（例如第二季续播填 24）。",
+		"save": "保存关联",
+		"remove": "取消手动关联",
+		"saved": "观看记录关联已保存。",
+		"removed": "已移除手动关联。"
 	}
 }

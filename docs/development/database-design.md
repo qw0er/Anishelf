@@ -7,10 +7,16 @@ columns with a JSON projection and adds durable media inspections.
 `0002_anime_work_information` centralizes current work summaries and removes
 the Catalog and per-account Tracking description copies.
 `0037_storage_separation` separates rebuildable caches and ephemeral runtime state
-from durable data: the main database (`anishelf.sqlite`) now has **29 durable business tables**,
+from durable data: the main database (`anishelf.sqlite`) now has **30 durable business tables**,
 while the independent disposable cache database (`cache.sqlite`) has **13 cache tables**.
 Drizzle’s journal is infrastructure.
 SQLite `user_version = 1` identifies this supported database family.
+
+Generate all durable schema migrations (`apps/server/migrations/*.sql`,
+`apps/server/migrations/meta/*_snapshot.json`, and `meta/_journal.json`) via Drizzle Kit
+(`npm run db:generate --workspace @anishelf/backend -- --name <migration_name>`) after editing
+Drizzle table definitions. Do not hand-write migration SQL or journal entries so snapshots stay
+in sync for subsequent migrations.
 
 Persistence is required by Anime, Media, Playback and Acquisition assembly. A database startup
 failure blocks startup; module combinations without persistence are not supported.
@@ -23,7 +29,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 
 ## Record Ownership
 
-### Durable Main Database (`anishelf.sqlite` — 29 Tables)
+### Durable Main Database (`anishelf.sqlite` — 30 Tables)
 
 | Table | Relational representation |
 | --- | --- |
@@ -39,6 +45,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `playback_progress` | Source identity, position/duration/generation/sequence checks and history index; memory-first write-behind buffer flushes every 60s and on lifecycle boundaries |
 | `playback_completions` | Source-bound pending/retryable delivery observations; terminal `accepted`/`ignored` rows are deleted immediately |
 | `tracking_connection` | One constrained row with the selected provider, valid connection states, paired account fields and required connected credentials |
+| `tracking_bindings` | Durable user-confirmed cross-provider tracking bindings keyed by `(source_key, target_provider)` with optional `episode_offset` |
 | `tracking_intent_versions` | Composite identity and nonnegative manual version |
 | `tracking_operations` | Account/media identity, revision, origin, delivery/retry state, baseline, desired fields, attempted payload, episode baseline, target and remote-state columns (settled rows pruned after 1 day) |
 | `acquisition_sources` | Durable source ID, binding JSON, enabled flag and failure count (snapshots live in `cache.sqlite`) |

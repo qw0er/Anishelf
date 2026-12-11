@@ -138,6 +138,10 @@ async function fixture(number = "4") {
 		revision: current()?.revision ?? null,
 		fileId: "file",
 		mappingRevision: 1,
+		expectedTarget: {
+			mediaId: "anilist:anime:9",
+			episode: Number(review.associations[0]?.number),
+		},
 		sourceVersion: "v1",
 		action: "mark",
 		...overrides,
@@ -166,6 +170,16 @@ async function fixture(number = "4") {
 		},
 	};
 }
+
+// LEGACY_COMPAT(tracking-episode-target): Older clients omit the expected target for same-provider commands.
+test("an older same-provider command can mark the current episode", async () => {
+	const f = await fixture();
+	const { expectedTarget: _, ...command } = f.command();
+	await expect(f.service.mark(command)).resolves.toMatchObject({
+		mediaId: "anilist:anime:9",
+		target: { episode: 4 },
+	});
+});
 test("automatic next episode and player manual marks share absolute intent and submission results", async () => {
 	const f = await fixture();
 	expect(await f.service.submit(await f.capture(), randomUUID())).toMatchObject(

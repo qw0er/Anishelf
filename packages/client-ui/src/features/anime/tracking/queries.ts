@@ -2,6 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { request } from "../../../shared/api/client.js";
 import type {
 	TrackingAccountResponse,
+	TrackingBindingInspectionResponse,
+	TrackingBindingSaveRequest,
 	TrackingEntryResponse,
 	TrackingListResponse,
 } from "../../../shared/api/contracts.js";
@@ -93,5 +95,35 @@ export function refreshTrackingList(generation: string) {
 		"POST",
 		{},
 		{ generation },
+	);
+}
+
+export const trackingBindingQuery = (sourceKey: string) =>
+	queryOptions({
+		queryKey: ["tracking", "binding", sourceKey] as const,
+		queryFn: ({ signal }) =>
+			request<TrackingBindingInspectionResponse>(
+				`/api/tracking/bindings/${encodeURIComponent(sourceKey)}`,
+				"GET",
+				{ signal: boundedSignal(signal) },
+			),
+	});
+
+export function saveTrackingBinding(
+	sourceKey: string,
+	body: TrackingBindingSaveRequest,
+) {
+	return request<TrackingBindingInspectionResponse>(
+		`/api/tracking/bindings/${encodeURIComponent(sourceKey)}`,
+		"PUT",
+		{},
+		body,
+	);
+}
+
+export function removeTrackingBinding(sourceKey: string) {
+	return request<TrackingBindingInspectionResponse>(
+		`/api/tracking/bindings/${encodeURIComponent(sourceKey)}`,
+		"DELETE",
 	);
 }

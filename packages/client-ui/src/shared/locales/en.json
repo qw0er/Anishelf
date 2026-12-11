@@ -87,6 +87,7 @@
 			"ROUTE_NOT_FOUND": "The requested endpoint was not found.",
 			"INTERNAL_ERROR": "An unexpected server error occurred.",
 			"PLAYBACK_CONFLICT": "Your playback session or file changed. Retry to reopen the session.",
+			"TRACKING_CONFLICT": "The tracking connection or viewing state changed. Reload it before trying again.",
 			"PLAYBACK_UNAVAILABLE": "Playback progress is unavailable. Retry to open the video.",
 			"PREPARATION_UNAVAILABLE": "Media preparation is unavailable on the server.",
 			"PREPARATION_BUSY": "The preparation queue is full or the prepared copy is in use. Retry shortly.",
@@ -821,8 +822,10 @@
 		"createToken": "Create Bangumi token",
 
 		"title": "Tracking account",
+		"service": "Tracking service",
+		"serviceRecommendation": "Using the same service as your metadata source is recommended for direct syncing without cross-source matching.",
 		"actions": "the tracking service account actions",
-		"description": "Connect a tracking account for the default metadata source.",
+		"description": "Connect an external tracking account independently of the metadata source.",
 		"loading": "Loading the tracking service connection…",
 		"account": "Account: {{name}}",
 		"disconnected": "No account connected.",
@@ -1853,5 +1856,28 @@
 		"deleted_other": "Deleted {{count}} copies",
 		"deleteFailed_one": "Could not delete {{count}} copy",
 		"deleteFailed_other": "Could not delete {{count}} copies"
+	},
+	"trackingBinding": {
+		"title": "Link to {{provider}}",
+		"unlinked": "Not linked to {{provider}}",
+		"linkAction": "Link",
+		"autoBadge": "Auto",
+		"manualBadge": "Linked",
+		"manageLabel": "Manage tracking binding for {{provider}}",
+		"currentAutomatic": "Automatically matched to {{target}}.",
+		"currentManual": "Manually linked to {{target}}.",
+		"currentUnmapped": "No automatic match found on {{provider}}. Select or search a target below.",
+		"recommendations": "Suggested matches",
+		"searchLabel": "Search {{provider}}",
+		"searchPlaceholder": "Search title on {{provider}}",
+		"searchAction": "Search",
+		"targetLabel": "Target ID or URL",
+		"targetPlaceholder": "Paste {{provider}} ID or URL, or pick a match above",
+		"offsetLabel": "Episode offset",
+		"offsetHelp": "Added to local episode numbers when syncing to {{provider}} (e.g. 24 for a second cour).",
+		"save": "Save binding",
+		"remove": "Remove manual link",
+		"saved": "Tracking binding saved.",
+		"removed": "Manual tracking binding removed."
 	}
 }

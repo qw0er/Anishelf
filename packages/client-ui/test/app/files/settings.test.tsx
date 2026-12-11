@@ -260,7 +260,7 @@ test("clearing the path list saves setup mode", async () => {
 	).toBe(true);
 });
 
-test("the Account form follows the saved metadata source", async () => {
+test("the Account form lets users select a tracking service independently of the metadata source", async () => {
 	const fallback = fetcher.getMockImplementation();
 	fetcher.mockImplementation(async (input, init) => {
 		if (input === "/api/tracking/account")
@@ -285,6 +285,7 @@ test("the Account form follows the saved metadata source", async () => {
 		target: { value: "anilist-draft" },
 	});
 
+	// Changing metadata source in Library does not override the Account tracking service.
 	const sections = within(
 		screen.getByRole("navigation", { name: "Settings sections" }),
 	);
@@ -295,6 +296,14 @@ test("the Account form follows the saved metadata source", async () => {
 	await screen.findByText("Metadata source saved.");
 	fireEvent.click(sections.getByRole("link", { name: "Account" }));
 
+	expect(
+		await screen.findByRole("button", { name: "Connect AniList" }),
+	).toBeTruthy();
+
+	// User can independently switch the tracking service in Account settings.
+	fireEvent.change(screen.getByRole("combobox", { name: "Tracking service" }), {
+		target: { value: "bangumi" },
+	});
 	const connect = await screen.findByRole("button", {
 		name: "Connect Bangumi",
 	});

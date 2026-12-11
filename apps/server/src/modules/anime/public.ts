@@ -4,7 +4,10 @@ export { isActiveViewing } from "./external-works/tracking/public.js";
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";
 import type { MetadataApi } from "./external-works/metadata/public.js";
-import type { TrackingApi } from "./external-works/tracking/public.js";
+import type {
+	TrackingApi,
+	TrackingBindingsApi,
+} from "./external-works/tracking/public.js";
 
 export type {
 	AcquisitionTarget,
@@ -91,6 +94,7 @@ export interface AnimeApi {
 	};
 	readonly library: AnimeLibraryApi;
 	readonly tracking: TrackingApi;
+	readonly trackingBindings?: TrackingBindingsApi;
 	readonly metadata:
 		| Pick<
 				MetadataApi,

@@ -122,10 +122,10 @@ test("resolves cross-source correspondence via offline mapping without calling s
 	});
 	const { source, search } = createSource([anilist, bangumi]);
 	const offlineMappings: OfflineCorrespondenceLookup = {
-		lookup: () => ({
+		lookup: (reference) => ({
 			candidates: [
 				{
-					id: "400602",
+					id: reference.provider === "anilist" ? "400602" : "154587",
 					datasets: ["bangumi-ext-linker"],
 					hopCount: 1,
 				},
@@ -145,6 +145,92 @@ test("resolves cross-source correspondence via offline mapping without calling s
 		id: "400602",
 	});
 	expect(search).not.toHaveBeenCalled();
+});
+
+test("an offline work match must resolve back to its source", async () => {
+	const anilist = work("anilist", "154587");
+	const bangumi = work("bangumi", "400602");
+	const { source, search } = createSource([anilist, bangumi]);
+	search.mockRejectedValue(new Error("Live search unavailable"));
+	const lookup = vi.fn<OfflineCorrespondenceLookup["lookup"]>((reference) => ({
+		candidates: [
+			{
+				id: reference.provider === "anilist" ? "400602" : "999",
+				datasets: ["bangumi-ext-linker"],
+				hopCount: 1,
+			},
+		],
+		conflicted: false,
+	}));
+	const service = new WorkCorrespondenceService(source, undefined, {
+		offlineMappings: { lookup },
+	});
+
+	expect(
+		await service.verifyTrackingPeer(anilist.reference, "bangumi"),
+	).toBeNull();
+	expect(lookup).toHaveBeenCalledWith(bangumi.reference, "anilist");
+	expect(service.cachedTrackingPeer(bangumi.reference, "anilist")).toBeNull();
+});
+
+test.each([
+	{ episodeCount: 28, episodeOffset: 12 },
+	{ episodeCount: 26, episodeOffset: 0 },
+	{ episodeCount: null, episodeOffset: 0 },
+])(
+	"tracking requires aligned episode counts and numbers ($episodeCount episodes, offset $episodeOffset)",
+	async ({ episodeCount, episodeOffset }) => {
+		const anilist = work("anilist", "154587");
+		const bangumi = work("bangumi", "400602", { episodeCount });
+		const { source } = createSource([anilist, bangumi]);
+		const service = new WorkCorrespondenceService(source, undefined, {
+			offlineMappings: {
+				lookup: (reference) => ({
+					candidates: [
+						{
+							id: reference.provider === "anilist" ? "400602" : "154587",
+							episodeOffset:
+								reference.provider === "anilist"
+									? episodeOffset
+									: -episodeOffset,
+							datasets: ["bangumi-ext-linker"],
+							hopCount: 1,
+						},
+					],
+					conflicted: false,
+				}),
+			},
+		});
+
+		expect(await service.verify(envelope(anilist))).toHaveLength(1);
+		expect(service.cachedTrackingPeer(anilist.reference, "bangumi")).toBeNull();
+		expect(
+			await service.verifyTrackingPeer(anilist.reference, "bangumi"),
+		).toBeNull();
+	},
+);
+
+test("tracking refreshes a stale origin before trying correspondence", async () => {
+	const anilist = work("anilist", "154587");
+	const bangumi = work("bangumi", "400602");
+	const { source, get } = createSource([anilist, bangumi]);
+	vi.spyOn(source, "current").mockReturnValueOnce({
+		...envelope(anilist),
+		stale: true,
+	});
+	const service = new WorkCorrespondenceService(source);
+
+	expect(
+		await service.verifyTrackingPeer(anilist.reference, "bangumi"),
+	).toEqual(bangumi.reference);
+	expect(get).toHaveBeenNthCalledWith(
+		1,
+		anilist.reference,
+		expect.objectContaining({ refresh: true }),
+	);
+	expect(service.cachedTrackingPeer(anilist.reference, "bangumi")).toEqual(
+		bangumi.reference,
+	);
 });
 
 test("falls back to live search when offline mapping points to a mismatched work", async () => {

@@ -294,3 +294,16 @@ export type PreparedMediaDeleteResponse = Static<
 export type PreparationRequest = Static<
 	typeof schemas.PreparationRequestSchema
 >;
+
+export type TrackingBindingSummary = Static<
+	typeof schemas.TrackingBindingSummarySchema
+>;
+export type TrackingBindingRecommendation = Static<
+	typeof schemas.TrackingBindingRecommendationSchema
+>;
+export type TrackingBindingInspectionResponse = Static<
+	typeof schemas.TrackingBindingInspectionSchema
+>;
+export type TrackingBindingSaveRequest = Static<
+	typeof schemas.TrackingBindingSaveSchema
+>;

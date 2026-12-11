@@ -10,10 +10,12 @@ import {
 import { MetadataRepository } from "./external-works/metadata/infrastructure/repository.js";
 import type { MetadataStore } from "./external-works/metadata/ports.js";
 
+import { TrackingBindingRepository } from "./external-works/tracking/infrastructure/binding-repository.js";
 import { TrackingListRepository } from "./external-works/tracking/infrastructure/list-repository.js";
 import { TrackingOperationRepository } from "./external-works/tracking/infrastructure/operation-repository.js";
 import { TrackingRepository } from "./external-works/tracking/infrastructure/repository.js";
 import type {
+	TrackingBindingStore,
 	TrackingListStore,
 	TrackingOperationStore,
 	TrackingStore,
@@ -28,6 +30,7 @@ export {
 } from "./anime-catalog/persistence.js";
 export { metadataReferences } from "./external-works/metadata/persistence.js";
 export {
+	trackingBindings,
 	trackingConnection,
 	trackingIntentVersions,
 	trackingOperations,
@@ -35,6 +38,7 @@ export {
 
 export interface AnimePersistence {
 	tracking: TrackingStore;
+	trackingBindings: TrackingBindingStore;
 	trackingOperations: TrackingOperationStore;
 	trackingLists: TrackingListStore;
 	catalog: CatalogStore;
@@ -52,6 +56,7 @@ export function createAnimePersistence(
 	return {
 		catalog: new CatalogRepository(store, sources, cache, metadata),
 		tracking: new TrackingRepository(store),
+		trackingBindings: new TrackingBindingRepository(store),
 		trackingOperations: new TrackingOperationRepository(store),
 		trackingLists: new TrackingListRepository(cache, metadata),
 		metadata,

@@ -29,6 +29,10 @@ import {
 } from "../../../shared/components/ui/dialog.js";
 import { FieldHelp } from "../../../shared/components/ui/field-help.js";
 import { Input } from "../../../shared/components/ui/input.js";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "../../../shared/components/ui/native-select.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
@@ -37,13 +41,12 @@ import { animeLibraryQueryKey } from "../shared/query-keys.js";
 import { accountQuery } from "./queries.js";
 
 const accountKey = accountQuery().queryKey;
-export function TrackingAccountSettings({
-	metadataProvider,
-}: {
-	metadataProvider: string;
-}) {
+export function TrackingAccountSettings() {
 	const { t } = useTranslation();
 	const client = useQueryClient();
+	const [selectedProviderKey, setSelectedProviderKey] = useState<string | null>(
+		null,
+	);
 	const [credential, setCredential] = useState("");
 	const credentialInput = useRef<HTMLInputElement>(null);
 	const [pendingSwitch, setPendingSwitch] = useState<{
@@ -59,9 +62,11 @@ export function TrackingAccountSettings({
 	);
 	const current = account.data;
 	const providers = current?.providers ?? (current ? [current.provider] : []);
-	const selected = providers.find(
-		(provider) => provider.key === metadataProvider,
-	);
+	const activeProviderKey =
+		selectedProviderKey ?? current?.provider.key ?? providers[0]?.key ?? null;
+	const selected =
+		providers.find((provider) => provider.key === activeProviderKey) ??
+		providers[0];
 	const command = useMutation({
 		onMutate: () => toast.close("tracking-account-command"),
 		mutationFn: async (
@@ -145,7 +150,8 @@ export function TrackingAccountSettings({
 						{current.account && (
 							<p>
 								{t("trackingAccount.account", { name: current.account.name })}
-								{current.provider.key !== metadataProvider &&
+								{selected &&
+									current.provider.key !== selected.key &&
 									` (${current.provider.name})`}
 							</p>
 						)}
@@ -178,6 +184,37 @@ export function TrackingAccountSettings({
 				)}
 				{current && !selected && (
 					<p role="status">{t("metadataSource.unsupported")}</p>
+				)}
+				{providers.length > 1 && selected && (
+					<label
+						htmlFor="tracking-service-provider"
+						className="block space-y-2 text-sm font-medium"
+					>
+						{t("trackingAccount.service")}
+						<NativeSelect
+							id="tracking-service-provider"
+							aria-label={t("trackingAccount.service")}
+							aria-describedby="tracking-service-recommendation"
+							value={selected.key}
+							disabled={busy || pendingSwitch !== null}
+							onChange={(event) => {
+								setSelectedProviderKey(event.target.value);
+								setCredential("");
+							}}
+						>
+							{providers.map((provider) => (
+								<NativeSelectOption key={provider.key} value={provider.key}>
+									{provider.name}
+								</NativeSelectOption>
+							))}
+						</NativeSelect>
+						<p
+							id="tracking-service-recommendation"
+							className="text-sm font-normal text-muted-foreground"
+						>
+							{t("trackingAccount.serviceRecommendation")}
+						</p>
+					</label>
 				)}
 				{selected && (
 					<form

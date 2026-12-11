@@ -17,6 +17,7 @@ export function registerAnimeDetailRoutes(
 	app: HttpInstance,
 	anime: Pick<AnimeApi, "queries"> & {
 		tracking: Pick<AnimeApi["tracking"], "list">;
+		trackingBindings?: NonNullable<AnimeApi["trackingBindings"]> | undefined;
 	},
 	acquisition: {
 		subscriptions: Pick<AcquisitionApi["subscriptions"], "get">;
@@ -76,6 +77,14 @@ export function registerAnimeDetailRoutes(
 				);
 			}
 			const { entries, ...snapshot } = anime.tracking.list();
+			const binding =
+				snapshot.accountId && anime.trackingBindings
+					? await anime.trackingBindings.resolve(key, {
+							targetProvider: snapshot.provider.key,
+							signal: request.signal,
+						})
+					: undefined;
+			const lookupId = binding ? binding.targetMediaId : key;
 			const { subscription } = acquisition.subscriptions.get(key, {
 				includeDiagnostics: false,
 			});
@@ -97,7 +106,11 @@ export function registerAnimeDetailRoutes(
 			return {
 				viewing: {
 					...snapshot,
-					entry: entries.find((entry) => entry.mediaId === key) ?? null,
+					entry:
+						lookupId !== null
+							? (entries.find((entry) => entry.mediaId === lookupId) ?? null)
+							: null,
+					...(binding ? { binding } : {}),
 				},
 				subscription: { subscription },
 				downloads,

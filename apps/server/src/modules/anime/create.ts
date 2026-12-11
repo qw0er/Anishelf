@@ -24,7 +24,7 @@ export async function createAnimeModule(options: {
 }) {
 	const { system, resources: library, database, logger } = options;
 	const externalWorks = await createExternalWorks(options);
-	const { metadata, tracking } = externalWorks;
+	const { metadata, tracking, bindings } = externalWorks;
 	const titleDisplayPreference = () =>
 		system.snapshot.settings.titleDisplayPreference ?? "native";
 	const catalog = metadata
@@ -42,6 +42,7 @@ export async function createAnimeModule(options: {
 			? { resume: { latest: options.latestResume, source: catalog.source } }
 			: {}),
 		lists: tracking,
+		bindings,
 		titleDisplayPreference,
 		logger,
 		...(metadata
@@ -99,6 +100,7 @@ export async function createAnimeModule(options: {
 			: {}),
 		...(assessment ? { acquisition: assessment } : {}),
 		tracking,
+		trackingBindings: bindings,
 		library: libraryQueries,
 		metadata,
 		catalog: catalog
@@ -142,6 +144,7 @@ export async function createAnimeModule(options: {
 				catalog,
 				identification,
 				tracking,
+				trackingBindings: bindings,
 				viewing,
 				library: libraryQueries,
 			}),

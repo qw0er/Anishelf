@@ -49,6 +49,27 @@ function explicitNames(work: WorkSummary): string[] {
 
 const fresh = (value: CachedMetadata<unknown>) =>
 	!value.stale && !value.refreshing && !value.refreshError;
+const trackingVerificationTimeoutMs = 4_000;
+
+function supportsAlignedEpisodes(
+	lookup: ReturnType<OfflineCorrespondenceLookup["lookup"]> | undefined,
+	targetId: string,
+): boolean {
+	if (!lookup) return true;
+	return (
+		!lookup.conflicted &&
+		lookup.candidates.every(
+			(candidate) =>
+				candidate.id === targetId &&
+				(candidate.episodeOffset == null || candidate.episodeOffset === 0) &&
+				(!candidate.episodeRanges ||
+					(candidate.episodeOffset === 0 &&
+						Object.entries(candidate.episodeRanges).every(
+							([from, to]) => from === to,
+						))),
+		)
+	);
+}
 
 interface Evidence {
 	ownSignature: string;
@@ -343,6 +364,93 @@ export class WorkCorrespondenceService {
 		return this.cached(value, peers);
 	}
 
+	cachedTrackingPeer(
+		reference: WorkDetails["reference"],
+		targetProvider: string,
+	): WorkDetails["reference"] | null {
+		const current = this.source.current(reference);
+		return current
+			? this.trackingPeer(this.cached(current, [targetProvider])[0])
+			: null;
+	}
+
+	async verifyTrackingPeer(
+		reference: WorkDetails["reference"],
+		targetProvider: string,
+		options?: {
+			signal?: AbortSignal | undefined;
+			timeoutMs?: number | undefined;
+		},
+	): Promise<WorkDetails["reference"] | null> {
+		const timeoutMs = options?.timeoutMs ?? trackingVerificationTimeoutMs;
+		const timeout = AbortSignal.timeout(timeoutMs);
+		const signal = options?.signal
+			? AbortSignal.any([options.signal, timeout])
+			: timeout;
+		try {
+			signal.throwIfAborted();
+			const current = this.source.current(reference);
+			const retryAt = current?.refreshError?.retryAt;
+			if (retryAt && retryAt > Date.now()) return null;
+			const work =
+				current && fresh(current)
+					? current
+					: await this.source.get(reference, {
+							signal,
+							refresh: current !== null,
+						});
+			const matches = await this.verify(work, { signal }, { timeoutMs }, [
+				targetProvider,
+			]);
+			return this.trackingPeer(matches[0]);
+		} catch (err) {
+			options?.signal?.throwIfAborted();
+			this.logger?.debug(
+				{
+					event: "metadata.tracking_verification_failed",
+					source: workKey(reference),
+					targetProvider,
+					err,
+				},
+				"Could not verify cross-provider tracking correspondence.",
+			);
+			return null;
+		}
+	}
+
+	/** A verified work match can still use different episode numbering. */
+	private trackingPeer(
+		match: VerifiedCorrespondence | undefined,
+	): WorkDetails["reference"] | null {
+		if (!match) return null;
+		const { reference: own, episodeCount } = match.own.data;
+		const { reference: peer, episodeCount: peerCount } = match.peer.data;
+		if (
+			episodeCount === null ||
+			episodeCount <= 0 ||
+			episodeCount !== peerCount ||
+			!supportsAlignedEpisodes(
+				this.offlineMappings?.lookup(own, peer.provider),
+				peer.id,
+			) ||
+			!supportsAlignedEpisodes(
+				this.offlineMappings?.lookup(peer, own.provider),
+				own.id,
+			)
+		) {
+			this.logger?.trace(
+				{
+					event: "metadata.tracking_episode_numbering_unverified",
+					source: workKey(own),
+					target: workKey(peer),
+				},
+				"Verified metadata match needs a manual tracking binding for episode numbering.",
+			);
+			return null;
+		}
+		return peer;
+	}
+
 	private cacheKey(
 		reference: WorkSummary["reference"],
 		peerProvider: string,
@@ -507,6 +615,28 @@ export class WorkCorrespondenceService {
 		const match = confirmed[0];
 		if (!match) return false;
 		const other = match.detail.data;
+		const reverse = this.offlineMappings?.lookup(
+			other.reference,
+			origin.reference.provider,
+		);
+		if (
+			!reverse?.candidates.length ||
+			reverse.conflicted ||
+			reverse.candidates.some(
+				(candidate) => candidate.id !== origin.reference.id,
+			)
+		) {
+			this.logger?.debug(
+				{
+					event: "metadata.offline_correspondence_skipped",
+					provider: origin.reference.provider,
+					peerProvider,
+					reason: "reverse-mapping-incomplete-or-ambiguous",
+				},
+				"Offline mapping does not uniquely resolve back to the source work.",
+			);
+			return false;
+		}
 		const otherBasis = nameFingerprint(other);
 		if (!otherBasis) return false;
 

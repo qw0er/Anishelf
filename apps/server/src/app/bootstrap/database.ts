@@ -52,6 +52,7 @@ export class ApplicationDatabase {
 	readonly trackingOperations: AnimePersistence["trackingOperations"];
 	readonly trackingLists: AnimePersistence["trackingLists"];
 	readonly tracking: AnimePersistence["tracking"];
+	readonly trackingBindings: AnimePersistence["trackingBindings"];
 	readonly metadata: AnimePersistence["metadata"];
 	readonly idMappings: AnimePersistence["idMappings"];
 	readonly catalog: AnimePersistence["catalog"];
@@ -85,6 +86,7 @@ export class ApplicationDatabase {
 		this.flushPlaybackProgress = () => playback.playback.flush?.();
 		this.catalog = anime.catalog;
 		this.tracking = anime.tracking;
+		this.trackingBindings = anime.trackingBindings;
 		this.trackingLists = anime.trackingLists;
 		this.trackingOperations = anime.trackingOperations;
 		this.metadata = anime.metadata;

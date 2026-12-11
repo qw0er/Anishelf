@@ -1,10 +1,13 @@
+import { sourceEpisodeProgress } from "@anishelf/contracts/tracking";
 import { Link2, RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "../../../shared/components/ui/button.js";
 import { Skeleton } from "../../../shared/components/ui/skeleton.js";
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { Tooltip } from "../../../shared/components/ui/tooltip.js";
+import { TrackingBindingDialog } from "./binding-dialog.js";
 import { compactViewingProgress } from "./progress-format.js";
 import { TrackingRefreshHint } from "./refresh-hint.js";
 import type { ViewingState } from "./use-viewing-state.js";
@@ -21,33 +24,78 @@ export function ViewingSummary({
 	airedEpisodeCount?: number | null;
 }) {
 	const { t } = useTranslation();
+	const [bindingOpen, setBindingOpen] = useState(false);
 	if (!state.visible) return null;
-	if (state.unmapped)
+	const snapshot = state.snapshot;
+	const providerName = snapshot?.provider.name ?? t("trackingList.provider");
+	const targetProvider = snapshot?.provider.key ?? "";
+	const sourceKey = state.sourceKey;
+	const canBind = Boolean(
+		sourceKey && snapshot?.accountId && targetProvider && !state.disconnected,
+	);
+	const crossProviderMode =
+		state.binding?.mode === "manual" || state.binding?.mode === "automatic"
+			? state.binding.mode
+			: null;
+
+	if (state.unmapped) {
 		return (
-			<p className="text-sm text-muted-foreground">
-				{t("metadataSource.unsupported")}
-			</p>
+			<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+				<span>
+					{canBind
+						? t("trackingBinding.unlinked", { provider: providerName })
+						: t("metadataSource.unsupported")}
+				</span>
+				{canBind && sourceKey && (
+					<>
+						<Button
+							size="sm"
+							variant="secondary"
+							className="h-7 px-2.5 text-xs"
+							onClick={() => setBindingOpen(true)}
+						>
+							<Link2 className="size-3.5" aria-hidden="true" />
+							{t("trackingBinding.linkAction")}
+						</Button>
+						<TrackingBindingDialog
+							open={bindingOpen}
+							onOpenChange={setBindingOpen}
+							sourceKey={sourceKey}
+							providerName={providerName}
+							targetProvider={targetProvider}
+						/>
+					</>
+				)}
+			</div>
 		);
+	}
 	if (state.disconnected)
 		return (
 			<Link to="/settings?section=account" className="text-sm underline">
 				{t("metadataSource.connect")}
 			</Link>
 		);
-	const snapshot = state.snapshot;
 	const entry = snapshot?.entry;
 	const hasSnapshot = snapshot !== undefined && snapshot.fetchedAt !== null;
 	const unavailable = Boolean(!hasSnapshot && (state.error || snapshot?.error));
 	const pending = !hasSnapshot && !unavailable && !state.reconnect;
-	const total = episodeCount === undefined ? entry?.episodeCount : episodeCount;
+	const episodeOffset = state.binding?.episodeOffset ?? 0;
+	const total =
+		episodeCount === undefined && episodeOffset === 0
+			? entry?.episodeCount
+			: episodeCount;
+	const offsetSuffix =
+		state.binding && state.binding.episodeOffset !== 0
+			? state.binding.episodeOffset > 0
+				? ` (+${state.binding.episodeOffset})`
+				: ` (${state.binding.episodeOffset})`
+			: "";
 	return (
 		<section
 			aria-label={t("trackingList.viewingState")}
 			className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs"
 		>
-			<span className="font-medium text-muted-foreground">
-				{snapshot?.provider.name ?? t("trackingList.provider")}
-			</span>
+			<span className="font-medium text-muted-foreground">{providerName}</span>
 			{entry ? (
 				<>
 					<StatusBadge tone={viewingTone(entry.status)}>
@@ -55,7 +103,11 @@ export function ViewingSummary({
 					</StatusBadge>
 					<span className="font-semibold tabular-nums">
 						{compactViewingProgress({
-							progress: entry.progress,
+							progress: sourceEpisodeProgress(
+								entry.progress,
+								episodeOffset,
+								total,
+							),
 							aired: airedEpisodeCount,
 							total,
 						})}
@@ -129,6 +181,34 @@ export function ViewingSummary({
 				</Button>
 			</Tooltip>
 			{state.mediaId && <ViewingEditor state={state} mediaId={state.mediaId} />}
+			{canBind && sourceKey && crossProviderMode && (
+				<>
+					<Button
+						size="sm"
+						variant="ghost"
+						className="h-7 px-2 text-xs text-muted-foreground"
+						aria-label={t("trackingBinding.manageLabel", {
+							provider: providerName,
+						})}
+						onClick={() => setBindingOpen(true)}
+					>
+						<Link2 className="size-3.5" aria-hidden="true" />
+						{t(
+							crossProviderMode === "manual"
+								? "trackingBinding.manualBadge"
+								: "trackingBinding.autoBadge",
+						)}
+						{offsetSuffix}
+					</Button>
+					<TrackingBindingDialog
+						open={bindingOpen}
+						onOpenChange={setBindingOpen}
+						sourceKey={sourceKey}
+						providerName={providerName}
+						targetProvider={targetProvider}
+					/>
+				</>
+			)}
 		</section>
 	);
 }

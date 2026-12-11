@@ -89,10 +89,43 @@ export interface MetadataLibraryTitlesApi {
 	): boolean;
 }
 
+interface MetadataCorrespondenceApi {
+	cachedPeer(
+		reference: ExternalWorkReference,
+		targetProvider: string,
+	): ExternalWorkReference | null;
+	verifyPeer(
+		reference: ExternalWorkReference,
+		targetProvider: string,
+		options?: {
+			signal?: AbortSignal | undefined;
+			timeoutMs?: number | undefined;
+		},
+	): Promise<ExternalWorkReference | null>;
+	resolveExternalReference(
+		value: string,
+		provider?: string,
+	): ExternalWorkReference;
+	summary(
+		reference: ExternalWorkReference,
+		options?: {
+			signal?: AbortSignal | undefined;
+			cachedOnly?: boolean | undefined;
+		},
+	): Promise<{
+		title: string | null;
+		year: number | null;
+		format: string | null;
+		episodeCount: number | null;
+		coverUrl: string | null;
+	} | null>;
+}
+
 /** Assembly result; ordinary consumers depend on MetadataApi or narrower ports. */
 export interface MetadataModule extends MetadataApi {
 	readonly identities: MetadataIdentitiesApi;
 	readonly libraryTitles: MetadataLibraryTitlesApi;
+	readonly correspondence: MetadataCorrespondenceApi;
 	close(): Promise<void>;
 }
 

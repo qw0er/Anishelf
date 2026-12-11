@@ -6,17 +6,20 @@ import { registerAnimeLibraryRoutes } from "./anime-library/http/library.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";
 import { registerMetadataRoutes } from "./external-works/metadata/http/metadata.js";
 import type { MetadataModule } from "./external-works/metadata/public.js";
+import { registerTrackingBindingRoutes } from "./external-works/tracking/http/bindings.js";
 import { registerTrackingListRoutes } from "./external-works/tracking/http/lists.js";
 import { registerTrackingRoutes } from "./external-works/tracking/http/tracking.js";
 import { registerTrackingUpdateRoutes } from "./external-works/tracking/http/updates.js";
 import type {
 	TrackingApi,
+	TrackingBindingsApi,
 	TrackingViewingApi,
 } from "./external-works/tracking/public.js";
 export function registerAnimeHttp(
 	app: HttpInstance,
 	owners: {
 		tracking: TrackingApi;
+		trackingBindings?: TrackingBindingsApi | undefined;
 		viewing?: TrackingViewingApi | undefined;
 		library: AnimeLibraryApi;
 		identification?: {
@@ -38,7 +41,10 @@ export function registerAnimeHttp(
 			},
 		);
 	registerTrackingRoutes(app, owners.tracking);
-	registerTrackingListRoutes(app, owners.tracking);
+	registerTrackingListRoutes(app, owners.tracking, owners.trackingBindings);
+	if (owners.trackingBindings) {
+		registerTrackingBindingRoutes(app, owners.trackingBindings);
+	}
 	registerTrackingUpdateRoutes(app, owners.tracking, owners.viewing);
 	const metadata = owners.metadata;
 	registerAnimeLibraryRoutes(app, owners.library, metadata);

@@ -136,6 +136,7 @@ test("manual mark creates a Tracking decision, confirms separately and reports t
 	expect(JSON.parse(String(first?.[1]?.body))).toMatchObject({
 		action: "mark",
 		revision: null,
+		expectedTarget: { mediaId: target.mediaId, episode: target.episode },
 	});
 	expect(JSON.parse(String(first?.[1]?.body))).not.toHaveProperty(
 		"confirmSkipped",

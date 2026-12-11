@@ -152,6 +152,8 @@ export interface SourceMetadataApi {
 
 interface OfflineCorrespondenceCandidate {
 	id: string;
+	episodeOffset?: number | null;
+	episodeRanges?: Record<string, string> | null;
 	datasets: readonly string[];
 	hopCount: 1 | 2 | 3;
 }

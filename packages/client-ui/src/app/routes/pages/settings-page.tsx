@@ -96,7 +96,6 @@ export function SettingsPage({
 		? (requestedSection as SettingsSection)
 		: "library";
 	const { settings, scanning, scanPending } = useAppRuntime();
-	const metadataProvider = settings?.defaultMetadataProvider ?? "anilist";
 	return settings ? (
 		<div className="stack-page">
 			<div className={hasExplicitSection ? "max-lg:hidden" : undefined}>
@@ -226,10 +225,7 @@ export function SettingsPage({
 						className={activeSection === "account" ? "stack-page" : "hidden"}
 						data-settings-section="account"
 					>
-						<TrackingAccountSettings
-							key={metadataProvider}
-							metadataProvider={metadataProvider}
-						/>
+						<TrackingAccountSettings />
 						{showSecuritySettings && <SecuritySettings />}
 					</div>
 				</div>

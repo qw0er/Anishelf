@@ -5,10 +5,12 @@ import {
 } from "@anishelf/contracts/schemas/tracking-list";
 import { Type } from "typebox";
 import type { HttpInstance } from "../../../../../transport/instance.js";
-import type { TrackingListsApi } from "../public.js";
+import type { TrackingBindingsApi, TrackingListsApi } from "../public.js";
+
 export function registerTrackingListRoutes(
 	app: HttpInstance,
 	lists: TrackingListsApi,
+	bindings?: Pick<TrackingBindingsApi, "resolve">,
 ) {
 	app.post(
 		"/api/tracking/refresh",
@@ -33,11 +35,21 @@ export function registerTrackingListRoutes(
 		},
 		async (request) => {
 			const { entries, ...snapshot } = lists.list(request.query.generation);
+			const binding =
+				snapshot.accountId && bindings
+					? await bindings.resolve(request.params.mediaId, {
+							targetProvider: snapshot.provider.key,
+							signal: request.signal,
+						})
+					: undefined;
+			const lookupId = binding ? binding.targetMediaId : request.params.mediaId;
 			return {
 				...snapshot,
 				entry:
-					entries.find((item) => item.mediaId === request.params.mediaId) ??
-					null,
+					lookupId !== null
+						? (entries.find((item) => item.mediaId === lookupId) ?? null)
+						: null,
+				...(binding ? { binding } : {}),
 			};
 		},
 	);

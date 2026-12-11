@@ -149,6 +149,7 @@ function TargetControl({
 					generation: identity.generation,
 					revision,
 					mappingRevision: source.mappingRevision,
+					expectedTarget: { mediaId: source.mediaId, episode: source.episode },
 					fileId: source.fileId,
 					sourceVersion: source.sourceVersion,
 					action: action === "keep" ? "keep" : "mark",

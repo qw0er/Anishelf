@@ -234,7 +234,7 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 | W09 | Rate works through the connected tracking service | Not started | Optional | Read and update the work's rating using the connected provider | — |
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
-| W13 | Manually bind works across providers to the connected external tracking service | Not started | Planned | [Manual cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13) | — |
+| W13 | Bind works across providers to the connected external tracking service with automatic verified correspondence and manual fallback | Partial | Planned | [Cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13); backend, durable table, and UI implemented | Unreleased |
 | W14 | Maintain low-priority local work tracking as an optional fallback below cloud tracking | Not started | Optional | [Local fallback tracking](#local-fallback-tracking-w14) | — |
 
 #### Delivery Notes (W)
@@ -243,9 +243,9 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 
 #### Manual Cross-Provider Tracking Binding (W13)
 
-Under Anishelf's cloud-first tracking model, works from the same provider as the connected external tracking account sync automatically, while works whose primary metadata comes from another provider require an explicit user-confirmed binding to a target entry on the connected tracking service. Persist confirmed bindings in durable storage, with an optional episode offset when numbering differs between sources.
+Users may select metadata sources and external tracking accounts independently. Works from the same provider as the connected tracking account sync directly, while cross-provider works resolve in layered priority: explicit user-confirmed bindings (`tracking_bindings` in `anishelf.sqlite`, with optional `episode_offset`) take highest precedence, followed by verified automatic cross-source correspondence (`WorkCorrespondenceService` backed by M14 offline ID mappings and bidirectional metadata verification) when reliable, and falling back to manual user binding when automatic correspondence is unavailable or ambiguous.
 
-Cross-database correspondence and offline ID mapping (M14) may recommend candidate targets alongside direct search or ID/URL lookup, but automatic matching must never write unconfirmed cross-source updates to external tracking accounts. Users must be able to inspect, replace or remove a binding without altering the work's primary metadata identity or losing local playback history.
+Cross-database correspondence and offline ID mapping (M14) recommend candidate targets alongside direct search or ID/URL lookup. Automatic tracking requires bidirectional work verification and compatible episode numbering. Works with different or uncertain numbering require manual confirmation of the target and any offset. Users can inspect, override, adjust episode offsets, or remove manual bindings at any time without altering the work's primary metadata identity or losing local playback history.
 
 #### Local Fallback Tracking (W14)
 

@@ -1,0 +1,2996 @@
+{
+	"version": "6",
+	"dialect": "sqlite",
+	"id": "31c06d38-3635-44d7-8677-84760de60b7d",
+	"prevId": "103b0a20-b7e0-49e1-8d43-57099166dec6",
+	"tables": {
+		"acquisition_subscriptions": {
+			"name": "acquisition_subscriptions",
+			"columns": {
+				"schedule": {
+					"name": "schedule",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"automatic": {
+					"name": "automatic",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"watching_account_id": {
+					"name": "watching_account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"completion": {
+					"name": "completion",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"last_error": {
+					"name": "last_error",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"last_error_present": {
+					"name": "last_error_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"work_key": {
+					"name": "work_key",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"feed_id": {
+					"name": "feed_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"source_input": {
+					"name": "source_input",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"start_episode": {
+					"name": "start_episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"profile_id": {
+					"name": "profile_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"enabled": {
+					"name": "enabled",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_subscriptions_feed": {
+					"name": "acquisition_subscriptions_feed",
+					"columns": ["feed_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_subscriptions_last_error_present_0": {
+					"name": "acquisition_subscriptions_last_error_present_0",
+					"value": "\"acquisition_subscriptions\".\"last_error_present\" IN (0, 1)"
+				},
+				"acquisition_subscriptions_start_episode_0": {
+					"name": "acquisition_subscriptions_start_episode_0",
+					"value": "\"acquisition_subscriptions\".\"start_episode\" >= 1"
+				},
+				"acquisition_subscriptions_enabled_0": {
+					"name": "acquisition_subscriptions_enabled_0",
+					"value": "\"acquisition_subscriptions\".\"enabled\" IN (0, 1)"
+				}
+			}
+		},
+		"acquisition_destination": {
+			"name": "acquisition_destination",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"scope_id": {
+					"name": "scope_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"path": {
+					"name": "path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"connection_generation": {
+					"name": "connection_generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"validated": {
+					"name": "validated",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"visibility_verified": {
+					"name": "visibility_verified",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_destination_validated_0": {
+					"name": "acquisition_destination_validated_0",
+					"value": "\"acquisition_destination\".\"validated\" IN (0, 1)"
+				},
+				"acquisition_destination_visibility_verified_0": {
+					"name": "acquisition_destination_visibility_verified_0",
+					"value": "\"acquisition_destination\".\"visibility_verified\" IN (0, 1)"
+				},
+				"acquisition_destination_singleton": {
+					"name": "acquisition_destination_singleton",
+					"value": "\"acquisition_destination\".\"id\" = 'default'"
+				}
+			}
+		},
+		"acquisition_directories": {
+			"name": "acquisition_directories",
+			"columns": {
+				"work_key": {
+					"name": "work_key",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"directory": {
+					"name": "directory",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_directories_directory_unique": {
+					"name": "acquisition_directories_directory_unique",
+					"columns": ["directory"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"acquisition_episode_claims": {
+			"name": "acquisition_episode_claims",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"request_id": {
+					"name": "request_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"work_key": {
+					"name": "work_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"episode": {
+					"name": "episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"live": {
+					"name": "live",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"accepted_target": {
+					"name": "accepted_target",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"transfer_id": {
+					"name": "transfer_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"ingestion": {
+					"name": "ingestion",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source_identity": {
+					"name": "source_identity",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"association_review": {
+					"name": "association_review",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_live_episode_claim": {
+					"name": "acquisition_live_episode_claim",
+					"columns": ["work_key", "episode"],
+					"isUnique": true,
+					"where": "\"acquisition_episode_claims\".\"live\" = 1"
+				},
+				"acquisition_claims_work_episode": {
+					"name": "acquisition_claims_work_episode",
+					"columns": ["work_key", "episode"],
+					"isUnique": false
+				},
+				"acquisition_claims_transfer": {
+					"name": "acquisition_claims_transfer",
+					"columns": ["transfer_id"],
+					"isUnique": false
+				},
+				"acquisition_claims_request": {
+					"name": "acquisition_claims_request",
+					"columns": ["request_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"acquisition_episode_claims_request_id_acquisition_requests_id_fk": {
+					"name": "acquisition_episode_claims_request_id_acquisition_requests_id_fk",
+					"tableFrom": "acquisition_episode_claims",
+					"tableTo": "acquisition_requests",
+					"columnsFrom": ["request_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				},
+				"acquisition_episode_claims_transfer_id_acquisition_transfers_id_fk": {
+					"name": "acquisition_episode_claims_transfer_id_acquisition_transfers_id_fk",
+					"tableFrom": "acquisition_episode_claims",
+					"tableTo": "acquisition_transfers",
+					"columnsFrom": ["transfer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_claim_episode": {
+					"name": "acquisition_claim_episode",
+					"value": "\"acquisition_episode_claims\".\"episode\" >= 1"
+				},
+				"acquisition_claim_live": {
+					"name": "acquisition_claim_live",
+					"value": "\"acquisition_episode_claims\".\"live\" IN (0, 1)"
+				},
+				"acquisition_claim_ingestion": {
+					"name": "acquisition_claim_ingestion",
+					"value": "\"acquisition_episode_claims\".\"ingestion\" IN ('not-ready', 'pending', 'validating', 'review', 'failed', 'available')"
+				},
+				"acquisition_claim_evidence": {
+					"name": "acquisition_claim_evidence",
+					"value": "(\"acquisition_episode_claims\".\"accepted_target\" IS NULL OR json_valid(\"acquisition_episode_claims\".\"accepted_target\")) AND (\"acquisition_episode_claims\".\"source_identity\" IS NULL OR json_valid(\"acquisition_episode_claims\".\"source_identity\"))"
+				}
+			}
+		},
+		"acquisition_manual_episode_sources": {
+			"name": "acquisition_manual_episode_sources",
+			"columns": {
+				"request_id": {
+					"name": "request_id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"kind": {
+					"name": "kind",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"content": {
+					"name": "content",
+					"type": "blob",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"plan": {
+					"name": "plan",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {
+				"acquisition_manual_episode_sources_request_id_acquisition_requests_id_fk": {
+					"name": "acquisition_manual_episode_sources_request_id_acquisition_requests_id_fk",
+					"tableFrom": "acquisition_manual_episode_sources",
+					"tableTo": "acquisition_requests",
+					"columnsFrom": ["request_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_manual_episode_source_kind": {
+					"name": "acquisition_manual_episode_source_kind",
+					"value": "\"acquisition_manual_episode_sources\".\"kind\" IN ('magnet', 'bytes')"
+				},
+				"acquisition_manual_episode_source_plan": {
+					"name": "acquisition_manual_episode_source_plan",
+					"value": "json_valid(\"acquisition_manual_episode_sources\".\"plan\")"
+				}
+			}
+		},
+		"acquisition_requests": {
+			"name": "acquisition_requests",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"candidate_id": {
+					"name": "candidate_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"unresolved_hash": {
+					"name": "unresolved_hash",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"expected_hash": {
+					"name": "expected_hash",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"source": {
+					"name": "source",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_revision": {
+					"name": "destination_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_scope_id": {
+					"name": "destination_scope_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_path": {
+					"name": "destination_path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_connection_generation": {
+					"name": "destination_connection_generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_validated": {
+					"name": "destination_validated",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_visibility_verified": {
+					"name": "destination_visibility_verified",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"directory": {
+					"name": "directory",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"origin": {
+					"name": "origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"one_off": {
+					"name": "one_off",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"subscription_revision": {
+					"name": "subscription_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"state": {
+					"name": "state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"error": {
+					"name": "error",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempts": {
+					"name": "attempts",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"next_attempt_at": {
+					"name": "next_attempt_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"last_command_id": {
+					"name": "last_command_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"last_command_kind": {
+					"name": "last_command_kind",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_requests_due": {
+					"name": "acquisition_requests_due",
+					"columns": ["state", "next_attempt_at", "id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_request_origin": {
+					"name": "acquisition_request_origin",
+					"value": "\"acquisition_requests\".\"origin\" IN ('subscription', 'one-off')"
+				},
+				"acquisition_request_one_off": {
+					"name": "acquisition_request_one_off",
+					"value": "\"acquisition_requests\".\"one_off\" IS NULL OR json_valid(\"acquisition_requests\".\"one_off\")"
+				},
+				"acquisition_request_state": {
+					"name": "acquisition_request_state",
+					"value": "\"acquisition_requests\".\"state\" IN ('discovering', 'pending', 'submitting', 'unknown', 'bound', 'blocked', 'missing', 'available')"
+				},
+				"acquisition_request_destination_flags": {
+					"name": "acquisition_request_destination_flags",
+					"value": "\"acquisition_requests\".\"destination_validated\" IN (0, 1) AND \"acquisition_requests\".\"destination_visibility_verified\" IN (0, 1)"
+				},
+				"acquisition_request_times": {
+					"name": "acquisition_request_times",
+					"value": "\"acquisition_requests\".\"attempts\" >= 0 AND \"acquisition_requests\".\"next_attempt_at\" >= 0 AND \"acquisition_requests\".\"created_at\" >= 0 AND \"acquisition_requests\".\"updated_at\" >= 0"
+				},
+				"acquisition_request_last_command": {
+					"name": "acquisition_request_last_command",
+					"value": "(\"acquisition_requests\".\"last_command_id\" IS NULL AND \"acquisition_requests\".\"last_command_kind\" IS NULL) OR (\"acquisition_requests\".\"last_command_id\" IS NOT NULL AND \"acquisition_requests\".\"last_command_kind\" IS NOT NULL AND \"acquisition_requests\".\"last_command_kind\" IN ('acquisition', 'import'))"
+				}
+			}
+		},
+		"acquisition_transfer_file_targets": {
+			"name": "acquisition_transfer_file_targets",
+			"columns": {
+				"declined": {
+					"name": "declined",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": false
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"claim_id": {
+					"name": "claim_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"accepted_target": {
+					"name": "accepted_target",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_file_targets_claim": {
+					"name": "acquisition_file_targets_claim",
+					"columns": ["claim_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"acquisition_transfer_file_targets_file_id_acquisition_transfer_files_id_fk": {
+					"name": "acquisition_transfer_file_targets_file_id_acquisition_transfer_files_id_fk",
+					"tableFrom": "acquisition_transfer_file_targets",
+					"tableTo": "acquisition_transfer_files",
+					"columnsFrom": ["file_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				},
+				"acquisition_transfer_file_targets_claim_id_acquisition_episode_claims_id_fk": {
+					"name": "acquisition_transfer_file_targets_claim_id_acquisition_episode_claims_id_fk",
+					"tableFrom": "acquisition_transfer_file_targets",
+					"tableTo": "acquisition_episode_claims",
+					"columnsFrom": ["claim_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {
+				"acquisition_transfer_file_targets_file_id_claim_id_pk": {
+					"columns": ["file_id", "claim_id"],
+					"name": "acquisition_transfer_file_targets_file_id_claim_id_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_file_target_evidence": {
+					"name": "acquisition_file_target_evidence",
+					"value": "\"acquisition_transfer_file_targets\".\"accepted_target\" IS NULL OR json_valid(\"acquisition_transfer_file_targets\".\"accepted_target\")"
+				}
+			}
+		},
+		"acquisition_transfer_files": {
+			"name": "acquisition_transfer_files",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"transfer_id": {
+					"name": "transfer_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"file_index": {
+					"name": "file_index",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"path": {
+					"name": "path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"size_bytes": {
+					"name": "size_bytes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"progress": {
+					"name": "progress",
+					"type": "real",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"role": {
+					"name": "role",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"desired_selected": {
+					"name": "desired_selected",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"observed_selected": {
+					"name": "observed_selected",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"video_file_id": {
+					"name": "video_file_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"source_identity": {
+					"name": "source_identity",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"ingestion": {
+					"name": "ingestion",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_file_path_per_transfer": {
+					"name": "acquisition_file_path_per_transfer",
+					"columns": ["transfer_id", "path"],
+					"isUnique": true
+				},
+				"acquisition_file_index_per_transfer": {
+					"name": "acquisition_file_index_per_transfer",
+					"columns": ["transfer_id", "file_index"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {
+				"acquisition_transfer_files_transfer_id_acquisition_transfers_id_fk": {
+					"name": "acquisition_transfer_files_transfer_id_acquisition_transfers_id_fk",
+					"tableFrom": "acquisition_transfer_files",
+					"tableTo": "acquisition_transfers",
+					"columnsFrom": ["transfer_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				},
+				"acquisition_transfer_files_video_file_id_acquisition_transfer_files_id_fk": {
+					"name": "acquisition_transfer_files_video_file_id_acquisition_transfer_files_id_fk",
+					"tableFrom": "acquisition_transfer_files",
+					"tableTo": "acquisition_transfer_files",
+					"columnsFrom": ["video_file_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_file_path": {
+					"name": "acquisition_file_path",
+					"value": "length(\"acquisition_transfer_files\".\"path\") > 0"
+				},
+				"acquisition_file_metadata": {
+					"name": "acquisition_file_metadata",
+					"value": "\"acquisition_transfer_files\".\"file_index\" >= 0 AND \"acquisition_transfer_files\".\"size_bytes\" >= 0"
+				},
+				"acquisition_file_role": {
+					"name": "acquisition_file_role",
+					"value": "(\"acquisition_transfer_files\".\"role\" = 'video' AND \"acquisition_transfer_files\".\"video_file_id\" IS NULL) OR (\"acquisition_transfer_files\".\"role\" = 'subtitle' AND \"acquisition_transfer_files\".\"video_file_id\" IS NOT NULL)"
+				},
+				"acquisition_file_flags": {
+					"name": "acquisition_file_flags",
+					"value": "\"acquisition_transfer_files\".\"desired_selected\" IN (0, 1) AND (\"acquisition_transfer_files\".\"observed_selected\" IS NULL OR \"acquisition_transfer_files\".\"observed_selected\" IN (0, 1))"
+				},
+				"acquisition_file_ingestion": {
+					"name": "acquisition_file_ingestion",
+					"value": "\"acquisition_transfer_files\".\"ingestion\" IN ('not-ready', 'pending', 'validating', 'review', 'failed', 'available')"
+				},
+				"acquisition_file_source_identity": {
+					"name": "acquisition_file_source_identity",
+					"value": "\"acquisition_transfer_files\".\"source_identity\" IS NULL OR json_valid(\"acquisition_transfer_files\".\"source_identity\")"
+				}
+			}
+		},
+		"acquisition_transfers": {
+			"name": "acquisition_transfers",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"request_id": {
+					"name": "request_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"owner_key": {
+					"name": "owner_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"hash": {
+					"name": "hash",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"owned": {
+					"name": "owned",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source": {
+					"name": "source",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_revision": {
+					"name": "destination_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_scope_id": {
+					"name": "destination_scope_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_path": {
+					"name": "destination_path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_connection_generation": {
+					"name": "destination_connection_generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_validated": {
+					"name": "destination_validated",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_visibility_verified": {
+					"name": "destination_visibility_verified",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"directory": {
+					"name": "directory",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"state": {
+					"name": "state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"progress": {
+					"name": "progress",
+					"type": "real",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"observed_at": {
+					"name": "observed_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"selection_mode": {
+					"name": "selection_mode",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'all'"
+				},
+				"selection_revision": {
+					"name": "selection_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"selection_manifest": {
+					"name": "selection_manifest",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"pending_selection": {
+					"name": "pending_selection",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"observed_selection": {
+					"name": "observed_selection",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_transfer_ownership": {
+					"name": "acquisition_transfer_ownership",
+					"columns": ["destination_connection_generation", "hash"],
+					"isUnique": true,
+					"where": "\"acquisition_transfers\".\"owned\" = 1"
+				},
+				"acquisition_transfers_request": {
+					"name": "acquisition_transfers_request",
+					"columns": ["request_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"acquisition_transfers_request_id_acquisition_requests_id_fk": {
+					"name": "acquisition_transfers_request_id_acquisition_requests_id_fk",
+					"tableFrom": "acquisition_transfers",
+					"tableTo": "acquisition_requests",
+					"columnsFrom": ["request_id"],
+					"columnsTo": ["id"],
+					"onDelete": "no action",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_transfer_hash": {
+					"name": "acquisition_transfer_hash",
+					"value": "length(\"acquisition_transfers\".\"hash\") = 40 AND \"acquisition_transfers\".\"hash\" NOT GLOB '*[^0-9a-f]*'"
+				},
+				"acquisition_transfer_flags": {
+					"name": "acquisition_transfer_flags",
+					"value": "\"acquisition_transfers\".\"owned\" IN (0, 1) AND \"acquisition_transfers\".\"destination_validated\" IN (0, 1) AND \"acquisition_transfers\".\"destination_visibility_verified\" IN (0, 1)"
+				},
+				"acquisition_transfer_progress": {
+					"name": "acquisition_transfer_progress",
+					"value": "\"acquisition_transfers\".\"progress\" BETWEEN 0 AND 1"
+				},
+				"acquisition_transfer_selection_mode": {
+					"name": "acquisition_transfer_selection_mode",
+					"value": "\"acquisition_transfers\".\"selection_mode\" IN ('all', 'files')"
+				},
+				"acquisition_transfer_observed_selection": {
+					"name": "acquisition_transfer_observed_selection",
+					"value": "\"acquisition_transfers\".\"observed_selection\" IS NULL OR json_valid(\"acquisition_transfers\".\"observed_selection\")"
+				}
+			}
+		},
+		"acquisition_sources": {
+			"name": "acquisition_sources",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"binding": {
+					"name": "binding",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"enabled": {
+					"name": "enabled",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"failures": {
+					"name": "failures",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"acquisition_authorizations": {
+			"name": "acquisition_authorizations",
+			"columns": {
+				"work_key": {
+					"name": "work_key",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"feed_id": {
+					"name": "feed_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"start_episode": {
+					"name": "start_episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"destination_revision": {
+					"name": "destination_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"connection_generation": {
+					"name": "connection_generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_authorizations_start_episode_0": {
+					"name": "acquisition_authorizations_start_episode_0",
+					"value": "\"acquisition_authorizations\".\"start_episode\" >= 1"
+				}
+			}
+		},
+		"acquisition_watching_members": {
+			"name": "acquisition_watching_members",
+			"columns": {
+				"account_id": {
+					"name": "account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"work_key": {
+					"name": "work_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"title": {
+					"name": "title",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"excluded": {
+					"name": "excluded",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"paused": {
+					"name": "paused",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"subscription_revision": {
+					"name": "subscription_revision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"grant_id": {
+					"name": "grant_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"start_episode": {
+					"name": "start_episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"reason": {
+					"name": "reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"retry_at": {
+					"name": "retry_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"acquisition_watching_owner": {
+					"name": "acquisition_watching_owner",
+					"columns": ["work_key"],
+					"isUnique": true,
+					"where": "\"acquisition_watching_members\".\"subscription_revision\" IS NOT NULL"
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"acquisition_watching_members_account_id_work_key_pk": {
+					"columns": ["account_id", "work_key"],
+					"name": "acquisition_watching_members_account_id_work_key_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_watching_excluded": {
+					"name": "acquisition_watching_excluded",
+					"value": "\"acquisition_watching_members\".\"excluded\" IN (0,1)"
+				},
+				"acquisition_watching_paused": {
+					"name": "acquisition_watching_paused",
+					"value": "\"acquisition_watching_members\".\"paused\" IN (0,1)"
+				},
+				"acquisition_watching_start": {
+					"name": "acquisition_watching_start",
+					"value": "\"acquisition_watching_members\".\"start_episode\" IS NULL OR \"acquisition_watching_members\".\"start_episode\" >= 1"
+				}
+			}
+		},
+		"acquisition_watching_policy": {
+			"name": "acquisition_watching_policy",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"value": {
+					"name": "value",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"acquisition_watching_policy_singleton": {
+					"name": "acquisition_watching_policy_singleton",
+					"value": "\"acquisition_watching_policy\".\"id\" = 'default'"
+				}
+			}
+		},
+		"catalog_associations": {
+			"name": "catalog_associations",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"episode_id": {
+					"name": "episode_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"raw_numbers": {
+					"name": "raw_numbers",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'[]'"
+				},
+				"reason": {
+					"name": "reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"operation_key": {
+					"name": "operation_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"offset": {
+					"name": "offset",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"catalog_source_episode": {
+					"name": "catalog_source_episode",
+					"columns": ["source_id", "episode_id"],
+					"isUnique": true
+				},
+				"catalog_episode_sources": {
+					"name": "catalog_episode_sources",
+					"columns": ["episode_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"catalog_associations_source_id_media_sources_id_fk": {
+					"name": "catalog_associations_source_id_media_sources_id_fk",
+					"tableFrom": "catalog_associations",
+					"tableTo": "media_sources",
+					"columnsFrom": ["source_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				},
+				"catalog_associations_episode_id_catalog_episodes_id_fk": {
+					"name": "catalog_associations_episode_id_catalog_episodes_id_fk",
+					"tableFrom": "catalog_associations",
+					"tableTo": "catalog_episodes",
+					"columnsFrom": ["episode_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"catalog_associations_raw_numbers": {
+					"name": "catalog_associations_raw_numbers",
+					"value": "json_valid(\"catalog_associations\".\"raw_numbers\")"
+				}
+			}
+		},
+		"catalog_episodes": {
+			"name": "catalog_episodes",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"work_id": {
+					"name": "work_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"kind": {
+					"name": "kind",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"number": {
+					"name": "number",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"label": {
+					"name": "label",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"provenance": {
+					"name": "provenance",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"catalog_episode_identity": {
+					"name": "catalog_episode_identity",
+					"columns": ["work_id", "kind", "number"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {
+				"catalog_episodes_work_id_catalog_works_id_fk": {
+					"name": "catalog_episodes_work_id_catalog_works_id_fk",
+					"tableFrom": "catalog_episodes",
+					"tableTo": "catalog_works",
+					"columnsFrom": ["work_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"catalog_episode_kind": {
+					"name": "catalog_episode_kind",
+					"value": "\"catalog_episodes\".\"kind\" IN ('regular', 'special', 'movie')"
+				},
+				"catalog_episode_provenance": {
+					"name": "catalog_episode_provenance",
+					"value": "\"catalog_episodes\".\"provenance\" IN ('confirmed', 'count-derived')"
+				}
+			}
+		},
+		"catalog_provider_links": {
+			"name": "catalog_provider_links",
+			"columns": {
+				"work_id": {
+					"name": "work_id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"metadata_work_id": {
+					"name": "metadata_work_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"snapshot_id": {
+					"name": "snapshot_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"catalog_metadata_identity": {
+					"name": "catalog_metadata_identity",
+					"columns": ["metadata_work_id"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {
+				"catalog_provider_links_work_id_catalog_works_id_fk": {
+					"name": "catalog_provider_links_work_id_catalog_works_id_fk",
+					"tableFrom": "catalog_provider_links",
+					"tableTo": "catalog_works",
+					"columnsFrom": ["work_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"catalog_reviews": {
+			"name": "catalog_reviews",
+			"columns": {
+				"decision_at": {
+					"name": "decision_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				},
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"available": {
+					"name": "available",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"decision": {
+					"name": "decision",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"decision_origin": {
+					"name": "decision_origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'legacy'"
+				},
+				"acquisition": {
+					"name": "acquisition",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"reason": {
+					"name": "reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"identification_fingerprint": {
+					"name": "identification_fingerprint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"catalog_reviews_decision": {
+					"name": "catalog_reviews_decision",
+					"columns": ["decision", "id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"catalog_reviews_id_media_sources_id_fk": {
+					"name": "catalog_reviews_id_media_sources_id_fk",
+					"tableFrom": "catalog_reviews",
+					"tableTo": "media_sources",
+					"columnsFrom": ["id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"catalog_reviews_available_0": {
+					"name": "catalog_reviews_available_0",
+					"value": "\"catalog_reviews\".\"available\" IN (0, 1)"
+				},
+				"catalog_reviews_revision_0": {
+					"name": "catalog_reviews_revision_0",
+					"value": "\"catalog_reviews\".\"revision\" >= 0"
+				},
+				"catalog_reviews_decision_0": {
+					"name": "catalog_reviews_decision_0",
+					"value": "\"catalog_reviews\".\"decision\" IN ('pending', 'confirmed', 'rejected')"
+				}
+			}
+		},
+		"catalog_works": {
+			"name": "catalog_works",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"catalog_works_revision_0": {
+					"name": "catalog_works_revision_0",
+					"value": "\"catalog_works\".\"revision\" >= 0"
+				}
+			}
+		},
+		"metadata_references": {
+			"name": "metadata_references",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"provider": {
+					"name": "provider",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"provider_id": {
+					"name": "provider_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"work_id": {
+					"name": "work_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"metadata_reference_work": {
+					"name": "metadata_reference_work",
+					"columns": ["work_id"],
+					"isUnique": false
+				},
+				"metadata_reference_work_unique": {
+					"name": "metadata_reference_work_unique",
+					"columns": ["work_id"],
+					"isUnique": true
+				},
+				"metadata_reference_source": {
+					"name": "metadata_reference_source",
+					"columns": ["provider", "provider_id"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"tracking_bindings": {
+			"name": "tracking_bindings",
+			"columns": {
+				"source_key": {
+					"name": "source_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"target_provider": {
+					"name": "target_provider",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"target_media_id": {
+					"name": "target_media_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"episode_offset": {
+					"name": "episode_offset",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"tracking_bindings_target": {
+					"name": "tracking_bindings_target",
+					"columns": ["target_provider", "target_media_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"tracking_bindings_source_key_target_provider_pk": {
+					"columns": ["source_key", "target_provider"],
+					"name": "tracking_bindings_source_key_target_provider_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"tracking_bindings_offset": {
+					"name": "tracking_bindings_offset",
+					"value": "\"tracking_bindings\".\"episode_offset\" >= -5000 AND \"tracking_bindings\".\"episode_offset\" <= 5000"
+				}
+			}
+		},
+		"tracking_connection": {
+			"name": "tracking_connection",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "integer",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"provider_key": {
+					"name": "provider_key",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'anilist'"
+				},
+				"generation": {
+					"name": "generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"account_id": {
+					"name": "account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"account_name": {
+					"name": "account_name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"credential_id": {
+					"name": "credential_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"state": {
+					"name": "state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"checked_at": {
+					"name": "checked_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"tracking_connection_singleton": {
+					"name": "tracking_connection_singleton",
+					"value": "\"tracking_connection\".\"id\" = 1"
+				},
+				"tracking_connection_state": {
+					"name": "tracking_connection_state",
+					"value": "\"tracking_connection\".\"state\" IN ('disconnected', 'connected', 'authorization-required')"
+				},
+				"tracking_connection_account": {
+					"name": "tracking_connection_account",
+					"value": "(\"tracking_connection\".\"account_id\" IS NULL) = (\"tracking_connection\".\"account_name\" IS NULL)"
+				},
+				"tracking_connection_credentials": {
+					"name": "tracking_connection_credentials",
+					"value": "\"tracking_connection\".\"state\" <> 'connected' OR (\"tracking_connection\".\"account_id\" IS NOT NULL AND \"tracking_connection\".\"credential_id\" IS NOT NULL)"
+				}
+			}
+		},
+		"tracking_intent_versions": {
+			"name": "tracking_intent_versions",
+			"columns": {
+				"account_id": {
+					"name": "account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"media_id": {
+					"name": "media_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"manual_version": {
+					"name": "manual_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {
+				"tracking_intent_versions_account_id_media_id_pk": {
+					"columns": ["account_id", "media_id"],
+					"name": "tracking_intent_versions_account_id_media_id_pk"
+				}
+			},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"tracking_manual_version": {
+					"name": "tracking_manual_version",
+					"value": "\"tracking_intent_versions\".\"manual_version\" >= 0"
+				}
+			}
+		},
+		"tracking_operations": {
+			"name": "tracking_operations",
+			"columns": {
+				"origin": {
+					"name": "origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"command_id": {
+					"name": "command_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"intent_at": {
+					"name": "intent_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"target_present": {
+					"name": "target_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"target_file_id": {
+					"name": "target_file_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_source_version": {
+					"name": "target_source_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_review_id": {
+					"name": "target_review_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_mapping_revision": {
+					"name": "target_mapping_revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_episode_id": {
+					"name": "target_episode_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_media_id": {
+					"name": "target_media_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"target_episode": {
+					"name": "target_episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"decision_reason": {
+					"name": "decision_reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"account_id": {
+					"name": "account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"media_id": {
+					"name": "media_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"revision": {
+					"name": "revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"baseline_present": {
+					"name": "baseline_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"baseline_id": {
+					"name": "baseline_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"baseline_progress": {
+					"name": "baseline_progress",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"baseline_status": {
+					"name": "baseline_status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"baseline_updated_at": {
+					"name": "baseline_updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"desired_progress": {
+					"name": "desired_progress",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"desired_status": {
+					"name": "desired_status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"state": {
+					"name": "state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"remote_present": {
+					"name": "remote_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"remote_id": {
+					"name": "remote_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"remote_progress": {
+					"name": "remote_progress",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"remote_status": {
+					"name": "remote_status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"remote_updated_at": {
+					"name": "remote_updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_present": {
+					"name": "attempt_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"attempt_revision": {
+					"name": "attempt_revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_episode_baseline": {
+					"name": "attempt_episode_baseline",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_automatic": {
+					"name": "attempt_automatic",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_baseline_present": {
+					"name": "attempt_baseline_present",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"attempt_baseline_id": {
+					"name": "attempt_baseline_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_baseline_progress": {
+					"name": "attempt_baseline_progress",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_baseline_status": {
+					"name": "attempt_baseline_status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_baseline_updated_at": {
+					"name": "attempt_baseline_updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_desired_progress": {
+					"name": "attempt_desired_progress",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempt_desired_status": {
+					"name": "attempt_desired_status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"attempts": {
+					"name": "attempts",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"retry_at": {
+					"name": "retry_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"error": {
+					"name": "error",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"tracking_operations_account_media": {
+					"name": "tracking_operations_account_media",
+					"columns": ["account_id", "media_id"],
+					"isUnique": true
+				},
+				"tracking_operations_due": {
+					"name": "tracking_operations_due",
+					"columns": ["account_id", "state", "retry_at"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"tracking_operations_origin_0": {
+					"name": "tracking_operations_origin_0",
+					"value": "\"tracking_operations\".\"origin\" IN ('manual-detail', 'manual-player', 'automatic')"
+				},
+				"tracking_operations_target_present_0": {
+					"name": "tracking_operations_target_present_0",
+					"value": "\"tracking_operations\".\"target_present\" IN (0, 1)"
+				},
+				"tracking_operations_target_mapping_revision_0": {
+					"name": "tracking_operations_target_mapping_revision_0",
+					"value": "\"tracking_operations\".\"target_mapping_revision\" >= 0"
+				},
+				"tracking_operations_target_episode_0": {
+					"name": "tracking_operations_target_episode_0",
+					"value": "\"tracking_operations\".\"target_episode\" >= 1"
+				},
+				"tracking_operations_decision_reason_0": {
+					"name": "tracking_operations_decision_reason_0",
+					"value": "\"tracking_operations\".\"decision_reason\" IN ('skipped-episodes', 'initial-status-required')"
+				},
+				"tracking_operations_revision_0": {
+					"name": "tracking_operations_revision_0",
+					"value": "\"tracking_operations\".\"revision\" >= 0"
+				},
+				"tracking_operations_baseline_present_0": {
+					"name": "tracking_operations_baseline_present_0",
+					"value": "\"tracking_operations\".\"baseline_present\" IN (0, 1)"
+				},
+				"tracking_operations_baseline_progress_0": {
+					"name": "tracking_operations_baseline_progress_0",
+					"value": "\"tracking_operations\".\"baseline_progress\" >= 0"
+				},
+				"tracking_operations_baseline_status_0": {
+					"name": "tracking_operations_baseline_status_0",
+					"value": "\"tracking_operations\".\"baseline_status\" IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')"
+				},
+				"tracking_operations_desired_progress_0": {
+					"name": "tracking_operations_desired_progress_0",
+					"value": "\"tracking_operations\".\"desired_progress\" >= 0"
+				},
+				"tracking_operations_desired_status_0": {
+					"name": "tracking_operations_desired_status_0",
+					"value": "\"tracking_operations\".\"desired_status\" IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')"
+				},
+				"tracking_operations_state_0": {
+					"name": "tracking_operations_state_0",
+					"value": "\"tracking_operations\".\"state\" IN ('decision-required', 'pending', 'submitting', 'failed', 'conflict', 'authorization-required', 'succeeded', 'cancelled')"
+				},
+				"tracking_operations_remote_present_0": {
+					"name": "tracking_operations_remote_present_0",
+					"value": "\"tracking_operations\".\"remote_present\" IN (0, 1)"
+				},
+				"tracking_operations_remote_progress_0": {
+					"name": "tracking_operations_remote_progress_0",
+					"value": "\"tracking_operations\".\"remote_progress\" >= 0"
+				},
+				"tracking_operations_remote_status_0": {
+					"name": "tracking_operations_remote_status_0",
+					"value": "\"tracking_operations\".\"remote_status\" IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')"
+				},
+				"tracking_operations_attempt_present_0": {
+					"name": "tracking_operations_attempt_present_0",
+					"value": "\"tracking_operations\".\"attempt_present\" IN (0, 1)"
+				},
+				"tracking_operations_attempt_revision_0": {
+					"name": "tracking_operations_attempt_revision_0",
+					"value": "\"tracking_operations\".\"attempt_revision\" >= 0"
+				},
+				"tracking_operations_attempt_baseline_present_0": {
+					"name": "tracking_operations_attempt_baseline_present_0",
+					"value": "\"tracking_operations\".\"attempt_baseline_present\" IN (0, 1)"
+				},
+				"tracking_operations_attempt_baseline_progress_0": {
+					"name": "tracking_operations_attempt_baseline_progress_0",
+					"value": "\"tracking_operations\".\"attempt_baseline_progress\" >= 0"
+				},
+				"tracking_operations_attempt_baseline_status_0": {
+					"name": "tracking_operations_attempt_baseline_status_0",
+					"value": "\"tracking_operations\".\"attempt_baseline_status\" IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')"
+				},
+				"tracking_operations_attempt_desired_progress_0": {
+					"name": "tracking_operations_attempt_desired_progress_0",
+					"value": "\"tracking_operations\".\"attempt_desired_progress\" >= 0"
+				},
+				"tracking_operations_attempt_desired_status_0": {
+					"name": "tracking_operations_attempt_desired_status_0",
+					"value": "\"tracking_operations\".\"attempt_desired_status\" IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')"
+				},
+				"tracking_operations_attempts_0": {
+					"name": "tracking_operations_attempts_0",
+					"value": "\"tracking_operations\".\"attempts\" >= 0"
+				}
+			}
+		},
+		"preparation_tasks": {
+			"name": "preparation_tasks",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"execution_plan_id": {
+					"name": "execution_plan_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"profile_id": {
+					"name": "profile_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"profile_fingerprint": {
+					"name": "profile_fingerprint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"filename": {
+					"name": "filename",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"extended_snapshot": {
+					"name": "extended_snapshot",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"origin": {
+					"name": "origin",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": "'manual'"
+				},
+				"preset_id": {
+					"name": "preset_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"preset_fingerprint": {
+					"name": "preset_fingerprint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"status": {
+					"name": "status",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at_ms": {
+					"name": "created_at_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"updated_at_ms": {
+					"name": "updated_at_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"preparation_tasks_execution_plan_id_unique": {
+					"name": "preparation_tasks_execution_plan_id_unique",
+					"columns": ["execution_plan_id"],
+					"isUnique": true
+				},
+				"preparation_queue": {
+					"name": "preparation_queue",
+					"columns": ["status", "updated_at_ms", "id"],
+					"isUnique": false
+				},
+				"preparation_source": {
+					"name": "preparation_source",
+					"columns": ["source_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"preparation_tasks_source_id_media_sources_id_fk": {
+					"name": "preparation_tasks_source_id_media_sources_id_fk",
+					"tableFrom": "preparation_tasks",
+					"tableTo": "media_sources",
+					"columnsFrom": ["source_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"preparation_snapshot": {
+					"name": "preparation_snapshot",
+					"value": "json_valid(\"preparation_tasks\".\"extended_snapshot\")"
+				},
+				"preparation_tasks_status_0": {
+					"name": "preparation_tasks_status_0",
+					"value": "\"preparation_tasks\".\"status\" IN ('queued', 'processing', 'cancelling', 'ready')"
+				}
+			}
+		},
+		"prepared_artifacts": {
+			"name": "prepared_artifacts",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"task_id": {
+					"name": "task_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"size_bytes": {
+					"name": "size_bytes",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"mime_type": {
+					"name": "mime_type",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"info": {
+					"name": "info",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"prepared_artifacts_task_id_unique": {
+					"name": "prepared_artifacts_task_id_unique",
+					"columns": ["task_id"],
+					"isUnique": true
+				}
+			},
+			"foreignKeys": {
+				"prepared_artifacts_task_id_preparation_tasks_id_fk": {
+					"name": "prepared_artifacts_task_id_preparation_tasks_id_fk",
+					"tableFrom": "prepared_artifacts",
+					"tableTo": "preparation_tasks",
+					"columnsFrom": ["task_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"prepared_size": {
+					"name": "prepared_size",
+					"value": "\"prepared_artifacts\".\"size_bytes\" > 0"
+				},
+				"prepared_info": {
+					"name": "prepared_info",
+					"value": "\"prepared_artifacts\".\"info\" IS NULL OR json_valid(\"prepared_artifacts\".\"info\")"
+				}
+			}
+		},
+		"playback_completions": {
+			"name": "playback_completions",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"attempted_at": {
+					"name": "attempted_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_version": {
+					"name": "context_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_account_id": {
+					"name": "context_account_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_generation": {
+					"name": "context_generation",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_manual_version": {
+					"name": "context_manual_version",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_file_id": {
+					"name": "context_file_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_source_version": {
+					"name": "context_source_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_review_id": {
+					"name": "context_review_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_mapping_revision": {
+					"name": "context_mapping_revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_episode_id": {
+					"name": "context_episode_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_media_id": {
+					"name": "context_media_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"context_episode": {
+					"name": "context_episode",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"outcome_state": {
+					"name": "outcome_state",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"outcome_reason": {
+					"name": "outcome_reason",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"outcome_operation_id": {
+					"name": "outcome_operation_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"outcome_revision": {
+					"name": "outcome_revision",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"playback_completion_delivery": {
+					"name": "playback_completion_delivery",
+					"columns": ["outcome_state", "attempted_at", "id"],
+					"isUnique": false
+				},
+				"playback_completion_source": {
+					"name": "playback_completion_source",
+					"columns": ["source_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"playback_completions_source_id_media_sources_id_fk": {
+					"name": "playback_completions_source_id_media_sources_id_fk",
+					"tableFrom": "playback_completions",
+					"tableTo": "media_sources",
+					"columnsFrom": ["source_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"playback_context_version": {
+					"name": "playback_context_version",
+					"value": "\"playback_completions\".\"context_version\" = 2"
+				},
+				"playback_context_values": {
+					"name": "playback_context_values",
+					"value": "\"playback_completions\".\"context_manual_version\" >= 0 AND \"playback_completions\".\"context_mapping_revision\" >= 0 AND \"playback_completions\".\"context_episode\" >= 1"
+				},
+				"playback_completions_attempted_at_0": {
+					"name": "playback_completions_attempted_at_0",
+					"value": "\"playback_completions\".\"attempted_at\" >= 0"
+				},
+				"playback_completions_outcome_state_0": {
+					"name": "playback_completions_outcome_state_0",
+					"value": "\"playback_completions\".\"outcome_state\" IN ('pending', 'accepted', 'ignored', 'unavailable')"
+				},
+				"playback_completions_outcome_revision_0": {
+					"name": "playback_completions_outcome_revision_0",
+					"value": "\"playback_completions\".\"outcome_revision\" >= 0"
+				}
+			}
+		},
+		"playback_progress": {
+			"name": "playback_progress",
+			"columns": {
+				"source_id": {
+					"name": "source_id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"position_ms": {
+					"name": "position_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				},
+				"duration_ms": {
+					"name": "duration_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"completed": {
+					"name": "completed",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"last_viewed_at_ms": {
+					"name": "last_viewed_at_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false,
+					"autoincrement": false
+				},
+				"generation": {
+					"name": "generation",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 1
+				},
+				"last_sequence": {
+					"name": "last_sequence",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false,
+					"default": 0
+				}
+			},
+			"indexes": {
+				"progress_recent": {
+					"name": "progress_recent",
+					"columns": ["\"last_viewed_at_ms\" desc", "source_id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"playback_progress_source_id_media_sources_id_fk": {
+					"name": "playback_progress_source_id_media_sources_id_fk",
+					"tableFrom": "playback_progress",
+					"tableTo": "media_sources",
+					"columnsFrom": ["source_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {
+				"progress_position": {
+					"name": "progress_position",
+					"value": "\"playback_progress\".\"position_ms\" >= 0"
+				},
+				"progress_duration": {
+					"name": "progress_duration",
+					"value": "\"playback_progress\".\"duration_ms\" IS NULL OR (\"playback_progress\".\"duration_ms\" > 0 AND \"playback_progress\".\"position_ms\" <= \"playback_progress\".\"duration_ms\")"
+				},
+				"progress_generation": {
+					"name": "progress_generation",
+					"value": "\"playback_progress\".\"generation\" >= 1"
+				},
+				"progress_sequence": {
+					"name": "progress_sequence",
+					"value": "\"playback_progress\".\"last_sequence\" >= 0"
+				}
+			}
+		},
+		"media_sources": {
+			"name": "media_sources",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"root_id": {
+					"name": "root_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"file_id": {
+					"name": "file_id",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"relative_path": {
+					"name": "relative_path",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"source_version": {
+					"name": "source_version",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at_ms": {
+					"name": "created_at_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"media_sources_identity": {
+					"name": "media_sources_identity",
+					"columns": ["root_id", "file_id", "source_version"],
+					"isUnique": true
+				},
+				"media_sources_root": {
+					"name": "media_sources_root",
+					"columns": ["root_id", "id"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {
+				"media_sources_root_id_resource_roots_id_fk": {
+					"name": "media_sources_root_id_resource_roots_id_fk",
+					"tableFrom": "media_sources",
+					"tableTo": "resource_roots",
+					"columnsFrom": ["root_id"],
+					"columnsTo": ["id"],
+					"onDelete": "restrict",
+					"onUpdate": "no action"
+				}
+			},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"resource_roots": {
+			"name": "resource_roots",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at_ms": {
+					"name": "created_at_ms",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		},
+		"auth_device_sessions": {
+			"name": "auth_device_sessions",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "text",
+					"primaryKey": true,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"name": {
+					"name": "name",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"token_hash": {
+					"name": "token_hash",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"fingerprint": {
+					"name": "fingerprint",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				},
+				"expires_at": {
+					"name": "expires_at",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"autoincrement": false
+				}
+			},
+			"indexes": {
+				"auth_device_sessions_token_hash_unique": {
+					"name": "auth_device_sessions_token_hash_unique",
+					"columns": ["token_hash"],
+					"isUnique": true
+				},
+				"auth_device_sessions_expiry": {
+					"name": "auth_device_sessions_expiry",
+					"columns": ["expires_at"],
+					"isUnique": false
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"checkConstraints": {}
+		}
+	},
+	"views": {},
+	"enums": {},
+	"_meta": {
+		"schemas": {},
+		"tables": {},
+		"columns": {}
+	},
+	"internal": {
+		"indexes": {
+			"progress_recent": {
+				"columns": {
+					"\"last_viewed_at_ms\" desc": {
+						"isExpression": true
+					}
+				}
+			}
+		}
+	}
+}

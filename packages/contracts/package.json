@@ -15,6 +15,7 @@
 		"./offline-cache": "./src/offline-cache.ts",
 		"./references": "./src/references.ts",
 		"./subtitles": "./src/subtitles.ts",
+		"./tracking": "./src/tracking.ts",
 		"./schemas": "./src/schemas/index.ts",
 		"./schemas/*": "./src/schemas/*.ts"
 	},

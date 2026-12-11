@@ -8,4 +8,5 @@
 - Provide a Git commit in chat window when changing code. Don't commit.
 - Review the [UI design docs](docs/development/design-system.md) and reference existing pages before changing the UI.
 - Tag transitional backwards-compatibility code with `LEGACY_COMPAT(<id>)` comments and register it in [legacy-compatibility.md](docs/development/legacy-compatibility.md).
+- Generate durable database migrations with Drizzle Kit (`npm run db:generate --workspace @anishelf/backend -- --name <name>`); do not hand-write migration SQL or journal entries.
 - Remember to add logs

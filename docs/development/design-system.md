@@ -29,6 +29,12 @@ Keep visual foundations consistent across pages. Use neutral surfaces and restra
 emphasis so artwork and actionable feedback remain prominent. Support both light and
 dark themes. Communicate state through text or recognizable shapes as well as color.
 
+Prefer shared UI primitives and their paired subcomponents from
+`packages/client-ui/src/shared/components/ui/` (for example `NativeSelect` with
+`NativeSelectOption`, `Field` with `FieldLabel`/`FieldDescription`, `Button`,
+and `Dialog`) over raw HTML controls or one-off styled elements so theme tokens,
+dark-mode rendering, focus rings and accessibility remain consistent across pages.
+
 Use concise action verbs and make consequences understandable before activation.
 Secondary actions may become more compact when space is limited, but must remain
 identifiable and accessible. Show activity at its initiating action without redundant

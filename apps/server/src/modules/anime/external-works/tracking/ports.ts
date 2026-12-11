@@ -98,3 +98,71 @@ export interface TrackingTargetResolver {
 		provider: import("./domain/model.js").TrackingProviderDescriptor,
 	): TrackingTargetResolution;
 }
+
+export interface TrackingBindingRecord {
+	sourceKey: string;
+	targetProvider: string;
+	targetMediaId: string;
+	episodeOffset: number;
+	createdAt: number;
+	updatedAt: number;
+}
+
+export interface TrackingBindingStore {
+	get(sourceKey: string, targetProvider: string): TrackingBindingRecord | null;
+	save(record: TrackingBindingRecord): void;
+	remove(sourceKey: string, targetProvider: string): boolean;
+}
+
+export interface TrackingCorrespondencePort {
+	cachedPeer(
+		reference: import("@anishelf/contracts/references").ExternalWorkReference,
+		targetProvider: string,
+	): import("@anishelf/contracts/references").ExternalWorkReference | null;
+	verifyPeer(
+		reference: import("@anishelf/contracts/references").ExternalWorkReference,
+		targetProvider: string,
+		options?: {
+			signal?: AbortSignal | undefined;
+			timeoutMs?: number | undefined;
+		},
+	): Promise<
+		import("@anishelf/contracts/references").ExternalWorkReference | null
+	>;
+}
+
+export interface TrackingOfflineCandidatePort {
+	lookup(
+		source: { provider: string; id: string },
+		targetProvider: string,
+	): {
+		candidates: readonly {
+			id: string;
+			season: number | null;
+			episodeOffset: number | null;
+			datasets: readonly string[];
+			hopCount: 1 | 2 | 3;
+		}[];
+		conflicted: boolean;
+	};
+}
+
+export interface TrackingTargetMetadataPort {
+	resolveExternalReference(
+		value: string,
+		provider?: string,
+	): import("@anishelf/contracts/references").ExternalWorkReference;
+	summary(
+		reference: import("@anishelf/contracts/references").ExternalWorkReference,
+		options?: {
+			signal?: AbortSignal | undefined;
+			cachedOnly?: boolean | undefined;
+		},
+	): Promise<{
+		title: string | null;
+		year: number | null;
+		format: string | null;
+		episodeCount: number | null;
+		coverUrl: string | null;
+	} | null>;
+}

@@ -348,6 +348,51 @@ test("library excludes unavailable catalog works from local scope and falls back
 		["anilist:anime:2", null],
 	]);
 });
+test("a cross-provider library card uses the same local progress for display and next playback", async () => {
+	const { index, snapshot, cards } = projection();
+	snapshot.entries = [{ ...item(), progress: 15 }];
+	const indexed = index.items[0];
+	if (!indexed) throw new Error("Missing local work");
+	cards.mockResolvedValue([
+		{
+			...indexed,
+			displayTitle: indexed.providerTitle,
+			hasCover: false,
+			coverVersion: null,
+			metadataStale: false,
+			availableEpisodes: 2,
+			availableRegularEpisodes: 2,
+			availableEpisodeTargets: [
+				target(3, ["file-3", "v3"]),
+				target(4, ["file-4", "v4"]),
+			],
+		},
+	]);
+	const library = new AnimeLibraryQueries({
+		identities: fixtureIdentities("bangumi"),
+		catalog: { index: async () => index, cards },
+		lists: { list: () => snapshot, refreshList: async () => snapshot },
+		bindings: {
+			resolveSync: (sourceKey) => ({
+				mode: "manual",
+				sourceKey,
+				targetProvider: "anilist",
+				targetMediaId: "anilist:anime:1",
+				targetTitle: null,
+				episodeOffset: 12,
+			}),
+			warm: vi.fn(),
+		},
+		logger: pino({ enabled: false }),
+	});
+
+	const [card] = (await library.list()).items;
+	expect(card).toMatchObject({
+		viewing: { progress: 3 },
+		availableUnwatchedEpisodes: 1,
+		nextPlayback: { episodeNumber: "4" },
+	});
+});
 test("library prioritizes only the last resumable work before pagination and respects filters and other sorts", async () => {
 	const target = { fileId: "file-2", sourceVersion: "v2", positionMs: 72000 };
 	const source = vi.fn<AnimeCatalogApi["source"]>(async () => ({

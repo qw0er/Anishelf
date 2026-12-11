@@ -1,3 +1,4 @@
+import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { MetadataArtworkReader } from "./application/artwork.js";
 import { MetadataEnrichmentPipeline } from "./application/enrichment.js";
@@ -11,7 +12,11 @@ import { MetadataTitles } from "./application/titles.js";
 import { WorkCorrespondenceService } from "./application/work-correspondence.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
-import type { TitleDisplayPreference } from "./domain/model.js";
+import {
+	MetadataError,
+	type TitleDisplayPreference,
+	workTitle,
+} from "./domain/model.js";
 import { presentBanner } from "./domain/projection.js";
 import { MetadataArtworkCache } from "./infrastructure/artwork.js";
 import type {
@@ -171,6 +176,59 @@ export function createMetadataApplication(
 		cachedArtworkId: artwork.cachedArtworkId.bind(artwork),
 		identities,
 		libraryTitles,
+		correspondence: {
+			cachedPeer: correspondence.cachedTrackingPeer.bind(correspondence),
+			verifyPeer: correspondence.verifyTrackingPeer.bind(correspondence),
+			resolveExternalReference: (value, provider) => {
+				const trimmed = value.trim();
+				let parsed: ReturnType<typeof workReference> | undefined;
+				try {
+					parsed = workReference(trimmed);
+				} catch {
+					/* A raw ID or URL can be resolved by the provider below. */
+				}
+				if (parsed) return source.resolveReference(parsed.id, parsed.provider);
+				try {
+					const existing = identities.externalReference({ id: trimmed });
+					if (existing) return existing;
+				} catch (error) {
+					if (
+						!(error instanceof MetadataError) ||
+						error.failure.code !== "not-found"
+					)
+						throw error;
+				}
+				return source.resolveReference(trimmed, provider);
+			},
+			summary: async (reference, opts) => {
+				try {
+					const cached = source.current(reference);
+					const entry =
+						cached && !cached.stale
+							? cached
+							: opts?.cachedOnly
+								? cached
+								: await source.get(reference, {
+										...(opts?.signal ? { signal: opts.signal } : {}),
+									});
+					if (!entry) return null;
+					const data = entry.data;
+					return {
+						title: workTitle(
+							data.titles,
+							data.titles[0]?.value ?? reference.id,
+							titleDisplayPreference(),
+						),
+						year: data.year,
+						format: data.format,
+						episodeCount: data.episodeCount,
+						coverUrl: data.coverUrl,
+					};
+				} catch {
+					return null;
+				}
+			},
+		},
 		providers: () =>
 			source.providers().map(({ key, name }) => ({
 				key,

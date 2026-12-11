@@ -1,4 +1,5 @@
 import { workKey } from "@anishelf/contracts/references";
+import { sourceEpisodeProgress } from "@anishelf/contracts/tracking";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -153,7 +154,15 @@ function LocalWorkDetail({
 		},
 		status.error,
 	);
-	const progress = viewing.snapshot?.entry?.progress ?? null;
+	const rawProgress = viewing.snapshot?.entry?.progress ?? null;
+	const progress =
+		rawProgress === null
+			? null
+			: sourceEpisodeProgress(
+					rawProgress,
+					viewing.binding?.episodeOffset ?? 0,
+					metadata.data.episodeCount,
+				);
 	const nextEpisode = nextPlayableEpisode(data.episodes, progress);
 	const checkingProgress =
 		viewing.visible &&
@@ -303,7 +312,7 @@ function LocalWorkDetail({
 			<WorkDetailContent
 				episodes={
 					<EpisodeList
-						trackingProgress={viewing.snapshot?.entry?.progress ?? null}
+						trackingProgress={progress}
 						nextEpisodeId={nextEpisode?.id ?? null}
 						data={data}
 						controller={controller}

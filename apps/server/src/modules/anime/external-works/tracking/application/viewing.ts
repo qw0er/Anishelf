@@ -1,3 +1,4 @@
+import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
 import type { AnimeCatalogApi } from "../../../anime-catalog/public.js";
@@ -10,6 +11,7 @@ import type {
 import type { TrackingTargetResolver } from "../ports.js";
 import type {
 	TrackingApi,
+	TrackingBindingsApi,
 	TrackingEpisodeCommand,
 	TrackingEpisodeResolution,
 	TrackingObservationOutcome,
@@ -43,10 +45,18 @@ export class TrackingViewingCommands {
 			mediaId: string,
 			providerKey?: string,
 		) => Promise<boolean>,
+		private readonly bindings?: Pick<TrackingBindingsApi, "resolve">,
 	) {}
 	async resolveTarget(
 		fileId: string,
 		sourceVersion: string,
+	): Promise<TrackingEpisodeResolution> {
+		return this.resolveEpisode(fileId, sourceVersion);
+	}
+	private async resolveEpisode(
+		fileId: string,
+		sourceVersion: string,
+		options: { allowCrossProvider?: boolean } = {},
 	): Promise<TrackingEpisodeResolution> {
 		const account = this.tracking.status();
 		const [review] = await this.catalog.fileReviews([fileId]);
@@ -72,16 +82,43 @@ export class TrackingViewingCommands {
 							association.reference,
 							undefined,
 						);
-						const result =
-							reference && reference.provider !== account.provider.key
-								? { state: "unsupported" as const }
-								: reference
-									? this.resolver.resolve(
-											reference,
-											Number(association.number),
-											account.provider,
-										)
-									: { state: "unmapped" as const };
+						let result: ReturnType<TrackingTargetResolver["resolve"]>;
+						if (!reference) {
+							result = { state: "unmapped" as const };
+						} else if (reference.provider === account.provider.key) {
+							result = this.resolver.resolve(
+								reference,
+								Number(association.number),
+								account.provider,
+							);
+						} else if (this.bindings && options.allowCrossProvider !== false) {
+							if (!account.account || account.state !== "connected")
+								return { state: "unavailable", target: null };
+							const resolved = await this.bindings.resolve(workKey(reference), {
+								targetProvider: account.provider.key,
+							});
+							if (!resolved.targetMediaId) {
+								result = { state: "unmapped" as const };
+							} else {
+								const mappedEpisode =
+									Number(association.number) + resolved.episodeOffset;
+								if (
+									!Number.isSafeInteger(mappedEpisode) ||
+									mappedEpisode < 1 ||
+									mappedEpisode > account.provider.capabilities.maximumProgress
+								) {
+									result = { state: "unsupported" as const };
+								} else {
+									result = {
+										state: "resolved" as const,
+										mediaId: resolved.targetMediaId,
+										episode: mappedEpisode,
+									};
+								}
+							}
+						} else {
+							result = { state: "unsupported" as const };
+						}
 						if (
 							result.state === "resolved" &&
 							association.kind === "movie" &&
@@ -211,7 +248,14 @@ export class TrackingViewingCommands {
 			input.generation,
 		);
 		if (replay) return replay;
-		const target = await this.target(input.fileId, input.sourceVersion);
+		// LEGACY_COMPAT(tracking-episode-target): Older clients may submit same-provider commands without a target.
+		const { target } = await this.resolveEpisode(
+			input.fileId,
+			input.sourceVersion,
+			{
+				allowCrossProvider: input.expectedTarget !== undefined,
+			},
+		);
 		const concurrentReplay = this.tracking.replayCommand(
 			input.commandId,
 			input.generation,
@@ -220,12 +264,23 @@ export class TrackingViewingCommands {
 		if (
 			!target ||
 			target.mappingRevision !== input.mappingRevision ||
+			(input.expectedTarget &&
+				(target.mediaId !== input.expectedTarget.mediaId ||
+					target.episode !== input.expectedTarget.episode)) ||
 			this.tracking.status().generation !== input.generation
-		)
+		) {
+			this.logger?.debug(
+				{
+					event: "tracking.episode_command_target_changed",
+					fileId: input.fileId,
+				},
+				"Rejected a viewing command for a changed or unconfirmed episode target.",
+			);
 			throw new DomainError(
 				"TRACKING_CONFLICT",
 				"Account or episode mapping changed; reload before editing.",
 			);
+		}
 		const { operation, remote } = this.values(target.mediaId, input.generation);
 		if ((operation?.revision ?? null) !== input.revision)
 			throw new DomainError(

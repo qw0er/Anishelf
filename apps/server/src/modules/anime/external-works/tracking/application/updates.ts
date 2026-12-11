@@ -383,7 +383,8 @@ export class TrackingUpdates {
 	/** Flush admitted work; delayed retries use the same wake/drain lifecycle. */
 	async flush(): Promise<void> {
 		this.wake();
-		await this.active;
+		// A wake arriving as the current pass finishes can start a new pass in finally.
+		while (this.active) await this.active;
 	}
 	private async run() {
 		const status = this.options.access.status();

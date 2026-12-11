@@ -261,3 +261,26 @@ export const trackingOperations = sqliteTable(
 		),
 	],
 );
+
+export const trackingBindings = sqliteTable(
+	"tracking_bindings",
+	{
+		sourceKey: text("source_key").notNull(),
+		targetProvider: text("target_provider").notNull(),
+		targetMediaId: text("target_media_id").notNull(),
+		episodeOffset: integer("episode_offset").notNull().default(0),
+		createdAt: integer("created_at").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.sourceKey, table.targetProvider] }),
+		check(
+			"tracking_bindings_offset",
+			sql`${table.episodeOffset} >= -5000 AND ${table.episodeOffset} <= 5000`,
+		),
+		index("tracking_bindings_target").on(
+			table.targetProvider,
+			table.targetMediaId,
+		),
+	],
+);

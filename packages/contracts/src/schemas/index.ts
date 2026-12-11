@@ -18,5 +18,6 @@ export * from "./subscriptions.ts";
 export * from "./subtitles.ts";
 export { BuildInfoSchema, UpdateCheckSchema } from "./system-info.ts";
 export * from "./tracking.ts";
+export * from "./tracking-binding.ts";
 export * from "./tracking-list.ts";
 export * from "./transcode-profiles.ts";

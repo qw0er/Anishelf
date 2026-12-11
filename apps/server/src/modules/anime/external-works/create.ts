@@ -9,7 +9,10 @@ import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
 import type { ExternalWorkSource } from "./sources.js";
 import { TrackingViewingCommands } from "./tracking/application/viewing.js";
-import { createTrackingModule } from "./tracking/create.js";
+import {
+	createTrackingBindings,
+	createTrackingModule,
+} from "./tracking/create.js";
 
 export async function createExternalWorks(options: {
 	system: SystemApi;
@@ -75,6 +78,14 @@ export async function createExternalWorks(options: {
 			"Metadata cache unavailable; local identification remains usable.",
 		);
 	}
+	const bindings = createTrackingBindings({
+		store: database.trackingBindings,
+		status: tracking.status,
+		correspondence: metadata?.correspondence,
+		offlineCandidates: idMapping,
+		targetMetadata: metadata?.correspondence,
+		logger,
+	});
 	let stopped: Promise<void> | undefined;
 	const quiesce = () => (stopped ??= tracking.close());
 	return {
@@ -94,9 +105,11 @@ export async function createExternalWorks(options: {
 						? check(mediaId, AbortSignal.timeout(30_000))
 						: Promise.resolve(false);
 				},
+				bindings,
 			),
 		metadata,
 		tracking,
+		bindings,
 		close: async () => {
 			await quiesce();
 			await idMapping.close();

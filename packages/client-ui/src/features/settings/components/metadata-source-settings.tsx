@@ -8,7 +8,10 @@ import {
 	CardHeader,
 	CardTitle,
 } from "../../../shared/components/ui/card.js";
-import { NativeSelect } from "../../../shared/components/ui/native-select.js";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "../../../shared/components/ui/native-select.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { saveSettings } from "../api.js";
 import { settingsKeys, settingsQuery } from "../queries.js";
@@ -69,8 +72,8 @@ export function MetadataSourceSettings() {
 								save.mutate({ defaultMetadataProvider: value });
 						}}
 					>
-						<option value="anilist">AniList</option>
-						<option value="bangumi">Bangumi</option>
+						<NativeSelectOption value="anilist">AniList</NativeSelectOption>
+						<NativeSelectOption value="bangumi">Bangumi</NativeSelectOption>
 					</NativeSelect>
 				</label>
 				<div className="mt-4 space-y-2">
@@ -95,9 +98,9 @@ export function MetadataSourceSettings() {
 					>
 						{(["chinese", "native", "english", "romaji"] as const).map(
 							(value) => (
-								<option key={value} value={value}>
+								<NativeSelectOption key={value} value={value}>
 									{t(`metadataSource.titlePreferences.${value}`)}
-								</option>
+								</NativeSelectOption>
 							),
 						)}
 					</NativeSelect>

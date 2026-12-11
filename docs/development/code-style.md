@@ -22,6 +22,9 @@ constraints to new and changed code; avoid unrelated style rewrites.
 - Use React function components. Extract components and hooks around cohesive UI
   or interaction responsibilities; avoid moving an entire large component into
   one large hook. Preserve query cancellation and invalidation behavior.
+- Prefer shared UI primitives and their companion subcomponents from
+  `packages/client-ui/src/shared/components/ui/` instead of raw HTML form
+  controls (for example, use `NativeSelectOption` inside `NativeSelect`).
 - Make errors, cancellation and cleanup explicit. Log meaningful state changes
   and failures at the responsible boundary without duplicating errors or exposing
   secrets. Comments should explain constraints and reasons, not restate code.

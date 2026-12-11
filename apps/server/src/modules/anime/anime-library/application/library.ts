@@ -1,4 +1,5 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
+import { sourceEpisodeProgress } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
 import type { PlaybackResumeTarget } from "../../../playback/public.js";
@@ -16,6 +17,7 @@ import {
 	workTitle,
 } from "../../external-works/metadata/public.js";
 import type {
+	TrackingBindingsApi,
 	TrackingListEntry,
 	TrackingListsApi,
 } from "../../external-works/tracking/public.js";
@@ -38,6 +40,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				source: AnimeCatalogApi["source"];
 			};
 			lists: TrackingListsApi;
+			bindings?: Pick<TrackingBindingsApi, "resolveSync" | "warm">;
 			logger: Logger;
 			identities?: MetadataIdentitiesApi;
 			titleDisplayPreference?: () => TitleDisplayPreference;
@@ -74,6 +77,8 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		const searchEvidence = new Map<string, readonly string[]>();
 		const preference = this.options.titleDisplayPreference?.() ?? "native";
 		const localKeys = new Set<string>();
+		const claimedTrackingKeys = new Set<string>();
+		const unmappedCrossProviderKeys: string[] = [];
 		for (const work of index?.items ?? []) {
 			if (!work.available) continue;
 			const reference = this.options.identities?.externalReference(
@@ -82,7 +87,16 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			if (!reference) continue;
 			const key = workKey(reference);
 			localKeys.add(key);
-			const viewing = tracked.get(key);
+			const binding =
+				tracking?.accountId && this.options.bindings
+					? this.options.bindings.resolveSync(key, tracking.provider.key)
+					: null;
+			const lookupKey = binding ? binding.targetMediaId : key;
+			if (lookupKey) claimedTrackingKeys.add(lookupKey);
+			if (tracking?.accountId && binding?.mode === "unmapped") {
+				unmappedCrossProviderKeys.push(key);
+			}
+			const viewing = lookupKey ? tracked.get(lookupKey) : undefined;
 			if (
 				query.availability === "unavailable" ||
 				(query.format && query.format !== work.format) ||
@@ -113,13 +127,29 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				coverVersion: null,
 				remoteCoverUrl: null,
 				nextPlayback: null,
-				viewing: viewing ? viewingState(viewing) : null,
+				viewing: viewing
+					? viewingState(
+							viewing,
+							sourceEpisodeProgress(
+								viewing.progress,
+								binding?.episodeOffset ?? 0,
+								work.episodeCount,
+							),
+						)
+					: null,
 				viewingAvailability: viewingAvailability(
 					tracking,
 					reference.provider,
 					viewing,
+					binding !== null && binding.targetMediaId !== null,
 				),
 			});
+		}
+		if (unmappedCrossProviderKeys.length > 0 && tracking?.accountId) {
+			this.options.bindings?.warm(
+				unmappedCrossProviderKeys,
+				tracking.provider.key,
+			);
 		}
 		if (
 			tracking?.accountId &&
@@ -128,7 +158,12 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		)
 			for (const entry of entries) {
 				const key = entry.mediaId;
-				if (localKeys.has(key) || !matches(entry, query)) continue;
+				if (
+					localKeys.has(key) ||
+					claimedTrackingKeys.has(key) ||
+					!matches(entry, query)
+				)
+					continue;
 				fallbackTitles.set(key, entry.titleVariants ?? []);
 				searchEvidence.set(key, entry.titles);
 				addedAt.set(entry.mediaId, entry.updatedAt ?? tracking.fetchedAt ?? 0);
@@ -343,16 +378,17 @@ function viewingAvailability(
 	tracking: LibraryResult["tracking"],
 	provider: string,
 	entry: TrackingListEntry | undefined,
+	mapped = false,
 ): LibraryCard["viewingAvailability"] {
 	if (!tracking?.accountId) return "unknown";
-	if (provider !== tracking.provider.key) return "unsupported";
+	if (provider !== tracking.provider.key && !mapped) return "unsupported";
 	if (tracking.fetchedAt === null) return "unknown";
 	return entry ? "tracked" : "untracked";
 }
-function viewingState(entry: TrackingListEntry) {
+function viewingState(entry: TrackingListEntry, progress = entry.progress) {
 	return {
 		status: entry.status,
-		progress: entry.progress,
+		progress,
 		updatedAt: entry.updatedAt,
 	};
 }
