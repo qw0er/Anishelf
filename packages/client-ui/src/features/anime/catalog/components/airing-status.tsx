@@ -53,6 +53,7 @@ export function AiringStatus({
 	const boundary = Math.min(
 		...plans.filter((item) => item.airingAt > now).map((item) => item.airingAt),
 	);
+	const hasUpcomingAiring = Number.isFinite(boundary);
 	useEffect(() => {
 		if (!Number.isFinite(boundary)) return;
 		const timer = setTimeout(
@@ -119,37 +120,31 @@ export function AiringStatus({
 			<p className="text-xs text-muted-foreground">
 				{t("anime.airingTimeZone", { timeZone })}
 			</p>
-			{plans.length > 0 ? (
-				<AiringTable records={plans} planned />
-			) : (
-				query.data &&
-				!query.isPending && (
-					<p className="text-sm text-muted-foreground">
-						{t("anime.airingNoPlans")}
-					</p>
-				)
-			)}
-			{history.length > 0 && (
-				<Collapsible
-					onOpenChange={(open) =>
-						console.debug("[AnimeDetail] Airing history toggled.", {
-							open,
-							count: history.length,
-						})
-					}
-				>
-					<CollapsibleTrigger className="group flex w-full items-center gap-2 text-sm text-muted-foreground">
-						<ChevronDown
-							className="size-4 transition-transform group-aria-expanded:rotate-180"
-							aria-hidden="true"
-						/>
-						{t("anime.airingHistory", { count: history.length })}
-					</CollapsibleTrigger>
-					<CollapsibleContent>
-						<AiringTable records={history} />
-					</CollapsibleContent>
-				</Collapsible>
-			)}
+			{plans.length > 0 && <AiringTable records={plans} planned />}
+			{history.length > 0 &&
+				(hasUpcomingAiring ? (
+					<Collapsible
+						onOpenChange={(open) =>
+							console.debug("[AnimeDetail] Airing history toggled.", {
+								open,
+								count: history.length,
+							})
+						}
+					>
+						<CollapsibleTrigger className="group flex w-full items-center gap-2 text-sm text-muted-foreground">
+							<ChevronDown
+								className="size-4 transition-transform group-aria-expanded:rotate-180"
+								aria-hidden="true"
+							/>
+							{t("anime.airingHistory", { count: history.length })}
+						</CollapsibleTrigger>
+						<CollapsibleContent>
+							<AiringTable records={history} />
+						</CollapsibleContent>
+					</Collapsible>
+				) : (
+					<AiringTable records={history} />
+				))}
 			{query.hasNextPage && (
 				<div className="space-y-2">
 					<p className="text-xs text-muted-foreground">

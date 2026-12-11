@@ -691,7 +691,6 @@
 		"airingHistory_other": "Aired history ({{count}} episodes)",
 		"airingNext": "Next",
 		"airingAwaitingConfirmation": "Pending",
-		"airingNoPlans": "No upcoming broadcast dates in the available information.",
 		"airingTimeZone": "Times shown in your local time zone ({{timeZone}}).",
 		"nextUp": "Next up",
 		"scheduleInfo": "Schedule & info"

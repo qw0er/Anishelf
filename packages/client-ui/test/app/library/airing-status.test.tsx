@@ -116,6 +116,7 @@ test("next metadata remains visible while early schedule pages contain only hist
 	render(<Harness data={data} metadata={metadata} />);
 	expect(screen.getByText("Episode 100")).toBeTruthy();
 	expect(screen.getByText("Next")).toBeTruthy();
+	expect(screen.queryByText("Episode 1")).toBeNull();
 	expect(
 		screen.getByRole("button", { name: "Load more airing records" }),
 	).toBeTruthy();
@@ -124,14 +125,23 @@ test("next metadata remains visible while early schedule pages contain only hist
 test("elapsed plans await confirmation at airtime and only refreshed evidence moves them to history", async () => {
 	vi.useFakeTimers();
 	vi.setSystemTime(now);
-	const data = schedule([{ episode: 3, airingAt: now + 1000 }]);
+	const data = schedule([
+		{ episode: 2, airingAt: now - 1_000 },
+		{ episode: 3, airingAt: now + 1_000 },
+	]);
 	const view = render(<Harness data={data} />);
 	expect(screen.getByText("Next")).toBeTruthy();
+	expect(screen.queryByText("Episode 2")).toBeNull();
 	await act(async () => {
 		await vi.advanceTimersByTimeAsync(1001);
 	});
 	expect(screen.getByText("Pending")).toBeTruthy();
-	expect(screen.queryByText("Aired")).toBeNull();
+	const history = screen.getByRole("table", {
+		name: "Aired history (1 episode)",
+	});
+	expect(within(history).getByText("Episode 2")).toBeTruthy();
+	expect(within(history).queryByText("Episode 3")).toBeNull();
+	expect(screen.queryByRole("button", { name: /Aired history/ })).toBeNull();
 	act(() =>
 		queryClient.setQueryData(["airing-test"], {
 			pages: [{ ...data, fetchedAt: Date.now() }],
@@ -141,8 +151,10 @@ test("elapsed plans await confirmation at airtime and only refreshed evidence mo
 	view.rerender(<Harness data={data} />);
 	expect(screen.queryByText("Pending")).toBeNull();
 	expect(
-		screen.getByRole("button", { name: "Aired history (1 episode)" }),
-	).toBeTruthy();
+		within(screen.getByRole("table", { name: "Aired history (2 episodes)" }))
+			.getAllByRole("rowheader")
+			.map((row) => row.textContent),
+	).toEqual(["Episode 3", "Episode 2"]);
 });
 
 test("cached future plans survive a failed refresh and remain unverified", () => {

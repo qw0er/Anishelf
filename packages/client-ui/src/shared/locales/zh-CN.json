@@ -473,7 +473,6 @@
 		"airingHistory_other": "已播记录（{{count}} 集）",
 		"airingNext": "下一集",
 		"airingAwaitingConfirmation": "待确认",
-		"airingNoPlans": "当前信息暂无后续播出日期。",
 		"airingTimeZone": "以下时间使用本地时区（{{timeZone}}）。",
 		"nextUp": "下一话",
 		"scheduleInfo": "放送与简介"
