@@ -1,6 +1,7 @@
 import type {
 	WorkDetails as ProjectDetails,
 	WorkSummary as ProjectSummary,
+	TitleDisplayPreference,
 } from "./model.js";
 
 export type {
@@ -61,4 +62,5 @@ export interface ProviderCapabilities {
 	airing: boolean;
 	streamingLinks: boolean;
 	canonicalEpisodes: false;
+	titleRoles?: readonly TitleDisplayPreference[];
 }

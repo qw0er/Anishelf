@@ -4,6 +4,7 @@ import {
 	MetadataError,
 	type Page,
 	type ReadOptions,
+	type TitleDisplayPreference,
 	type WorkDetails,
 	type WorkReference,
 	type WorkRelation,
@@ -12,12 +13,22 @@ import type { ProjectDocument } from "../domain/project-document.js";
 import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
 import type { SourceMetadataApi } from "../ports.js";
-import type { MetadataEnrichmentPipeline } from "./enrichment.js";
+import type {
+	EnrichmentRequest,
+	MetadataEnrichmentPipeline,
+} from "./enrichment.js";
 import type { MetadataIdentities } from "./identities.js";
 import { readMetadata } from "./operations.js";
 import { combineResults, projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
 import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
+
+const DETAIL_TITLE_NEEDS: readonly TitleDisplayPreference[] = [
+	"native",
+	"romaji",
+	"english",
+	"chinese",
+];
 
 export class MetadataWorkReader {
 	constructor(
@@ -74,6 +85,7 @@ export class MetadataWorkReader {
 		reference: WorkReference,
 		options: ReadOptions = {},
 		verification: CorrespondenceVerificationOptions = {},
+		enrichment: EnrichmentRequest = { titles: DETAIL_TITLE_NEEDS },
 	): Promise<CachedMetadata<WorkDetails>> {
 		const previous = this.snapshots.currentDetail(reference);
 		const value = await readMetadata(() =>
@@ -85,7 +97,7 @@ export class MetadataWorkReader {
 						value,
 						{ ...options, refresh: false },
 						verification,
-						{ surface: "detail" },
+						enrichment,
 					)
 				: value,
 			previous,

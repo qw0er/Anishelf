@@ -82,9 +82,7 @@ export function createMetadataApplication(
 	const titles = new MetadataTitles(titleDisplayPreference);
 	const correspondence = new WorkCorrespondenceService(source, logger);
 	const enrichments = new MetadataEnrichmentPipeline([
-		new MetadataNameEnrichment(correspondence, logger, {
-			titleDisplayPreference,
-		}),
+		new MetadataNameEnrichment(correspondence),
 	]);
 	const snapshots = new MetadataSnapshots(
 		source,
@@ -102,7 +100,7 @@ export function createMetadataApplication(
 	const libraryTitles = new MetadataLibraryTitles({
 		store,
 		...(logger ? { logger } : {}),
-		load: async (reference, signal) => {
+		load: async (reference, signal, preference) => {
 			const current = source.current(reference);
 			const value = await works.get(
 				identities.referenceForExternal(reference),
@@ -117,6 +115,7 @@ export function createMetadataApplication(
 					timeoutMs: metadataDefaults.nameVerificationTimeoutMs,
 					throwOnFailure: true,
 				},
+				{ titles: [preference] },
 			);
 			if (value.stale || value.refreshError)
 				throw new Error("Fresh title evidence is temporarily unavailable.");
@@ -130,6 +129,7 @@ export function createMetadataApplication(
 		logger,
 		defaultSearchProvider,
 		enrichments,
+		titleDisplayPreference,
 	);
 	const artwork = new MetadataArtworkReader(
 		source,

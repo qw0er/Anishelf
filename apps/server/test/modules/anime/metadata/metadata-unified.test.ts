@@ -863,3 +863,41 @@ test("search does not query peer providers when titleDisplayPreference is alread
 	expect(f.second.search).not.toHaveBeenCalled();
 	expect(f.second.get).not.toHaveBeenCalled();
 });
+
+test("search short-circuits across three metadata providers once titleDisplayPreference is satisfied", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "anishelf-short-circuit-"));
+	cleanup.push(() => rm(directory, { recursive: true, force: true }));
+	const database = ApplicationDatabase.openMemory();
+	const one = provider("anilist", "10");
+	const two = provider("bangumi", "20", {
+		titles: [
+			{ value: "Same title", kind: "native", language: null },
+			{ value: "中文名", language: "zh-Hans", kind: "alias" },
+		],
+	});
+	const three = provider("tmdb", "30", {
+		titles: [
+			{ value: "Same title", kind: "native", language: null },
+			{ value: "TMDB中文", language: "zh-Hans", kind: "alias" },
+		],
+	});
+	const metadata = await createMetadataModule({
+		dataDir: directory,
+		store: database.metadata,
+		providers: [one.api, two.api, three.api],
+		defaultProvider: "anilist",
+		trackingProviders: ["anilist"],
+		titleDisplayPreference: () => "chinese",
+		artworkHosts: [],
+		logger,
+	});
+	cleanup.push(async () => {
+		await metadata.close();
+		database.close();
+	});
+	const result = await metadata.search({ query: "Same title" });
+	expect(result.data.items[0]?.displayTitle).toBe("中文名");
+	expect(two.search).toHaveBeenCalled();
+	expect(three.search).not.toHaveBeenCalled();
+	expect(three.get).not.toHaveBeenCalled();
+});

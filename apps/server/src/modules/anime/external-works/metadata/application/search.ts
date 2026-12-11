@@ -1,8 +1,15 @@
 import type { Logger } from "pino";
-import type { ReadOptions, SearchRequest } from "../domain/model.js";
+import type {
+	ReadOptions,
+	SearchRequest,
+	TitleDisplayPreference,
+} from "../domain/model.js";
 import { projectSummary } from "../domain/projection.js";
 import type { SourceMetadataApi } from "../ports.js";
-import type { MetadataEnrichmentPipeline } from "./enrichment.js";
+import type {
+	EnrichmentRequest,
+	MetadataEnrichmentPipeline,
+} from "./enrichment.js";
 import type { MetadataIdentities } from "./identities.js";
 import { projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
@@ -18,10 +25,15 @@ export class MetadataSearch {
 		private readonly defaultProvider: () => string = () =>
 			this.source.providers()[0]?.key ?? "",
 		private readonly enrichments?: Pick<MetadataEnrichmentPipeline, "enrich">,
+		private readonly titleDisplayPreference: () => TitleDisplayPreference = () =>
+			"native",
 	) {}
 	async search(request: SearchRequest, options: ReadOptions = {}) {
 		const provider = request.provider ?? this.defaultProvider();
 		const result = await this.source.search({ ...request, provider }, options);
+		const enrichmentRequest: EnrichmentRequest = {
+			titles: [this.titleDisplayPreference()],
+		};
 		const items = await Promise.all(
 			result.data.items.map(async (work) =>
 				this.enrichments
@@ -30,7 +42,7 @@ export class MetadataSearch {
 								{ ...result, data: work },
 								options,
 								undefined,
-								{ surface: "search" },
+								enrichmentRequest,
 							)
 						).data
 					: work,

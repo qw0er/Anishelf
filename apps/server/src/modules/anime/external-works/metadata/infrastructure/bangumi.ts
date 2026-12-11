@@ -135,6 +135,7 @@ export class BangumiProvider implements MetadataProvider {
 		airing: false,
 		streamingLinks: false,
 		canonicalEpisodes: false,
+		titleRoles: ["native", "chinese", "romaji", "english"],
 	} as const;
 	constructor(private readonly client: BangumiMetadataApi) {}
 	resolveReference(value: string): ProviderReference | null {

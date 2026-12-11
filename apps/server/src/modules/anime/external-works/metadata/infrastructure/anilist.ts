@@ -66,6 +66,7 @@ export class AniListProvider implements MetadataProvider {
 		airing: true,
 		streamingLinks: true,
 		canonicalEpisodes: false,
+		titleRoles: ["native", "romaji", "english"],
 	} as const;
 	constructor(private readonly client: AniListMetadataApi) {}
 	resolveReference(value: string): ProviderReference | null {

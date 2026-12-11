@@ -778,36 +778,26 @@ test("WorkCorrespondenceService caches bidirectional peers across three provider
 	).toEqual(["three"]);
 });
 
-test("search surface skips cross-source verification when the preferred display title is already present", async () => {
+test("request-driven enrichment skips cross-source verification when requested titles are already present", async () => {
 	const f = threeProviderFixture();
-	const names = new MetadataNameEnrichment(f.source, undefined, {
-		titleDisplayPreference: () => "native",
-	});
-	const result = await names.enrich(
+	const result = await f.names.enrich(
 		envelope(f.one),
 		{},
 		{},
-		{
-			surface: "search",
-		},
+		{ titles: ["native"] },
 	);
 	expect(result.data.titles).toEqual(f.one.titles);
 	expect(f.source.search).not.toHaveBeenCalled();
 	expect(f.source.get).not.toHaveBeenCalled();
 });
 
-test("search surface runs cross-source verification when the preferred display title is missing", async () => {
+test("request-driven enrichment runs when requested title role is missing and short-circuits on the first matching peer", async () => {
 	const f = threeProviderFixture();
-	const names = new MetadataNameEnrichment(f.source, undefined, {
-		titleDisplayPreference: () => "chinese",
-	});
-	const result = await names.enrich(
+	const result = await f.names.enrich(
 		envelope(f.one),
 		{},
 		{},
-		{
-			surface: "search",
-		},
+		{ titles: ["chinese"] },
 	);
 	expect(result.data.titles).toContainEqual({
 		value: "中文标题",
@@ -815,43 +805,304 @@ test("search surface runs cross-source verification when the preferred display t
 		language: "zh-Hans",
 	});
 	expect(f.source.search).toHaveBeenCalled();
+	expect(f.source.search).not.toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "three" }),
+		expect.anything(),
+	);
 });
 
-test("detail surface skips verification only when all core title roles are already present", async () => {
+test("request-driven enrichment skips peers whose capabilities cannot supply missing roles", async () => {
 	const f = threeProviderFixture();
-	const complete = new MetadataNameEnrichment(f.source, undefined, {
-		titleDisplayPreference: () => "native",
-	});
-	f.one.titles.push(
-		{ value: "Original Romaji", kind: "romaji", language: null },
-		{ value: "Original English", kind: "english", language: "en" },
-		{ value: "原名中文", kind: "alias", language: "zh-Hans" },
-	);
-	await complete.enrich(envelope(f.one), {}, {}, { surface: "detail" });
-	expect(f.source.search).not.toHaveBeenCalled();
-
-	const missingChinese = threeProviderFixture();
-	missingChinese.one.titles.push(
-		{ value: "Original Romaji", kind: "romaji", language: null },
-		{ value: "Original English", kind: "english", language: "en" },
-	);
-	const incomplete = new MetadataNameEnrichment(
-		missingChinese.source,
-		undefined,
+	vi.spyOn(f.source, "providers").mockReturnValue([
 		{
-			titleDisplayPreference: () => "native",
+			key: "one",
+			name: "one",
+			version: "test",
+			search: true,
+			details: true,
+			relations: false,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+			titleRoles: ["native"],
 		},
-	);
-	const enriched = await incomplete.enrich(
-		envelope(missingChinese.one),
+		{
+			key: "two",
+			name: "two",
+			version: "test",
+			search: true,
+			details: true,
+			relations: false,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+			titleRoles: ["english"],
+		},
+		{
+			key: "three",
+			name: "three",
+			version: "test",
+			search: true,
+			details: true,
+			relations: false,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+			titleRoles: ["chinese"],
+		},
+	]);
+	f.three.titles.push({
+		value: "第三源中文",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	const result = await f.names.enrich(
+		envelope(f.one),
 		{},
 		{},
-		{ surface: "detail" },
+		{ titles: ["chinese"] },
 	);
-	expect(enriched.data.titles).toContainEqual({
+	expect(result.data.titles).toContainEqual({
+		value: "第三源中文",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	expect(f.source.search).not.toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "two" }),
+		expect.anything(),
+	);
+	expect(f.source.search).toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "three" }),
+		expect.anything(),
+	);
+});
+
+test("request-driven enrichment falls back to next peer when an earlier peer fails, and throws only if missing roles remain", async () => {
+	const f = threeProviderFixture();
+	f.three.titles.push({
+		value: "备选中文",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+	vi.mocked(f.source.search).mockImplementation(async (request) => {
+		if (request.provider === "two") throw new Error("Second provider offline");
+		return envelope({
+			items: f.items.filter(
+				(item) =>
+					item.reference.provider === request.provider &&
+					item.titles.some((title) => title.value === request.query),
+			),
+			page: 1,
+			perPage: 50,
+			hasNextPage: false,
+		});
+	});
+	const recovered = await f.names.enrich(
+		envelope(f.one),
+		{},
+		{ throwOnFailure: true },
+		{ titles: ["chinese"] },
+	);
+	expect(recovered.data.titles).toContainEqual({
+		value: "备选中文",
+		kind: "alias",
+		language: "zh-Hans",
+	});
+
+	const failing = threeProviderFixture();
+	vi.mocked(failing.source.search).mockImplementation(async (request) => {
+		if (request.provider === "two" || request.provider === "three")
+			throw new Error("Peer offline");
+		return envelope({
+			items: failing.items.filter(
+				(item) =>
+					item.reference.provider === request.provider &&
+					item.titles.some((title) => title.value === request.query),
+			),
+			page: 1,
+			perPage: 50,
+			hasNextPage: false,
+		});
+	});
+	await expect(
+		failing.names.enrich(
+			envelope(failing.one),
+			{},
+			{ throwOnFailure: true },
+			{ titles: ["chinese"] },
+		),
+	).rejects.toThrow("Peer offline");
+});
+
+test("request-driven enrichment stops across four providers as soon as all requested roles are filled", async () => {
+	const one = work("one");
+	const two = work("two");
+	const three = work("three");
+	const four = work("four");
+	two.titles.push({ value: "中文标题", kind: "alias", language: "zh-Hans" });
+	three.titles.push({
+		value: "English Title",
+		kind: "english",
+		language: "en",
+	});
+	four.titles.push({ value: "Four Romaji", kind: "romaji", language: null });
+	const items = [one, two, three, four];
+	const source: Pick<
+		SourceMetadataApi,
+		"providers" | "search" | "get" | "current"
+	> = {
+		providers: () =>
+			["one", "two", "three", "four"].map(
+				(key) =>
+					({
+						key,
+						name: key,
+						version: "test",
+						search: true,
+						details: true,
+						relations: false,
+						airing: false,
+						streamingLinks: false,
+						canonicalEpisodes: false,
+					}) satisfies ProviderCapabilities,
+			),
+		search: vi.fn(async (request) =>
+			envelope({
+				items: items.filter(
+					(item) =>
+						item.reference.provider === request.provider &&
+						item.titles.some((title) => title.value === request.query),
+				),
+				page: 1,
+				perPage: 50,
+				hasNextPage: false,
+			}),
+		),
+		get: vi.fn(async (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			if (!found) throw new Error("Not found");
+			return envelope(found);
+		}),
+		current: (reference) => {
+			const found = items.find(
+				(item) =>
+					item.reference.provider === reference.provider &&
+					item.reference.id === reference.id,
+			);
+			return found ? envelope(found) : null;
+		},
+	};
+	const names = new MetadataNameEnrichment(source);
+	const result = await names.enrich(
+		envelope(one),
+		{},
+		{},
+		{ titles: ["chinese", "english"] },
+	);
+	expect(result.data.titles).toContainEqual({
 		value: "中文标题",
 		kind: "alias",
 		language: "zh-Hans",
 	});
-	expect(missingChinese.source.search).toHaveBeenCalled();
+	expect(result.data.titles).toContainEqual({
+		value: "English Title",
+		kind: "alias",
+		language: "en",
+		searchKind: "english",
+	});
+	expect(source.search).toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "two" }),
+		expect.anything(),
+	);
+	expect(source.search).toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "three" }),
+		expect.anything(),
+	);
+	expect(source.search).not.toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "four" }),
+		expect.anything(),
+	);
+});
+
+test("WorkCorrespondenceService.resolvePeers supports generic non-title capabilities with onPeerVerified and cache short-circuiting", async () => {
+	const f = threeProviderFixture();
+	vi.spyOn(f.source, "providers").mockReturnValue([
+		{
+			key: "one",
+			name: "one",
+			version: "test",
+			search: true,
+			details: true,
+			relations: false,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+		},
+		{
+			key: "two",
+			name: "two",
+			version: "test",
+			search: true,
+			details: true,
+			relations: true,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+		},
+		{
+			key: "three",
+			name: "three",
+			version: "test",
+			search: true,
+			details: true,
+			relations: true,
+			airing: false,
+			streamingLinks: false,
+			canonicalEpisodes: false,
+		},
+	]);
+
+	let fetchedFrom: string | null = null;
+	await f.correspondence.resolvePeers(
+		envelope(f.one),
+		{},
+		{},
+		{
+			capability: "episodes",
+			missing: () => (fetchedFrom ? [] : ["episode-1"]),
+			canSupply: (provider) => provider.relations,
+			onPeerVerified: (match) => {
+				fetchedFrom = match.peer.data.reference.provider;
+			},
+		},
+	);
+	expect(fetchedFrom).toBe("two");
+	expect(f.source.search).not.toHaveBeenCalledWith(
+		expect.objectContaining({ provider: "three" }),
+		expect.anything(),
+	);
+
+	vi.mocked(f.source.search).mockClear();
+	vi.mocked(f.source.get).mockClear();
+	let reusedFrom: string | null = null;
+	await f.correspondence.resolvePeers(
+		envelope(f.one),
+		{},
+		{},
+		{
+			capability: "episodes",
+			missing: () => (reusedFrom ? [] : ["episode-1"]),
+			canSupply: (provider) => provider.relations,
+			onPeerVerified: (match) => {
+				reusedFrom = match.peer.data.reference.provider;
+			},
+		},
+	);
+	expect(reusedFrom).toBe("two");
+	expect(f.source.search).not.toHaveBeenCalled();
+	expect(f.source.get).not.toHaveBeenCalled();
 });

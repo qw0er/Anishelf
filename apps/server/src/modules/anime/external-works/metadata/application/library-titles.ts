@@ -24,6 +24,7 @@ export class MetadataLibraryTitles implements MetadataLibraryTitlesApi {
 			load: (
 				reference: ProviderReference,
 				signal: AbortSignal,
+				preference: TitleDisplayPreference,
 			) => Promise<CachedMetadata<WorkDetails>>;
 			logger?: Logger;
 			now?: () => number;
@@ -70,7 +71,11 @@ export class MetadataLibraryTitles implements MetadataLibraryTitlesApi {
 							this.controller.signal,
 							AbortSignal.timeout(metadataDefaults.titleRequestTimeoutMs),
 						]);
-						const value = await this.options.load(reference, signal);
+						const value = await this.options.load(
+							reference,
+							signal,
+							preference,
+						);
 						signal.throwIfAborted();
 						const complete = Boolean(
 							preferredWorkTitle(value.data.titles, preference),

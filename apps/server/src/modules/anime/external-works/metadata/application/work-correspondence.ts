@@ -13,7 +13,11 @@ import {
 	nameFingerprint,
 	relatedNames,
 } from "../domain/name-correspondence.js";
-import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
+import type {
+	ProviderCapabilities,
+	WorkDetails,
+	WorkSummary,
+} from "../domain/source-model.js";
 import type { SourceMetadataApi } from "../ports.js";
 
 const normalizeName = (value: string) =>
@@ -87,6 +91,142 @@ export class WorkCorrespondenceService {
 			max: options.maxEntries ?? metadataDefaults.nameEvidenceMaximumEntries,
 			ttl: this.freshMs,
 		});
+	}
+
+	async resolvePeers<TNeed>(
+		value: CachedMetadata<WorkSummary>,
+		options: ReadOptions,
+		verification: CorrespondenceVerificationOptions,
+		strategy: {
+			capability: string;
+			missing(): readonly TNeed[];
+			canSupply(
+				provider: ProviderCapabilities,
+				missing: readonly TNeed[],
+			): boolean;
+			onPeerVerified?(match: VerifiedCorrespondence): Promise<void> | void;
+		},
+	): Promise<VerifiedCorrespondence[]> {
+		let missing = strategy.missing();
+		if (!missing.length) {
+			this.logger?.debug(
+				{
+					event: "metadata.enrichment_skipped",
+					capability: strategy.capability,
+					provider: value.data.reference.provider,
+					reason: "already-satisfied",
+				},
+				"Cross-source enrichment skipped because requested data is already present.",
+			);
+			return this.cached(value);
+		}
+
+		const providerList = this.source.providers();
+		const providerByKey = new Map(
+			providerList.map((provider) => [provider.key, provider]),
+		);
+		const cachedMatches = this.cached(value);
+		let firstError: unknown;
+
+		if (strategy.onPeerVerified) {
+			for (const match of cachedMatches) {
+				if (!missing.length) break;
+				const peerProvider = providerByKey.get(
+					match.peer.data.reference.provider,
+				);
+				if (!peerProvider || !strategy.canSupply(peerProvider, missing))
+					continue;
+				try {
+					await strategy.onPeerVerified(match);
+					missing = strategy.missing();
+					if (!missing.length) {
+						this.logger?.debug(
+							{
+								event: "metadata.enrichment_satisfied",
+								capability: strategy.capability,
+								provider: value.data.reference.provider,
+								matchedPeer: peerProvider.key,
+								fromCache: true,
+							},
+							"Cross-source enrichment satisfied from cached correspondence and stopped.",
+						);
+						return this.cached(value);
+					}
+				} catch (error) {
+					if (options.signal?.aborted) throw error;
+					firstError ??= error;
+				}
+			}
+		}
+
+		const cachedPeers = new Set(
+			cachedMatches.map((match) => match.peer.data.reference.provider),
+		);
+		const capablePeers = providerList.filter(
+			(provider) =>
+				provider.key !== value.data.reference.provider &&
+				provider.search &&
+				provider.details &&
+				!cachedPeers.has(provider.key) &&
+				strategy.canSupply(provider, missing),
+		);
+		if (!capablePeers.length) {
+			this.logger?.debug(
+				{
+					event: "metadata.enrichment_skipped",
+					capability: strategy.capability,
+					provider: value.data.reference.provider,
+					reason: "no-capable-peer",
+					missingCount: missing.length,
+				},
+				"Cross-source enrichment skipped because no eligible peer supplies missing data.",
+			);
+			if (firstError !== undefined && verification.throwOnFailure)
+				throw firstError;
+			return this.cached(value);
+		}
+
+		for (let index = 0; index < capablePeers.length; index++) {
+			const peer = capablePeers[index];
+			if (!peer || !missing.length) break;
+			if (!strategy.canSupply(peer, missing)) continue;
+			try {
+				const matches = await this.verify(
+					value,
+					options,
+					{ ...verification, throwOnFailure: true },
+					[peer.key],
+				);
+				const match = matches[0];
+				if (match && strategy.onPeerVerified)
+					await strategy.onPeerVerified(match);
+				missing = strategy.missing();
+				if (!missing.length) {
+					this.logger?.debug(
+						{
+							event: "metadata.enrichment_satisfied",
+							capability: strategy.capability,
+							provider: value.data.reference.provider,
+							matchedPeer: peer.key,
+							skippedPeers: capablePeers.length - index - 1,
+						},
+						"Cross-source enrichment satisfied requested data and stopped.",
+					);
+					break;
+				}
+			} catch (error) {
+				if (options.signal?.aborted) throw error;
+				firstError ??= error;
+			}
+		}
+
+		if (
+			missing.length > 0 &&
+			firstError !== undefined &&
+			verification.throwOnFailure
+		)
+			throw firstError;
+		return this.cached(value);
 	}
 
 	cached(
