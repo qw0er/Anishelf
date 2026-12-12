@@ -380,6 +380,22 @@ test("metadata.providers() exposes capabilities.name for third-party providers w
 		{ key: "bangumi", name: "Bangumi", metadata: true, tracking: true },
 		{ key: "tmdb", name: "TMDB", metadata: true, tracking: false },
 	]);
+	const app = createHttpApp({ config: { host: "localhost", port: 0 }, logger });
+	const { registerMetadataRoutes } = await import(
+		"../../../../src/modules/anime/external-works/metadata/http/metadata.js"
+	);
+	registerMetadataRoutes(app, metadata);
+	try {
+		const search = (provider: string) =>
+			app.inject({
+				method: "GET",
+				url: `/api/metadata/search?query=Same&provider=${provider}`,
+			});
+		expect((await search("tmdb")).json().data.items[0].provider).toBe("tmdb");
+		expect((await search("unknown")).statusCode).toBe(400);
+	} finally {
+		await app.close();
+	}
 });
 
 test.each([false, true])(

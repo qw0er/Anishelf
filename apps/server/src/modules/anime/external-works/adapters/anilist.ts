@@ -33,6 +33,7 @@ export function createAniListSource(logger: Logger): ExternalWorkSource {
 	const client = new AniListWrapper({ logger });
 	return {
 		key: "anilist",
+		mappingBridge: true,
 		metadata: {
 			provider: new AniListProvider(new AniListMetadataClient(client)),
 			artworkHosts: ["s4.anilist.co"],

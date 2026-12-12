@@ -5,6 +5,11 @@ export const EmptyObjectSchema = Type.Object(
 	{},
 	{ additionalProperties: false },
 );
+export const MetadataProviderKeySchema = Type.String({
+	minLength: 1,
+	maxLength: 64,
+	pattern: "^[A-Za-z0-9_-]+$",
+});
 export const ResourceIdSchema = Type.String({
 	minLength: 1,
 	maxLength: 64,

@@ -39,7 +39,7 @@ test("System settings HTTP updates media settings while Resources reserves its s
 		config: system.api.deployment,
 		logger,
 		registrations: [
-			(app) => registerSystemHttp(app, system.api, resources.api),
+			(app) => registerSystemHttp(app, system.api, resources.api, ["anilist"]),
 		],
 		closeDependencies: async () => {},
 	});
@@ -110,7 +110,9 @@ test("System settings HTTP updates media settings while Resources reserves its s
 
 test("a media settings patch does not restore a stale root or overwrite concurrent profile selection", async () => {
 	const { system, resources, root, other } = await fixture();
-	const settings = new SettingsApplication(system.api, resources.api, logger);
+	const settings = new SettingsApplication(system.api, resources.api, logger, [
+		"anilist",
+	]);
 	// All writes enqueue before persistence completes; the media patch observes the old root.
 	const rootWrite = system.api.patchSettings({ resourceRoots: [other] });
 	const profileWrite = system.api.selectTranscodeProfile("builtin:fast");
@@ -131,7 +133,9 @@ test("transcode YAML applies live after validation and preserves disk edits on c
 	const app = createHttpApp({
 		config: system.api.deployment,
 		logger,
-		registrations: [(app) => system.registerHttp(app, resources.api)],
+		registrations: [
+			(app) => system.registerHttp(app, resources.api, ["anilist"]),
+		],
 		closeDependencies: async () => {},
 	});
 	cleanup.push(() => app.close());

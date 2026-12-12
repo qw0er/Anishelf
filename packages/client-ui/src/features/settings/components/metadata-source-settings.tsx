@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { UpdateSettingsRequest } from "../../../shared/api/contracts.js";
+import { metadataProvidersQuery } from "../../../shared/api/metadata-providers.js";
 import {
 	Card,
 	CardContent,
@@ -18,6 +19,7 @@ import { settingsKeys, settingsQuery } from "../queries.js";
 export function MetadataSourceSettings() {
 	const { t } = useTranslation();
 	const client = useQueryClient();
+	const providers = useQuery(metadataProvidersQuery());
 	const settings = useQuery(settingsQuery());
 	const save = useMutation({
 		mutationFn: (patch: UpdateSettingsRequest) => saveSettings(patch),
@@ -57,23 +59,32 @@ export function MetadataSourceSettings() {
 				<CardDescription>{t("metadataSource.description")}</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{settings.isError && (
+				{(settings.isError || providers.isError) && (
 					<p role="alert">{t("errors.settingsUnavailable")}</p>
 				)}
 				<label htmlFor="metadata-default-provider" className="block space-y-2">
 					{t("metadataSource.source")}
 					<NativeSelect
 						id="metadata-default-provider"
-						value={settings.data?.defaultMetadataProvider ?? "anilist"}
-						disabled={!settings.data || save.isPending}
+						value={
+							settings.data?.defaultMetadataProvider ??
+							providers.data?.[0]?.key ??
+							""
+						}
+						disabled={
+							!settings.data || !providers.data?.length || save.isPending
+						}
 						onChange={(event) => {
 							const value = event.target.value;
-							if (value === "anilist" || value === "bangumi")
+							if (providers.data?.some(({ key }) => key === value))
 								save.mutate({ defaultMetadataProvider: value });
 						}}
 					>
-						<NativeSelectOption value="anilist">AniList</NativeSelectOption>
-						<NativeSelectOption value="bangumi">Bangumi</NativeSelectOption>
+						{providers.data?.map(({ key, name }) => (
+							<NativeSelectOption key={key} value={key}>
+								{name}
+							</NativeSelectOption>
+						))}
 					</NativeSelect>
 				</label>
 				<div className="mt-4 space-y-2">
@@ -84,7 +95,9 @@ export function MetadataSourceSettings() {
 						aria-describedby="title-display-fallback"
 						id="title-display-preference"
 						value={settings.data?.titleDisplayPreference ?? "native"}
-						disabled={!settings.data || save.isPending}
+						disabled={
+							!settings.data || !providers.data?.length || save.isPending
+						}
 						onChange={(event) => {
 							const value = event.target.value;
 							if (

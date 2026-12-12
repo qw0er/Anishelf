@@ -144,7 +144,8 @@ export async function createServer(
 				? { frontendRoot: system.deployment.frontendDir }
 				: {}),
 			registrations: [
-				(app) => registerSystemHttp(app, system, resources.api),
+				(app) =>
+					registerSystemHttp(app, system, resources.api, anime.metadataKeys),
 				resources.registerHttp,
 				media.registerHttp,
 				playback.registerHttp,

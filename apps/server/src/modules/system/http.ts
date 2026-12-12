@@ -8,8 +8,12 @@ export function registerSystemHttp(
 	app: HttpInstance,
 	api: SystemApi,
 	resources: ResourceSettingsCoordinator,
+	metadataKeys: readonly string[],
 ): void {
 	registerUpdateRoutes(app);
 	registerTranscodeProfileRoutes(app, api);
-	registerSettingsRoutes(app, new SettingsApplication(api, resources, app.log));
+	registerSettingsRoutes(
+		app,
+		new SettingsApplication(api, resources, app.log, metadataKeys),
+	);
 }

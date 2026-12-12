@@ -1,8 +1,16 @@
 import { type TSchema, Type } from "typebox";
-import { EpochMsSchema } from "./common.ts";
+import { EpochMsSchema, MetadataProviderKeySchema } from "./common.ts";
 
 const text = Type.Union([Type.String(), Type.Null()]);
 const integer = Type.Union([Type.Integer({ minimum: 0 }), Type.Null()]);
+export const MetadataProvidersResponseSchema = Type.Array(
+	Type.Object({
+		key: MetadataProviderKeySchema,
+		name: Type.String(),
+		metadata: Type.Literal(true),
+		tracking: Type.Boolean(),
+	}),
+);
 export const MetadataReferenceSchema = Type.Object({
 	id: Type.String(),
 });
@@ -140,9 +148,7 @@ export const MetadataPageQuerySchema = Type.Object(
 export const MetadataSearchQuerySchema = Type.Object(
 	{
 		...MetadataPageQuerySchema.properties,
-		provider: Type.Optional(
-			Type.Union([Type.Literal("anilist"), Type.Literal("bangumi")]),
-		),
+		provider: Type.Optional(MetadataProviderKeySchema),
 		query: Type.String({ minLength: 1, maxLength: 200 }),
 	},
 	{ additionalProperties: false },

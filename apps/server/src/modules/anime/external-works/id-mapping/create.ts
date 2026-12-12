@@ -15,6 +15,7 @@ export { IdMappingRepository };
 
 export function createIdMappingModule(options: {
 	store: IdMappingStore;
+	bridgeProviders: readonly string[];
 	logger: Logger;
 	cacheReady?: boolean | undefined;
 	syncEnabled?: boolean | undefined;
@@ -33,7 +34,10 @@ export function createIdMappingModule(options: {
 		},
 	];
 
-	const resolver = new IdMappingResolver(options.store);
+	const resolver = new IdMappingResolver(
+		options.store,
+		new Set(["mal", "anidb", ...options.bridgeProviders]),
+	);
 	const sync = new IdMappingSyncService({
 		store: options.store,
 		datasets,

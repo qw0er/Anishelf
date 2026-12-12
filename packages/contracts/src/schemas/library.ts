@@ -1,6 +1,7 @@
 import { Type } from "typebox";
 import {
 	EpochMsSchema,
+	MetadataProviderKeySchema,
 	NonnegativeIntegerSchema,
 	ResourceIdSchema,
 } from "./common.ts";
@@ -156,9 +157,7 @@ export function createSettingsSchemas() {
 					Type.Literal("romaji"),
 				]),
 			),
-			defaultMetadataProvider: Type.Optional(
-				Type.Union([Type.Literal("anilist"), Type.Literal("bangumi")]),
-			),
+			defaultMetadataProvider: Type.Optional(MetadataProviderKeySchema),
 			defaultAcquisitionProfileId: Type.Optional(
 				Type.String({ pattern: "^(builtin|custom):[a-z][a-z0-9-]{0,63}$" }),
 			),
@@ -181,9 +180,7 @@ export function createSettingsSchemas() {
 					Type.Literal("romaji"),
 				]),
 			),
-			defaultMetadataProvider: Type.Optional(
-				Type.Union([Type.Literal("anilist"), Type.Literal("bangumi")]),
-			),
+			defaultMetadataProvider: Type.Optional(MetadataProviderKeySchema),
 			defaultAcquisitionProfileId: Type.Optional(
 				Type.String({ pattern: "^(builtin|custom):[a-z][a-z0-9-]{0,63}$" }),
 			),

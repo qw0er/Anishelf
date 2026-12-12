@@ -50,8 +50,7 @@ export async function createAnimeModule(options: {
 			: {}),
 	});
 	const identification = createIdentificationModule({
-		metadataContext: () =>
-			system.snapshot.settings.defaultMetadataProvider ?? "anilist",
+		metadataContext: externalWorks.defaultSearchProvider,
 		library,
 		sources: library.sources,
 		logger,
@@ -137,6 +136,7 @@ export async function createAnimeModule(options: {
 		})());
 	return {
 		api,
+		metadataKeys: externalWorks.metadataKeys,
 		completionObserver: viewing,
 		registerHttp: (app: import("../../transport/instance.js").HttpInstance) =>
 			registerAnimeHttp(app, {

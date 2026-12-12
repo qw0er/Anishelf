@@ -3,11 +3,15 @@ import type { PersistentSettings } from "../../public.js";
 
 export function settingsResponse(
 	settings: Readonly<PersistentSettings>,
+	fallback: string | undefined,
 ): SettingsResponse {
+	const defaultMetadataProvider = settings.defaultMetadataProvider ?? fallback;
 	return {
 		resourceRoots: settings.resourceRoots,
 		titleDisplayPreference: settings.titleDisplayPreference ?? "native",
-		defaultMetadataProvider: settings.defaultMetadataProvider ?? "anilist",
+		...(defaultMetadataProvider === undefined
+			? {}
+			: { defaultMetadataProvider }),
 		...(settings.defaultAcquisitionProfileId === undefined
 			? {}
 			: { defaultAcquisitionProfileId: settings.defaultAcquisitionProfileId }),

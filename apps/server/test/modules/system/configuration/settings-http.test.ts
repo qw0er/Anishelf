@@ -262,3 +262,19 @@ test("title preference HTTP update is independent of resource setup and survives
 			.titleDisplayPreference,
 	).toBe("chinese");
 });
+
+test("settings accept only registered metadata providers before applying any changes", async () => {
+	const update = (defaultMetadataProvider: string) =>
+		app.inject({
+			method: "PUT",
+			headers,
+			url: "/api/settings",
+			payload: { defaultMetadataProvider },
+		});
+	expect((await update("tmdb")).json().defaultMetadataProvider).toBe("tmdb");
+	expect((await update("unknown")).statusCode).toBe(400);
+	expect(
+		(await PersistentConfiguration.load(dataDir)).settings
+			.defaultMetadataProvider,
+	).toBe("tmdb");
+});

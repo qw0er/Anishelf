@@ -283,6 +283,11 @@ export const defaultAppFetch: typeof fetch = async (input, init) => {
 			connectivity: "unknown",
 			checkedAt: null,
 		});
+	if (path === "/api/metadata/providers")
+		return json([
+			{ key: "anilist", name: "AniList", metadata: true, tracking: true },
+			{ key: "bangumi", name: "Bangumi", metadata: true, tracking: false },
+		]);
 	if (path === "/api/settings") {
 		if (init?.method === "PUT") {
 			const previousRoot = appFixture.settings.resourceRoots;

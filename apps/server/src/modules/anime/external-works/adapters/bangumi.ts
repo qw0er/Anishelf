@@ -12,6 +12,7 @@ export function createBangumiSource(logger: Logger): ExternalWorkSource {
 	const tracking = new BangumiTrackingProvider(client);
 	return {
 		key: "bangumi",
+		mappingBridge: true,
 		metadata: {
 			provider: new BangumiProvider(client),
 			artworkHosts: ["lain.bgm.tv"],

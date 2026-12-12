@@ -26,7 +26,10 @@ afterEach(() => {
 describe("IdMappingRepository and IdMappingResolver", () => {
 	test("replaces dataset atomically and resolves 1-hop, 2-hop, and conflicted mappings", () => {
 		const db = openTestDatabase();
-		const resolver = new IdMappingResolver(db.idMappings);
+		const resolver = new IdMappingResolver(
+			db.idMappings,
+			new Set(["mal", "anidb", "anilist", "bangumi"]),
+		);
 
 		db.idMappings.replaceDataset(
 			{
@@ -87,6 +90,15 @@ describe("IdMappingRepository and IdMappingResolver", () => {
 			},
 		]);
 
+		const restricted = new IdMappingResolver(db.idMappings, new Set());
+		expect(
+			restricted.lookup({ provider: "bangumi", id: "400602" }, "anilist")
+				.candidates,
+		).toEqual([]);
+		expect(
+			restricted.lookup({ provider: "bangumi", id: "400602" }, "mal")
+				.candidates,
+		).toHaveLength(1);
 		const twoHopAniList = resolver.lookup(
 			{ provider: "bangumi", id: "400602" },
 			"anilist",

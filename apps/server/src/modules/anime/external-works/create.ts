@@ -7,7 +7,7 @@ import { createBangumiSource } from "./adapters/bangumi.js";
 import { createIdMappingModule } from "./id-mapping/create.js";
 import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
-import type { ExternalWorkSource } from "./sources.js";
+import { type ExternalWorkSource, indexExternalSources } from "./sources.js";
 import { TrackingViewingCommands } from "./tracking/application/viewing.js";
 import {
 	createTrackingBindings,
@@ -25,18 +25,34 @@ export async function createExternalWorks(options: {
 		createAniListSource(logger),
 		createBangumiSource(logger),
 	];
-	const trackingProviders = sources.flatMap((source) =>
-		source.tracking ? [source.tracking] : [],
+	let registry: ReturnType<typeof indexExternalSources>;
+	try {
+		registry = indexExternalSources(
+			sources,
+			system.snapshot.settings.defaultMetadataProvider,
+		);
+	} catch (err) {
+		await Promise.all(sources.map((source) => source.close()));
+		throw err;
+	}
+	const {
+		metadataSources,
+		metadataKeys,
+		trackingProviders,
+		bridgeProviders,
+		defaultProvider,
+	} = registry;
+	const defaultSearchProvider = () =>
+		system.snapshot.settings.defaultMetadataProvider ?? defaultProvider;
+	logger.info(
+		{
+			event: "external_sources.registered",
+			metadataKeys,
+			trackingKeys: trackingProviders.map(({ descriptor }) => descriptor.key),
+			bridgeProviders,
+		},
+		"External anime sources registered.",
 	);
-	const metadataSources = sources.flatMap((source) =>
-		source.metadata ? [source.metadata] : [],
-	);
-	if (!trackingProviders.length)
-		throw new Error("At least one tracking source is required.");
-	const defaultMetadata = metadataSources[0];
-	if (!defaultMetadata)
-		throw new Error("At least one metadata source is required.");
-
 	const tracking = await createTrackingModule({
 		dataDir: system.deployment.dataDir,
 		store: database.tracking,
@@ -50,12 +66,12 @@ export async function createExternalWorks(options: {
 	);
 	const idMapping = createIdMappingModule({
 		store: database.idMappings,
+		bridgeProviders,
 		cacheReady: options.cacheReady,
 		logger,
 	});
 	let metadata: MetadataModule | undefined;
 	try {
-		const defaultProvider = defaultMetadata.provider.capabilities.key;
 		metadata = await createMetadataModule({
 			dataDir: system.deployment.dataDir,
 			artworkDir: system.deployment.artworkDir,
@@ -67,8 +83,7 @@ export async function createExternalWorks(options: {
 			artworkHosts: metadataSources.flatMap((source) => source.artworkHosts),
 			titleDisplayPreference: () =>
 				system.snapshot.settings.titleDisplayPreference ?? "native",
-			defaultSearchProvider: () =>
-				system.snapshot.settings.defaultMetadataProvider ?? defaultProvider,
+			defaultSearchProvider,
 			offlineMappings: idMapping,
 			logger,
 		});
@@ -90,6 +105,8 @@ export async function createExternalWorks(options: {
 	const quiesce = () => (stopped ??= tracking.close());
 	return {
 		quiesce,
+		metadataKeys,
+		defaultSearchProvider,
 		createViewing: (catalog: Pick<AnimeCatalogApi, "fileReviews">) =>
 			new TrackingViewingCommands(
 				catalog,

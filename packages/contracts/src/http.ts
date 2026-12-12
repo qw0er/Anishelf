@@ -106,6 +106,9 @@ export type PreparationSummaryResponse = Static<
 	typeof schemas.PreparationSummaryResponseSchema
 >;
 
+export type MetadataProvidersResponse = Static<
+	typeof schemas.MetadataProvidersResponseSchema
+>;
 export type MetadataSearchResponse = Static<
 	typeof schemas.MetadataSearchResponseSchema
 >;

@@ -12,7 +12,11 @@ export function registerSettingsRoutes(
 	app.get(
 		"/api/settings",
 		{ schema: { response: { 200: SettingsResponseSchema } } },
-		async () => settingsResponse(settings.getSettings()),
+		async () =>
+			settingsResponse(
+				settings.getSettings(),
+				settings.defaultMetadataProvider,
+			),
 	);
 	app.put(
 		"/api/settings",
@@ -23,6 +27,9 @@ export function registerSettingsRoutes(
 			},
 		},
 		async (request) =>
-			settingsResponse(await settings.updateSettings(request.body)),
+			settingsResponse(
+				await settings.updateSettings(request.body),
+				settings.defaultMetadataProvider,
+			),
 	);
 }

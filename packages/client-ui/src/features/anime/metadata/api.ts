@@ -62,10 +62,3 @@ export const resolveMetadataReference = (
 		"GET",
 		options,
 	);
-
-export const getMetadataProviders = (options?: RequestOptions) =>
-	request<{ key: string; name: string; metadata: true; tracking: boolean }[]>(
-		"/api/metadata/providers",
-		"GET",
-		options,
-	);

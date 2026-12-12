@@ -2,7 +2,7 @@
 export interface PersistentSettings {
 	resourceRoots: string[];
 	titleDisplayPreference?: "chinese" | "native" | "english" | "romaji";
-	defaultMetadataProvider?: "anilist" | "bangumi";
+	defaultMetadataProvider?: string;
 	defaultTranscodeProfileId?: string;
 	defaultAcquisitionProfileId?: string;
 }

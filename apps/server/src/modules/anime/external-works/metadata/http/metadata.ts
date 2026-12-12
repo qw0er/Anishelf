@@ -2,13 +2,14 @@ import {
 	MetadataAiringResponseSchema,
 	MetadataDetailsResponseSchema,
 	MetadataPageQuerySchema,
+	MetadataProvidersResponseSchema,
 	MetadataReferenceParamsSchema,
 	MetadataReferenceSchema,
 	MetadataRelationsResponseSchema,
 	MetadataSearchQuerySchema,
 	MetadataSearchResponseSchema,
 } from "@anishelf/contracts/schemas/metadata";
-import { Type as SchemaType, Type } from "typebox";
+import { Type } from "typebox";
 import { sendCachedAsset } from "../../../../../transport/cache.js";
 import type { HttpInstance } from "../../../../../transport/instance.js";
 import { withRequestSignal } from "../../../../../transport/request-signal.js";
@@ -30,14 +31,7 @@ export function registerMetadataRoutes(
 		{
 			schema: {
 				response: {
-					200: SchemaType.Array(
-						SchemaType.Object({
-							key: SchemaType.String(),
-							name: SchemaType.String(),
-							metadata: SchemaType.Literal(true),
-							tracking: SchemaType.Boolean(),
-						}),
-					),
+					200: MetadataProvidersResponseSchema,
 				},
 			},
 		},

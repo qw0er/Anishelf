@@ -5,8 +5,6 @@ import type {
 } from "../domain/model.js";
 import type { IdMappingStore } from "../ports.js";
 
-const BRIDGE_PROVIDERS = new Set(["mal", "anidb", "anilist", "bangumi"]);
-
 function candidateKey(
 	id: string,
 	season: number | null,
@@ -16,7 +14,10 @@ function candidateKey(
 }
 
 export class IdMappingResolver {
-	constructor(private readonly store: IdMappingStore) {}
+	constructor(
+		private readonly store: IdMappingStore,
+		private readonly bridgeProviders: ReadonlySet<string>,
+	) {}
 
 	lookup(
 		source: { provider: string; id: string },
@@ -61,7 +62,7 @@ export class IdMappingResolver {
 		let frontier: { provider: string; id: string; firstBridge: string }[] = [];
 		for (const hop of this.store.findEdges(source.provider, source.id)) {
 			if (
-				!BRIDGE_PROVIDERS.has(hop.targetProvider) ||
+				!this.bridgeProviders.has(hop.targetProvider) ||
 				hop.targetProvider === targetProvider
 			) {
 				continue;
@@ -96,7 +97,7 @@ export class IdMappingResolver {
 						});
 						continue;
 					}
-					if (hopCount < 3 && BRIDGE_PROVIDERS.has(edge.targetProvider)) {
+					if (hopCount < 3 && this.bridgeProviders.has(edge.targetProvider)) {
 						const nextKey = `${edge.targetProvider}\0${edge.targetId}`;
 						if (!visited.has(nextKey)) {
 							visited.add(nextKey);

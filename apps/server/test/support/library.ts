@@ -37,6 +37,7 @@ export function createLibraryModule(
 					library.settings.applySettingsChange(input, save),
 			},
 			options.logger,
+			["anilist", "tmdb"],
 		),
 	);
 	return library;

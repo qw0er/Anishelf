@@ -320,7 +320,7 @@ test("injected near-end thresholds and batch limits control database selection",
 	}
 });
 
-test("metadata source selection persists through reload and rejects unsupported sources", async () => {
+test("metadata source selection persists through reload and rejects malformed keys", async () => {
 	const service = await ConfigurationService.load(environment());
 	await service.patchSettings({ defaultMetadataProvider: "bangumi" });
 	expect(
@@ -329,7 +329,10 @@ test("metadata source selection persists through reload and rejects unsupported 
 	).toBe("bangumi");
 	await writeFile(
 		join(dataDir, "settings.json"),
-		JSON.stringify({ resourceRoots: [], defaultMetadataProvider: "unknown" }),
+		JSON.stringify({
+			resourceRoots: [],
+			defaultMetadataProvider: "invalid key",
+		}),
 	);
 	await expect(ConfigurationService.load(environment())).rejects.toMatchObject({
 		code: "CONFIG_INVALID",

@@ -1,9 +1,9 @@
+export { metadataProvidersQuery } from "../../../shared/api/metadata-providers.js";
 export { resolveMetadataReference } from "./api.js";
 export {
 	airingQuery,
 	identificationQuery,
 	metadataDetailQuery,
-	metadataProvidersQuery,
 	metadataSearchQuery,
 	relationsQuery,
 } from "./queries.js";

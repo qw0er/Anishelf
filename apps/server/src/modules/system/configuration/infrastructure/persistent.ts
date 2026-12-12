@@ -1,6 +1,7 @@
 import { constants } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { MetadataProviderKeySchema } from "@anishelf/contracts/schemas/common";
 import { TranscodeProfileIdSchema } from "@anishelf/contracts/schemas/transcode-profiles";
 import { Check } from "typebox/value";
 import { canonicalPath } from "../../../../platform/canonical-path.js";
@@ -60,8 +61,7 @@ function validatePersistentSettings(value: unknown): PersistentSettings {
 	const defaultMetadataProvider = settings.defaultMetadataProvider;
 	if (
 		defaultMetadataProvider !== undefined &&
-		defaultMetadataProvider !== "anilist" &&
-		defaultMetadataProvider !== "bangumi"
+		!Check(MetadataProviderKeySchema, defaultMetadataProvider)
 	)
 		throw new DomainError("CONFIG_INVALID", "Invalid defaultMetadataProvider.");
 	const acquisitionId = settings.defaultAcquisitionProfileId;

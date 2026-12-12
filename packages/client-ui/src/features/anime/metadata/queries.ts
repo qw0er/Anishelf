@@ -3,7 +3,6 @@ import { boundedSignal } from "../../../shared/api/queries.js";
 import {
 	getAiring,
 	getIdentificationStatus,
-	getMetadataProviders,
 	getRelations,
 	metadataDetail,
 	searchMetadata,
@@ -65,11 +64,4 @@ export const airingQuery = (id: string) =>
 			query.state.data?.pages.some((page) => page.refreshing)
 				? 2000
 				: 15 * 60_000,
-	});
-
-export const metadataProvidersQuery = () =>
-	queryOptions({
-		queryKey: ["metadata-providers"],
-		queryFn: ({ signal }) =>
-			getMetadataProviders({ signal: boundedSignal(signal) }),
 	});

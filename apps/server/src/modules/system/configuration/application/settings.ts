@@ -1,4 +1,5 @@
 import type { Logger } from "pino";
+import { DomainError } from "../../../../shared/errors.js";
 import type { ResourceSettingsCoordinator } from "../../public.js";
 import type { PersistentSettings, SettingsStore } from "../settings.js";
 export type SettingsUpdate = Partial<PersistentSettings>;
@@ -12,7 +13,11 @@ export class SettingsApplication {
 		},
 		private readonly resources: ResourceSettingsCoordinator,
 		private readonly logger: Logger,
+		private readonly metadataKeys: readonly string[],
 	) {}
+	get defaultMetadataProvider() {
+		return this.metadataKeys[0];
+	}
 	getSettings(): Readonly<PersistentSettings> {
 		return { ...this.configuration.settings };
 	}
@@ -21,6 +26,19 @@ export class SettingsApplication {
 	): Promise<Readonly<PersistentSettings>> {
 		const patch: Partial<PersistentSettings> = structuredClone(input);
 
+		if (
+			patch.defaultMetadataProvider !== undefined &&
+			!this.metadataKeys.includes(patch.defaultMetadataProvider)
+		) {
+			this.logger.warn(
+				{
+					event: "settings.unknown_metadata_provider",
+					provider: patch.defaultMetadataProvider,
+				},
+				"Rejected unknown metadata provider.",
+			);
+			throw new DomainError("INVALID_REQUEST", "Unknown metadata provider.");
+		}
 		const started = Date.now();
 		this.logger.debug(
 			{ event: "settings.update_started" },

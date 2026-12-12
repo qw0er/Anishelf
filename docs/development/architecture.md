@@ -665,7 +665,13 @@ names remain aliases with unknown language. Empty, duplicate and malformed name
 entries are ignored without interpreting other Wiki fields as titles. The adapter
 cache version changes when this title projection changes. `GET /api/metadata/search?query=...&provider=bangumi` searches Bangumi only;
 omitting `provider` uses the persisted default. `GET /api/metadata/providers` lists
-source names and metadata/Tracking availability.
+registered metadata sources in order, including their display names and Tracking
+availability. Settings and review share this list. The first metadata source is
+the default when no preference is saved. Search, settings updates and startup
+reject unknown metadata keys. Register each adapter in `external-works/create.ts`
+with a unique key matching its provider descriptors. Enable `mappingBridge` only
+when the source can safely connect offline ID mappings across datasets. Direct
+matches do not require this flag. MAL and AniDB also serve as dataset bridges.
 `GET /api/metadata/reference?value=https://bgm.tv/subject/400602` (also `bangumi.tv`,
 `chii.in`, or `bangumi:anime:400602`) resolves an independent permanent project ID.
 Use qualified references or URLs to select a source at this input boundary; legacy

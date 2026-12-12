@@ -59,8 +59,11 @@ export async function createSystemModule(
 	};
 	return {
 		api,
-		registerHttp: (app: HttpInstance, resources: ResourceSettingsCoordinator) =>
-			registerSystemHttp(app, api, resources),
+		registerHttp: (
+			app: HttpInstance,
+			resources: ResourceSettingsCoordinator,
+			metadataKeys: readonly string[],
+		) => registerSystemHttp(app, api, resources, metadataKeys),
 	};
 }
 
