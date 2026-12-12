@@ -443,7 +443,7 @@ select these names according to the global title preference. Cached-only reads n
 initiate verification. Detail headers display only the selected primary title,
 without an alternative-title list or expansion control.
 Unsupported capabilities return `unavailable: true`. Immutable historical snapshots
-remain confirmation evidence; new current reads never compose source fields.
+remain confirmation evidence. Verified supplemental data is projected separately from source identity.
 Detail pages load and link related works on demand from the work's own source
 (both AniList and Bangumi; non-anime relations link externally).
 Tracking resolves the work's own source ID and requires a matching connected
@@ -720,7 +720,26 @@ chapters and is not used as a regular-episode count. Premiere dates never imply
 finished/releasing status. Related works are supported: anime relations project
 to work summaries and non-anime subjects project to external links. Scores are
 projected to the existing 0–100 scale. Bangumi Tracking is supported via personal
-access tokens using subject and regular-episode collections; airing schedules
-and a canonical cross-source episode catalog remain unavailable.
-Source-specific capabilities are handled inside the project Metadata and Tracking
-boundaries.
+access tokens using subject and regular-episode collections. Bangumi does not
+supply an airing schedule through this adapter.
+
+### Episode metadata
+
+`GET /api/metadata/:id/episodes` reads a whole regular-episode catalog for a
+project metadata identity. The detail UI requests it independently when regular
+rows are visible. `?refresh=true` requests a fresh catalog. The response reports
+freshness, pending refresh and refresh errors. Cache lifetimes are 12 hours by
+default, 30 days for confirmed finished works and 24 hours for empty catalogs.
+An unknown Bangumi status uses the default lifetime.
+
+The Bangumi adapter reads paginated public `/v0/episodes` results through the
+shared limiter. It uses the subject-relative `ep` field and retains `sort` and
+source episode IDs privately. Duplicate IDs, duplicate numbers, fractions and
+missing numbers cannot label a row. The cache holds all title variants so the
+saved title preference can change without another provider request.
+
+Cross-source catalogs require verified correspondence, matching known episode
+counts and aligned numbering in both directions. Cached evidence includes both
+work fingerprints and the verification policy version. Reads check the current
+fingerprints and mapping constraints before exposing titles. Streaming links,
+air dates and catalog size never establish local availability or airing progress.

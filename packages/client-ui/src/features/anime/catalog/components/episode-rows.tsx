@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Check, Play } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "../../../../shared/components/ui/tabs.js";
+import { episodesQuery } from "../../metadata/public.js";
 import { episodeViewing } from "../../tracking/public.js";
 import type { Episode } from "../detail-format.js";
 import type {
@@ -27,6 +29,7 @@ const episodeKinds = ["regular", "special", "movie"] as const;
 type EpisodeKind = (typeof episodeKinds)[number];
 
 export function EpisodeRows({
+	metadataId,
 	episodes,
 	workKey,
 	workTitle,
@@ -39,6 +42,7 @@ export function EpisodeRows({
 	header,
 	banner,
 }: {
+	metadataId: string;
 	episodes: readonly Episode[];
 	workKey: string;
 	workTitle?: string;
@@ -52,6 +56,13 @@ export function EpisodeRows({
 	banner?: ReactNode;
 }) {
 	const { t } = useTranslation();
+	const catalog = useQuery({
+		...episodesQuery(metadataId),
+		enabled: episodes.some((episode) => episode.kind === "regular"),
+	});
+	const titles = new Map(
+		catalog.data?.data.items.map((item) => [String(item.number), item.title]),
+	);
 	const groups = episodeKinds
 		.map((kind) => ({
 			kind,
@@ -72,6 +83,14 @@ export function EpisodeRows({
 	const episodeList = (
 		<ul className="divide-y">
 			{visibleEpisodes.map((episode) => {
+				const title =
+					episode.kind === "regular" ? titles.get(episode.number) : null;
+				const numbered = t("player.episodeTitle", { number: episode.number });
+				const generated =
+					episode.label === `Episode ${episode.number}` ||
+					episode.label === numbered;
+				const label =
+					title && generated ? `${numbered} · ${title}` : episode.label;
 				const usable = episode.versions.filter((version) => version.available);
 				const watched =
 					trackingProgress !== null &&
@@ -96,20 +115,20 @@ export function EpisodeRows({
 								{watched ? <Check size={14} /> : episode.number}
 							</span>
 							<div className="min-w-0 flex-1">
-								<div className="flex flex-wrap items-center gap-2">
+								<div className="flex min-w-0 items-center gap-2">
 									<h4
-										title={episode.label}
+										title={label}
 										className={`truncate text-sm font-semibold ${watched ? "opacity-60" : ""}`}
 									>
-										{episode.label}
+										{label}
 									</h4>
 									{isNext && (
-										<span className="text-xs font-semibold text-primary">
+										<span className="shrink-0 text-xs font-semibold text-primary">
 											{t("anime.nextUp")}
 										</span>
 									)}
 									{usable.length > 1 && (
-										<span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+										<span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
 											{t("anime.versionCount", { count: usable.length })}
 										</span>
 									)}
@@ -149,7 +168,7 @@ export function EpisodeRows({
 											"sm",
 										)}
 										to={controller.playPath(usable[0], episode)}
-										aria-label={`${t("anime.play")}: ${episode.label}`}
+										aria-label={`${t("anime.play")}: ${label}`}
 									>
 										<Play
 											size={14}
@@ -166,7 +185,7 @@ export function EpisodeRows({
 									className="episode-primary-action min-w-0 justify-center px-3"
 									disabled={!controller}
 									onClick={() => controller?.selectEpisode(episode.id)}
-									aria-label={`${t("anime.play")}: ${episode.label}`}
+									aria-label={`${t("anime.play")}: ${label}`}
 								>
 									<Play size={14} className="fill-current" aria-hidden="true" />
 									{t("anime.play")}

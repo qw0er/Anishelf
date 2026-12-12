@@ -257,6 +257,7 @@ function TrackedDetail({
 					<WorkDetailContent
 						episodes={
 							<EpisodeRows
+								metadataId={metadata.data.reference.id}
 								episodes={timeline.episodes}
 								workKey={mediaId}
 								workTitle={title}

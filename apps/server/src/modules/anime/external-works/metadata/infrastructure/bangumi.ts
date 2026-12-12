@@ -7,6 +7,7 @@ import {
 	MetadataError,
 	type Page,
 	type ProviderReference,
+	type SourceEpisode,
 	type WorkDetails,
 	type WorkRelation,
 	type WorkSummary,
@@ -124,6 +125,14 @@ function summary(
 		unavailableFields: ["status", "nextAiringEpisode", "airingSeason"],
 	};
 }
+function airDate(value: string | null | undefined): string | null {
+	if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+	const date = new Date(value);
+	return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value)
+		? value
+		: null;
+}
+
 export class BangumiProvider implements MetadataProvider {
 	readonly capabilities = {
 		key: "bangumi",
@@ -134,7 +143,7 @@ export class BangumiProvider implements MetadataProvider {
 		relations: true,
 		airing: false,
 		streamingLinks: false,
-		canonicalEpisodes: false,
+		canonicalEpisodes: true,
 		titleRoles: ["native", "chinese", "romaji", "english"],
 	} as const;
 	constructor(private readonly client: BangumiMetadataApi) {}
@@ -205,6 +214,58 @@ export class BangumiProvider implements MetadataProvider {
 			});
 		return Number(reference.id);
 	}
+	async episodes(reference: ProviderReference, signal: AbortSignal) {
+		const id = this.id(reference);
+		const rows = await this.read(() => this.client.episodes(id, signal));
+		const ids = new Set<number>();
+		const duplicates = new Set<number>();
+		const numbers = new Set<number>();
+		for (const row of rows) {
+			if (row.subject_id !== undefined && row.subject_id !== id)
+				throw new MetadataError({
+					code: "invalid-response",
+					message: "Bangumi returned episodes for a different work.",
+					retryAt: null,
+				});
+			if (ids.has(row.id)) duplicates.add(row.id);
+			ids.add(row.id);
+		}
+		const items = new Map<number, SourceEpisode>();
+		for (const row of rows) {
+			// ep is relative to this subject. sort may continue numbering from an earlier season.
+			const number = row.ep;
+			if (number === undefined || !Number.isSafeInteger(number) || number < 1)
+				continue;
+			if (numbers.has(number) || duplicates.has(row.id)) {
+				items.delete(number);
+				numbers.add(number);
+				continue;
+			}
+			numbers.add(number);
+			const titles: SourceEpisode["titles"] = [];
+			if (row.name?.trim())
+				titles.push({ kind: "native", language: null, value: row.name.trim() });
+			if (row.name_cn?.trim())
+				titles.push({
+					kind: "alias",
+					language: "zh",
+					value: row.name_cn.trim(),
+				});
+			items.set(number, {
+				id: String(row.id),
+				number,
+				sort: row.sort ?? null,
+				titles,
+				description: row.desc?.trim() || null,
+				durationSeconds:
+					row.duration_seconds && row.duration_seconds > 0
+						? row.duration_seconds
+						: null,
+				airDate: airDate(row.airdate),
+			});
+		}
+		return { data: [...items.values()].sort((a, b) => a.number - b.number) };
+	}
 	async get(reference: ProviderReference, signal: AbortSignal) {
 		const id = this.id(reference);
 		const raw = await this.read(() => this.client.get(id, signal));
@@ -235,7 +296,7 @@ export class BangumiProvider implements MetadataProvider {
 			averageScore:
 				raw.rating.score > 0 ? Math.round(raw.rating.score * 10) : null,
 			streamingEpisodes: [],
-			episodeCatalog: "unavailable",
+			episodeCatalog: "available",
 			siteUrl: `https://bgm.tv/subject/${raw.id}`,
 			providerUpdatedAt: null,
 			unavailableFields: [
@@ -248,7 +309,6 @@ export class BangumiProvider implements MetadataProvider {
 				"genres",
 				"studios",
 				"streamingEpisodes",
-				"episodeCatalog",
 			],
 		};
 		return { data };

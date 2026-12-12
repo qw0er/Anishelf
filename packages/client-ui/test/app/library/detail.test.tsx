@@ -717,3 +717,56 @@ test("the card play link opens the next episode chooser through the detail route
 		expect(screen.getByTestId("location").textContent).not.toContain("play="),
 	);
 });
+
+test("episode titles decorate available and missing rows without changing custom labels or creating future slots", async () => {
+	const detail = animeFixture();
+	const second = detail.episodes[1];
+	if (!second) throw new Error("Missing episode");
+	second.label = "My correction";
+	mockAnime(detail);
+	const fallback = requiredFetch(fetcher.getMockImplementation());
+	const url = "/api/metadata/metadata-work-1/episodes";
+	fetcher.mockImplementation(async (input, init) => {
+		if (String(input).startsWith(url))
+			return json({
+				snapshotId: "episodes",
+				fetchedAt: 1,
+				stale: true,
+				refreshing: false,
+				refreshError: {
+					code: "unavailable",
+					message: "Offline",
+					retryAt: null,
+				},
+				data: {
+					unavailable: false,
+					items: [1, 2, 3, 4].map((number) => ({
+						number,
+						title: `Title ${number}`,
+						originalTitle: null,
+						description: null,
+						durationSeconds: null,
+						airDate: null,
+					})),
+				},
+			});
+		if (String(input) === "/api/catalog/works/work-1/refresh")
+			return json(detail);
+		return fallback(input, init);
+	});
+	renderApp("/anime/work-1");
+	await screen.findByRole("button", { name: "Play: Episode 1 · Title 1" });
+	expect(screen.getByRole("heading", { name: "My correction" })).toBeTruthy();
+	expect(
+		screen.getByRole("heading", { name: "Episode 3 · Title 3" }),
+	).toBeTruthy();
+	expect(screen.queryByText(/Title [24]/)).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Refresh metadata" }));
+	await waitFor(() =>
+		expect(
+			fetcher.mock.calls.some(
+				([input]) => String(input) === `${url}?refresh=true`,
+			),
+		).toBe(true),
+	);
+});

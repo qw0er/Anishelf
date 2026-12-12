@@ -4,6 +4,7 @@ import type {
 	ArtworkAsset,
 	ArtworkStatus,
 	CachedMetadata,
+	EpisodeCatalog,
 	MetadataSnapshot,
 	MetadataTitle,
 	Page,
@@ -28,6 +29,10 @@ export {
 	workTitle,
 } from "./domain/model.js";
 export interface MetadataApi {
+	episodes(
+		reference: WorkReference,
+		options?: ReadOptions,
+	): Promise<CachedMetadata<EpisodeCatalog>>;
 	providers(): {
 		key: string;
 		name: string;

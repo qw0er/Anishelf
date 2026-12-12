@@ -72,7 +72,7 @@ The primary database (`anishelf.sqlite`, WAL mode) stores only **29 durable busi
 | --- | --- |
 | `media_inspections` | Memory-first LRU (**5,000** entries) backed by `cache.sqlite` (orphan cleanup + **50,000-row** safety-net cap). Read hits do not write `accessed_at` back to SQLite |
 | `metadata_artwork` | Paired with `<cacheDir>/metadata-artwork/` (WebP, up to 600px covers and 1,440px banners, **256 MiB** disk LRU + **24 MiB** bounded in-memory hot-read LRU with 2 MiB max entry). Disk LRU order is maintained in memory without per-read SQLite writes |
-| `metadata_snapshots` | Cached `detail` and `relations` provider snapshots (unpinned capped at **2,000 rows** LRU; `accessed_at` flushed every **5 min** + shutdown). Rebuilt on demand from the provider if `cache.sqlite` is cleared |
+| `metadata_snapshots` | Cached `detail`, `relations` and `episodes` provider snapshots (unpinned capped at **2,000 rows** LRU; `accessed_at` flushed every **5 min** + shutdown). Rebuilt on demand from the provider if `cache.sqlite` is cleared |
 | `metadata_works` | Memory-first (`Map`) shared work summary index backed by `cache.sqlite`. If cleared, catalog queries serve placeholder summaries and trigger background/on-demand refresh |
 | `tracking_list_snapshots` | Memory-first (`Map`) snapshot per provider account backed by `cache.sqlite`. Refreshed in the background after **15 minutes** or rebuilt on the next sync after cache clear |
 | `catalog_review_results` | JSON `IdentificationResult` payloads keyed by review ID. `proposals` are stripped once a review is decided (`confirmed`/`rejected`) |

@@ -2,6 +2,7 @@ export { metadataProvidersQuery } from "../../../shared/api/metadata-providers.j
 export { resolveMetadataReference } from "./api.js";
 export {
 	airingQuery,
+	episodesQuery,
 	identificationQuery,
 	metadataDetailQuery,
 	metadataSearchQuery,

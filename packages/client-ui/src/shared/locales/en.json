@@ -605,7 +605,7 @@
 		"unknownTotal": "The total episode count is unknown. Only confirmed episodes are listed.",
 		"episodeNumberingInfo": "About episode numbering",
 		"reviewCandidatesInfo": "About files needing review",
-		"countDerived": "Numbered slots use the known provider count; they are not provider episode titles.",
+		"countDerived": "Episode numbers follow the known episode count. Titles appear when a matching episode is available.",
 		"noEpisodes": "No confirmed episodes.",
 		"regular": "Regular episodes",
 		"special": "Specials",

@@ -130,6 +130,7 @@ async function project(snapshot: Snapshot) {
 		// The real Bangumi protocol accepts anime (type 2) only, before adapter projection.
 		if (entry.data.type !== 2) continue;
 		const provider = new BangumiProvider({
+			episodes: unavailable,
 			get: async () =>
 				({
 					...entry.data,
@@ -161,6 +162,7 @@ async function project(snapshot: Snapshot) {
 		capabilities: [
 			ani.capabilities,
 			new BangumiProvider({
+				episodes: unavailable,
 				get: unavailable,
 				search: unavailable,
 				relations: unavailable,

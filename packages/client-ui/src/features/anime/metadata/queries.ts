@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { boundedSignal } from "../../../shared/api/queries.js";
 import {
 	getAiring,
+	getEpisodes,
 	getIdentificationStatus,
 	getRelations,
 	metadataDetail,
@@ -50,6 +51,15 @@ export const identificationQuery = (scope: string) =>
 		refetchInterval: (query) => (query.state.data?.running ? 1500 : 60_000),
 	});
 
+export const episodesQuery = (id: string, refresh = false) =>
+	queryOptions({
+		queryKey: ["metadata-episodes", id],
+		queryFn: ({ signal }) =>
+			getEpisodes(id, refresh, { signal: boundedSignal(signal, 90000) }),
+		staleTime: refresh ? 0 : 60000,
+		retry: false,
+		refetchInterval: (query) => (query.state.data?.refreshing ? 2000 : false),
+	});
 export const airingQuery = (id: string) =>
 	infiniteQueryOptions({
 		queryKey: ["metadata-airing", id],

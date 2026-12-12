@@ -103,7 +103,10 @@ export const MetadataDetailsResponseSchema = envelope(
 		streamingEpisodes: Type.Array(
 			Type.Object({ title: text, url: text, site: text, thumbnail: text }),
 		),
-		episodeCatalog: Type.Literal("unavailable"),
+		episodeCatalog: Type.Union([
+			Type.Literal("available"),
+			Type.Literal("unavailable"),
+		]),
 	}),
 );
 export const MetadataRelationsResponseSchema = envelope(
@@ -122,6 +125,21 @@ export const MetadataRelationsResponseSchema = envelope(
 			}),
 		]),
 	),
+);
+export const MetadataEpisodesResponseSchema = envelope(
+	Type.Object({
+		unavailable: Type.Boolean(),
+		items: Type.Array(
+			Type.Object({
+				number: Type.Integer({ minimum: 1 }),
+				title: text,
+				originalTitle: text,
+				description: text,
+				durationSeconds: integer,
+				airDate: text,
+			}),
+		),
+	}),
 );
 export const MetadataAiringResponseSchema = envelope(
 	page(

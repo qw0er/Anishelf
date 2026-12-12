@@ -2,11 +2,13 @@ import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { detailFreshnessMs, metadataDefaults as policy } from "../defaults.js";
 import {
+	type EpisodeSource,
 	MetadataError,
 	type MetadataSnapshot,
 	type ProviderReference,
 	type ReadOptions,
 	type SearchRequest,
+	type SourceEpisodeCatalog,
 	type WorkDetails,
 } from "../domain/source-model.js";
 import type {
@@ -178,6 +180,44 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			options,
 			(signal) => provider.relations(reference, page, perPage, signal),
 			() => policy.relationsFreshMs,
+		);
+	}
+	episodes(
+		origin: ProviderReference,
+		providerKey: string,
+		resolve: (signal: AbortSignal) => Promise<EpisodeSource | null>,
+		options: ReadOptions,
+	) {
+		const provider = this.providerMap.get(providerKey);
+		if (!provider?.capabilities.canonicalEpisodes || !provider.episodes)
+			throw this.invalid("Provider does not supply an episode catalog.");
+		const load = provider.episodes.bind(provider);
+		return this.cache.read<SourceEpisodeCatalog>(
+			provider,
+			"episodes",
+			{ origin: workKey(origin), verification: policy.nameVerificationVersion },
+			options,
+			async (signal) => {
+				const source = await resolve(signal);
+				if (!source) return { data: { source: null, items: [] } };
+				const { data: items } = await load(source.reference, signal);
+				this.options.logger.debug(
+					{
+						event: "metadata.episodes_loaded",
+						provider: providerKey,
+						count: items.length,
+						crossSource: providerKey !== origin.provider,
+					},
+					"Loaded numbered regular episodes.",
+				);
+				return { data: { source, items } };
+			},
+			(data) => {
+				if (!data.items.length) return policy.emptyEpisodesFreshMs;
+				return this.current(origin)?.data.status === "FINISHED"
+					? policy.finishedEpisodesFreshMs
+					: policy.episodesFreshMs;
+			},
 		);
 	}
 	airing(

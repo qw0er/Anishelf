@@ -34,7 +34,7 @@ const cacheSchema = `
 	CREATE TABLE IF NOT EXISTS metadata_snapshots (
 		id TEXT PRIMARY KEY NOT NULL,
 		key TEXT NOT NULL,
-		kind TEXT NOT NULL CHECK(kind IN ('search', 'detail', 'relations', 'airing')),
+		kind TEXT NOT NULL CHECK(kind IN ('search', 'detail', 'relations', 'airing', 'episodes')),
 		fetched_at INTEGER NOT NULL,
 		expires_at INTEGER NOT NULL,
 		accessed_at INTEGER NOT NULL,

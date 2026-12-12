@@ -370,7 +370,7 @@ export class WorkCorrespondenceService {
 	): WorkDetails["reference"] | null {
 		const current = this.source.current(reference);
 		return current
-			? this.trackingPeer(this.cached(current, [targetProvider])[0])
+			? this.alignedPeer(this.cached(current, [targetProvider])[0])
 			: null;
 	}
 
@@ -402,7 +402,7 @@ export class WorkCorrespondenceService {
 			const matches = await this.verify(work, { signal }, { timeoutMs }, [
 				targetProvider,
 			]);
-			return this.trackingPeer(matches[0]);
+			return this.alignedPeer(matches[0]);
 		} catch (err) {
 			options?.signal?.throwIfAborted();
 			this.logger?.debug(
@@ -419,8 +419,8 @@ export class WorkCorrespondenceService {
 	}
 
 	/** A verified work match can still use different episode numbering. */
-	private trackingPeer(
-		match: VerifiedCorrespondence | undefined,
+	alignedPeer(
+		match: Pick<VerifiedCorrespondence, "own" | "peer"> | undefined,
 	): WorkDetails["reference"] | null {
 		if (!match) return null;
 		const { reference: own, episodeCount } = match.own.data;
@@ -440,11 +440,11 @@ export class WorkCorrespondenceService {
 		) {
 			this.logger?.trace(
 				{
-					event: "metadata.tracking_episode_numbering_unverified",
+					event: "metadata.episode_numbering_unverified",
 					source: workKey(own),
 					target: workKey(peer),
 				},
-				"Verified metadata match needs a manual tracking binding for episode numbering.",
+				"Work match does not establish aligned episode numbering.",
 			);
 			return null;
 		}

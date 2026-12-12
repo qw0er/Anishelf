@@ -459,7 +459,7 @@
 			"CANCELLED": "已取消",
 			"HIATUS": "暂停放送"
 		},
-		"countDerived": "编号位置基于来源提供的已知集数，并非来源的剧集标题。",
+		"countDerived": "剧集编号基于已知集数。匹配到单集元数据时显示标题。",
 		"versionHint": "选择可用的来源。发布信息来自文件名，不能用于确定浏览器兼容性。",
 		"multiEpisode": "此文件对应多集，打开时使用正常的时间线。",
 		"identificationLoadFailed": "无法加载文件识别信息，仍可播放。",

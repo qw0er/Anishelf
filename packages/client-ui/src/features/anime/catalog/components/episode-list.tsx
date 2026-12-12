@@ -40,6 +40,7 @@ export function EpisodeList({
 	const totalCount = work.episodeCount ?? episodes.length;
 	return (
 		<EpisodeRows
+			metadataId={data.metadata.data.reference.id}
 			episodes={episodes}
 			workKey={workKey}
 			workTitle={work.displayTitle}

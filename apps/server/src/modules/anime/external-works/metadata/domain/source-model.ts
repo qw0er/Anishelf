@@ -35,6 +35,23 @@ export interface WorkDetails
 	providerUpdatedAt: number | null;
 }
 export type WorkRelation = ProjectRelation<WorkSummary>;
+export interface SourceEpisode {
+	id: string;
+	number: number;
+	sort: number | null;
+	titles: import("./model.js").MetadataTitle[];
+	description: string | null;
+	durationSeconds: number | null;
+	airDate: string | null;
+}
+export interface EpisodeSource {
+	reference: ProviderReference;
+	signature: string | null;
+}
+export interface SourceEpisodeCatalog {
+	source: EpisodeSource | null;
+	items: SourceEpisode[];
+}
 export interface AiringEpisode {
 	id: string;
 	episode: number;
@@ -61,6 +78,6 @@ export interface ProviderCapabilities {
 	relations: boolean;
 	airing: boolean;
 	streamingLinks: boolean;
-	canonicalEpisodes: false;
+	canonicalEpisodes: boolean;
 	titleRoles?: readonly TitleDisplayPreference[];
 }

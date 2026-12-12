@@ -33,6 +33,7 @@ export function MetadataSourceSettings() {
 						"catalog",
 						"metadata-search",
 						"metadata-detail",
+						"metadata-episodes",
 						"metadata-relations",
 					].includes(String(query.queryKey[0])),
 			});

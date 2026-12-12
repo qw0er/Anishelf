@@ -9,6 +9,7 @@ import {
 	BangumiError,
 	type BangumiMetadataApi,
 	type BangumiSubject,
+	episodeSchema,
 	relationsSchema,
 	searchSchema,
 	subjectSchema,
@@ -48,12 +49,6 @@ const collectionSchema = Type.Object({
 			),
 		}),
 	),
-});
-const episodeSchema = Type.Object({
-	id: positiveId,
-	type: Type.Literal(0),
-	ep: Type.Optional(Type.Number()),
-	subject_id: Type.Optional(positiveId),
 });
 const episodeCollectionSchema = Type.Object({
 	episode: episodeSchema,

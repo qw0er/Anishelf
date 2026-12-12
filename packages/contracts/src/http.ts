@@ -118,6 +118,9 @@ export type MetadataDetailsResponse = Static<
 export type MetadataRelationsResponse = Static<
 	typeof schemas.MetadataRelationsResponseSchema
 >;
+export type MetadataEpisodesResponse = Static<
+	typeof schemas.MetadataEpisodesResponseSchema
+>;
 export type MetadataAiringResponse = Static<
 	typeof schemas.MetadataAiringResponseSchema
 >;

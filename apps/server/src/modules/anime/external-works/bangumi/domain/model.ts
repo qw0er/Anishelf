@@ -65,7 +65,24 @@ export class BangumiError extends Error {
 		this.name = "BangumiError";
 	}
 }
+const optionalText = Type.Optional(Type.Union([Type.String(), Type.Null()]));
+export const episodeSchema = Type.Object({
+	id: subjectId,
+	type: Type.Literal(0),
+	ep: Type.Optional(Type.Number()),
+	sort: Type.Optional(Type.Number()),
+	subject_id: Type.Optional(subjectId),
+	name: optionalText,
+	name_cn: optionalText,
+	desc: optionalText,
+	airdate: optionalText,
+	duration_seconds: Type.Optional(Type.Integer()),
+});
 export interface BangumiMetadataApi {
+	episodes(
+		subjectId: number,
+		signal: AbortSignal,
+	): Promise<Static<typeof episodeSchema>[]>;
 	search(
 		query: string,
 		page: number,

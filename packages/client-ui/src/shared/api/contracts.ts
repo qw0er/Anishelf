@@ -38,6 +38,7 @@ export type {
 	MediaAsset,
 	MetadataAiringResponse,
 	MetadataDetailsResponse,
+	MetadataEpisodesResponse,
 	MetadataProvidersResponse,
 	MetadataRelationsResponse,
 	MetadataSearchResponse,

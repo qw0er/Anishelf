@@ -1,11 +1,18 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import pino from "pino";
 import { expect, test, vi } from "vitest";
+import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
+import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
 	ProviderCapabilities,
 	WorkDetails,
 } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type {
+	MetadataProvider,
 	OfflineCorrespondenceLookup,
 	SourceMetadataApi,
 } from "../../../../src/modules/anime/external-works/metadata/ports.js";
@@ -265,4 +272,92 @@ test("falls back to live search when offline mapping points to a mismatched work
 	expect(matches).toHaveLength(1);
 	expect(matches[0]?.peer.data.reference.id).toBe("400602");
 	expect(search).toHaveBeenCalled();
+});
+
+test("AniList episode titles require verified numbering, survive restart and stop on conflicting evidence", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "anishelf-episode-proof-"));
+	const anime = work("anilist", "154587");
+	const peer = work("bangumi", "400602");
+	const episodes = vi.fn<NonNullable<MetadataProvider["episodes"]>>(
+		async () => ({
+			data: [
+				{
+					number: 1,
+					sort: 13,
+					id: "999",
+					titles: [{ kind: "native", value: "First Light", language: null }],
+					description: null,
+					airDate: null,
+					durationSeconds: null,
+				},
+			],
+		}),
+	);
+	const search = vi.fn<MetadataProvider["search"]>();
+	const providers: MetadataProvider[] = [anime, peer].map((item) => ({
+		capabilities: {
+			...capabilities(item.reference.provider),
+			canonicalEpisodes: item === peer,
+		},
+		get: async () => ({ data: item }),
+		search,
+		relations: vi.fn(),
+		airing: vi.fn(),
+		...(item === peer ? { episodes } : {}),
+	}));
+	let offset = 0;
+	let database = ApplicationDatabase.open(dir);
+	const build = () =>
+		createMetadataModule({
+			store: database.metadata,
+			dataDir: dir,
+			logger: pino({ enabled: false }),
+			providers,
+			defaultProvider: "anilist",
+			artworkHosts: [],
+			offlineMappings: {
+				lookup: (reference) => ({
+					conflicted: false,
+					candidates: [
+						{
+							id: reference.provider === "anilist" ? "400602" : "154587",
+							datasets: ["bangumi-ext-linker"],
+							hopCount: 1,
+							episodeOffset: offset,
+						},
+					],
+				}),
+			},
+		});
+	let metadata = await build();
+	try {
+		const reference = metadata.resolveReference("anilist:anime:154587");
+		const first = await metadata.episodes(reference);
+		expect(first.data.items[0]?.title).toBe("First Light");
+		expect(episodes).toHaveBeenCalledWith(
+			peer.reference,
+			expect.any(AbortSignal),
+		);
+		await metadata.close();
+		database.close();
+		database = ApplicationDatabase.open(dir);
+		metadata = await build();
+		expect(await metadata.episodes(reference, { cachedOnly: true })).toEqual(
+			first,
+		);
+		offset = 12;
+		expect((await metadata.episodes(reference)).data).toEqual({
+			unavailable: true,
+			items: [],
+		});
+		expect(
+			(await metadata.episodes(reference, { refresh: true })).data.items,
+		).toEqual([]);
+		expect(episodes).toHaveBeenCalledTimes(1);
+		expect(search).not.toHaveBeenCalled();
+	} finally {
+		await metadata.close();
+		database.close();
+		await rm(dir, { recursive: true, force: true });
+	}
 });

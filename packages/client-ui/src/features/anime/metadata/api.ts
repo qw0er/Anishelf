@@ -3,6 +3,7 @@ import type {
 	IdentificationStatusResponse,
 	MetadataAiringResponse,
 	MetadataDetailsResponse,
+	MetadataEpisodesResponse,
 	MetadataRelationsResponse,
 	MetadataSearchResponse,
 } from "../../../shared/api/contracts.js";
@@ -40,6 +41,17 @@ export const getIdentificationStatus = (
 ): Promise<IdentificationStatusResponse> =>
 	request("/api/anime/identification", "GET", options);
 
+export function getEpisodes(
+	id: string,
+	refresh: boolean,
+	options: RequestOptions,
+): Promise<MetadataEpisodesResponse> {
+	return request(
+		`/api/metadata/${encodeURIComponent(id)}/episodes${refresh ? "?refresh=true" : ""}`,
+		"GET",
+		options,
+	);
+}
 export const getAiring = (
 	id: string,
 	page: number,

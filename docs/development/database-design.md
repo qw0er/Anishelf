@@ -69,7 +69,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | --- | --- |
 | `media_inspections` | One JSON FFprobe result per scope/file, source version and format version; fronted by a 5,000-entry memory-first LRU |
 | `metadata_artwork` | Scalar asset attributes, nonnegative size and LRU metadata paired with `<cacheDir>/metadata-artwork/` and a 24 MiB hot-read memory LRU |
-| `metadata_snapshots` | Cached `detail` and `relations` provider snapshots (`search` and `airing` live purely in memory; `metadata_pins` lives purely in memory) |
+| `metadata_snapshots` | Cached `detail`, `relations` and `episodes` provider snapshots (`search` and `airing` live purely in memory; `metadata_pins` lives purely in memory) |
 | `metadata_works` | Memory-first (`Map`) shared work summary index with alias titles and current detail snapshot reference |
 | `tracking_list_snapshots` | Memory-first (`Map`) per-account remote viewing list snapshot in JSON |
 | `catalog_review_results` | JSON `IdentificationResult` payloads keyed by review ID (`proposals` stripped once decided) |

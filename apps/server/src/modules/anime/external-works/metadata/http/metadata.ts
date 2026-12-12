@@ -1,6 +1,7 @@
 import {
 	MetadataAiringResponseSchema,
 	MetadataDetailsResponseSchema,
+	MetadataEpisodesResponseSchema,
 	MetadataPageQuerySchema,
 	MetadataProvidersResponseSchema,
 	MetadataReferenceParamsSchema,
@@ -110,6 +111,28 @@ export function registerMetadataRoutes(
 					Number(request.query.perPage ?? 25),
 					{ signal },
 				),
+			);
+		},
+	);
+	app.get(
+		"/api/metadata/:id/episodes",
+		{
+			schema: {
+				params: MetadataReferenceParamsSchema,
+				querystring: Type.Object(
+					{ refresh: Type.Optional(Type.Literal("true")) },
+					{ additionalProperties: false },
+				),
+				response: { 200: MetadataEpisodesResponseSchema },
+			},
+		},
+		async (request, reply) => {
+			reply.header("Cache-Control", "no-store");
+			return withRequestSignal(request, reply, (signal) =>
+				metadata.episodes(reference(request.params), {
+					signal,
+					refresh: request.query.refresh === "true",
+				}),
 			);
 		},
 	);

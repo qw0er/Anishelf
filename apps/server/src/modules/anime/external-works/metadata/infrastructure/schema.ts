@@ -34,7 +34,7 @@ export const metadataSnapshots = sqliteTable(
 		id: text("id").primaryKey().notNull(),
 		key: text("key").notNull(),
 		kind: text("kind", {
-			enum: ["search", "detail", "relations", "airing"],
+			enum: ["search", "detail", "relations", "airing", "episodes"],
 		}).notNull(),
 		fetchedAt: integer("fetched_at").notNull(),
 		expiresAt: integer("expires_at").notNull(),
@@ -55,7 +55,7 @@ export const metadataSnapshots = sqliteTable(
 		),
 		check(
 			"metadata_snapshots_kind_0",
-			sql`${table.kind} IN ('search', 'detail', 'relations', 'airing')`,
+			sql`${table.kind} IN ('search', 'detail', 'relations', 'airing', 'episodes')`,
 		),
 		check(
 			"metadata_snapshots_failure_present_0",

@@ -78,7 +78,6 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
-| M08 | Read per-episode metadata and display episode titles on anime detail pages | Not started | Deferred | [Per-episode metadata and detail-page titles](#per-episode-metadata-m08); no active iteration assigned | — |
 | M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
 | M11 | View upcoming broadcast schedule across currently watching anime | Not started | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
 | M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
@@ -86,28 +85,7 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService` for W13, pending M13 consumers | 3.1.0 |
 | M15 | Change the metadata source of an existing library work | Not started | Optional | [Per-work metadata source changes](#per-work-metadata-source-changes-m15) | — |
 
-See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07).
-
-#### Per-episode Metadata (M08)
-
-Read per-episode titles, descriptions, durations and air dates according to source
-capabilities. The initial presentation displays episode titles on anime detail
-pages while retaining episode numbers; when a title is unavailable, preserve the
-existing episode label. Reading other episode fields does not require displaying
-them in the initial detail-page integration.
-
-Bangumi provides a formal episode catalog with episode identities and numbering.
-AniList provides limited streaming-episode titles and airing schedules, without a
-guaranteed reliable mapping between streaming titles and episode numbers. Treat
-missing fields and unsupported capabilities as unavailable rather than inventing
-values or assuming both sources provide equivalent episode data.
-
-Use confirmed work and episode associations when attaching metadata to local
-episodes. Uncertain correspondences remain unresolved; do not infer cross-source
-identity or numbering solely from similar titles. Cache available episode metadata
-and expose refresh status. Provider outages and refresh failures must preserve
-cached browsing and local playback, and metadata refresh must not overwrite manual
-associations or corrections.
+See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07) and [per-episode metadata](implemented-requirements.md#per-episode-metadata-m08).
 
 #### Anime Discovery (M10)
 

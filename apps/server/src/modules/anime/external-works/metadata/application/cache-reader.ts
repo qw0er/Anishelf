@@ -297,7 +297,7 @@ export class MetadataCacheReader {
 	snapshot(id: string): MetadataSnapshot {
 		this.lifetime.signal.throwIfAborted();
 		const entry = this.store(() => this.options.store.get(id));
-		if (!entry)
+		if (!entry || entry.kind === "episodes")
 			throw new MetadataError({
 				code: "not-found",
 				message: "Snapshot was not found.",

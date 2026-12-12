@@ -2,6 +2,7 @@ import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { MetadataArtworkReader } from "./application/artwork.js";
 import { MetadataEnrichmentPipeline } from "./application/enrichment.js";
+import { MetadataEpisodes } from "./application/episodes.js";
 import { MetadataIdentities } from "./application/identities.js";
 import { MetadataLibraryTitles } from "./application/library-titles.js";
 import { MetadataNameEnrichment } from "./application/name-enrichment.js";
@@ -108,6 +109,13 @@ export function createMetadataApplication(
 		snapshots,
 		enrichments,
 	);
+	const episodes = new MetadataEpisodes(
+		source,
+		identities,
+		correspondence,
+		titleDisplayPreference,
+		logger,
+	);
 	const libraryTitles = new MetadataLibraryTitles({
 		store,
 		...(logger ? { logger } : {}),
@@ -163,6 +171,7 @@ export function createMetadataApplication(
 		},
 		relations: async (...args) =>
 			titles.relations(await works.relations(...args)),
+		episodes: episodes.read.bind(episodes),
 		airing: works.airing.bind(works),
 		snapshot: (id) => {
 			const value = titles.snapshot(snapshots.snapshot(id));

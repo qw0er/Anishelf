@@ -150,6 +150,25 @@ async function withBangumiFixture<T>(
 				});
 			if (url.pathname === "/v0/users/fixture/collections")
 				return Response.json({ total: 0, limit: 50, offset: 0, data: [] });
+			if (
+				url.pathname === "/v0/episodes" &&
+				url.searchParams.get("subject_id") === String(fixtureWorkId)
+			)
+				return Response.json({
+					total: 2,
+					limit: 100,
+					offset: 0,
+					data: [
+						{
+							id: 101,
+							type: 0,
+							subject_id: fixtureWorkId,
+							ep: 1,
+							name: "First Light",
+						},
+						{ id: 102, type: 0, subject_id: fixtureWorkId, ep: 2, name: "" },
+					],
+				});
 			if (url.pathname !== `/v0/subjects/${fixtureWorkId}`)
 				return new Response(null, { status: 404 });
 			return Response.json({

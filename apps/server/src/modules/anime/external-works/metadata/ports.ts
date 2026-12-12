@@ -4,6 +4,7 @@ import type {
 	ArtworkAsset,
 	ArtworkStatus,
 	CachedMetadata,
+	EpisodeSource,
 	MetadataFailure,
 	MetadataSnapshot,
 	Page,
@@ -11,6 +12,8 @@ import type {
 	ProviderReference,
 	ReadOptions,
 	SearchRequest,
+	SourceEpisode,
+	SourceEpisodeCatalog,
 	WorkDetails,
 	WorkRelation,
 	WorkSummary,
@@ -20,6 +23,10 @@ export interface ProviderResult<T> {
 }
 export interface MetadataProvider {
 	readonly capabilities: ProviderCapabilities;
+	episodes?(
+		reference: ProviderReference,
+		signal: AbortSignal,
+	): Promise<ProviderResult<SourceEpisode[]>>;
 	resolveReference?(value: string): ProviderReference | null;
 	search(
 		query: string,
@@ -47,7 +54,7 @@ export interface MetadataProvider {
 export interface CacheEntry {
 	id: string;
 	key: string;
-	kind: "search" | "detail" | "relations" | "airing";
+	kind: "search" | "detail" | "relations" | "airing" | "episodes";
 	data: unknown;
 	fetchedAt: number;
 	expiresAt: number;
@@ -99,6 +106,12 @@ export interface MetadataArtwork {
 }
 
 export interface SourceMetadataApi {
+	episodes(
+		origin: ProviderReference,
+		providerKey: string,
+		resolve: (signal: AbortSignal) => Promise<EpisodeSource | null>,
+		options: ReadOptions,
+	): Promise<CachedMetadata<SourceEpisodeCatalog>>;
 	artworkEvidence(
 		data: WorkDetails,
 		kind: "cover" | "banner",

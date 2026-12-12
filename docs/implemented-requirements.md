@@ -178,6 +178,7 @@ qBittorrent is a separate capability (D01–D07).
 | M05 | Cache metadata so external outages do not prevent browsing or playback | Complete | — | [Cached browsing and playback during provider outages](#delivery-notes-m) | 0.3.0 |
 | M06 | Multiple independently selectable metadata providers | Complete | — | [Source selection and isolated identities](#delivery-notes-m) | 1.0.6 |
 | M07 | Preserve multilingual program titles, aliases and descriptions with language tags, original language and locale-independent IDs | Complete | — | Available provider language information and stable local identities; no invented translations | 0.3.0 |
+| M08 | Read per-episode metadata and display episode titles on anime detail pages | Complete | — | [Per-episode metadata](#per-episode-metadata-m08) | Unreleased |
 | M09 | Save a title display preference, including available Bangumi Chinese titles | Complete | — | [Title display preference](#title-display-preference-m09) | 1.4.2 |
 
 #### Delivery Notes (M)
@@ -186,7 +187,24 @@ qBittorrent is a separate capability (D01–D07).
 - **M02 / WI11:** Broadcast-plan improvements are complete: provider-announced future airtimes appear first, the next broadcast is highlighted, aired history is collapsed, and dates include the local weekday and time zone. Detail metadata supplies the next broadcast when schedule pages are incomplete. Cached plans remain visible; elapsed plans await refreshed confirmation. Unannounced dates are not estimated. **Release record:** 1.4.1 (broadcast-plan improvements).
 - **M03:** Default poster library, work details, episode/version playback and file-list location from available-version actions. **Release record:** 0.3.0; 1.0.6 (file location).
 - **M05:** Durable metadata/artwork caching, refresh/retry and retained snapshots during outages.
-- **M06:** **Delivered:** Independently selectable AniList/Bangumi search, persisted default source, isolated identities and source-specific Tracking availability. Cross-source linking and metadata composition are unsupported. **Release record:** 1.0.6 (partial); 1.4.2 (source-isolated identities; complete).
+- **M06:** **Delivered:** Independently selectable AniList/Bangumi search, persisted default source, isolated identities and source-specific Tracking availability. Verified supplemental titles preserve separate source identities. **Release record:** 1.0.6 (partial); 1.4.2 (source-isolated identities; complete).
+
+#### Per-episode Metadata (M08)
+
+Local and tracking-only detail pages show the episode number and preferred title
+for matched regular episodes, including aired episodes without files. Missing
+titles and unresolved matches keep the existing label. Custom labels take
+precedence. The episode catalog never creates local episodes, establishes airing
+progress, changes file associations or updates Tracking.
+
+Bangumi supplies original and Chinese titles, descriptions, durations and air
+dates when available. Only titles appear in the episode list. AniList works can
+use Bangumi episodes after work and numbering verification. Streaming link order
+and title similarity alone cannot establish an episode match. Specials, movies
+and non-aligned numbering remain outside this regular-episode catalog.
+
+The list remains usable while titles load. Manual metadata refresh also requests
+the episode catalog. Refresh failures retain cached titles and local playback.
 
 #### Title Display Preference (M09)
 

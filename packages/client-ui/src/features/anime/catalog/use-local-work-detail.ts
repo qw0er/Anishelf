@@ -11,6 +11,7 @@ import {
 	libraryReturnPath,
 } from "../../../shared/navigation.js";
 import {
+	episodesQuery,
 	metadataRefreshNoticeId,
 	reportMetadataRefresh,
 } from "../metadata/public.js";
@@ -49,6 +50,14 @@ export function useLocalWorkDetail(data: LocalWorkDetailResponse) {
 		},
 		mutationFn: () => refreshLocalWorkDetail(work.id, work.revision),
 		onSuccess: async (result) => {
+			if (episodes.some((episode) => episode.kind === "regular")) {
+				void client
+					.fetchQuery(episodesQuery(result.metadata.data.reference.id, true))
+					.catch((error) => {
+						if (!isRequestCancelled(error))
+							console.warn("Episode metadata refresh failed.");
+					});
+			}
 			reportMetadataRefresh(client, result.metadata, true);
 			await invalidateAnimeQueries(client, "info");
 		},

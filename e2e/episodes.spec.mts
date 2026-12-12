@@ -109,6 +109,9 @@ test("review drafts survive disclosure and work details support keyboard tabs", 
 
 	await page.setViewportSize({ width: 1100, height: 800 });
 	await confirmEpisode(page, sampleName, "1");
+	await expect(
+		page.getByRole("heading", { name: "Episode 1 · First Light" }),
+	).toBeVisible();
 	const related = page.getByRole("button", { name: "Related works" });
 	await expect(related).toBeVisible();
 	await page.setViewportSize({ width: 375, height: 720 });
@@ -260,7 +263,7 @@ test("resumes the last unfinished episode directly from its Library poster", asy
 	await signIn(page, "/review", backend.password);
 	await confirmEpisode(page, sampleName, "1");
 	await page
-		.getByRole("link", { name: "Play: Episode 1", exact: true })
+		.getByRole("link", { name: "Play: Episode 1 · First Light", exact: true })
 		.click();
 	const title = `${fixtureWork} — Episode 1`;
 	await waitForPlayer(page, title);
@@ -300,7 +303,7 @@ test("confirms episode associations, records a natural completion and plays the 
 	).toBeVisible();
 	await connectTracking(page, backend.origin);
 	await page
-		.getByRole("link", { name: "Play: Episode 1", exact: true })
+		.getByRole("link", { name: "Play: Episode 1 · First Light", exact: true })
 		.click();
 	const first = `${fixtureWork} — Episode 1`;
 	const second = `${fixtureWork} — Episode 2`;

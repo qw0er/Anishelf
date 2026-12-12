@@ -749,3 +749,98 @@ test("unlabelled English and romanized Wiki names are retained without guessing 
 		),
 	);
 });
+
+test("episode API shares a paged catalog, localizes on read and keeps the cache on failure", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "anishelf-episodes-"));
+	cleanup.push(() => rm(dir, { recursive: true, force: true }));
+	const db = ApplicationDatabase.openMemory();
+	cleanup.push(async () => db.close());
+	const rows = [
+		{
+			id: 1,
+			ep: 1,
+			sort: 13,
+			name: " Origin ",
+			name_cn: " 起点 ",
+			desc: " First ",
+			duration_seconds: 1440,
+			airdate: "2026-01-02",
+		},
+		{ id: 2, ep: 2, name: "Next", duration_seconds: 0, airdate: "2026-02-30" },
+		{ id: 3, ep: 3, name: "Duplicate" },
+		{ id: 4, ep: 3, name: "Ambiguous" },
+		{ id: 5, ep: 3.5, name: "Extra" },
+		{ id: 6, sort: 4, name: "Unknown" },
+		{ id: 7, ep: 5, name: "Repeated ID" },
+		{ id: 7, ep: 6, name: "Repeated ID" },
+	].map((row) => ({ ...row, type: 0, subject_id: 400602 }));
+	let failed = false;
+	const fetcher = vi.fn<typeof fetch>(async (input) => {
+		const url = new URL((input as Request).url);
+		expect(url.pathname).toBe("/v0/episodes");
+		expect(url.searchParams.get("type")).toBe("0");
+		if (failed) return new Response(null, { status: 503 });
+		const offset = Number(url.searchParams.get("offset"));
+		return Response.json({
+			total: rows.length,
+			limit: 4,
+			offset,
+			data: rows.slice(offset, offset + 4),
+		});
+	});
+	let language: "chinese" | "native" = "chinese";
+	const metadata = await createMetadataModule({
+		dataDir: dir,
+		store: db.metadata,
+		providers: [new BangumiProvider(client(fetcher))],
+		defaultProvider: "bangumi",
+		artworkHosts: [],
+		logger,
+		titleDisplayPreference: () => language,
+	});
+	cleanup.push(() => metadata.close());
+	const app = createHttpApp({
+		config: { host: "localhost", port: 80, publicOrigin: "http://localhost" },
+		logger,
+		metadata,
+	});
+	cleanup.push(() => app.close());
+	const ref = metadata.resolveReference("bangumi:anime:400602");
+	const url = `/api/metadata/${ref.id}/episodes`;
+	const [first, second] = await Promise.all([
+		app.inject({ url }),
+		app.inject({ url }),
+	]);
+	expect(first.statusCode).toBe(200);
+	expect(first.json()).toEqual(second.json());
+	expect(first.json().data).toEqual({
+		unavailable: false,
+		items: [
+			{
+				number: 1,
+				title: "起点",
+				originalTitle: "Origin",
+				description: "First",
+				durationSeconds: 1440,
+				airDate: "2026-01-02",
+			},
+			{
+				number: 2,
+				title: "Next",
+				originalTitle: "Next",
+				description: null,
+				durationSeconds: null,
+				airDate: null,
+			},
+		],
+	});
+	expect(fetcher).toHaveBeenCalledTimes(2);
+	language = "native";
+	const cached = await metadata.episodes(ref, { cachedOnly: true });
+	expect(cached.data.items[0]?.title).toBe("Origin");
+	failed = true;
+	const result = await app.inject({ url: `${url}?refresh=true` });
+	expect(result.json().data).toEqual(cached.data);
+	expect(result.json().refreshError).toMatchObject({ code: "unavailable" });
+	expect(fetcher).toHaveBeenCalledTimes(3);
+});

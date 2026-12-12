@@ -104,7 +104,18 @@ export interface WorkDetails extends WorkSummary {
 		thumbnail: string | null;
 	}[];
 	/** External links are not a canonical episode catalog. */
-	episodeCatalog: "unavailable";
+	episodeCatalog: "available" | "unavailable";
+}
+export interface EpisodeCatalog {
+	unavailable: boolean;
+	items: {
+		number: number;
+		title: string | null;
+		originalTitle: string | null;
+		description: string | null;
+		durationSeconds: number | null;
+		airDate: string | null;
+	}[];
 }
 export interface Page<T> {
 	/** The selected source does not supply this content capability. */

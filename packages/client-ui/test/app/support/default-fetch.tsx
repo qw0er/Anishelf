@@ -37,6 +37,15 @@ export const defaultAppFetch: typeof fetch = async (input, init) => {
 	if (path === "/api/catalog/file-reviews") return json([]);
 	if (path.startsWith("/api/catalog/reviews?"))
 		return json({ items: [], page: 1, perPage: 20, hasNextPage: false });
+	if (path.startsWith("/api/metadata/") && path.includes("/episodes"))
+		return json({
+			snapshotId: "episodes",
+			fetchedAt: 1,
+			stale: false,
+			refreshing: false,
+			refreshError: null,
+			data: { items: [], unavailable: true },
+		});
 	if (path.includes("/airing?"))
 		return json({
 			snapshotId: "airing",
