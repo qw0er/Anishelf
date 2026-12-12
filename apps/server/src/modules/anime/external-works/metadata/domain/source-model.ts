@@ -44,12 +44,12 @@ export interface SourceEpisode {
 	durationSeconds: number | null;
 	airDate: string | null;
 }
-export interface EpisodeSource {
+export interface SupplementSource {
 	reference: ProviderReference;
 	signature: string | null;
 }
 export interface SourceEpisodeCatalog {
-	source: EpisodeSource | null;
+	source: SupplementSource | null;
 	items: SourceEpisode[];
 }
 export interface AiringEpisode {

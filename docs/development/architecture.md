@@ -402,9 +402,26 @@ Changing an existing file to another source uses Review's explicit replacement
 confirmation and invalidates captured playback targets through the existing mapping
 revision checks.
 
-Descriptions, artwork, relations and airing schedules come from the work's source.
-Names are the sole exception: optional verification uses source-declared native,
-English or romaji names with corroborating release facts. The domain name
+Work descriptions, artwork, relations and airing schedules come from the work's
+source. Titles and regular episode catalogs can use verified supplemental data.
+
+`EnrichmentCoordinator` schedules cross-source reads for both capabilities.
+It considers verified peers first, checks which providers can supply the missing
+data and stops when the request is satisfied. Cached-only reads never start
+verification. `WorkCorrespondenceService` owns identity evidence, shared in-flight
+verification and episode alignment checks. Tracking uses the same verification
+service and retains its own binding rules.
+
+- `MetadataEnrichmentPipeline` runs work-level enrichers. `MetadataNameEnrichment`
+  declares missing title roles, merges aliases and records snapshot proofs.
+- `MetadataEpisodes` requests an independent single-provider plan. The primary
+  source takes precedence. Without primary support, the coordinator requires a
+  single capable alternative. Only the episode cache loader triggers verification.
+  Cache reads recheck source fingerprints and numbering before projection.
+  Loading titles alone never fetches an episode catalog.
+
+Verification uses source-declared native, English or romaji names with
+corroborating release facts. The domain name
 correspondence policy normalizes Unicode, punctuation, numeric ordinals, season
 labels and movie prefixes; it preserves meaningful numbers and guards explicit
 season, part, stage, promotional and finale scope. Numbered seasons may omit a
@@ -429,9 +446,9 @@ conflict or insufficient; multiple confirmed candidates are ambiguous. Debug
 `metadata.name_candidate_assessed` events expose reasons and matched-name counts.
 Truncated searches, stale data and provider failures leave source names unchanged.
 
-Verification uses bounded search/detail limits, a five-second foreground deadline
-and a 20-second background-enrichment budget. Verified names-only correspondence
-uses a bounded 10-minute process cache. Successful merged titles also persist in
+Verification uses bounded search and detail requests. The default foreground
+wait is five seconds. Shared verification has a 75-second budget and the process
+cache holds up to 500 verified correspondences for 24 hours. Successful merged titles also persist in
 the project Metadata cache with the `names-evidence-v2` policy version and both
 immutable source detail snapshot IDs. Current reads reject obsolete policy proofs
 or changed source evidence; historical snapshots remain intact. Cached provider

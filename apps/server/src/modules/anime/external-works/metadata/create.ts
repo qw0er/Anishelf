@@ -2,6 +2,7 @@ import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { MetadataArtworkReader } from "./application/artwork.js";
 import { MetadataEnrichmentPipeline } from "./application/enrichment.js";
+import { EnrichmentCoordinator } from "./application/enrichment-coordinator.js";
 import { MetadataEpisodes } from "./application/episodes.js";
 import { MetadataIdentities } from "./application/identities.js";
 import { MetadataLibraryTitles } from "./application/library-titles.js";
@@ -10,7 +11,6 @@ import { MetadataSearch } from "./application/search.js";
 import { MetadataSnapshots } from "./application/snapshots.js";
 import { SourceMetadataApplication } from "./application/source-metadata.js";
 import { MetadataTitles } from "./application/titles.js";
-import { WorkCorrespondenceService } from "./application/work-correspondence.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
 import {
@@ -90,11 +90,12 @@ export function createMetadataApplication(
 ): MetadataModule {
 	const identities = new MetadataIdentities(source, store, logger);
 	const titles = new MetadataTitles(titleDisplayPreference);
-	const correspondence = new WorkCorrespondenceService(source, logger, {
+	const coordinator = new EnrichmentCoordinator(source, logger, {
 		...(offlineMappings ? { offlineMappings } : {}),
 	});
+	const { correspondence } = coordinator;
 	const enrichments = new MetadataEnrichmentPipeline([
-		new MetadataNameEnrichment(correspondence),
+		new MetadataNameEnrichment(coordinator),
 	]);
 	const snapshots = new MetadataSnapshots(
 		source,
@@ -112,9 +113,8 @@ export function createMetadataApplication(
 	const episodes = new MetadataEpisodes(
 		source,
 		identities,
-		correspondence,
+		coordinator,
 		titleDisplayPreference,
-		logger,
 	);
 	const libraryTitles = new MetadataLibraryTitles({
 		store,

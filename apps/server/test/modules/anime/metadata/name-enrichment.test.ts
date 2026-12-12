@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { EnrichmentCoordinator } from "../../../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
 import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
-import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
@@ -100,7 +100,13 @@ function fixture() {
 			return found ? envelope(found) : null;
 		},
 	};
-	return { one, two, items, source, names: new MetadataNameEnrichment(source) };
+	return {
+		one,
+		two,
+		items,
+		source,
+		names: new MetadataNameEnrichment(new EnrichmentCoordinator(source)),
+	};
 }
 afterEach(() => vi.useRealTimers());
 test("exact, mutually unique evidence supplements only names in both directions", async () => {
@@ -595,9 +601,9 @@ test("evidence cache uses LRU eviction when exceeding maxEntries", async () => {
 			return found ? envelope(found) : null;
 		},
 	};
-	const names = new MetadataNameEnrichment(source, undefined, {
-		maxEntries: 4,
-	});
+	const names = new MetadataNameEnrichment(
+		new EnrichmentCoordinator(source, undefined, { maxEntries: 4 }),
+	);
 	await names.enrich(envelope(one1));
 	await names.enrich(envelope(one2));
 	expect(names.cached(envelope(one1)).data.titles).toContainEqual({
@@ -688,14 +694,16 @@ function threeProviderFixture() {
 			return found ? envelope(found) : null;
 		},
 	};
+	const coordinator = new EnrichmentCoordinator(source);
 	return {
 		one,
 		two,
 		three,
 		items,
 		source,
-		correspondence: new WorkCorrespondenceService(source),
-		names: new MetadataNameEnrichment(source),
+		coordinator,
+		correspondence: coordinator.correspondence,
+		names: new MetadataNameEnrichment(coordinator),
 	};
 }
 
@@ -996,7 +1004,7 @@ test("request-driven enrichment stops across four providers as soon as all reque
 			return found ? envelope(found) : null;
 		},
 	};
-	const names = new MetadataNameEnrichment(source);
+	const names = new MetadataNameEnrichment(new EnrichmentCoordinator(source));
 	const result = await names.enrich(
 		envelope(one),
 		{},
@@ -1028,7 +1036,7 @@ test("request-driven enrichment stops across four providers as soon as all reque
 	);
 });
 
-test("WorkCorrespondenceService.resolvePeers supports generic non-title capabilities with onPeerVerified and cache short-circuiting", async () => {
+test("EnrichmentCoordinator.resolvePeers supports generic non-title capabilities with onPeerVerified and cache short-circuiting", async () => {
 	const f = threeProviderFixture();
 	vi.spyOn(f.source, "providers").mockReturnValue([
 		{
@@ -1067,7 +1075,7 @@ test("WorkCorrespondenceService.resolvePeers supports generic non-title capabili
 	]);
 
 	let fetchedFrom: string | null = null;
-	await f.correspondence.resolvePeers(
+	await f.coordinator.resolvePeers(
 		envelope(f.one),
 		{},
 		{},
@@ -1089,7 +1097,7 @@ test("WorkCorrespondenceService.resolvePeers supports generic non-title capabili
 	vi.mocked(f.source.search).mockClear();
 	vi.mocked(f.source.get).mockClear();
 	let reusedFrom: string | null = null;
-	await f.correspondence.resolvePeers(
+	await f.coordinator.resolvePeers(
 		envelope(f.one),
 		{},
 		{},
@@ -1103,6 +1111,62 @@ test("WorkCorrespondenceService.resolvePeers supports generic non-title capabili
 		},
 	);
 	expect(reusedFrom).toBe("two");
+	expect(f.source.search).not.toHaveBeenCalled();
+	expect(f.source.get).not.toHaveBeenCalled();
+});
+
+const catalogPolicy = {
+	capability: "episodes",
+	canSupply: (provider: ProviderCapabilities) => provider.canonicalEpisodes,
+	eligible: (item: WorkDetails) => !!item.episodeCount,
+	alignedEpisodes: true,
+};
+
+test("catalog planning reuses title verification lazily and rejects changed evidence", async () => {
+	const f = threeProviderFixture();
+	const providers = f.source.providers();
+	vi.spyOn(f.source, "providers").mockReturnValue(
+		providers.map((provider) => ({
+			...provider,
+			canonicalEpisodes: provider.key === "two",
+		})),
+	);
+	const plan = f.coordinator.plan(f.one.reference, catalogPolicy);
+	if (!plan) throw new Error("Expected a single catalog provider");
+	expect(f.source.search).not.toHaveBeenCalled();
+	expect(f.source.get).not.toHaveBeenCalled();
+	await f.names.enrich(envelope(f.one), {}, {}, { titles: ["chinese"] });
+	vi.mocked(f.source.search).mockClear();
+	vi.mocked(f.source.get).mockClear();
+	const result = await plan.resolve(new AbortController().signal);
+	if (!result) throw new Error("Expected verified catalog evidence");
+	expect(result.reference).toEqual(f.two.reference);
+	expect(plan.accepts(result, () => true)).toBe(true);
+	f.two.year = 1990;
+	expect(plan.accepts(result, () => true)).toBe(false);
+	expect(f.source.search).not.toHaveBeenCalled();
+	expect(f.source.get).not.toHaveBeenCalled();
+});
+
+test("single-provider plans prefer the work source and refuse ambiguous alternatives without requests", async () => {
+	const f = threeProviderFixture();
+	const providers = f.source.providers().map((provider) => ({
+		...provider,
+		canonicalEpisodes: provider.key !== "one",
+	}));
+	vi.spyOn(f.source, "providers").mockReturnValue(providers);
+	expect(f.coordinator.plan(f.one.reference, catalogPolicy)).toBeNull();
+	const plan = f.coordinator.plan(f.two.reference, catalogPolicy);
+	expect(await plan?.resolve(new AbortController().signal)).toEqual({
+		reference: f.two.reference,
+		signature: null,
+	});
+	expect(
+		plan?.accepts(
+			{ reference: f.three.reference, signature: null },
+			() => true,
+		),
+	).toBe(false);
 	expect(f.source.search).not.toHaveBeenCalled();
 	expect(f.source.get).not.toHaveBeenCalled();
 });

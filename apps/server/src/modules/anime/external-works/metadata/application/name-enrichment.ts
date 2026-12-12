@@ -1,4 +1,3 @@
-import type { Logger } from "pino";
 import { metadataDefaults } from "../defaults.js";
 import {
 	type CachedMetadata,
@@ -10,12 +9,10 @@ import {
 import type { CollaborationEvidence } from "../domain/project-document.js";
 import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
 import type { EnrichmentRequest, MetadataEnricher } from "./enrichment.js";
-import {
-	type CorrespondenceSource,
-	type CorrespondenceVerificationOptions,
-	type VerifiedCorrespondence,
-	type WorkCorrespondenceOptions,
-	WorkCorrespondenceService,
+import type { EnrichmentCoordinator } from "./enrichment-coordinator.js";
+import type {
+	CorrespondenceVerificationOptions,
+	VerifiedCorrespondence,
 } from "./work-correspondence.js";
 
 function missingTitleRoles(
@@ -39,31 +36,20 @@ function canSupplyAny(
 export class MetadataNameEnrichment implements MetadataEnricher {
 	readonly capability = "titles";
 	readonly policyVersion = metadataDefaults.nameVerificationVersion;
-	private readonly correspondence: WorkCorrespondenceService;
-
-	constructor(
-		source: WorkCorrespondenceService | CorrespondenceSource,
-		logger?: Logger,
-		options: WorkCorrespondenceOptions = {},
-	) {
-		this.correspondence =
-			source instanceof WorkCorrespondenceService
-				? source
-				: new WorkCorrespondenceService(source, logger, options);
-	}
+	constructor(private readonly coordinator: EnrichmentCoordinator) {}
 
 	handles(request: EnrichmentRequest): boolean {
 		return Boolean(request.titles?.length);
 	}
 
 	cached<T extends WorkSummary>(value: CachedMetadata<T>): CachedMetadata<T> {
-		const matches = this.correspondence.cached(value);
+		const matches = this.coordinator.correspondence.cached(value);
 		return matches.length ? this.mergeTitles(value, matches) : value;
 	}
 
 	/** Persist only a currently valid names-only proof, never just a copied alias list. */
 	proof(value: CachedMetadata<WorkDetails>): CollaborationEvidence | undefined {
-		const matches = this.correspondence.cached(value);
+		const matches = this.coordinator.correspondence.cached(value);
 		const first = matches[0];
 		if (!first) return undefined;
 		return {
@@ -84,13 +70,13 @@ export class MetadataNameEnrichment implements MetadataEnricher {
 		request?: EnrichmentRequest,
 	): Promise<CachedMetadata<T>> {
 		if (!request) {
-			await this.correspondence.verify(value, options, verification);
+			await this.coordinator.resolvePeers(value, options, verification);
 			return this.cached(value);
 		}
 		const requested = request.titles;
 		if (!requested?.length) return this.cached(value);
 
-		await this.correspondence.resolvePeers(value, options, verification, {
+		await this.coordinator.resolvePeers(value, options, verification, {
 			capability: this.capability,
 			missing: () =>
 				missingTitleRoles(this.cached(value).data.titles, requested),

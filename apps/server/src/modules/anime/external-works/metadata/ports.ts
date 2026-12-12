@@ -4,7 +4,6 @@ import type {
 	ArtworkAsset,
 	ArtworkStatus,
 	CachedMetadata,
-	EpisodeSource,
 	MetadataFailure,
 	MetadataSnapshot,
 	Page,
@@ -14,6 +13,7 @@ import type {
 	SearchRequest,
 	SourceEpisode,
 	SourceEpisodeCatalog,
+	SupplementSource,
 	WorkDetails,
 	WorkRelation,
 	WorkSummary,
@@ -105,11 +105,16 @@ export interface MetadataArtwork {
 	close(): Promise<void>;
 }
 
+export interface SupplementPlan {
+	readonly origin: ProviderReference;
+	readonly providerKey: string;
+	readonly verificationVersion: string;
+	resolve(signal: AbortSignal): Promise<SupplementSource | null>;
+}
+
 export interface SourceMetadataApi {
 	episodes(
-		origin: ProviderReference,
-		providerKey: string,
-		resolve: (signal: AbortSignal) => Promise<EpisodeSource | null>,
+		plan: SupplementPlan,
 		options: ReadOptions,
 	): Promise<CachedMetadata<SourceEpisodeCatalog>>;
 	artworkEvidence(

@@ -2,7 +2,6 @@ import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { detailFreshnessMs, metadataDefaults as policy } from "../defaults.js";
 import {
-	type EpisodeSource,
 	MetadataError,
 	type MetadataSnapshot,
 	type ProviderReference,
@@ -16,6 +15,7 @@ import type {
 	MetadataProvider,
 	MetadataStore,
 	SourceMetadataApi,
+	SupplementPlan,
 } from "../ports.js";
 import { MetadataCacheReader } from "./cache-reader.js";
 
@@ -182,12 +182,8 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 			() => policy.relationsFreshMs,
 		);
 	}
-	episodes(
-		origin: ProviderReference,
-		providerKey: string,
-		resolve: (signal: AbortSignal) => Promise<EpisodeSource | null>,
-		options: ReadOptions,
-	) {
+	episodes(plan: SupplementPlan, options: ReadOptions) {
+		const { origin, providerKey } = plan;
 		const provider = this.providerMap.get(providerKey);
 		if (!provider?.capabilities.canonicalEpisodes || !provider.episodes)
 			throw this.invalid("Provider does not supply an episode catalog.");
@@ -195,10 +191,10 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 		return this.cache.read<SourceEpisodeCatalog>(
 			provider,
 			"episodes",
-			{ origin: workKey(origin), verification: policy.nameVerificationVersion },
+			{ origin: workKey(origin), verification: plan.verificationVersion },
 			options,
 			async (signal) => {
-				const source = await resolve(signal);
+				const source = await plan.resolve(signal);
 				if (!source) return { data: { source: null, items: [] } };
 				const { data: items } = await load(source.reference, signal);
 				this.options.logger.debug(
