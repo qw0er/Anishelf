@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { test as base } from "@playwright/test";
+import { idMappingDefaults } from "../apps/server/src/modules/anime/external-works/id-mapping/defaults.js";
 
 const run = promisify(execFile);
 export const repository = fileURLToPath(new URL("../", import.meta.url));
@@ -73,7 +74,7 @@ export const test = base.extend<{
 				startBackend,
 			}: typeof import("../apps/server/src/app/bootstrap/start-backend.js") =
 				await import(entry.href);
-			const backend = await withBangumiFixture(media, () =>
+			const backend = await withExternalFixtures(media, () =>
 				startBackend({ env, listenPort: 0 }),
 			);
 			try {
@@ -132,16 +133,19 @@ async function generateMedia(
 	}
 }
 
-async function withBangumiFixture<T>(
+async function withExternalFixtures<T>(
 	media: MediaFixture,
 	start: () => Promise<T>,
 ) {
-	if (media !== "episodes") return start();
 	const fetch = globalThis.fetch;
 	// The backend captures fetch when constructing its provider clients.
 	globalThis.fetch = async (input, init) => {
 		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.origin === "https://api.bgm.tv") {
+		// Keep background imports deterministic and small for each fresh backend.
+		if (url.href === idMappingDefaults.anibridgeUrl) return Response.json({});
+		if (url.href === idMappingDefaults.bangumiExtLinkerUrl)
+			return Response.json([]);
+		if (media === "episodes" && url.origin === "https://api.bgm.tv") {
 			if (url.pathname === "/v0/me")
 				return Response.json({
 					id: 1,
