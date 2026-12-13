@@ -216,6 +216,9 @@ export function AnimeLibrary({
 									items={query.data.items}
 									viewingKnown={query.data.tracking?.fetchedAt != null}
 									librarySearch={location.search}
+									showWebLinks={
+										getClientRuntime().platform.updates.kind === "web"
+									}
 								/>
 							)}
 							<LibraryPagination

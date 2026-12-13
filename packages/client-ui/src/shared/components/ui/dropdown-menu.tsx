@@ -36,21 +36,30 @@ export function DropdownMenuContent({
 	children,
 	submenu = false,
 	container,
+	anchor,
+	finalFocus,
+	keepMounted = true,
 }: {
 	children: React.ReactNode;
 	submenu?: boolean;
 	container?: HTMLElement | null;
+	anchor?: Menu.Positioner.Props["anchor"];
+	finalFocus?: Menu.Popup.Props["finalFocus"];
+	keepMounted?: boolean;
 }) {
 	return (
-		<Menu.Portal keepMounted container={container}>
+		<Menu.Portal keepMounted={keepMounted} container={container}>
 			<Menu.Positioner
-				align={submenu ? "start" : "end"}
+				anchor={anchor}
+				align={submenu || anchor ? "start" : "end"}
+				positionMethod={anchor ? "fixed" : undefined}
 				side={submenu ? "right" : "bottom"}
 				sideOffset={4}
 				collisionBoundary={container ?? undefined}
 				className="z-50"
 			>
 				<Menu.Popup
+					finalFocus={finalFocus}
 					className={`min-w-48 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] overflow-y-auto rounded-xl border bg-popover p-1.5 text-popover-foreground backdrop-blur-xl shadow-lg outline-none ${submenu ? "w-72" : ""}`}
 				>
 					{children}

@@ -12,6 +12,7 @@ import {
 	CollapsibleTrigger,
 } from "../../../shared/components/ui/collapsible.js";
 import { SearchInputGroup } from "../../../shared/components/ui/input-group.js";
+import { RowMenuTarget } from "../../../shared/components/ui/row-actions-menu.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import {
 	SingleToggleGroup,
@@ -320,8 +321,10 @@ export function SubscriptionsPage() {
 						if (!sub) return null;
 						const work = managed.get(sub.workKey);
 						return (
-							<article
+							<RowMenuTarget
 								key={sub.workKey}
+								enabled={!membership.isPending}
+								as="article"
 								aria-label={title}
 								className="grid min-w-0 items-center gap-x-8 gap-y-3 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"
 							>
@@ -364,7 +367,7 @@ export function SubscriptionsPage() {
 										excludePending: membership.isPending,
 									}}
 								/>
-							</article>
+							</RowMenuTarget>
 						);
 					})}
 				</div>

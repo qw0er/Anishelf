@@ -14,6 +14,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "../../../shared/components/ui/dialog.js";
+import { DropdownMenuItem } from "../../../shared/components/ui/dropdown-menu.js";
+import {
+	RowActionsMenu,
+	useHasRowMenuTarget,
+} from "../../../shared/components/ui/row-actions-menu.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { getErrorTranslationKey } from "../../../shared/lib/error-translation.js";
 import { invalidateAnimeQueries } from "../../anime/public.js";
@@ -42,6 +47,7 @@ export function EpisodeDownloadAction({
 	episode: number;
 }) {
 	const { t } = useTranslation();
+	const hasRowMenu = useHasRowMenuTarget();
 	const client = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [manual, setManual] = useState<{
@@ -106,25 +112,72 @@ export function EpisodeDownloadAction({
 				title: t("acquisition.activity.retryFailed"),
 			}),
 	});
+	const actionDisabled = mutation.isPending || (query.isPending && !item);
+	const showTask = !!item || query.isError;
+	const manualTask =
+		item && canProvide && !incomplete
+			? { id: item.id, revision: item.revision }
+			: null;
+	const retryItem =
+		item && incomplete && item.canRetryAcquisition ? item : null;
+	function openTaskOrDownload() {
+		if (!showTask) {
+			mutation.mutate();
+			return;
+		}
+		setOpen(true);
+		console.info("[acquisition] Episode task details opened.", {
+			workKey,
+			episode,
+		});
+	}
 	return (
 		<>
-			{item && canProvide && !incomplete && (
+			{hasRowMenu && (
+				<RowActionsMenu>
+					<DropdownMenuItem
+						disabled={actionDisabled}
+						onClick={openTaskOrDownload}
+					>
+						<Download size={16} aria-hidden="true" />
+						{t(
+							showTask
+								? "acquisition.episode.viewTask"
+								: "acquisition.episode.downloadAction",
+						)}
+					</DropdownMenuItem>
+					{manualTask && (
+						<DropdownMenuItem onClick={() => setManual({ task: manualTask })}>
+							{t("acquisition.batch.provide")}
+						</DropdownMenuItem>
+					)}
+					{retryItem && (
+						<DropdownMenuItem
+							disabled={retry.isPending}
+							onClick={() =>
+								retry.mutate({ item: retryItem, kind: "acquisition" })
+							}
+						>
+							{t("actions.retry")}
+						</DropdownMenuItem>
+					)}
+				</RowActionsMenu>
+			)}
+			{manualTask && (
 				<Button
 					size="sm"
 					variant="ghost"
-					onClick={() =>
-						setManual({ task: { id: item.id, revision: item.revision } })
-					}
+					onClick={() => setManual({ task: manualTask })}
 				>
 					{t("acquisition.batch.provide")}
 				</Button>
 			)}
-			{item && incomplete && item.canRetryAcquisition && (
+			{retryItem && (
 				<Button
 					size="sm"
 					variant="ghost"
 					disabled={retry.isPending}
-					onClick={() => retry.mutate({ item, kind: "acquisition" })}
+					onClick={() => retry.mutate({ item: retryItem, kind: "acquisition" })}
 				>
 					{t("actions.retry")}
 				</Button>
@@ -132,22 +185,14 @@ export function EpisodeDownloadAction({
 			<Button
 				variant="ghost"
 				className="episode-primary-action min-w-0 justify-center px-3 tabular-nums max-sm:w-auto max-sm:max-w-32 max-sm:px-2"
-				disabled={mutation.isPending || (query.isPending && !item)}
+				disabled={actionDisabled}
 				aria-busy={mutation.isPending}
 				aria-label={
 					item
 						? `${t("acquisition.episode.taskLabel", { episode })}: ${activityStatus(item, t)}`
 						: t("acquisition.episode.downloadLabel", { episode })
 				}
-				onClick={() => {
-					if (item || query.isError) {
-						setOpen(true);
-						console.info("[acquisition] Episode task details opened.", {
-							workKey,
-							episode,
-						});
-					} else mutation.mutate();
-				}}
+				onClick={openTaskOrDownload}
 			>
 				{(attention || query.isError) && (
 					<TriangleAlert

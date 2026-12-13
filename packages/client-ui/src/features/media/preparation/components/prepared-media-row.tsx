@@ -7,6 +7,11 @@ import {
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
 import { Checkbox } from "../../../../shared/components/ui/checkbox.js";
+import { DropdownMenuItem } from "../../../../shared/components/ui/dropdown-menu.js";
+import {
+	RowActionsMenu,
+	RowMenuTarget,
+} from "../../../../shared/components/ui/row-actions-menu.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { formatDateTime } from "../../../../shared/lib/time.js";
 import { formatFileSize } from "../../../resources/public.js";
@@ -38,14 +43,37 @@ export function PreparedMediaRow({
 	onDelete(): void;
 }) {
 	const { t, i18n } = useTranslation();
+	const ready = item.status === "ready";
+	const deleteDisabled = busy || Boolean(item.deleteBlockedReason);
+	const sourcePath = `/files/${encodeURIComponent(item.fileId)}/locate`;
 	return (
-		<li
+		<RowMenuTarget
 			className={`grid items-center gap-x-3 gap-y-2 py-3 ${
 				selecting
 					? "grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto]"
 					: "grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]"
 			}`}
 		>
+			<RowActionsMenu>
+				{ready && (
+					<DropdownMenuItem render={<Link to={watchPath(item)} />}>
+						<Play size={16} className="fill-current" aria-hidden="true" />
+						{t("preparedMedia.watch")}
+					</DropdownMenuItem>
+				)}
+				<DropdownMenuItem render={<Link to={sourcePath} />}>
+					<FolderOpen size={16} aria-hidden="true" />
+					{t("preparedMedia.locate")}
+				</DropdownMenuItem>
+				<DropdownMenuItem
+					disabled={deleteDisabled}
+					variant="destructive"
+					onClick={onDelete}
+				>
+					<Trash2 size={16} aria-hidden="true" />
+					{t("preparedMedia.delete")}
+				</DropdownMenuItem>
+			</RowActionsMenu>
 			{selecting && (
 				<Checkbox
 					className="size-5 shrink-0"
@@ -53,7 +81,7 @@ export function PreparedMediaRow({
 						name: item.filename,
 					})}
 					checked={selected}
-					disabled={busy || !!item.deleteBlockedReason}
+					disabled={deleteDisabled}
 					onCheckedChange={onSelect}
 				/>
 			)}
@@ -92,7 +120,7 @@ export function PreparedMediaRow({
 				className={`flex items-center justify-end gap-1.5 ${selecting ? "col-start-2 sm:col-start-auto" : ""}`}
 			>
 				<Tooltip content={t("preparedMedia.watch")}>
-					{item.status === "ready" ? (
+					{ready ? (
 						<Link
 							className={buttonStyles("secondary", undefined, "icon")}
 							aria-label={t("preparedMedia.watch")}
@@ -115,7 +143,7 @@ export function PreparedMediaRow({
 					<Link
 						className={buttonStyles("ghost", undefined, "icon")}
 						aria-label={t("preparedMedia.locate")}
-						to={`/files/${encodeURIComponent(item.fileId)}/locate`}
+						to={sourcePath}
 					>
 						<FolderOpen aria-hidden="true" />
 					</Link>
@@ -125,13 +153,13 @@ export function PreparedMediaRow({
 						size="icon"
 						variant="ghost"
 						aria-label={t("preparedMedia.delete")}
-						disabled={busy || !!item.deleteBlockedReason}
-						onClick={() => onDelete()}
+						disabled={deleteDisabled}
+						onClick={onDelete}
 					>
 						<Trash2 aria-hidden="true" />
 					</Button>
 				</Tooltip>
 			</div>
-		</li>
+		</RowMenuTarget>
 	);
 }

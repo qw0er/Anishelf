@@ -321,7 +321,8 @@
 		"add": "Add",
 		"connect": "Connect",
 		"cancel": "Cancel",
-		"open": "Open"
+		"open": "Open",
+		"openInNewTab": "Open in new tab"
 	},
 	"history": {
 		"title": "Playback history",
@@ -520,6 +521,11 @@
 		}
 	},
 	"anime": {
+		"workActions": "Actions for {{title}}",
+		"openWork": "Open work details",
+		"copyWorkLink": "Copy work link",
+		"workLinkCopied": "Work link copied.",
+		"workLinkCopyFailed": "Could not copy the work link.",
 		"library": "Anime library",
 		"libraryControls": "Library controls",
 		"libraryHint": "Browse local anime and your external viewing state.",

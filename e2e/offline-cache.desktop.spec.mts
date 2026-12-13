@@ -250,9 +250,7 @@ test("plays a cached video and sidecar after a restart with the server stopped",
 		await files.click();
 		await expectMediaSession(window, "none", null);
 		await expectDisplayBlocker(false);
-		await window
-			.getByRole("button", { name: "File actions", exact: true })
-			.click();
+		await sample.click({ button: "right" });
 		await window
 			.getByRole("menuitem", { name: "Cache video", exact: true })
 			.click();
@@ -277,7 +275,10 @@ test("plays a cached video and sidecar after a restart with the server stopped",
 		await window.goto(new URL("#/offline-cache", window.url()).href);
 		await expect(window.getByText(sampleName, { exact: true })).toBeVisible();
 		await captureMediaSession(window);
-		await window.getByRole("link", { name: "Play", exact: true }).click();
+		await window
+			.getByText(sampleName, { exact: true })
+			.click({ button: "right" });
+		await window.getByRole("menuitem", { name: "Play", exact: true }).click();
 		await startPlayback(window);
 		const cachedPlayer = player(window);
 		await cachedPlayer.hover();

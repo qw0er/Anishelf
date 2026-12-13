@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ellipsis, Folder, FolderInput, Trash2 } from "lucide-react";
+import { ArrowLeft, Folder, FolderInput, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isRequestCancelled } from "../../../../shared/api/client.js";
@@ -16,14 +16,12 @@ import {
 	DialogFooter,
 	DialogTitle,
 } from "../../../../shared/components/ui/dialog.js";
+import { DropdownMenuItem } from "../../../../shared/components/ui/dropdown-menu.js";
 import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "../../../../shared/components/ui/dropdown-menu.js";
+	RowActionsMenu,
+	RowActionsTrigger,
+} from "../../../../shared/components/ui/row-actions-menu.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
-import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { getErrorTranslationKey } from "../../../../shared/lib/error-translation.js";
 import { executeResource } from "../api.js";
 import { directoryQuery } from "../queries.js";
@@ -57,24 +55,11 @@ export function ResourceOperationMenu({
 }) {
 	const { t } = useTranslation();
 	return (
-		<DropdownMenu>
-			<Tooltip content={t("library.operations.actions")}>
-				<DropdownMenuTrigger
-					render={
-						<Button
-							variant="ghost"
-							size="icon"
-							aria-label={t("library.operations.actions")}
-						/>
-					}
-				>
-					<Ellipsis size={16} />
-				</DropdownMenuTrigger>
-			</Tooltip>
-			<DropdownMenuContent>
-				<ResourceOperationItems onSelect={onSelect} />
-			</DropdownMenuContent>
-		</DropdownMenu>
+		<RowActionsMenu
+			trigger={<RowActionsTrigger label={t("library.operations.actions")} />}
+		>
+			<ResourceOperationItems onSelect={onSelect} />
+		</RowActionsMenu>
 	);
 }
 

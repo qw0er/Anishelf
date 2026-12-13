@@ -1,10 +1,18 @@
 import { workKey } from "@anishelf/contracts/references";
-import { Play } from "lucide-react";
+import { Copy, ExternalLink, Play } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useHref } from "react-router";
+import { getClientRuntime } from "../../../../shared/api/connection.js";
 import type { AnimeLibraryResponse } from "../../../../shared/api/contracts.js";
 import { Artwork } from "../../../../shared/components/artwork.js";
+import { DropdownMenuItem } from "../../../../shared/components/ui/dropdown-menu.js";
+import {
+	RowActionsMenu,
+	RowActionsTrigger,
+	RowMenuTarget,
+} from "../../../../shared/components/ui/row-actions-menu.js";
+import { toast } from "../../../../shared/components/ui/toast.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { animePlayerPath } from "../../../../shared/navigation.js";
 import { sentenceViewingProgress } from "../../tracking/public.js";
@@ -16,10 +24,12 @@ export function LibraryResults({
 	items,
 	librarySearch,
 	viewingKnown = false,
+	showWebLinks = true,
 }: {
 	items: AnimeLibraryResponse["items"];
 	librarySearch: string;
 	viewingKnown?: boolean;
+	showWebLinks?: boolean;
 }) {
 	const { t } = useTranslation();
 	const descriptionPrefix = useId();
@@ -101,7 +111,10 @@ export function LibraryResults({
 					? t(`trackingList.statuses.${work.viewing.status}`)
 					: undefined;
 				return (
-					<li key={work.id} className="poster-card group/card relative min-w-0">
+					<RowMenuTarget
+						key={work.id}
+						className="poster-card group/card relative min-w-0"
+					>
 						<div className="relative">
 							<Tooltip content={description}>
 								<Link
@@ -153,10 +166,11 @@ export function LibraryResults({
 									</div>
 								</Link>
 							</Tooltip>
-							<PosterPlaybackActions
+							<PosterActions
 								work={work}
 								detailHref={detailHref}
 								libraryPath={`/${librarySearch}`}
+								showWebLinks={showWebLinks}
 							/>
 						</div>
 						<Link to={detailHref} tabIndex={-1} className="poster-caption">
@@ -196,23 +210,108 @@ export function LibraryResults({
 						<span id={descriptionId} className="sr-only">
 							{description}
 						</span>
-					</li>
+					</RowMenuTarget>
 				);
 			})}
 		</ul>
 	);
 }
 
-function PosterPlaybackActions({
+function PosterActions({
 	work,
 	detailHref,
 	libraryPath,
+	showWebLinks,
 }: {
 	work: AnimeLibraryResponse["items"][number];
 	detailHref: string;
 	libraryPath: string;
+	showWebLinks: boolean;
 }) {
 	const { t } = useTranslation();
+	const browserHref = useHref(detailHref);
+	const playback = posterPlayback(work, detailHref, libraryPath, t);
+	async function copyWorkLink() {
+		try {
+			const { platform } = getClientRuntime();
+			const url = new URL(browserHref, window.location.href);
+			url.searchParams.delete("library");
+			await platform.copyText(url.href);
+			toast.add({ type: "success", title: t("anime.workLinkCopied") });
+		} catch {
+			console.debug("library.work_link_copy_failed", { workId: work.id });
+			toast.add({ type: "error", title: t("anime.workLinkCopyFailed") });
+		}
+	}
+	return (
+		<>
+			<div className="absolute top-2 right-2 z-10">
+				<RowActionsMenu
+					trigger={
+						<RowActionsTrigger
+							className="size-9 rounded-full bg-black/72 text-white hover:bg-black/85 hover:text-white sm:opacity-0 sm:group-hover/card:opacity-100 sm:group-focus-within/card:opacity-100 pointer-coarse:size-11 pointer-coarse:sm:opacity-100"
+							label={t("anime.workActions", { title: work.displayTitle })}
+						/>
+					}
+				>
+					<DropdownMenuItem render={<Link to={detailHref} />}>
+						{t("anime.openWork")}
+					</DropdownMenuItem>
+					{showWebLinks && (
+						<DropdownMenuItem
+							render={
+								<Link
+									to={detailHref}
+									target="_blank"
+									rel="noopener noreferrer"
+								/>
+							}
+						>
+							<ExternalLink size={16} aria-hidden="true" />
+							{t("actions.openInNewTab")}
+						</DropdownMenuItem>
+					)}
+					{playback && (
+						<DropdownMenuItem
+							render={<Link to={playback.href} state={playback.state} />}
+						>
+							<Play size={16} className="fill-current" aria-hidden="true" />
+							{playback.label}
+						</DropdownMenuItem>
+					)}
+					{showWebLinks && (
+						<DropdownMenuItem onClick={() => void copyWorkLink()}>
+							<Copy size={16} aria-hidden="true" />
+							{t("anime.copyWorkLink")}
+						</DropdownMenuItem>
+					)}
+				</RowActionsMenu>
+			</div>
+			{playback && (
+				<div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 [&>a]:pointer-events-auto">
+					<Tooltip content={playback.label}>
+						<Link
+							to={playback.href}
+							state={playback.state}
+							aria-label={`${playback.label}: ${work.displayTitle}`}
+							className={`${playback.className} ${posterActionBase}`}
+						>
+							<Play className="size-3 fill-current" aria-hidden="true" />
+							<span className="hidden sm:inline">{playback.compactLabel}</span>
+						</Link>
+					</Tooltip>
+				</div>
+			)}
+		</>
+	);
+}
+
+function posterPlayback(
+	work: AnimeLibraryResponse["items"][number],
+	detailHref: string,
+	libraryPath: string,
+	t: ReturnType<typeof useTranslation>["t"],
+) {
 	const resume = work.resumePlayback;
 	const next = work.nextPlayback;
 	if (!resume && !next) return null;
@@ -234,23 +333,13 @@ function PosterPlaybackActions({
 			libraryPath,
 			resume.sourceVersion,
 		);
-		return (
-			<div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 [&>a]:pointer-events-auto">
-				<Tooltip content={resumeLabel}>
-					<Link
-						to={resumeHref}
-						state={{ autoPlay: true }}
-						aria-label={`${resumeLabel}: ${work.displayTitle}`}
-						className={`poster-quick-play ${posterActionBase} bg-white/94 text-[#111113]`}
-					>
-						<Play className="size-3 fill-current" aria-hidden="true" />
-						<span className="hidden sm:inline">
-							{movie ? t("anime.resume") : episodeCompact}
-						</span>
-					</Link>
-				</Tooltip>
-			</div>
-		);
+		return {
+			href: resumeHref,
+			label: resumeLabel,
+			compactLabel: movie ? t("anime.resume") : episodeCompact,
+			state: { autoPlay: true },
+			className: "poster-quick-play bg-white/94 text-[#111113]",
+		};
 	}
 
 	if (!next) return null;
@@ -267,20 +356,12 @@ function PosterPlaybackActions({
 					next.sourceVersion,
 				)
 			: `${detailHref}&play=next`;
-	return (
-		<div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 [&>a]:pointer-events-auto">
-			<Tooltip content={playLabel}>
-				<Link
-					to={playHref}
-					aria-label={`${playLabel}: ${work.displayTitle}`}
-					className={`poster-hover-play ${posterActionBase} bg-black/72 text-white`}
-				>
-					<Play className="size-3 fill-current" aria-hidden="true" />
-					<span className="hidden sm:inline">{t("anime.play")}</span>
-				</Link>
-			</Tooltip>
-		</div>
-	);
+	return {
+		href: playHref,
+		label: playLabel,
+		compactLabel: t("anime.play"),
+		className: "poster-hover-play bg-black/72 text-white",
+	};
 }
 
 function formatPosition(positionMs: number) {

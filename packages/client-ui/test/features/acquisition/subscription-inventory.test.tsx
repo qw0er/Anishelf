@@ -155,9 +155,7 @@ test("pause updates the inventory revision and preserves independent filters", a
 	queryClient.setQueryData(related, { total: 2 });
 	queryClient.setQueryData(unrelated, { total: 1 });
 	expect(screen.queryByRole("article", { name: "Frieren" })).toBeNull();
-	fireEvent.click(
-		within(row).getByRole("button", { name: "Subscription actions" }),
-	);
+	fireEvent.contextMenu(row);
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Pause subscription" }),
 	);

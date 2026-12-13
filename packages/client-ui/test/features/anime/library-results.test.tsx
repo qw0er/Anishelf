@@ -6,6 +6,7 @@ import type { AnimeLibraryResponse } from "../../../src/shared/api/contracts.js"
 import "../../../src/shared/i18n.js";
 import {
 	cleanup,
+	fireEvent,
 	render,
 	screen,
 	within,
@@ -149,6 +150,34 @@ test("a unique next playback links from the card directly to the player and rema
 	expect(href).toContain("version=source-v4");
 	expect(href).toContain("library=%2F%3Fscope%3Dall");
 	expect(card.contains(play)).toBe(false);
+});
+
+test("right-click actions preserve the work link and keep playback scoped to the poster", async () => {
+	show([
+		{
+			...work,
+			nextPlayback: {
+				episodeId: "episode-4",
+				episodeNumber: "4",
+				versionCount: 2,
+				fileId: null,
+				sourceVersion: null,
+			},
+		},
+	]);
+	const card = screen.getByRole("link", { name: "Example" });
+	fireEvent.contextMenu(card, { clientX: 100, clientY: 150 });
+	const menu = await screen.findByRole("menu");
+	const newTab = within(menu).getByRole("menuitem", {
+		name: "Open in new tab",
+	});
+	expect(newTab.getAttribute("target")).toBe("_blank");
+	expect(newTab.getAttribute("href")).toBe(card.getAttribute("href"));
+	expect(
+		within(menu)
+			.getByRole("menuitem", { name: "Play episode 4" })
+			.getAttribute("href"),
+	).toContain("play=next");
 });
 
 test("a multi-version next playback sends the card to the detail version chooser", () => {

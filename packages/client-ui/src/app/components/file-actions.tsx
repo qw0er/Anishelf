@@ -1,4 +1,4 @@
-import { Ellipsis, Film } from "lucide-react";
+import { Film } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useFilePreparations } from "../../features/media/public.js";
@@ -11,10 +11,9 @@ import {
 import type { PreparationSummaryResponse } from "../../shared/api/contracts.js";
 import { Button } from "../../shared/components/ui/button.js";
 import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuTrigger,
-} from "../../shared/components/ui/dropdown-menu.js";
+	RowActionsMenu,
+	RowActionsTrigger,
+} from "../../shared/components/ui/row-actions-menu.js";
 import { Tooltip } from "../../shared/components/ui/tooltip.js";
 
 export function FileActions({
@@ -40,7 +39,6 @@ export function FileActions({
 }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
-	const list = useFilePreparations(fileId, open && !disabled);
 	const published =
 		sourceVersion !== undefined &&
 		summary?.versions.some(
@@ -61,39 +59,63 @@ export function FileActions({
 					</Button>
 				</Tooltip>
 			)}
-			<DropdownMenu open={open && !disabled} onOpenChange={setOpen}>
-				<Tooltip content={t("library.fileActions")}>
-					<DropdownMenuTrigger
-						disabled={disabled}
-						render={
-							<Button
-								variant="ghost"
-								className="size-9 shrink-0 p-0"
-								aria-label={t("library.fileActions")}
-							/>
-						}
-					>
-						<Ellipsis className="size-4" aria-hidden="true" />
-					</DropdownMenuTrigger>
-				</Tooltip>
-				<DropdownMenuContent>
-					{identificationMenu}
-					<CacheMenuItem
+			<RowActionsMenu
+				open={open}
+				onOpenChange={setOpen}
+				disabled={disabled}
+				trigger={<RowActionsTrigger label={t("library.fileActions")} />}
+			>
+				{(visible) => (
+					<FileActionItems
 						fileId={fileId}
+						fileName={fileName}
 						episode={episode}
-						{...(sourceVersion ? { sourceVersion } : {})}
-						{...(fileName ? { name: fileName } : {})}
-					/>
-					<FileLinkMenuItems fileId={fileId} />
-					<PreparationFileMenuItems
-						fileId={fileId}
-						list={list}
 						sourceVersion={sourceVersion}
-						enabled={open && !disabled}
+						enabled={visible}
+						identificationMenu={identificationMenu}
+						managementMenu={managementMenu}
 					/>
-					{managementMenu}
-				</DropdownMenuContent>
-			</DropdownMenu>
+				)}
+			</RowActionsMenu>
+		</>
+	);
+}
+
+function FileActionItems({
+	fileId,
+	fileName,
+	episode,
+	sourceVersion,
+	enabled,
+	identificationMenu,
+	managementMenu,
+}: {
+	fileId: string;
+	fileName?: string | undefined;
+	episode: boolean;
+	sourceVersion?: string | undefined;
+	enabled: boolean;
+	identificationMenu?: ReactNode;
+	managementMenu?: ReactNode;
+}) {
+	const list = useFilePreparations(fileId, enabled);
+	return (
+		<>
+			{identificationMenu}
+			<CacheMenuItem
+				fileId={fileId}
+				episode={episode}
+				{...(sourceVersion ? { sourceVersion } : {})}
+				{...(fileName ? { name: fileName } : {})}
+			/>
+			<FileLinkMenuItems fileId={fileId} />
+			<PreparationFileMenuItems
+				fileId={fileId}
+				list={list}
+				sourceVersion={sourceVersion}
+				enabled={enabled}
+			/>
+			{managementMenu}
 		</>
 	);
 }

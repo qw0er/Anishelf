@@ -7,6 +7,11 @@ import {
 	Button,
 	buttonStyles,
 } from "../../../../shared/components/ui/button.js";
+import { DropdownMenuItem } from "../../../../shared/components/ui/dropdown-menu.js";
+import {
+	RowActionsMenu,
+	RowMenuTarget,
+} from "../../../../shared/components/ui/row-actions-menu.js";
 import {
 	Tabs,
 	TabsContent,
@@ -97,10 +102,23 @@ export function EpisodeRows({
 					episodeViewing(episode, trackingProgress) === "watched";
 				const isNext = nextEpisodeId === episode.id;
 				const playVariant = isNext ? "accent-soft" : "secondary";
+				const canDownload =
+					usable.length === 0 &&
+					episode.kind === "regular" &&
+					/^[1-9][0-9]*$/.test(episode.number) &&
+					Boolean(renderEpisodeAction);
+				const hasMenu =
+					canDownload ||
+					Boolean(
+						controller &&
+							(usable.length > 1 ||
+								(usable.length === 1 && renderResourceActions)),
+					);
 				return (
-					<li
-						id={`episode-${episode.id}`}
+					<RowMenuTarget
 						key={episode.id}
+						enabled={hasMenu}
+						id={`episode-${episode.id}`}
 						className={`flex min-w-0 items-center justify-between gap-3 px-4 py-3 transition-colors sm:px-5 ${isNext ? "bg-nav-active shadow-[inset_2.5px_0_0_var(--primary)]" : ""}`}
 					>
 						<div className="flex min-w-0 flex-1 items-center gap-3">
@@ -136,22 +154,17 @@ export function EpisodeRows({
 							</div>
 						</div>
 						<div className="flex shrink-0 items-center gap-1.5">
-							{usable.length === 0 &&
-								episode.kind === "regular" &&
-								/^[1-9][0-9]*$/.test(episode.number) &&
+							{canDownload &&
 								renderEpisodeAction?.({
 									workKey,
 									...(workTitle ? { workTitle } : {}),
 									episode: Number(episode.number),
 								})}
-							{usable.length === 0 &&
-								(!renderEpisodeAction ||
-									episode.kind !== "regular" ||
-									!/^[1-9][0-9]*$/.test(episode.number)) && (
-									<span className="episode-primary-action inline-flex min-w-0 items-center justify-center px-3 text-xs text-muted-foreground">
-										{t("anime.unavailable")}
-									</span>
-								)}
+							{usable.length === 0 && !canDownload && (
+								<span className="episode-primary-action inline-flex min-w-0 items-center justify-center px-3 text-xs text-muted-foreground">
+									{t("anime.unavailable")}
+								</span>
+							)}
 							{/* Keep Play button trailing after the More menu per user preference. */}
 							{usable.length === 1 && usable[0] && controller ? (
 								<div className="flex shrink-0 items-center gap-1">
@@ -179,20 +192,40 @@ export function EpisodeRows({
 									</Link>
 								</div>
 							) : usable.length > 0 ? (
-								<Button
-									variant={playVariant}
-									size="sm"
-									className="episode-primary-action min-w-0 justify-center px-3"
-									disabled={!controller}
-									onClick={() => controller?.selectEpisode(episode.id)}
-									aria-label={`${t("anime.play")}: ${label}`}
-								>
-									<Play size={14} className="fill-current" aria-hidden="true" />
-									{t("anime.play")}
-								</Button>
+								<>
+									{controller && (
+										<RowActionsMenu>
+											<DropdownMenuItem
+												onClick={() => controller.selectEpisode(episode.id)}
+											>
+												<Play
+													size={16}
+													className="fill-current"
+													aria-hidden="true"
+												/>
+												{t("anime.chooseVersion")}
+											</DropdownMenuItem>
+										</RowActionsMenu>
+									)}
+									<Button
+										variant={playVariant}
+										size="sm"
+										className="episode-primary-action min-w-0 justify-center px-3"
+										disabled={!controller}
+										onClick={() => controller?.selectEpisode(episode.id)}
+										aria-label={`${t("anime.play")}: ${label}`}
+									>
+										<Play
+											size={14}
+											className="fill-current"
+											aria-hidden="true"
+										/>
+										{t("anime.play")}
+									</Button>
+								</>
 							) : null}
 						</div>
-					</li>
+					</RowMenuTarget>
 				);
 			})}
 		</ul>

@@ -216,7 +216,8 @@
 		"add": "添加",
 		"connect": "连接",
 		"cancel": "取消",
-		"open": "打开"
+		"open": "打开",
+		"openInNewTab": "在新标签页中打开"
 	},
 	"history": {
 		"title": "播放记录",
@@ -307,6 +308,11 @@
 		}
 	},
 	"anime": {
+		"workActions": "{{title}}的操作",
+		"openWork": "打开作品详情",
+		"copyWorkLink": "复制作品链接",
+		"workLinkCopied": "已复制作品链接。",
+		"workLinkCopyFailed": "无法复制作品链接。",
 		"library": "动画库",
 		"libraryControls": "媒体库控制",
 		"libraryHint": "浏览本地动画和外部观看状态。",

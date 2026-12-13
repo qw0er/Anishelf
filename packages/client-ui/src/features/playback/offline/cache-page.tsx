@@ -281,8 +281,8 @@ export function OfflineCachePage({
 												search={locationSearch}
 												operation={operations.get(entry.id)}
 												perform={(action) => void perform(action, entry.id)}
-												onRemove={(event) => {
-													removeTrigger.current = event.currentTarget;
+												onRemove={(trigger) => {
+													removeTrigger.current = trigger;
 													setRemoving(entry);
 												}}
 											/>

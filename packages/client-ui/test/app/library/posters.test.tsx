@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { animeFixture } from "../../fixtures/anime.js";
 import {
 	fireEvent,
@@ -93,18 +93,26 @@ test("poster library filters local titles, preserves return context and selects 
 			);
 		}),
 	).toBe(true);
+	const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+	fireEvent.contextMenu(card);
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Copy work link" }),
+	);
+	await screen.findByText("Work link copied.");
+	expect(copy).toHaveBeenCalledWith(`${window.location.origin}/anime/work-1`);
 	fireEvent.click(card);
 	await screen.findByRole("heading", { name: "Frieren", level: 1 });
 	expect(screen.getByText("Aired episodes")).toBeTruthy();
 	expect(screen.getByText("3 / 3")).toBeTruthy();
 	const episode = screen.getByText("Episode 1").closest("li");
 	expect(episode).toBeTruthy();
+	fireEvent.contextMenu(episode as HTMLElement);
 	fireEvent.click(
-		within(episode as HTMLElement).getByRole("button", {
-			name: "Play: Episode 1",
-		}),
+		await screen.findByRole("menuitem", { name: "Choose a file version" }),
 	);
-	const dialog = await screen.findByRole("dialog");
+	const dialog = await screen.findByRole("dialog", {
+		name: /Choose a file version/,
+	});
 	expect(within(dialog).getAllByText(/1080p · Group A/)).toHaveLength(3);
 	expect(within(dialog).getAllByRole("link", { name: "Play" })).toHaveLength(2);
 	expect(within(dialog).getAllByText(/opens its normal timeline/)).toHaveLength(

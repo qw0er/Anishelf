@@ -3,11 +3,16 @@ import {
 	offlineCachePath,
 } from "@anishelf/contracts/offline-cache";
 import { ChevronDown, Play, RotateCcw, Trash2, X } from "lucide-react";
-import type { ComponentProps, MouseEvent } from "react";
+import { type ComponentProps, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button, buttonStyles } from "../../../shared/components/ui/button.js";
+import { DropdownMenuItem } from "../../../shared/components/ui/dropdown-menu.js";
 import { Progress } from "../../../shared/components/ui/progress.js";
+import {
+	RowActionsMenu,
+	RowMenuTarget,
+} from "../../../shared/components/ui/row-actions-menu.js";
 import { Spinner } from "../../../shared/components/ui/spinner.js";
 import { cn } from "../../../shared/lib/utils.js";
 import { formatFileSize } from "../../resources/public.js";
@@ -60,9 +65,10 @@ export function OfflineCacheRow({
 	search: string;
 	operation: CacheOperation | undefined;
 	perform: (action: "cancel" | "retry") => void;
-	onRemove(event: MouseEvent<HTMLButtonElement>): void;
+	onRemove(trigger: HTMLButtonElement | null): void;
 }) {
 	const { t, i18n } = useTranslation();
+	const removeButton = useRef<HTMLButtonElement>(null);
 	const busy = pendingCache(entry.status);
 	const failed = entry.status === "failed" || entry.status === "unavailable";
 	const percent = entry.status === "downloading" ? entry.percent : null;
@@ -72,9 +78,49 @@ export function OfflineCacheRow({
 		percent === null
 			? t(`offlineCache.status.${entry.status}`)
 			: t("offlineCache.percent", { percent });
+	const playPath = { pathname: `${offlineCachePath}/${entry.id}`, search };
+	const retryDisabled = Boolean(operation) || !canRetryCache(entry, server);
+	const removeDisabled = entry.playing || Boolean(operation);
+	const confirmRemoval = () => onRemove(removeButton.current);
 
 	return (
-		<li className="grid min-w-0 items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+		<RowMenuTarget className="grid min-w-0 items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+			<RowActionsMenu>
+				{entry.status === "ready" && operation !== "remove" && (
+					<DropdownMenuItem render={<Link to={playPath} />}>
+						<Play size={16} className="fill-current" aria-hidden="true" />
+						{t("anime.play")}
+					</DropdownMenuItem>
+				)}
+				{busy && (
+					<DropdownMenuItem
+						disabled={Boolean(operation)}
+						onClick={() => perform("cancel")}
+					>
+						<X size={16} aria-hidden="true" />
+						{t("actions.cancel")}
+					</DropdownMenuItem>
+				)}
+				{failed && (
+					<DropdownMenuItem
+						disabled={retryDisabled}
+						onClick={() => perform("retry")}
+					>
+						<RotateCcw size={16} aria-hidden="true" />
+						{t("actions.retry")}
+					</DropdownMenuItem>
+				)}
+				{!busy && (
+					<DropdownMenuItem
+						disabled={removeDisabled}
+						variant="destructive"
+						onClick={confirmRemoval}
+					>
+						<Trash2 size={16} aria-hidden="true" />
+						{t("offlineCache.remove")}
+					</DropdownMenuItem>
+				)}
+			</RowActionsMenu>
 			<div className="min-w-0 space-y-1">
 				{label && <p className="list-primary wrap-anywhere">{label}</p>}
 				<details className="group min-w-0">
@@ -126,7 +172,7 @@ export function OfflineCacheRow({
 					) : (
 						<Link
 							className={buttonStyles("accent-soft", actionSizing)}
-							to={{ pathname: `${offlineCachePath}/${entry.id}`, search }}
+							to={playPath}
 						>
 							<Play className="fill-current" aria-hidden="true" />
 							{t("anime.play")}
@@ -148,7 +194,7 @@ export function OfflineCacheRow({
 						variant="danger-soft"
 						icon={RotateCcw}
 						busy={operation === "retry"}
-						disabled={!!operation || !canRetryCache(entry, server)}
+						disabled={retryDisabled}
 						onClick={() => perform("retry")}
 					>
 						{t("actions.retry")}
@@ -156,16 +202,17 @@ export function OfflineCacheRow({
 				)}
 				{!busy && (
 					<CacheActionButton
+						ref={removeButton}
 						variant="ghost"
 						icon={Trash2}
 						busy={operation === "remove"}
-						disabled={entry.playing || !!operation}
-						onClick={onRemove}
+						disabled={removeDisabled}
+						onClick={confirmRemoval}
 					>
 						{t("offlineCache.remove")}
 					</CacheActionButton>
 				)}
 			</div>
-		</li>
+		</RowMenuTarget>
 	);
 }

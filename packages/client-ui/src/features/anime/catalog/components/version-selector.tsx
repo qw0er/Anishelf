@@ -7,6 +7,7 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "../../../../shared/components/ui/dialog.js";
+import { RowMenuTarget } from "../../../../shared/components/ui/row-actions-menu.js";
 import { releaseInfo } from "../detail-format.js";
 import type { AnimeResourceActionSlot } from "../resource-actions.js";
 import type { LocalWorkDetailController } from "../use-local-work-detail.js";
@@ -38,8 +39,9 @@ export function VersionSelector({
 				{selected && (
 					<ul className="space-y-4">
 						{selected.versions.map((version) => (
-							<li
+							<RowMenuTarget
 								key={version.sourceId}
+								enabled={version.available}
 								className="min-w-0 space-y-2 rounded-md border p-3"
 							>
 								<p className="font-medium wrap-anywhere">
@@ -81,7 +83,7 @@ export function VersionSelector({
 								) : (
 									<p>{t("anime.unavailable")}</p>
 								)}
-							</li>
+							</RowMenuTarget>
 						))}
 					</ul>
 				)}

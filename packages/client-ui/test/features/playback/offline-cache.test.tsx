@@ -119,6 +119,21 @@ test("combines search and status, preserves global totals and offers a way to cl
 	expect(screen.getByText("Second.mkv")).toBeTruthy();
 });
 
+test("right-click removal confirms the selected offline copy", async () => {
+	const { host } = setup([ready, failed]);
+	fireEvent.contextMenu(await screen.findByText("First.mkv"));
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Remove cache" }),
+	);
+	const confirmation = await screen.findByRole("alertdialog");
+	expect(within(confirmation).getByText(/First\.mkv/)).toBeTruthy();
+	expect(host.remove).not.toHaveBeenCalled();
+	fireEvent.click(
+		within(confirmation).getByRole("button", { name: "Remove cache" }),
+	);
+	await waitFor(() => expect(host.remove).toHaveBeenCalledWith(ready.id));
+});
+
 test("isolates busy feedback for simultaneous row actions", async () => {
 	const { host } = setup([
 		failed,

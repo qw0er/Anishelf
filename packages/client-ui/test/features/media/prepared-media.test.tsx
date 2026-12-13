@@ -286,7 +286,8 @@ test("single deletion retains the confirmation and chosen input after a request 
 	show();
 	const first = (await screen.findByText("First.mkv")).closest("li");
 	if (!first) throw new Error("Missing row");
-	fireEvent.click(within(first).getByRole("button", { name: "Delete copy" }));
+	fireEvent.contextMenu(first);
+	fireEvent.click(await screen.findByRole("menuitem", { name: "Delete copy" }));
 	const dialog = await screen.findByRole("alertdialog");
 	fireEvent.click(within(dialog).getByRole("button", { name: "Delete copy" }));
 	await waitFor(() =>

@@ -157,6 +157,13 @@ test("review drafts survive disclosure and work details support keyboard tabs", 
 	await expect(
 		page.getByRole("heading", { name: "Episode 1 · First Light" }),
 	).toBeVisible();
+	await page.getByRole("heading", { name: "Episode 1 · First Light" }).click({
+		button: "right",
+	});
+	await expect(
+		page.getByRole("menuitem", { name: "Show in Files" }),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
 	const related = page.getByRole("button", { name: "Related works" });
 	await expect(related).toBeVisible();
 	await page.setViewportSize({ width: 375, height: 720 });

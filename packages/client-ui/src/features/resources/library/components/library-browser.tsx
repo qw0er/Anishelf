@@ -20,6 +20,7 @@ import {
 	NativeSelect,
 	NativeSelectOption,
 } from "../../../../shared/components/ui/native-select.js";
+import { RowMenuTarget } from "../../../../shared/components/ui/row-actions-menu.js";
 import { Tooltip } from "../../../../shared/components/ui/tooltip.js";
 import { directoryPath, filePath } from "../../../../shared/navigation.js";
 import { summariesQuery } from "../../../media/public.js";
@@ -245,104 +246,112 @@ export default function LibraryBrowser({
 							/>
 						) : (
 							<ul className="divide-y">
-								{children.map((entry) => (
-									<li
-										key={entry.id}
-										id={`file-${entry.id}`}
-										ref={
-											hash === `#${encodeURIComponent(`file-${entry.id}`)}`
-												? focusedRow
-												: undefined
-										}
-										tabIndex={-1}
-										className="grid scroll-mt-4 grid-cols-[minmax(0,1fr)_auto] items-center py-2 first:pt-0 last:pb-0 target:rounded-md target:bg-accent target:ring-2 target:ring-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-									>
-										<Tooltip content={entry.name}>
-											<Link
-												aria-label={entry.name}
-												className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-												to={
-													entry.kind === "directory"
-														? directoryPath(entry.id)
-														: filePath(entry.id, entry.parentId)
-												}
-											>
-												<span className="icon-well" aria-hidden="true">
-													{entry.kind === "directory" ? (
-														<Folder size={16} />
-													) : (
-														<FileVideo size={16} />
-													)}
-												</span>
-												<span className="min-w-0">
-													<span className="block truncate list-primary">
-														{entry.name}
+								{children.map((entry) => {
+									const canManageDirectory =
+										entry.kind === "directory" &&
+										!(
+											listing.directory.id === "root" &&
+											entry.parentId === "root" &&
+											(scan.library?.roots?.length ?? 0) > 1
+										);
+									return (
+										<RowMenuTarget
+											key={entry.id}
+											enabled={
+												canManageDirectory ||
+												(entry.kind === "file" && Boolean(renderFileActions))
+											}
+											id={`file-${entry.id}`}
+											ref={
+												hash === `#${encodeURIComponent(`file-${entry.id}`)}`
+													? focusedRow
+													: undefined
+											}
+											tabIndex={-1}
+											className="grid scroll-mt-4 grid-cols-[minmax(0,1fr)_auto] items-center py-2 first:pt-0 last:pb-0 target:rounded-md target:bg-accent target:ring-2 target:ring-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+										>
+											<Tooltip content={entry.name}>
+												<Link
+													aria-label={entry.name}
+													className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2.5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+													to={
+														entry.kind === "directory"
+															? directoryPath(entry.id)
+															: filePath(entry.id, entry.parentId)
+													}
+												>
+													<span className="icon-well" aria-hidden="true">
+														{entry.kind === "directory" ? (
+															<Folder size={16} />
+														) : (
+															<FileVideo size={16} />
+														)}
 													</span>
-													{Boolean(paths.get(entry.id)?.length) && (
-														<span className="block truncate text-xs text-muted-foreground">
-															{paths.get(entry.id)?.join(" / ")}
+													<span className="min-w-0">
+														<span className="block truncate list-primary">
+															{entry.name}
 														</span>
-													)}
-												</span>
-												{entry.kind === "file" ? (
-													<span className="text-xs tabular-nums text-muted-foreground">
-														{formatFileSize(entry.sizeBytes, i18n.language)}
+														{Boolean(paths.get(entry.id)?.length) && (
+															<span className="block truncate text-xs text-muted-foreground">
+																{paths.get(entry.id)?.join(" / ")}
+															</span>
+														)}
 													</span>
-												) : (
-													<ChevronRight
-														size={16}
-														aria-hidden="true"
-														className="text-muted-foreground"
-													/>
-												)}
-											</Link>
-										</Tooltip>
-										{entry.kind === "directory" &&
-											!(
-												listing.directory.id === "root" &&
-												entry.parentId === "root" &&
-												(scan.library?.roots?.length ?? 0) > 1
-											) && (
+													{entry.kind === "file" ? (
+														<span className="text-xs tabular-nums text-muted-foreground">
+															{formatFileSize(entry.sizeBytes, i18n.language)}
+														</span>
+													) : (
+														<ChevronRight
+															size={16}
+															aria-hidden="true"
+															className="text-muted-foreground"
+														/>
+													)}
+												</Link>
+											</Tooltip>
+											{canManageDirectory && (
 												<ResourceOperationMenu
 													onSelect={(action) => setOperation({ entry, action })}
 												/>
 											)}
-										{entry.kind === "file" && (
-											<div className="flex items-center justify-end gap-1.5 pl-2">
-												{renderFileActions?.({
-													fileId: entry.id,
-													fileName: entry.name,
-													...(entry.sourceVersion
-														? { sourceVersion: entry.sourceVersion }
-														: {}),
-													managementMenu: (
-														<ResourceOperationItems
-															onSelect={(action) =>
-																setOperation({ entry, action })
-															}
-														/>
-													),
-													summary: summaries.data?.files.find(
-														(file) => file.fileId === entry.id,
-													),
-												})}
-												<Link
-													className={buttonStyles(
-														"secondary",
-														"h-8 shrink-0 px-2.5 sm:px-3",
-														"sm",
-													)}
-													to={filePath(entry.id, entry.parentId)}
-												>
-													<Play className="fill-current" aria-hidden="true" />
-													<span className="sr-only sm:not-sr-only">
-														{t("anime.play")}
-													</span>
-												</Link>
-											</div>
-										)}
-									</li>
-								))}
+											{entry.kind === "file" && (
+												<div className="flex items-center justify-end gap-1.5 pl-2">
+													{renderFileActions?.({
+														fileId: entry.id,
+														fileName: entry.name,
+														...(entry.sourceVersion
+															? { sourceVersion: entry.sourceVersion }
+															: {}),
+														managementMenu: (
+															<ResourceOperationItems
+																onSelect={(action) =>
+																	setOperation({ entry, action })
+																}
+															/>
+														),
+														summary: summaries.data?.files.find(
+															(file) => file.fileId === entry.id,
+														),
+													})}
+													<Link
+														className={buttonStyles(
+															"secondary",
+															"h-8 shrink-0 px-2.5 sm:px-3",
+															"sm",
+														)}
+														to={filePath(entry.id, entry.parentId)}
+													>
+														<Play className="fill-current" aria-hidden="true" />
+														<span className="sr-only sm:not-sr-only">
+															{t("anime.play")}
+														</span>
+													</Link>
+												</div>
+											)}
+										</RowMenuTarget>
+									);
+								})}
 							</ul>
 						)}
 					</div>
