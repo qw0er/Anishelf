@@ -28,6 +28,19 @@ See [Development](../development/README.md) for contributor
 work, [Requirements](../requirements.md) for scope and [History](../history.md) for
 completed iterations.
 
+## Library actions
+
+Right-click a Library card or a supported row to open its actions. With a
+control inside the card or row focused, press **Shift+F10** or the
+**Context Menu** key. Where a menu button is shown, it opens the same actions.
+These menus are available in Library, episode lists, Files,
+Subscriptions, Prepared copies, and desktop offline cache.
+
+Anime details show episode titles when metadata is available for a matching
+regular episode, including aired episodes without local files. For AniList
+works, Anishelf can use Bangumi titles after verifying the work and episode
+numbering. Custom episode labels take priority.
+
 ## Review
 
 Use **Needs review** to resolve uncertain matches for available files. The

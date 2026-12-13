@@ -28,6 +28,9 @@ rm -f "$installer"
 - **Validation & permissions:** Configuration is rendered in memory and written to the deployment directory. Compose reconfiguration writes a temporary pair to `/dev/shm` (falling back to `TMPDIR`) for validation, then removes it. If Docker socket access is denied, the installer prompts for `sudo`; non-interactive runs require Docker socket access or pre-authorized `sudo`. Rootless Podman commands run as the service user.
 - **Engine & defaults:** If only one container engine is installed, it is detected automatically; if both are present, pass `--engine docker` or `--engine podman` (Podman uses rootless Quadlet). Defaults: `~/anishelf` (`~/anishelf-test` with `--test`), bind `127.0.0.1:3000`, tag `latest`, managed media volume, and log level `info` (`debug` with `--test`) to `stdout`.
 - **Native management:** After installation, manage the stack with native `docker compose` or `systemctl --user` commands (printed by the installer). No Python runtime or management script is needed for daily operations.
+- **Startup:** Once the service start commands succeed, the installer prints
+  the Web address when Web is enabled. To verify Backend readiness, check
+  `/api/health` on the deployment or inspect the Backend logs.
 
 ### Media directories
 
@@ -232,7 +235,7 @@ The fixed origin declares the external scheme, so the proxy must terminate and e
 ### Advanced proxy and host settings
 
 - **Multiple or automatic HTTPS addresses:** Leave `ANISHELF_PUBLIC_ORIGIN` unset and set `ANISHELF_WEB_TRUSTED_PROXIES` to space-separated proxy IPs/CIDRs as seen by Web (also useful for preserving client IPs). A host proxy behind Docker may appear as a bridge gateway—check Web logs to verify. Backend's trust of Web is preconfigured via `ANISHELF_TRUSTED_PROXIES`.
-- **Host allowlist:** `ANISHELF_ALLOWED_HOSTS` optionally restricts Backend to exact comma-separated hostnames/IPs without ports; include `127.0.0.1` and `localhost` for health checks.
+- **Host allowlist:** `ANISHELF_ALLOWED_HOSTS` optionally restricts Backend to exact comma-separated hostnames/IPs without ports. Include `127.0.0.1` for the Backend container health check and any hostnames clients use to connect.
 - Keep Backend private and management WebUIs on loopback or behind protected access. See [configuration](operations.md#environment-variables) for all environment variables.
 
 ### SSH port forwarding

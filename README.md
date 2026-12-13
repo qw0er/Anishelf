@@ -19,9 +19,10 @@ from a browser or desktop client.
   and subtitle tracks, jump to chapters, and resume from saved progress. Use
   styled ASS/SSA subtitles, prepare a compatible copy, or open the original in
   an external player.
-- **Keep track of viewing.** Connect an AniList or Bangumi account to see your
-  collection and synchronize viewing status and eligible episode progress.
-  Playback history is shared by clients connected to the same server.
+- **Keep track of viewing.** Store viewing status and episode progress on your
+  Anishelf server with Local tracking, or connect AniList or Bangumi to
+  synchronize them with your account. Playback history is shared by clients
+  connected to the same server.
 - **Find and download releases.** Search configured sources, choose release
   preferences, subscribe to works (including selective season-pack downloads) or
   download individual episodes. Connect qBittorrent to follow downloads through
@@ -42,8 +43,8 @@ The builds are unsigned, and the macOS build is not notarized.
 1. Install and open Anishelf. It starts its bundled backend and signs in locally.
 2. In **Settings → Library → Resource directories**, choose your media folders.
    Anishelf scans them and adds recognized works to the library.
-3. Browse your library, review uncertain matches, and connect a tracking account
-   or download services if you want to use them.
+3. Browse your library and review uncertain matches. In Account settings, enable
+   Local tracking or connect a tracking account.
 
 To use an existing server instead, open **Settings → Desktop → Server connection**
 and choose **External server**. Enter its address and password. Remote connections

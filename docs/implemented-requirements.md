@@ -178,7 +178,7 @@ qBittorrent is a separate capability (D01–D07).
 | M05 | Cache metadata so external outages do not prevent browsing or playback | Complete | — | [Cached browsing and playback during provider outages](#delivery-notes-m) | 0.3.0 |
 | M06 | Multiple independently selectable metadata providers | Complete | — | [Source selection and isolated identities](#delivery-notes-m) | 1.0.6 |
 | M07 | Preserve multilingual program titles, aliases and descriptions with language tags, original language and locale-independent IDs | Complete | — | Available provider language information and stable local identities; no invented translations | 0.3.0 |
-| M08 | Read per-episode metadata and display episode titles on anime detail pages | Complete | — | [Per-episode metadata](#per-episode-metadata-m08) | Unreleased |
+| M08 | Read per-episode metadata and display episode titles on anime detail pages | Complete | — | [Per-episode metadata](#per-episode-metadata-m08) | 3.2.0 |
 | M09 | Save a title display preference, including available Bangumi Chinese titles | Complete | — | [Title display preference](#title-display-preference-m09) | 1.4.2 |
 
 #### Delivery Notes (M)

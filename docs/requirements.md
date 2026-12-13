@@ -227,7 +227,7 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
 | W13 | Bind works across providers to the connected external tracking service with automatic verified correspondence and manual fallback | Partial | Planned | [Cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13); backend, durable table, and UI implemented | 3.1.0 |
-| W14 | Select independent local work tracking | Complete | — | [Local tracking](#local-tracking-w14) | Unreleased |
+| W14 | Select independent local work tracking | Complete | — | [Local tracking](#local-tracking-w14) | 3.2.0 |
 
 #### Delivery Notes (W)
 

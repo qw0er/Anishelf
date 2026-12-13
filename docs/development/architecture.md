@@ -585,7 +585,7 @@ URL. Any syntactically valid HTTP(S) hostname is accepted by default.
 `ANISHELF_ALLOWED_HOSTS` optionally restricts requests to comma-separated exact
 hostnames/IP literals without ports (brackets required for IPv6). It applies to
 all routes, including health, so restricted container deployments must include
-`127.0.0.1` for Backend health and `localhost` for installer health checks. No
+`127.0.0.1` for the Backend container health check. No
 implicit localhost or configured-origin exception bypasses an enabled allowlist.
 Mutation Origin is compared with the actual Host and recognized protocol;
 forwarded Host is never used to bypass the allowlist. CSRF tokens, browser Fetch

@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.2.0
+
+### Added
+
+- Track viewing status and cumulative episode progress directly on the Anishelf
+  server with **Local** in Account settings. Switch between Local and a saved
+  AniList or Bangumi connection while keeping each service's records.
+- Show episode titles on anime details when available, including for aired
+  episodes without local files. AniList works can use Bangumi episode titles
+  when the work and episode numbering match.
+- Open row and card actions with a right-click or the keyboard context-menu
+  shortcut in the Library, episode lists, Files, Subscriptions, Prepared
+  copies, and desktop offline cache.
+
+### Changed
+
+- Use verified cross-source metadata to fill missing work titles and episode
+  titles while preserving each work's primary metadata source.
+- Keep Library controls and tracking status inline.
+
+### Fixed
+
+- Let the deployment installer finish after starting services instead of
+  waiting for an HTTP health probe.
+
 ## 3.1.2
 
 ### Fixed
