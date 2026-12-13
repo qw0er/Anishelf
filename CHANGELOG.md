@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.1
+
+### Fixed
+
+- Prevent intermittent playback startup timeouts in Web end-to-end tests by
+  using fixed responses for background ID mapping downloads.
+
 ## 3.2.0
 
 ### Added
