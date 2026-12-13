@@ -103,13 +103,13 @@ export function LibraryFiltersForm({
 	const formatId = useId();
 	const nonQueryFilterCount = active.filter((key) => key !== "query").length;
 	return (
-		<div className="space-y-3">
+		<div className="library-controls space-y-3">
 			<fieldset
 				aria-label={t("anime.libraryControls")}
-				className="library-toolbar action-row"
+				className="library-toolbar"
 			>
 				<form
-					className="library-search order-1 min-w-0 flex-1 sm:max-w-md"
+					className="min-w-0 max-w-md flex-1"
 					onSubmit={(event) => {
 						event.preventDefault();
 						change("query", search);
@@ -141,53 +141,49 @@ export function LibraryFiltersForm({
 					/>
 				</form>
 				<SingleToggleGroup
-					className="segmented-control order-3 hidden sm:order-2 sm:inline-flex"
+					className="library-scope-segmented segmented-control"
 					value={currentScope}
 					options={scopeOptions}
 					onChange={(scope) => change("scope", scope)}
 				/>
-				<div className="order-4 flex w-full max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar sm:order-3 sm:w-auto">
-					{viewingEnabled && (
-						<SingleToggleGroup
-							className="flex gap-1.5"
-							itemClassName="rounded-full border bg-card px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground data-pressed:border-transparent data-pressed:bg-ink data-pressed:text-ink-foreground"
-							value={currentStatus}
-							options={viewingOptions(quickStatuses)}
-							onChange={(status) => change("viewingStatus", status)}
-						/>
-					)}
-					<Toggle
-						pressed={currentScope === "local"}
-						onPressedChange={(local) =>
-							change("scope", local ? "local" : "all")
-						}
-						className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors sm:hidden ${
-							currentScope === "local"
-								? "bg-ink text-ink-foreground"
-								: "border bg-card text-muted-foreground"
-						}`}
-					>
-						{t(`trackingList.${currentScope}`)}
-					</Toggle>
-				</div>
-				<div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-4 sm:ml-auto sm:gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						className="relative size-10 rounded-full p-0 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-[10px] sm:px-3"
-						aria-label={t("anime.filters")}
-						aria-expanded={expanded}
-						onClick={() => setExpanded(true)}
-					>
-						<SlidersHorizontal className="size-4" aria-hidden="true" />
-						<span className="hidden sm:inline">{t("anime.filters")}</span>
-						{nonQueryFilterCount > 0 && (
-							<span className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums sm:static sm:size-auto sm:bg-secondary sm:px-1.5 sm:text-[11px] sm:text-foreground">
-								{nonQueryFilterCount}
+				<Toggle
+					pressed={currentScope === "local"}
+					onPressedChange={(local) => change("scope", local ? "local" : "all")}
+					className="library-scope-toggle cursor-pointer rounded-full border bg-card px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors data-pressed:border-transparent data-pressed:bg-ink data-pressed:text-ink-foreground"
+				>
+					{t(`trackingList.${currentScope}`)}
+				</Toggle>
+				{viewingEnabled && (
+					<SingleToggleGroup
+						className="library-quick-statuses gap-1.5"
+						itemClassName="rounded-full border bg-card px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground data-pressed:border-transparent data-pressed:bg-ink data-pressed:text-ink-foreground"
+						value={currentStatus}
+						options={viewingOptions(quickStatuses)}
+						onChange={(status) => change("viewingStatus", status)}
+					/>
+				)}
+				<div className="ml-auto flex shrink-0 items-center gap-1.5">
+					<Tooltip content={t("anime.filters")}>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="library-toolbar-action"
+							aria-label={t("anime.filters")}
+							aria-expanded={expanded}
+							onClick={() => setExpanded(true)}
+						>
+							<SlidersHorizontal className="size-4" aria-hidden="true" />
+							<span className="library-toolbar-label">
+								{t("anime.filters")}
 							</span>
-						)}
-					</Button>
+							{nonQueryFilterCount > 0 && (
+								<span className="library-filter-count flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums">
+									{nonQueryFilterCount}
+								</span>
+							)}
+						</Button>
+					</Tooltip>
 					<SortDropdown filters={filters} change={change} />
 					{actions}
 				</div>
@@ -414,12 +410,12 @@ function SortDropdown({
 							variant="outline"
 							size="sm"
 							aria-label={t("anime.sort")}
-							className="size-10 rounded-full p-0 sm:h-9 sm:w-auto sm:gap-1.5 sm:rounded-[10px] sm:px-3"
+							className="library-toolbar-action"
 						/>
 					}
 				>
 					<ArrowDownWideNarrow className="size-4" aria-hidden="true" />
-					<span className="hidden sm:inline">
+					<span className="library-toolbar-label">
 						{t(
 							`anime.${filters.sort === "unwatched" ? "unwatchedSort" : filters.sort === "updated" ? "updatedSort" : filters.sort === "title" ? "titleSort" : "recentSort"}`,
 						)}

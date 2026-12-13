@@ -722,16 +722,62 @@
 .library-page {
 	gap: 1.25rem;
 }
-.library-toolbar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.625rem;
+.library-page > .page-header {
+	flex-direction: row;
+	align-items: flex-start;
+	justify-content: space-between;
 }
-.library-search {
-	position: relative;
-	width: 100%;
-	min-width: 0;
+.library-page > .page-header > .action-row {
+	max-width: 50%;
+}
+.library-controls {
+	container: library-controls / inline-size;
+}
+.library-toolbar {
+	@apply flex min-w-0 items-center gap-2.5;
+}
+.library-scope-toggle,
+.library-scope-segmented,
+.library-quick-statuses,
+.library-toolbar-label {
+	display: none;
+}
+.library-toolbar-action {
+	@apply relative size-10 rounded-full p-0;
+}
+.library-filter-count {
+	@apply absolute -top-1 -right-1;
+}
+
+/* Restore shortcuts as the toolbar gains room while keeping search usable. */
+@container library-controls (width >= 22rem) {
+	.library-scope-toggle {
+		display: inline-flex;
+	}
+}
+@container library-controls (width >= 42rem) {
+	.library-quick-statuses {
+		display: flex;
+	}
+}
+@container library-controls (width >= 48rem) {
+	.library-scope-toggle {
+		display: none;
+	}
+	.library-scope-segmented {
+		display: inline-flex;
+	}
+}
+@container library-controls (width >= 58rem) {
+	.library-toolbar-action {
+		@apply h-9 w-auto gap-1.5 rounded-[10px] px-3;
+	}
+	.library-toolbar-label {
+		display: inline;
+	}
+	.library-filter-count {
+		@apply static size-auto bg-secondary px-1.5 text-[11px] text-foreground;
+	}
 }
 .poster-card {
 	display: flex;
