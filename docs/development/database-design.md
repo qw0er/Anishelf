@@ -29,7 +29,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 
 ## Record Ownership
 
-### Durable Main Database (`anishelf.sqlite` — 30 Tables)
+### Durable Main Database (`anishelf.sqlite` — 31 Tables)
 
 | Table | Relational representation |
 | --- | --- |
@@ -44,7 +44,8 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `catalog_reviews` | Source foreign key, decision/revision, work/snapshot evidence and decision timestamps (full `IdentificationResult` JSON lives in `cache.sqlite` `catalog_review_results`) |
 | `playback_progress` | Source identity, position/duration/generation/sequence checks and history index; memory-first write-behind buffer flushes every 60s and on lifecycle boundaries |
 | `playback_completions` | Source-bound pending/retryable delivery observations; terminal `accepted`/`ignored` rows are deleted immediately |
-| `tracking_connection` | One constrained row with the selected provider, valid connection states, paired account fields and required connected credentials |
+| `tracking_connection` | One constrained row with the saved cloud account and its credential generation, plus the Local selection and active backend generation |
+| `local_tracking_entries` | One durable viewing record per work key with status, cumulative progress, timestamp and a retained display title when available |
 | `tracking_bindings` | Durable user-confirmed cross-provider tracking bindings keyed by `(source_key, target_provider)` with optional `episode_offset` |
 | `tracking_intent_versions` | Composite identity and nonnegative manual version |
 | `tracking_operations` | Account/media identity, revision, origin, delivery/retry state, baseline, desired fields, attempted payload, episode baseline, target and remote-state columns (settled rows pruned after 1 day) |

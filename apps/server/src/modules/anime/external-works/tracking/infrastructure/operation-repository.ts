@@ -43,9 +43,10 @@ export class TrackingOperationRepository implements TrackingOperationStore {
 	command(accountId: string, commandId: string) {
 		return this.commands.get(commandKey(accountId, commandId));
 	}
-	admit(operation: TrackingOperation): void {
+	admit(operation: TrackingOperation, persistViewingState?: () => void): void {
 		this.store.transaction(
 			() => {
+				persistViewingState?.();
 				this.save(operation);
 				if (operation.origin !== "automatic")
 					this.store

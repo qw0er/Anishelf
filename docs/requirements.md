@@ -227,7 +227,7 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 | W10 | Add personal tags to works | Not started | Optional | — | — |
 | W11 | Add personal notes to works | Not started | Optional | — | — |
 | W13 | Bind works across providers to the connected external tracking service with automatic verified correspondence and manual fallback | Partial | Planned | [Cross-provider tracking binding](#manual-cross-provider-tracking-binding-w13); backend, durable table, and UI implemented | 3.1.0 |
-| W14 | Maintain low-priority local work tracking as an optional fallback below cloud tracking | Not started | Optional | [Local fallback tracking](#local-fallback-tracking-w14) | — |
+| W14 | Select independent local work tracking | Complete | — | [Local tracking](#local-tracking-w14) | Unreleased |
 
 #### Delivery Notes (W)
 
@@ -239,11 +239,20 @@ Users may select metadata sources and external tracking accounts independently. 
 
 Cross-database correspondence and offline ID mapping (M14) recommend candidate targets alongside direct search or ID/URL lookup. Automatic tracking requires bidirectional work verification and compatible episode numbering. Works with different or uncertain numbering require manual confirmation of the target and any offset. Users can inspect, override, adjust episode offsets, or remove manual bindings at any time without altering the work's primary metadata identity or losing local playback history.
 
-#### Local Fallback Tracking (W14)
+#### Local Tracking (W14)
 
-Optionally maintain lightweight local work-level tracking state (viewing status and episode progress) strictly as a lower-priority fallback below cloud tracking. Whenever an external tracking account is connected and the work resolves to a same-provider or confirmed cross-provider target (W13), cloud tracking remains the authoritative source of truth; local fallback state must never silently overwrite cloud progress or introduce automatic bidirectional conflict merging.
+Select Local in Account settings to track every work using the Anishelf server's
+durable database. Local supports Planning, Watching, Completed, Paused, Dropped,
+and Rewatching, alongside independently editable cumulative episode progress.
+The Library, work details, and playback share the same record for each work.
+Playback completion uses the existing eligibility and skipped-episode rules.
+The first eligible completion for an untracked work prompts the viewer to choose
+whether to start tracking and which status to use.
 
-Local fallback tracking applies when no external tracking account is connected or when a work has no confirmed cloud target. If a user later connects a cloud account or confirms a cross-provider binding, cloud tracking takes precedence without destructive data loss.
+Local requires no third-party credentials. Selecting it suspends the current
+cloud account and its Watching automation. Switching back reuses the saved
+account and requires a fresh Watching automation confirmation. The backends
+retain their own viewing records across switches and operate independently.
 
 ### 2.5 Subscriptions and Resource Discovery
 

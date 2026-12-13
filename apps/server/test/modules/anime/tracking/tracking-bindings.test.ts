@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import pino from "pino";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
@@ -45,6 +46,7 @@ function anilistStatus(): TrackingStatus {
 			authorization: { kind: "credential", label: "Token", url: null },
 			capabilities: {
 				progress: "cumulative-episodes",
+				...cloudTrackingCapabilities,
 				maximumProgress: 2147483647,
 				statuses: ["watching", "planned", "completed", "paused", "dropped"],
 			},

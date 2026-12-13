@@ -23,6 +23,51 @@ import {
 
 test.use({ media: "episodes" });
 
+test("selects Local without a token and edits a work without media files", async ({
+	page,
+	backend,
+}) => {
+	await signIn(page, "/settings", backend.password);
+	await page.getByRole("link", { name: "Account", exact: true }).click();
+	const service = page.getByRole("combobox", { name: "Tracking service" });
+	await service.selectOption("local");
+	await expect(page.locator("#tracking-credential")).toHaveCount(0);
+	await page.getByRole("button", { name: "Use local tracking" }).click();
+	await expect(page.getByText("Local tracking active")).toBeVisible();
+	await page.goto(
+		`/anime/tracked/${encodeURIComponent(`bangumi:anime:${fixtureWorkId}`)}`,
+	);
+	await expect(
+		page.getByRole("heading", { name: fixtureWork, exact: true }),
+	).toBeVisible();
+	await expect(page.getByText("No local viewing record")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Refresh the tracking service list" }),
+	).toHaveCount(0);
+	await page.getByRole("button", { name: "Edit progress" }).click();
+	const editor = page.getByRole("dialog", { name: "Edit progress" });
+	const status = editor.getByLabel("Tracking status");
+	await expect(status.locator("option")).toHaveText([
+		"Watching",
+		"Planning",
+		"Completed",
+		"Paused",
+		"Dropped",
+		"Rewatching",
+	]);
+	await editor.getByLabel("Episodes watched", { exact: true }).fill("2");
+	await status.selectOption("completed");
+	await editor.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(
+		editor.getByText("Current: 2 episodes · Completed"),
+	).toBeVisible();
+	await status.selectOption("paused");
+	await editor.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(editor.getByText("Current: 2 episodes · Paused")).toBeVisible();
+	await page.reload();
+	await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+});
+
 async function connectTracking(page: Page, origin: string) {
 	const session = await page.request.get("/api/auth/session");
 	await expect(session).toBeOK();

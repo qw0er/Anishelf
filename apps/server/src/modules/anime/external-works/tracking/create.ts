@@ -3,6 +3,12 @@ import { externalIdParts } from "../../../../shared/external-reference.js";
 import { TrackingAccountApplication } from "./application/account.js";
 import { TrackingAuthorizations } from "./application/authorizations.js";
 import {
+	CloudTrackingBackend,
+	LocalTrackingBackend,
+	type TrackingBackend,
+} from "./application/backend.js";
+import type { StandaloneBackend } from "./application/backend-selection.js";
+import {
 	TrackingBindingService,
 	type TrackingBindingServiceOptions,
 } from "./application/bindings.js";
@@ -12,9 +18,14 @@ import { TrackingDiagnostics } from "./application/diagnostics.js";
 import { TrackingListReader } from "./application/list-cache.js";
 import { TrackingModule } from "./application/tracking.js";
 import { TrackingUpdates } from "./application/updates.js";
-import type { TrackingProviderDescriptor } from "./domain/model.js";
+import {
+	localTrackingProvider,
+	localTrackingScope,
+	type TrackingProviderDescriptor,
+} from "./domain/model.js";
 import { TrackingCredentialFiles } from "./infrastructure/credentials.js";
 import type {
+	LocalTrackingStore,
 	TrackingAccountProvider,
 	TrackingCredentials,
 	TrackingListStore,
@@ -46,6 +57,7 @@ export interface TrackingAccountAssemblyOptions {
 	}[];
 	store: TrackingStore;
 	credentials: TrackingCredentials;
+	standalone?: StandaloneBackend;
 	now?: () => number;
 	logger?: Logger;
 }
@@ -69,6 +81,7 @@ export function createTrackingAccounts(
 				}
 			: {}),
 		store: options.store,
+		...(options.standalone ? { standalone: options.standalone } : {}),
 		credentials: options.credentials,
 		...(options.now ? { now: options.now } : {}),
 		...(logger ? { logger } : {}),
@@ -100,6 +113,7 @@ export interface TrackingModuleOptions {
 	store: TrackingStore;
 	listStore: TrackingListStore;
 	operationStore: TrackingOperationStore;
+	localStore?: LocalTrackingStore;
 	providers: readonly TrackingProvider[];
 	logger?: Logger;
 }
@@ -108,20 +122,28 @@ export async function createTrackingModule(
 ): Promise<TrackingModule> {
 	const logger = options.logger?.child({ module: "tracking" });
 	const providers = indexTrackingProviders(options.providers);
-	const defaultProvider = options.providers[0];
-	if (!defaultProvider)
-		throw new Error("At least one tracking provider is required.");
 	const credentials = new TrackingCredentialFiles(options.dataDir);
 	const accounts = createTrackingAccounts({
 		providers: options.providers,
 		store: options.store,
+		...(options.localStore
+			? {
+					standalone: {
+						provider: localTrackingProvider,
+						scopeId: localTrackingScope,
+					},
+				}
+			: {}),
 		credentials,
 		...(logger ? { logger } : {}),
 	});
 	await credentials.initialize(options.store.get()?.credentialId ?? null);
 	await accounts.initialize();
-	const sourceFor = (accountId: string) =>
-		providers.get(externalIdParts(accountId).provider) ?? defaultProvider;
+	const sourceFor = (accountId: string) => {
+		const source = providers.get(externalIdParts(accountId).provider);
+		if (!source) throw new Error("No tracking provider for account.");
+		return source;
+	};
 	const lists = new TrackingListReader({
 		access: accounts,
 		store: options.listStore,
@@ -131,7 +153,29 @@ export async function createTrackingModule(
 		},
 		...(logger ? { logger } : {}),
 	});
+	const cloud = new CloudTrackingBackend(lists, options.operationStore);
+	const backends = new Map<string, TrackingBackend>();
+	for (const key of providers.keys()) backends.set(key, cloud);
+	if (options.localStore) {
+		if (backends.has(localTrackingProvider.key))
+			throw new Error("Duplicate tracking backend.");
+		backends.set(
+			localTrackingProvider.key,
+			new LocalTrackingBackend(
+				accounts,
+				options.localStore,
+				options.operationStore,
+				logger,
+			),
+		);
+	}
+	const backend = () => {
+		const active = backends.get(accounts.status().provider.key);
+		if (!active) throw new Error("Tracking backend is unavailable.");
+		return active;
+	};
 	const updates = new TrackingUpdates({
+		backend,
 		access: accounts,
 		store: options.operationStore,
 		provider: {
@@ -149,11 +193,11 @@ export async function createTrackingModule(
 	logger?.debug(
 		{
 			event: "tracking.services_configured",
-			providers: [...providers.keys()],
+			providers: [...backends.keys()],
 		},
 		"Tracking account, list and update services configured.",
 	);
-	return new TrackingModule(accounts, lists, updates);
+	return new TrackingModule(accounts, lists, updates, backend);
 }
 
 export function createTrackingBindings(

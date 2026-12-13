@@ -22,7 +22,19 @@ export interface TrackingOperationStore {
 		accountId: string,
 		commandId: string,
 	): { operationId: string; revision: number } | undefined;
-	admit(operation: TrackingOperation): void;
+	/** Runs the optional synchronous viewing-state write within the same transaction. */
+	admit(operation: TrackingOperation, persistViewingState?: () => void): void;
+}
+export interface LocalTrackingEntry {
+	mediaId: string;
+	status: TrackingRemoteState["status"];
+	progress: number;
+	updatedAt: number;
+}
+export interface LocalTrackingStore {
+	list(): TrackingListEntry[];
+	get(mediaId: string): LocalTrackingEntry | null;
+	save(entry: LocalTrackingEntry): void;
 }
 export interface TrackingProgressInspection {
 	state: "matched" | "write" | "confirmation-required";

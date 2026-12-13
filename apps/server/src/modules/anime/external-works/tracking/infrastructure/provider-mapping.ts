@@ -1,4 +1,5 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import {
 	externalId,
 	externalIdParts,
@@ -20,6 +21,7 @@ export const aniListTracking: TrackingProviderDescriptor = {
 	},
 	capabilities: {
 		progress: "cumulative-episodes",
+		...cloudTrackingCapabilities,
 		maximumProgress: 2147483647,
 		statuses: [
 			"watching",

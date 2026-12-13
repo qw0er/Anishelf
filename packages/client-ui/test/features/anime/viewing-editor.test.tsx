@@ -1,3 +1,4 @@
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ViewingState } from "../../../src/features/anime/tracking/use-viewing-state.js";
@@ -315,6 +316,7 @@ test("the editor uses provider capabilities for supported states and progress li
 						key: "fixture",
 						capabilities: {
 							progress: "cumulative-episodes",
+							...cloudTrackingCapabilities,
 							maximumProgress: 50,
 							statuses: ["watching", "completed"],
 						},
@@ -332,6 +334,28 @@ test("the editor uses provider capabilities for supported states and progress li
 	expect(screen.getByRole("option", { name: "Watching" })).toBeTruthy();
 	expect(screen.getByRole("option", { name: "Completed" })).toBeTruthy();
 	expect(screen.queryByRole("option", { name: "Paused" })).toBeNull();
+});
+
+test("episode collection confirmation uses the capability and displayed service name", async () => {
+	const provider = {
+		...trackingProvider,
+		key: "fixture",
+		name: "Fixture Tracker",
+		capabilities: {
+			...trackingProvider.capabilities,
+			progress: "episode-collections" as const,
+		},
+	};
+	render(
+		<ViewingEditor
+			state={{ ...state, snapshot: { ...snapshot, provider } }}
+			mediaId="fixture:anime:show-alpha"
+		/>,
+	);
+	fireEvent.click(screen.getByRole("button", { name: "Edit progress" }));
+	expect(
+		await screen.findByText(/Set Fixture Tracker progress to/),
+	).toBeTruthy();
 });
 
 test("episode stepper changes progress and respects its lower bound", async () => {

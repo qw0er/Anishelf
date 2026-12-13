@@ -1,3 +1,4 @@
+import { standaloneTrackingCapabilities } from "@anishelf/contracts/tracking";
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TrackingAccountSettings } from "../../../src/features/anime/tracking/account-settings.js";
@@ -97,8 +98,10 @@ test.each([disconnected, connected])(
 			name: "the tracking service account actions",
 		});
 		const authorize = within(actions).getByRole("link", { name: "Authorize" });
+		const authorization = initial.provider.authorization;
+		expect(authorization.kind).toBe("credential");
 		expect(authorize.getAttribute("href")).toBe(
-			initial.provider.authorization.url,
+			authorization.kind === "credential" ? authorization.url : null,
 		);
 		if (!initial.account) {
 			expect(
@@ -292,6 +295,7 @@ test("a Bangumi credential is previewed for the selected source before switching
 		name: "Bangumi",
 		authorization: {
 			...trackingProvider.authorization,
+			personalToken: true,
 			url: "https://next.bgm.tv/demo/access-token",
 		},
 	};
@@ -360,4 +364,60 @@ test("a Bangumi credential is previewed for the selected source before switching
 	);
 	await screen.findByText(/Account: Bangumi viewer/);
 	expect(confirm).toHaveBeenCalledOnce();
+});
+
+test("selects Local and resumes a saved cloud account without credential fields", async () => {
+	const local: TrackingAccountResponse["provider"] = {
+		...trackingProvider,
+		key: "local",
+		name: "Local",
+		authorization: { kind: "none" },
+		capabilities: {
+			...trackingProvider.capabilities,
+			...standaloneTrackingCapabilities,
+		},
+	};
+	const providers = [trackingProvider, local];
+	let status: TrackingAccountResponse = { ...connected, providers };
+	const localStatus: TrackingAccountResponse = {
+		...status,
+		provider: local,
+		account: null,
+		scopeId: "local:library",
+		generation: "local-generation",
+		savedCloudProviderKey: "anilist",
+	};
+	const activate = vi.fn(
+		(body: { providerKey: string; generation: string }) => {
+			expect(body.generation).toBe(status.generation);
+			status =
+				body.providerKey === "local"
+					? localStatus
+					: { ...connected, providers, generation: "cloud-generation" };
+			return json(status);
+		},
+	);
+	fetcher.mockImplementation(async (path, options) => {
+		if (path === "/api/tracking/account") return json(status);
+		if (path === "/api/tracking/backend")
+			return activate(JSON.parse(String(options?.body)));
+		throw new Error(`Unexpected route: ${path}`);
+	});
+	render(<TrackingAccountSettings />);
+	const service = await screen.findByRole("combobox", {
+		name: "Tracking service",
+	});
+	fireEvent.change(service, { target: { value: "local" } });
+	expect(screen.queryByRole("link", { name: "Authorize" })).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Use local tracking" }));
+	await screen.findByText("Local tracking active");
+	expect(screen.queryByText("Account: Local")).toBeNull();
+	fireEvent.change(service, { target: { value: "anilist" } });
+	expect(screen.queryByRole("button", { name: "Connect AniList" })).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Resume AniList" }));
+	await screen.findByText("Account: Fixture");
+	expect(activate.mock.calls.map(([body]) => body.providerKey)).toEqual([
+		"local",
+		"anilist",
+	]);
 });

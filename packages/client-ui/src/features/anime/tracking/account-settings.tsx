@@ -38,7 +38,8 @@ import { toast } from "../../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 
 import { animeLibraryQueryKey } from "../shared/query-keys.js";
-import { accountQuery } from "./queries.js";
+import { clearTrackingOperationNotices } from "./operations.js";
+import { accountQuery, selectTrackingBackend } from "./queries.js";
 
 const accountKey = accountQuery().queryKey;
 export function TrackingAccountSettings() {
@@ -67,10 +68,21 @@ export function TrackingAccountSettings() {
 	const selected =
 		providers.find((provider) => provider.key === activeProviderKey) ??
 		providers[0];
+	const standaloneActive = current?.provider.authorization.kind === "none";
+	const selectedStandalone = selected?.authorization.kind === "none";
+	const savedCloudSelected = Boolean(
+		standaloneActive &&
+			selected &&
+			selected.key === current?.savedCloudProviderKey,
+	);
+	const authorization = selected?.authorization;
+	const showCredential =
+		authorization?.kind === "credential" && !savedCloudSelected;
+	const localName = t("trackingAccount.localName");
 	const command = useMutation({
 		onMutate: () => toast.close("tracking-account-command"),
 		mutationFn: async (
-			operation: "connect" | "confirm" | "disconnect" | "check",
+			operation: "select" | "connect" | "confirm" | "disconnect" | "check",
 		) => {
 			let candidate = pendingSwitch?.candidate;
 			if (operation === "connect") {
@@ -94,7 +106,13 @@ export function TrackingAccountSettings() {
 				}
 			}
 			let result: TrackingAccountResponse;
-			if (operation === "connect" || operation === "confirm") {
+			if (operation === "select") {
+				if (!current || !selected) return;
+				result = await selectTrackingBackend(selected.key, current.generation);
+				console.info("[Tracking] Tracking backend selected.", {
+					provider: result.provider.key,
+				});
+			} else if (operation === "connect" || operation === "confirm") {
 				if (!candidate) return;
 				result = await request(
 					"/api/tracking/account/confirm",
@@ -125,8 +143,12 @@ export function TrackingAccountSettings() {
 				queryKey: ["tracking"],
 				predicate: (query) => query.queryKey[1] !== "account",
 			});
+			if (current && result.generation !== current.generation)
+				clearTrackingOperationNotices(client, current.generation);
 			client.setQueryData(accountKey, result);
 			setPendingSwitch(null);
+			if (operation === "select" || standaloneActive)
+				void client.invalidateQueries({ queryKey: ["acquisition"] });
 		},
 		onError: (error, operation) => {
 			if (isRequestCancelled(error)) return;
@@ -143,8 +165,18 @@ export function TrackingAccountSettings() {
 	return (
 		<Card className="settings-section lg:grid">
 			<CardHeader>
-				<CardTitle>{selected?.name ?? t("trackingAccount.title")}</CardTitle>
-				<CardDescription>{t("trackingAccount.description")}</CardDescription>
+				<CardTitle>
+					{selectedStandalone
+						? localName
+						: (selected?.name ?? t("trackingAccount.title"))}
+				</CardTitle>
+				<CardDescription>
+					{t(
+						selectedStandalone
+							? "trackingAccount.localDescription"
+							: "trackingAccount.description",
+					)}
+				</CardDescription>
 				{current && (
 					<div className="space-y-2 text-sm">
 						{current.account && (
@@ -157,7 +189,11 @@ export function TrackingAccountSettings() {
 						)}
 						<div role="status" className="flex flex-wrap items-center gap-1">
 							<StatusBadge>
-								{t(`trackingAccount.states.${current.state}`)}
+								{t(
+									standaloneActive
+										? "trackingAccount.localActive"
+										: `trackingAccount.states.${current.state}`,
+								)}
 							</StatusBadge>
 							{current.account && (
 								<FieldHelp
@@ -194,7 +230,11 @@ export function TrackingAccountSettings() {
 						<NativeSelect
 							id="tracking-service-provider"
 							aria-label={t("trackingAccount.service")}
-							aria-describedby="tracking-service-recommendation"
+							aria-describedby={
+								selectedStandalone
+									? undefined
+									: "tracking-service-recommendation"
+							}
 							value={selected.key}
 							disabled={busy || pendingSwitch !== null}
 							onChange={(event) => {
@@ -204,19 +244,23 @@ export function TrackingAccountSettings() {
 						>
 							{providers.map((provider) => (
 								<NativeSelectOption key={provider.key} value={provider.key}>
-									{provider.name}
+									{provider.authorization.kind === "none"
+										? localName
+										: provider.name}
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
-						<p
-							id="tracking-service-recommendation"
-							className="text-sm font-normal text-muted-foreground"
-						>
-							{t("trackingAccount.serviceRecommendation")}
-						</p>
+						{!selectedStandalone && (
+							<p
+								id="tracking-service-recommendation"
+								className="text-sm font-normal text-muted-foreground"
+							>
+								{t("trackingAccount.serviceRecommendation")}
+							</p>
+						)}
 					</label>
 				)}
-				{selected && (
+				{selected && showCredential && (
 					<form
 						id="tracking-credential-form"
 						className="space-y-3"
@@ -231,16 +275,17 @@ export function TrackingAccountSettings() {
 								htmlFor="tracking-credential"
 								className="text-sm font-medium"
 							>
-								{selected.key === "bangumi"
-									? t("trackingAccount.bangumiToken")
-									: selected.authorization.label}
+								{authorization.personalToken
+									? t("trackingAccount.personalToken")
+									: authorization.label}
 							</label>
 							<FieldHelp
 								label={t("trackingAccount.credentialHelpLabel")}
 								help={t(
-									selected.key === "bangumi"
-										? "trackingAccount.bangumiInstructions"
+									authorization.personalToken
+										? "trackingAccount.personalTokenInstructions"
 										: "trackingAccount.instructions",
+									{ provider: selected.name },
 								)}
 							/>
 						</div>
@@ -262,7 +307,22 @@ export function TrackingAccountSettings() {
 					aria-label={t("trackingAccount.actions")}
 					className="action-row w-full"
 				>
-					{selected && (
+					{((selectedStandalone && !standaloneActive) ||
+						savedCloudSelected) && (
+						<ActionButton
+							label={
+								selectedStandalone
+									? t("trackingAccount.useLocal")
+									: t("trackingAccount.resumeCloud", {
+											provider: selected?.name,
+										})
+							}
+							onClick={() => command.mutate("select")}
+							disabled={busy}
+							aria-busy={busy && command.variables === "select"}
+						/>
+					)}
+					{selected && showCredential && (
 						<ActionButton
 							variant={credential.trim() ? "default" : "secondary"}
 							label={t("trackingAccount.connect", {
@@ -274,7 +334,7 @@ export function TrackingAccountSettings() {
 							aria-busy={busy && command.variables === "connect"}
 						/>
 					)}
-					{current?.account && (
+					{current?.account && !selectedStandalone && (
 						<ActionButton
 							label={t("trackingAccount.check")}
 							shortLabel={t("actions.test")}
@@ -284,15 +344,16 @@ export function TrackingAccountSettings() {
 							aria-busy={command.isPending && command.variables === "check"}
 						/>
 					)}
-					{selected?.authorization.url && (
+					{selected && showCredential && authorization.url && (
 						<ActionLink
 							icon={ExternalLink}
 							label={t(
-								selected.key === "bangumi"
+								authorization.personalToken
 									? "trackingAccount.createToken"
 									: "trackingAccount.authorize",
+								{ provider: selected.name },
 							)}
-							href={selected.authorization.url}
+							href={authorization.url}
 							target="_blank"
 							rel="noreferrer"
 						/>
@@ -309,7 +370,7 @@ export function TrackingAccountSettings() {
 							}}
 						/>
 					)}
-					{current?.account && (
+					{current?.account && !selectedStandalone && (
 						<ActionButton
 							label={t("trackingAccount.disconnect")}
 							shortLabel={t("actions.disconnect")}

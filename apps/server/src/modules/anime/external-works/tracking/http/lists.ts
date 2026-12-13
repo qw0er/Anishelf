@@ -5,6 +5,7 @@ import {
 } from "@anishelf/contracts/schemas/tracking-list";
 import { Type } from "typebox";
 import type { HttpInstance } from "../../../../../transport/instance.js";
+import { readTrackingEntry } from "../domain/entry.js";
 import type { TrackingBindingsApi, TrackingListsApi } from "../public.js";
 
 export function registerTrackingListRoutes(
@@ -33,24 +34,13 @@ export function registerTrackingListRoutes(
 				response: { 200: TrackingEntrySchema },
 			},
 		},
-		async (request) => {
-			const { entries, ...snapshot } = lists.list(request.query.generation);
-			const binding =
-				snapshot.accountId && bindings
-					? await bindings.resolve(request.params.mediaId, {
-							targetProvider: snapshot.provider.key,
-							signal: request.signal,
-						})
-					: undefined;
-			const lookupId = binding ? binding.targetMediaId : request.params.mediaId;
-			return {
-				...snapshot,
-				entry:
-					lookupId !== null
-						? (entries.find((item) => item.mediaId === lookupId) ?? null)
-						: null,
-				...(binding ? { binding } : {}),
-			};
-		},
+		async (request) =>
+			readTrackingEntry(
+				lists,
+				request.params.mediaId,
+				bindings,
+				request.signal,
+				request.query.generation,
+			),
 	);
 }

@@ -1,3 +1,4 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
 import { queryOptions } from "@tanstack/react-query";
 import { request } from "../../../shared/api/client.js";
 import type {
@@ -51,9 +52,17 @@ export interface TrackingIdentity {
 export const trackingIdentity = (
 	account: TrackingAccountResponse,
 ): TrackingIdentity => ({
-	accountId: account.account?.id ?? null,
+	accountId: trackingScopeId(account),
 	generation: account.generation,
 });
+export function selectTrackingBackend(providerKey: string, generation: string) {
+	return request<TrackingAccountResponse>(
+		"/api/tracking/backend",
+		"POST",
+		{},
+		{ providerKey, generation },
+	);
+}
 export const entryQuery = (mediaId: string, identity: TrackingIdentity) =>
 	queryOptions({
 		queryKey: [

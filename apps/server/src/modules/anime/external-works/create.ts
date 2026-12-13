@@ -58,6 +58,7 @@ export async function createExternalWorks(options: {
 		store: database.tracking,
 		listStore: database.trackingLists,
 		operationStore: database.trackingOperations,
+		localStore: database.localTracking,
 		providers: trackingProviders,
 		logger,
 	});
@@ -96,6 +97,7 @@ export async function createExternalWorks(options: {
 	const bindings = createTrackingBindings({
 		store: database.trackingBindings,
 		status: tracking.status,
+		accountSignal: tracking.accountSignal,
 		correspondence: metadata?.correspondence,
 		offlineCandidates: idMapping,
 		targetMetadata: metadata?.correspondence,

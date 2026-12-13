@@ -27,11 +27,20 @@ export function ViewingSummary({
 	const [bindingOpen, setBindingOpen] = useState(false);
 	if (!state.visible) return null;
 	const snapshot = state.snapshot;
-	const providerName = snapshot?.provider.name ?? t("trackingList.provider");
 	const targetProvider = snapshot?.provider.key ?? "";
+	const standalone = snapshot?.provider.authorization.kind === "none";
+	const supportsRefresh =
+		snapshot?.provider.capabilities.supportsRefresh ?? true;
+	const providerName = standalone
+		? t("trackingAccount.localName")
+		: (snapshot?.provider.name ?? t("trackingList.provider"));
 	const sourceKey = state.sourceKey;
 	const canBind = Boolean(
-		sourceKey && snapshot?.accountId && targetProvider && !state.disconnected,
+		sourceKey &&
+			snapshot?.accountId &&
+			targetProvider &&
+			!state.disconnected &&
+			snapshot.provider.capabilities.supportsBinding,
 	);
 	const crossProviderMode =
 		state.binding?.mode === "manual" || state.binding?.mode === "automatic"
@@ -124,7 +133,11 @@ export function ViewingSummary({
 				</span>
 			) : hasSnapshot && !unavailable && !state.reconnect ? (
 				<span className="text-xs text-muted-foreground">
-					{t("trackingList.untracked")}
+					{t(
+						standalone
+							? "trackingList.localUntracked"
+							: "trackingList.untracked",
+					)}
 				</span>
 			) : null}
 			{state.reconnect && (
@@ -143,44 +156,52 @@ export function ViewingSummary({
 					{t("trackingList.unavailable")}
 				</span>
 			)}
-			<Tooltip
-				openOnClick
-				content={
-					<TrackingRefreshHint
-						snapshot={snapshot}
-						refreshing={state.refreshing}
-					/>
-				}
-			>
-				<Button
-					size="icon"
-					variant="ghost"
-					className="size-7 text-muted-foreground"
-					aria-label={t(
-						!hasSnapshot && state.error
-							? "actions.retry"
-							: "trackingList.refresh",
-					)}
-					aria-busy={state.refreshing}
-					aria-disabled={state.refreshing || state.reconnect}
-					onClick={() => {
-						if (!state.refreshing && !state.reconnect) {
-							if (!hasSnapshot || state.error) state.retry();
-							else (state.refresh ?? state.retry)();
-						}
-					}}
+			{(supportsRefresh || state.error) && (
+				<Tooltip
+					openOnClick
+					content={
+						<TrackingRefreshHint
+							snapshot={snapshot}
+							refreshing={state.refreshing}
+						/>
+					}
 				>
-					<RefreshCw
-						className={
-							state.refreshing
-								? "size-3.5 motion-safe:animate-spin"
-								: "size-3.5"
-						}
-						aria-hidden="true"
-					/>
-				</Button>
-			</Tooltip>
-			{state.mediaId && <ViewingEditor state={state} mediaId={state.mediaId} />}
+					<Button
+						size="icon"
+						variant="ghost"
+						className="size-7 text-muted-foreground"
+						aria-label={t(
+							state.error && (!supportsRefresh || !hasSnapshot)
+								? "actions.retry"
+								: "trackingList.refresh",
+						)}
+						aria-busy={state.refreshing}
+						aria-disabled={state.refreshing || state.reconnect}
+						onClick={() => {
+							if (!state.refreshing && !state.reconnect) {
+								if (!hasSnapshot || state.error) state.retry();
+								else (state.refresh ?? state.retry)();
+							}
+						}}
+					>
+						<RefreshCw
+							className={
+								state.refreshing
+									? "size-3.5 motion-safe:animate-spin"
+									: "size-3.5"
+							}
+							aria-hidden="true"
+						/>
+					</Button>
+				</Tooltip>
+			)}
+			{state.mediaId && (
+				<ViewingEditor
+					key={snapshot?.generation}
+					state={state}
+					mediaId={state.mediaId}
+				/>
+			)}
 			{canBind && sourceKey && crossProviderMode && (
 				<>
 					<Button

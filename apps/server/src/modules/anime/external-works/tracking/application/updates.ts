@@ -1,8 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { workReference } from "@anishelf/contracts/references";
+import {
+	acceptsTrackingSource,
+	trackingScopeId,
+} from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
 import { TrackingProviderError } from "../domain/list.js";
+import type { TrackingProviderDescriptor } from "../domain/model.js";
 import type {
 	TrackingAttempt,
 	TrackingDesiredState,
@@ -16,6 +21,7 @@ import type {
 	TrackingOperationStore,
 	TrackingUpdateProvider,
 } from "../ports.js";
+import type { TrackingBackend } from "./backend.js";
 
 import {
 	hasReachedTrackingIntent,
@@ -26,6 +32,7 @@ import {
 interface Options {
 	access: TrackingListAccess;
 	store: TrackingOperationStore;
+	backend: () => Pick<TrackingBackend, "admit">;
 	provider: TrackingUpdateProvider;
 	confirmed(
 		accountId: string,
@@ -62,14 +69,15 @@ export class TrackingUpdates {
 	operations(generation: string): TrackingOperation[] {
 		this.options.access.assertCurrent(generation);
 		const status = this.options.access.status();
-		return status.account ? this.options.store.list(status.account.id) : [];
+		const scope = trackingScopeId(status);
+		return scope ? this.options.store.list(scope) : [];
 	}
 	replayCommand(
 		commandId: string,
 		generation: string,
 	): TrackingOperation | undefined {
 		this.options.access.assertCurrent(generation);
-		const accountId = this.options.access.status().account?.id;
+		const accountId = trackingScopeId(this.options.access.status());
 		const command = accountId
 			? this.options.store.command(accountId, commandId)
 			: undefined;
@@ -79,12 +87,19 @@ export class TrackingUpdates {
 	}
 	manualVersion(mediaId: string, generation: string): number {
 		this.options.access.assertCurrent(generation);
-		const accountId = this.options.access.status().account?.id;
+		const accountId = trackingScopeId(this.options.access.status());
 		return accountId ? this.options.store.manualVersion(accountId, mediaId) : 0;
 	}
-	private validTarget(key: string, provider: string): boolean {
+	private validTarget(
+		key: string,
+		provider: TrackingProviderDescriptor,
+	): boolean {
 		try {
-			return key.length <= 1024 && workReference(key).provider === provider;
+			const reference = workReference(key);
+			return (
+				key.length <= 1024 &&
+				acceptsTrackingSource(provider, reference.provider)
+			);
 		} catch {
 			return false;
 		}
@@ -105,7 +120,8 @@ export class TrackingUpdates {
 	update(mediaId: string, input: TrackingUpdate): TrackingOperation {
 		const status = this.options.access.status();
 		this.options.access.assertCurrent(input.generation);
-		if (!status.account || status.state !== "connected")
+		const scope = trackingScopeId(status);
+		if (!scope || status.state !== "connected")
 			throw new DomainError(
 				"TRACKING_AUTHORIZATION_REQUIRED",
 				"Reconnect Tracking before changing viewing state.",
@@ -113,7 +129,7 @@ export class TrackingUpdates {
 		if (this.lifetime.signal.aborted)
 			this.failure("TRACKING_UNAVAILABLE", "Tracking stopped.");
 		const commandId = input.commandId ?? randomUUID();
-		const replay = this.options.store.command(status.account.id, commandId);
+		const replay = this.options.store.command(scope, commandId);
 		if (replay) {
 			const existing = this.operations(input.generation).find(
 				(op) => op.id === replay.operationId,
@@ -126,10 +142,8 @@ export class TrackingUpdates {
 			return existing;
 		}
 		const desired = input.desired;
-		if (
-			!this.validTarget(mediaId, status.provider.key) ||
-			!this.supported(desired)
-		)
+		const queued = status.provider.capabilities.delivery === "queued";
+		if (!this.validTarget(mediaId, status.provider) || !this.supported(desired))
 			this.failure(
 				"INVALID_REQUEST",
 				"The tracking provider does not support this target, progress or status.",
@@ -155,6 +169,7 @@ export class TrackingUpdates {
 				"Choose an initial status when adding to Tracking.",
 			);
 		if (
+			(queued || input.decisionReason) &&
 			(!previous || terminal(previous)) &&
 			operations.filter((op) => !terminal(op)).length >= 100
 		)
@@ -193,7 +208,7 @@ export class TrackingUpdates {
 					? previous.target
 					: null),
 			decisionReason: input.decisionReason ?? null,
-			accountId: status.account.id,
+			accountId: scope,
 			mediaId,
 			revision: (previous?.revision ?? 0) + 1,
 			baseline: pending ? previous.baseline : input.baseline,
@@ -212,9 +227,9 @@ export class TrackingUpdates {
 			error: null,
 			updatedAt: this.now(),
 		};
-		this.options.store.admit(operation);
+		this.options.backend().admit(operation);
 		this.log(operation);
-		this.wake();
+		if (queued) this.wake();
 		return operation;
 	}
 	private command(
@@ -267,6 +282,7 @@ export class TrackingUpdates {
 		if (lease.generation !== input.generation)
 			this.failure("TRACKING_CONFLICT", "Account changed.");
 		const signal = AbortSignal.any([lease.signal, this.lifetime.signal]);
+		signal.throwIfAborted();
 		const remote = await this.options.provider.get(lease, op.mediaId, signal);
 		signal.throwIfAborted();
 		this.command(id, input);
@@ -364,7 +380,12 @@ export class TrackingUpdates {
 		if (this.lifetime.signal.aborted) return;
 		try {
 			const status = this.options.access.status();
-			if (!status.account || status.state !== "connected") return;
+			if (
+				status.provider.capabilities.delivery !== "queued" ||
+				!status.account ||
+				status.state !== "connected"
+			)
+				return;
 			let next = Number.POSITIVE_INFINITY;
 			for (const op of this.options.store.list(status.account.id)) {
 				if (op.state === "failed" && op.retryAt !== null)
@@ -388,7 +409,12 @@ export class TrackingUpdates {
 	}
 	private async run() {
 		const status = this.options.access.status();
-		if (!status.account || status.state !== "connected") return;
+		if (
+			status.provider.capabilities.delivery !== "queued" ||
+			!status.account ||
+			status.state !== "connected"
+		)
+			return;
 		for (const op of this.options.store.list(status.account.id)) {
 			if (
 				this.lifetime.signal.aborted ||
@@ -418,14 +444,12 @@ export class TrackingUpdates {
 			const lease = await this.options.access.acquire();
 			if (lease.generation !== generation) return;
 			if (
-				!this.validTarget(
-					op.mediaId,
-					this.options.access.status().provider.key,
-				) ||
+				!this.validTarget(op.mediaId, this.options.access.status().provider) ||
 				!this.supported(attempt.desired)
 			)
 				throw new TrackingProviderError("invalid-request", null);
 			signal = AbortSignal.any([lease.signal, this.lifetime.signal]);
+			signal.throwIfAborted();
 			let remote = await this.options.provider.get(lease, op.mediaId, signal);
 			currentRemote = remote;
 			const automatic = attempt.automatic ?? op.origin === "automatic";

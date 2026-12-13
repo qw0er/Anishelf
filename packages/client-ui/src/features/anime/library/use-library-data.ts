@@ -1,3 +1,4 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useQueryScope } from "../../../shared/api/queries.js";
 import { readRetryOptions } from "../../../shared/api/read-retry.js";
@@ -15,9 +16,10 @@ const readRetry = readRetryOptions("anime-library");
 export function useLibraryData(filters: LibraryFilters, enabled: boolean) {
 	const client = useQueryClient();
 	const account = useQuery(accountQuery());
-	const identity = account.data?.account
-		? trackingIdentity(account.data)
-		: undefined;
+	const identity =
+		account.data && trackingScopeId(account.data)
+			? trackingIdentity(account.data)
+			: undefined;
 	const appliedFilters = identity
 		? filters
 		: { ...filters, viewingStatus: "all" as const };

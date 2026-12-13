@@ -9,6 +9,10 @@ export class TrackingRepository implements TrackingStore {
 		if (!row) return undefined;
 		return {
 			providerKey: row.providerKey,
+			...(row.localSelected ? { standaloneSelected: true } : {}),
+			...(row.backendGeneration
+				? { backendGeneration: row.backendGeneration }
+				: {}),
 			generation: row.generation,
 			account:
 				row.accountId !== null && row.accountName !== null
@@ -23,6 +27,8 @@ export class TrackingRepository implements TrackingStore {
 		const value = {
 			id: 1,
 			providerKey: connection.providerKey ?? "anilist",
+			localSelected: connection.standaloneSelected ?? false,
+			backendGeneration: connection.backendGeneration ?? null,
 			generation: connection.generation,
 			accountId: connection.account?.id ?? null,
 			accountName: connection.account?.name ?? null,

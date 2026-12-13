@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { workKey, workReference } from "@anishelf/contracts/references";
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import { DomainError } from "../../../../../shared/errors.js";
 import { externalId } from "../../../../../shared/external-reference.js";
 import { parseDateMs } from "../../../../../shared/time.js";
@@ -33,11 +34,13 @@ export const bangumiTracking = {
 	name: "Bangumi",
 	authorization: {
 		kind: "credential",
+		personalToken: true,
 		label: "Personal access token",
 		url: "https://next.bgm.tv/demo/access-token",
 	},
 	capabilities: {
 		progress: "episode-collections",
+		...cloudTrackingCapabilities,
 		maximumProgress: 2147483647,
 		statuses: ["watching", "planned", "completed", "paused", "dropped"],
 	},

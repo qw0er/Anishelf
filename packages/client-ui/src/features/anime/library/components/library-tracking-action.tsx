@@ -1,3 +1,5 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
+
 import { Link2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -20,7 +22,7 @@ export function LibraryTrackingAction({
 }) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
-	if (!account?.account)
+	if (!account || !trackingScopeId(account))
 		return (
 			<Tooltip content={t("trackingList.connect")}>
 				<Button
@@ -36,6 +38,12 @@ export function LibraryTrackingAction({
 		);
 	const refreshing = refresh.isPending || Boolean(snapshot?.refreshing);
 	const connected = account.state === "connected";
+	if (!account.provider.capabilities.supportsRefresh)
+		return (
+			<span className="text-sm text-muted-foreground">
+				{t("trackingAccount.localName")}
+			</span>
+		);
 	return (
 		<Tooltip
 			content={

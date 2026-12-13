@@ -1,5 +1,8 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
-import { sourceEpisodeProgress } from "@anishelf/contracts/tracking";
+import {
+	acceptsTrackingSource,
+	sourceEpisodeProgress,
+} from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
 import type { PlaybackResumeTarget } from "../../../playback/public.js";
@@ -21,7 +24,10 @@ import type {
 	TrackingListEntry,
 	TrackingListsApi,
 } from "../../external-works/tracking/public.js";
-import { isActiveViewing } from "../../external-works/tracking/public.js";
+import {
+	bindingProvider,
+	isActiveViewing,
+} from "../../external-works/tracking/public.js";
 import type {
 	AnimeLibraryQuery,
 	LibraryCard,
@@ -77,6 +83,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		const searchEvidence = new Map<string, readonly string[]>();
 		const preference = this.options.titleDisplayPreference?.() ?? "native";
 		const localKeys = new Set<string>();
+		const targetProvider = tracking ? bindingProvider(tracking) : undefined;
 		const claimedTrackingKeys = new Set<string>();
 		const unmappedCrossProviderKeys: string[] = [];
 		for (const work of index?.items ?? []) {
@@ -87,10 +94,9 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			if (!reference) continue;
 			const key = workKey(reference);
 			localKeys.add(key);
-			const binding =
-				tracking?.accountId && this.options.bindings
-					? this.options.bindings.resolveSync(key, tracking.provider.key)
-					: null;
+			const binding = targetProvider
+				? this.options.bindings?.resolveSync(key, targetProvider)
+				: undefined;
 			const lookupKey = binding ? binding.targetMediaId : key;
 			if (lookupKey) claimedTrackingKeys.add(lookupKey);
 			if (tracking?.accountId && binding?.mode === "unmapped") {
@@ -141,7 +147,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 					tracking,
 					reference.provider,
 					viewing,
-					binding !== null && binding.targetMediaId !== null,
+					Boolean(binding?.targetMediaId),
 				),
 			});
 		}
@@ -381,7 +387,8 @@ function viewingAvailability(
 	mapped = false,
 ): LibraryCard["viewingAvailability"] {
 	if (!tracking?.accountId) return "unknown";
-	if (provider !== tracking.provider.key && !mapped) return "unsupported";
+	if (!acceptsTrackingSource(tracking.provider, provider) && !mapped)
+		return "unsupported";
 	if (tracking.fetchedAt === null) return "unknown";
 	return entry ? "tracked" : "untracked";
 }

@@ -8,12 +8,17 @@ import {
 	text,
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import { viewingStatuses } from "../domain/viewing.js";
 
 export const trackingConnection = sqliteTable(
 	"tracking_connection",
 	{
 		id: integer("id").primaryKey(),
 		providerKey: text("provider_key").notNull().default("anilist"),
+		localSelected: integer("local_selected", { mode: "boolean" })
+			.notNull()
+			.default(false),
+		backendGeneration: text("backend_generation"),
 		generation: text("generation").notNull(),
 		accountId: text("account_id"),
 		accountName: text("account_name"),
@@ -36,6 +41,27 @@ export const trackingConnection = sqliteTable(
 		check(
 			"tracking_connection_credentials",
 			sql`${table.state} <> 'connected' OR (${table.accountId} IS NOT NULL AND ${table.credentialId} IS NOT NULL)`,
+		),
+	],
+);
+
+export const localTrackingEntries = sqliteTable(
+	"local_tracking_entries",
+	{
+		workKey: text("work_key").primaryKey().notNull(),
+		status: text("status", { enum: viewingStatuses }).notNull(),
+		progress: integer("progress").notNull(),
+		updatedAt: integer("updated_at").notNull(),
+		title: text("title"),
+	},
+	(table) => [
+		check(
+			"local_tracking_status",
+			sql`${table.status} IN ('watching', 'planned', 'completed', 'paused', 'dropped', 'rewatching')`,
+		),
+		check(
+			"local_tracking_progress",
+			sql`${table.progress} BETWEEN 0 AND 9007199254740991`,
 		),
 	],
 );

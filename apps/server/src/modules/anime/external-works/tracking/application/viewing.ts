@@ -1,4 +1,4 @@
-import { workKey } from "@anishelf/contracts/references";
+import { trackingScopeId } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
 import type { AnimeCatalogApi } from "../../../anime-catalog/public.js";
@@ -16,7 +16,7 @@ import type {
 	TrackingEpisodeResolution,
 	TrackingObservationOutcome,
 } from "../public.js";
-import { ExactTrackingTargets } from "./targets.js";
+import { ExactTrackingTargets, resolveTrackingEpisode } from "./targets.js";
 
 interface ObservationContext extends TrackingEpisodeTarget {
 	version: 2;
@@ -82,43 +82,15 @@ export class TrackingViewingCommands {
 							association.reference,
 							undefined,
 						);
-						let result: ReturnType<TrackingTargetResolver["resolve"]>;
-						if (!reference) {
-							result = { state: "unmapped" as const };
-						} else if (reference.provider === account.provider.key) {
-							result = this.resolver.resolve(
-								reference,
-								Number(association.number),
-								account.provider,
-							);
-						} else if (this.bindings && options.allowCrossProvider !== false) {
-							if (!account.account || account.state !== "connected")
-								return { state: "unavailable", target: null };
-							const resolved = await this.bindings.resolve(workKey(reference), {
-								targetProvider: account.provider.key,
-							});
-							if (!resolved.targetMediaId) {
-								result = { state: "unmapped" as const };
-							} else {
-								const mappedEpisode =
-									Number(association.number) + resolved.episodeOffset;
-								if (
-									!Number.isSafeInteger(mappedEpisode) ||
-									mappedEpisode < 1 ||
-									mappedEpisode > account.provider.capabilities.maximumProgress
-								) {
-									result = { state: "unsupported" as const };
-								} else {
-									result = {
-										state: "resolved" as const,
-										mediaId: resolved.targetMediaId,
-										episode: mappedEpisode,
-									};
-								}
-							}
-						} else {
-							result = { state: "unsupported" as const };
-						}
+						const result = await resolveTrackingEpisode(
+							account,
+							reference,
+							Number(association.number),
+							this.resolver,
+							options.allowCrossProvider === false ? undefined : this.bindings,
+						);
+						if (result.state === "unavailable")
+							return { state: "unavailable", target: null };
 						if (
 							result.state === "resolved" &&
 							association.kind === "movie" &&
@@ -161,7 +133,7 @@ export class TrackingViewingCommands {
 				}
 			}
 		}
-		if (!account.account || account.state !== "connected") {
+		if (!trackingScopeId(account) || account.state !== "connected") {
 			if (state !== "unsupported")
 				return { state: "unavailable", target: null };
 		}
@@ -187,17 +159,18 @@ export class TrackingViewingCommands {
 
 	async capture(fileId: string, sourceVersion: string): Promise<string | null> {
 		const account = this.tracking.status();
+		const scope = trackingScopeId(account);
 		const target = await this.target(fileId, sourceVersion);
 		if (
 			!target ||
-			!account.account ||
+			!scope ||
 			account.generation !== this.tracking.status().generation
 		)
 			return null;
 		return JSON.stringify({
 			...target,
 			version: 2,
-			accountId: account.account.id,
+			accountId: scope,
 			generation: account.generation,
 			manualVersion: this.tracking.manualVersion(
 				target.mediaId,
@@ -343,7 +316,9 @@ export class TrackingViewingCommands {
 		if (captured.version !== 2)
 			return { state: "ignored", reason: "unsupported-observation-version" };
 		const account = this.tracking.status();
-		if (account.account?.id !== captured.accountId)
+		if (trackingScopeId(account) !== captured.accountId)
+			return { state: "ignored", reason: "account-changed" };
+		if (!account.account && account.generation !== captured.generation)
 			return { state: "ignored", reason: "account-changed" };
 		if (account.state !== "connected")
 			return { state: "unavailable", reason: "reconnect-required" };

@@ -1,3 +1,5 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
+
 import { useQuery } from "@tanstack/react-query";
 import type {
 	TrackingBindingSummary,
@@ -6,6 +8,27 @@ import type {
 import { accountQuery, entryQuery, trackingIdentity } from "./queries.js";
 import { useTrackingRefresh } from "./use-list-refresh.js";
 
+export function viewingTarget(
+	snapshot: TrackingEntryResponse | undefined,
+	sourceKey: string | undefined,
+) {
+	const binding = snapshot?.binding;
+	const unmapped = binding
+		? binding.mode === "unmapped"
+		: Boolean(
+				sourceKey &&
+					snapshot?.accountId &&
+					snapshot.provider.capabilities.targetIdentity === "provider" &&
+					!sourceKey.startsWith(
+						`${encodeURIComponent(snapshot.provider.key)}:anime:`,
+					),
+			);
+	return {
+		binding,
+		unmapped,
+		mediaId: binding ? (binding.targetMediaId ?? undefined) : sourceKey,
+	};
+}
 export interface ViewingState {
 	mediaId?: string | undefined;
 	sourceKey?: string | undefined;
@@ -32,33 +55,24 @@ export function useViewingState(mediaId: string | undefined): ViewingState {
 				? trackingIdentity(account.data)
 				: { accountId: null, generation: "" },
 		),
-		enabled: Boolean(mediaId && account.data?.account),
+		enabled: Boolean(mediaId && trackingScopeId(account.data)),
 	});
 	const refresh = useTrackingRefresh(account.data);
-	const binding = entry.data?.binding;
-	const unmapped = Boolean(
-		mediaId &&
-			account.data?.account &&
-			(binding
-				? binding.mode === "unmapped"
-				: entry.data
-					? !mediaId.startsWith(
-							`${encodeURIComponent(account.data.provider.key)}:anime:`,
-						)
-					: false),
-	);
-	const effectiveMediaId = binding
-		? (binding.targetMediaId ?? undefined)
-		: mediaId;
+	const {
+		binding,
+		unmapped,
+		mediaId: effectiveMediaId,
+	} = viewingTarget(entry.data, mediaId);
 	return {
-		disconnected: account.data?.account === null,
+		disconnected: Boolean(account.data && !trackingScopeId(account.data)),
 		unmapped,
 		mediaId: effectiveMediaId,
 		sourceKey: mediaId,
 		binding,
 		visible: Boolean(mediaId),
 		loading:
-			account.isPending || (Boolean(account.data?.account) && entry.isPending),
+			account.isPending ||
+			(Boolean(trackingScopeId(account.data)) && entry.isPending),
 		refreshing:
 			refresh.isPending || entry.isFetching || Boolean(entry.data?.refreshing),
 		refresh: () => refresh.mutate(),

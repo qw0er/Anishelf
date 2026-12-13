@@ -3,6 +3,7 @@ import {
 	workKey,
 	workReference,
 } from "@anishelf/contracts/references";
+
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
@@ -52,6 +53,7 @@ function validateOffset(offset: number | undefined): number {
 export interface TrackingBindingServiceOptions {
 	store: TrackingBindingStore;
 	status: () => TrackingStatus;
+	accountSignal?: () => AbortSignal;
 	correspondence?: TrackingCorrespondencePort | undefined;
 	offlineCandidates?: TrackingOfflineCandidatePort | undefined;
 	targetMetadata?: TrackingTargetMetadataPort | undefined;
@@ -68,12 +70,34 @@ export class TrackingBindingService implements TrackingBindingsApi {
 
 	constructor(private readonly options: TrackingBindingServiceOptions) {}
 
+	private bindingProvider(targetProvider?: string): string {
+		const { key: provider, capabilities } = this.options.status().provider;
+		if (!capabilities.supportsBinding)
+			throw new DomainError(
+				"INVALID_REQUEST",
+				"This backend does not support cross-provider bindings.",
+			);
+		if (targetProvider !== undefined && targetProvider !== provider)
+			throw new DomainError(
+				"TRACKING_CONFLICT",
+				"Tracking backend changed. Retry.",
+			);
+		return provider;
+	}
+
+	private signal(request?: AbortSignal): AbortSignal | undefined {
+		const account = this.options.accountSignal?.();
+		return request && account
+			? AbortSignal.any([request, account])
+			: (request ?? account);
+	}
+
 	resolveSync(
 		sourceKey: string,
 		targetProvider?: string,
 	): TrackingBindingSummary {
 		const sourceRef = parseSourceReference(sourceKey);
-		const provider = targetProvider ?? this.options.status().provider.key;
+		const provider = this.bindingProvider(targetProvider);
 		if (sourceRef.provider === provider) {
 			return {
 				mode: "same-provider",
@@ -130,8 +154,8 @@ export class TrackingBindingService implements TrackingBindingsApi {
 			timeoutMs?: number | undefined;
 		},
 	): Promise<TrackingBindingSummary> {
-		const provider =
-			options?.targetProvider ?? this.options.status().provider.key;
+		const provider = this.bindingProvider(options?.targetProvider);
+		const signal = this.signal(options?.signal);
 		const syncResult = this.resolveSync(sourceKey, provider);
 		if (syncResult.mode !== "unmapped") {
 			return await this.withCachedTitle(syncResult);
@@ -142,12 +166,13 @@ export class TrackingBindingService implements TrackingBindingsApi {
 			sourceRef,
 			provider,
 			{
-				...(options?.signal ? { signal: options.signal } : {}),
+				...(signal ? { signal } : {}),
 				...(options?.timeoutMs !== undefined
 					? { timeoutMs: options.timeoutMs }
 					: {}),
 			},
 		);
+		signal?.throwIfAborted();
 		const latest = this.resolveSync(sourceKey, provider);
 		if (latest.mode === "manual") return await this.withCachedTitle(latest);
 		if (verified) {
@@ -176,7 +201,8 @@ export class TrackingBindingService implements TrackingBindingsApi {
 
 	warm(sourceKeys: readonly string[], targetProvider?: string): void {
 		if (!this.options.correspondence || !sourceKeys.length) return;
-		const provider = targetProvider ?? this.options.status().provider.key;
+		const provider = this.bindingProvider(targetProvider);
+		const signal = this.signal();
 		for (const sourceKey of sourceKeys) {
 			if (this.warming.size >= MAX_WARM_PENDING) break;
 			const warmKey = `${sourceKey}\0${provider}`;
@@ -191,7 +217,10 @@ export class TrackingBindingService implements TrackingBindingsApi {
 			if (this.resolveSync(sourceKey, provider).mode !== "unmapped") continue;
 			this.warming.add(warmKey);
 			void this.options.correspondence
-				.verifyPeer(sourceRef, provider, { timeoutMs: 4_000 })
+				.verifyPeer(sourceRef, provider, {
+					timeoutMs: 4_000,
+					...(signal ? { signal } : {}),
+				})
 				.catch((err: unknown) => {
 					this.options.logger?.debug(
 						{
@@ -205,7 +234,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 					return null;
 				})
 				.then((peer) => {
-					if (!peer) this.warmMisses.set(warmKey, true);
+					if (!peer && !signal?.aborted) this.warmMisses.set(warmKey, true);
 					this.warming.delete(warmKey);
 				});
 		}
@@ -216,16 +245,18 @@ export class TrackingBindingService implements TrackingBindingsApi {
 		options?: { signal?: AbortSignal | undefined },
 	): Promise<TrackingBindingInspection> {
 		const sourceRef = parseSourceReference(sourceKey);
-		const provider = this.options.status().provider.key;
+		const provider = this.bindingProvider();
+		const signal = this.signal(options?.signal);
 		let binding = await this.resolve(sourceKey, {
 			targetProvider: provider,
-			...(options?.signal ? { signal: options.signal } : {}),
+			...(signal ? { signal } : {}),
 		});
+		signal?.throwIfAborted();
 		if (binding.targetMediaId && !binding.targetTitle) {
 			try {
 				const summary = await this.options.targetMetadata?.summary(
 					workReference(binding.targetMediaId),
-					{ ...(options?.signal ? { signal: options.signal } : {}) },
+					{ ...(signal ? { signal } : {}) },
 				);
 				if (summary?.title) {
 					binding = { ...binding, targetTitle: summary.title };
@@ -234,6 +265,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 				/* Keep targetTitle null when metadata is temporarily unavailable. */
 			}
 		}
+		signal?.throwIfAborted();
 
 		const recommendations: TrackingBindingRecommendation[] = [];
 		if (sourceRef.provider !== provider && this.options.offlineCandidates) {
@@ -254,7 +286,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 					};
 					const summary = await this.options.targetMetadata
 						?.summary(ref, {
-							...(options?.signal ? { signal: options.signal } : {}),
+							...(signal ? { signal } : {}),
 						})
 						.catch(() => null);
 					return { candidate, ref, summary: summary ?? null };
@@ -277,6 +309,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 			}
 		}
 
+		signal?.throwIfAborted();
 		return { binding, recommendations };
 	}
 
@@ -286,7 +319,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 		options?: { signal?: AbortSignal | undefined },
 	): Promise<TrackingBindingInspection> {
 		const sourceRef = parseSourceReference(sourceKey);
-		const provider = this.options.status().provider.key;
+		const provider = this.bindingProvider();
 		if (sourceRef.provider === provider) {
 			throw new DomainError(
 				"INVALID_REQUEST",
@@ -339,7 +372,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 		options?: { signal?: AbortSignal | undefined },
 	): Promise<TrackingBindingInspection> {
 		parseSourceReference(sourceKey);
-		const provider = this.options.status().provider.key;
+		const provider = this.bindingProvider();
 		const removed = this.options.store.remove(sourceKey, provider);
 		if (removed) {
 			this.options.logger?.info(

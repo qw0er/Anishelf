@@ -1,5 +1,8 @@
 export { MetadataError } from "./external-works/metadata/public.js";
-export { isActiveViewing } from "./external-works/tracking/public.js";
+export {
+	isActiveViewing,
+	readTrackingEntry,
+} from "./external-works/tracking/public.js";
 
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";

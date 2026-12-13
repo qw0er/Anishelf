@@ -56,6 +56,7 @@ and duplicate-acquisition checks.
 | Return to Watching or Rewatching | Create a fresh automatic subscription using the current starting-episode policy and progress |
 | Progress changes or switch between Watching and Rewatching | Keep the same automatic subscription, starting episode and source configuration |
 | Account or accepted scope changes | Stop automatic acquisition until a fresh preview is confirmed; never adopt another account’s subscriptions |
+| Select Local tracking | Pause cloud Watching automation. Reconfirm Watching after returning to a cloud service. |
 | Full local coverage | Mark completed and stop acquisition for either subscription type; keep configuration and history |
 
 Watching reconciles on startup and every 15 minutes while enabled and authorized.

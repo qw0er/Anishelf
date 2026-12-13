@@ -4,10 +4,11 @@ import {
 	AnimeStatusSchema,
 } from "@anishelf/contracts/schemas/anime-detail";
 import { MetadataReferenceParamsSchema } from "@anishelf/contracts/schemas/metadata";
+
 import type { Logger } from "pino";
 import { Type } from "typebox";
 import type { AcquisitionApi } from "../modules/acquisition/public.js";
-import type { AnimeApi } from "../modules/anime/public.js";
+import { type AnimeApi, readTrackingEntry } from "../modules/anime/public.js";
 import { DomainError } from "../shared/errors.js";
 import { sendRevalidatedJson } from "../transport/cache.js";
 import type { HttpInstance } from "../transport/instance.js";
@@ -76,15 +77,12 @@ export function registerAnimeDetailRoutes(
 					"Invalid anime work identity.",
 				);
 			}
-			const { entries, ...snapshot } = anime.tracking.list();
-			const binding =
-				snapshot.accountId && anime.trackingBindings
-					? await anime.trackingBindings.resolve(key, {
-							targetProvider: snapshot.provider.key,
-							signal: request.signal,
-						})
-					: undefined;
-			const lookupId = binding ? binding.targetMediaId : key;
+			const viewing = await readTrackingEntry(
+				anime.tracking,
+				key,
+				anime.trackingBindings,
+				request.signal,
+			);
 			const { subscription } = acquisition.subscriptions.get(key, {
 				includeDiagnostics: false,
 			});
@@ -104,14 +102,7 @@ export function registerAnimeDetailRoutes(
 				"Anime status read.",
 			);
 			return {
-				viewing: {
-					...snapshot,
-					entry:
-						lookupId !== null
-							? (entries.find((entry) => entry.mediaId === lookupId) ?? null)
-							: null,
-					...(binding ? { binding } : {}),
-				},
+				viewing,
 				subscription: { subscription },
 				downloads,
 			};

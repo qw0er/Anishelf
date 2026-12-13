@@ -1,4 +1,5 @@
 import {
+	TrackingBackendSelectionSchema,
 	TrackingConfirmSchema,
 	TrackingDisconnectSchema,
 	TrackingPreviewRequestSchema,
@@ -15,6 +16,17 @@ export function registerTrackingRoutes(
 		"/api/tracking/account",
 		{ schema: { response: { 200: TrackingStatusSchema } } },
 		async () => tracking.status(),
+	);
+	app.post(
+		"/api/tracking/backend",
+		{
+			schema: {
+				body: TrackingBackendSelectionSchema,
+				response: { 200: TrackingStatusSchema },
+			},
+		},
+		async (request) =>
+			tracking.selectBackend(request.body.providerKey, request.body.generation),
 	);
 	app.post(
 		"/api/tracking/account/preview",

@@ -67,6 +67,7 @@ async function fixture(number = "4") {
 	);
 	const get = vi.fn(async () => remote);
 	const updates = new TrackingUpdates({
+		backend: () => database.trackingOperations,
 		store: database.trackingOperations,
 		access: {
 			status: () => status,

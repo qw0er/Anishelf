@@ -18,14 +18,13 @@
 | 1. Sign in | Read the initial password from Backend logs |
 | 2. Add media | Configure Settings resource roots; containers initially use `/data/media` |
 | 3. Review Library | Browse posters/files and resolve uncertain matches in Review |
-| 4. Connect a tracking account (optional) | In Account settings, choose a tracking service, paste its access token, and connect. Confirm when switching accounts. |
+| 4. Set up tracking (optional) | In Account settings, choose Local or connect a cloud tracking account. See [Tracking](#tracking). |
 | 5. Add downloads | Configure Sources, qBittorrent and a validated destination; Subscribe on a work |
 | 6. Follow progress | Use Activity/Diagnostics; manage transfers in qBittorrent WebUI |
 
-You can browse local library works without a tracking account. Connecting an account
-adds its collection and viewing-status filters. Watching creation is optional and off
-by default. Viewing progress and download
-state are independent. See [Development](../development/README.md) for contributor
+You can browse local library works without setting up tracking. Watching automation is
+optional and off by default. Viewing progress and download state are independent.
+See [Development](../development/README.md) for contributor
 work, [Requirements](../requirements.md) for scope and [History](../history.md) for
 completed iterations.
 
@@ -76,7 +75,22 @@ recently viewed sources across all library roots.
 **Continue Watching** shows unfinished videos with a saved position. The Library
 resume shortcut appears when your most recent playback record can be resumed.
 
-## Bangumi viewing progress
+## Tracking
+
+In **Settings → Account → Tracking service**, select **Local** and choose
+**Use local tracking**. Local tracks all works on the Anishelf server without a
+third-party account. Use **Edit progress** on a work to set its status and the
+number of episodes watched. You can mark an episode watched from the player.
+When you finish an untracked work's first eligible episode, review the prompt
+to choose whether to start tracking it.
+
+For a cloud service, paste its access token and connect. While Local is active,
+the saved cloud connection is suspended. Select it and choose **Resume** to
+use it again. Both services keep their own records. Cloud Watching automation
+pauses while Local is active. To resume it, confirm the Watching setup after
+returning to a cloud service.
+
+### Bangumi viewing progress
 
 Set Bangumi as the default metadata source in Library settings, then create a
 [personal access token](https://next.bgm.tv/demo/access-token) and connect it in

@@ -1,3 +1,4 @@
+export { bindingProvider, readTrackingEntry } from "./domain/entry.js";
 export { isActiveViewing } from "./domain/viewing.js";
 
 import type { TrackingListSnapshot } from "./domain/list.js";
@@ -15,6 +16,10 @@ export type {
 } from "./domain/list.js";
 export interface TrackingAccountsApi {
 	status(): TrackingStatus;
+	selectBackend(
+		providerKey: string,
+		generation: string,
+	): Promise<TrackingStatus>;
 	preview(
 		sessionId: string,
 		credential: string,

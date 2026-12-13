@@ -99,6 +99,16 @@ function TargetControl({
 }) {
 	const { t } = useTranslation();
 	const viewing = useViewingState(String(target.mediaId));
+	const immediate =
+		viewing.snapshot?.provider.capabilities.delivery === "immediate";
+	const episodeCollections =
+		viewing.snapshot?.provider.capabilities.progress === "episode-collections";
+	const initialPrompt = immediate
+		? "playbackCompletion.localInitial"
+		: "playbackCompletion.initial";
+	const watchedLabel = immediate
+		? "player.watched"
+		: "playbackCompletion.watched";
 	const operations = useQuery({
 		...operationsQuery(identity, true),
 		enabled: Boolean(identity.accountId),
@@ -167,11 +177,10 @@ function TargetControl({
 		current?.state === "conflict" ||
 		current?.state === "authorization-required";
 	const loadFailed = Boolean(operations.error && !operations.data);
-	const known =
-		viewing.snapshot?.provider.capabilities.progress === "episode-collections"
-			? operation?.state === "succeeded" &&
-				operation.target?.episode === target.episode
-			: (viewing.snapshot?.entry?.progress ?? 0) >= target.episode;
+	const known = episodeCollections
+		? operation?.state === "succeeded" &&
+			operation.target?.episode === target.episode
+		: (viewing.snapshot?.entry?.progress ?? 0) >= target.episode;
 	const busy =
 		mutation.isPending ||
 		operations.isPending ||
@@ -189,7 +198,7 @@ function TargetControl({
 						: needsDecision
 							? `trackingUpdate.states.${current?.state}`
 							: known
-								? "playbackCompletion.watched"
+								? watchedLabel
 								: "playbackCompletion.mark",
 				)}
 			>
@@ -202,7 +211,7 @@ function TargetControl({
 							: needsDecision
 								? `trackingUpdate.states.${current?.state}`
 								: known
-									? "playbackCompletion.watched"
+									? watchedLabel
 									: "playbackCompletion.mark",
 					)}
 					disabled={busy}
@@ -212,8 +221,7 @@ function TargetControl({
 						else if (needsDecision) setDetailsOpen(true);
 						else if (current?.state === "failed") mutation.mutate("retry");
 						else {
-							if (viewing.snapshot?.provider.key === "bangumi")
-								setDetailsOpen(true);
+							if (episodeCollections) setDetailsOpen(true);
 							mutation.mutate("mark");
 						}
 					}}
@@ -258,17 +266,21 @@ function TargetControl({
 							<span>
 								{t(
 									current.decisionReason === "initial-status-required"
-										? "playbackCompletion.initial"
-										: viewing.snapshot?.provider.key === "bangumi"
-											? "trackingUpdate.bangumiProgress"
+										? initialPrompt
+										: episodeCollections
+											? "trackingUpdate.collectionProgress"
 											: "playbackCompletion.advance",
-									{ episode: current.desired.progress },
+									{
+										provider: viewing.snapshot?.provider.name,
+										episode: current.desired.progress,
+									},
 								)}
 							</span>
 							{current.decisionReason === "initial-status-required" &&
-								viewing.snapshot?.provider.key === "bangumi" && (
+								episodeCollections && (
 									<p>
-										{t("trackingUpdate.bangumiProgress", {
+										{t("trackingUpdate.collectionProgress", {
+											provider: viewing.snapshot?.provider.name,
 											episode: current.desired.progress,
 										})}
 									</p>
@@ -310,14 +322,14 @@ function TargetControl({
 					)}
 					{current?.state === "conflict" && (
 						<>
-							{viewing.snapshot?.provider.key === "bangumi" &&
-								current.desired.progress !== undefined && (
-									<p>
-										{t("trackingUpdate.bangumiProgress", {
-											episode: current.desired.progress,
-										})}
-									</p>
-								)}
+							{episodeCollections && current.desired.progress !== undefined && (
+								<p>
+									{t("trackingUpdate.collectionProgress", {
+										provider: viewing.snapshot?.provider.name,
+										episode: current.desired.progress,
+									})}
+								</p>
+							)}
 							<Button
 								variant="outline"
 								disabled={mutation.isPending}

@@ -1,3 +1,4 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
@@ -22,7 +23,7 @@ export function TrackingOperationMonitor() {
 				? trackingIdentity(account.data)
 				: { accountId: null, generation: "" },
 		),
-		enabled: Boolean(account.data?.account),
+		enabled: Boolean(trackingScopeId(account.data)),
 	});
 	return null;
 }

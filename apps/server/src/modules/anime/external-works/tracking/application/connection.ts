@@ -11,10 +11,16 @@ import type {
 	TrackingStatus,
 } from "../domain/model.js";
 import type { TrackingCredentials, TrackingStore } from "../ports.js";
+import {
+	backendStatus,
+	type StandaloneBackend,
+	selectBackend,
+} from "./backend-selection.js";
 
 export interface TrackingConnectionOptions {
 	authorization: TrackingAuthorization;
 	providers?: readonly TrackingAuthorization["provider"][];
+	standalone?: StandaloneBackend;
 	store: TrackingStore;
 	credentials: TrackingCredentials;
 	now?: () => number;
@@ -45,6 +51,12 @@ export class TrackingConnectionState {
 			this.connection = {
 				providerKey: this.descriptor().key,
 				generation: randomUUID(),
+				...(this.connection.standaloneSelected
+					? {
+							standaloneSelected: true,
+							backendGeneration: this.activeGeneration(),
+						}
+					: {}),
 				account: null,
 				credentialId: null,
 				state: "disconnected",
@@ -62,7 +74,7 @@ export class TrackingConnectionState {
 		if (!options.store.get()) options.store.save(this.connection);
 	}
 	async initialize(): Promise<void> {
-		if (this.connection.credentialId) {
+		if (this.connection.credentialId && this.status().account) {
 			try {
 				await this.options.credentials.read(this.connection);
 			} catch {
@@ -86,17 +98,63 @@ export class TrackingConnectionState {
 		);
 	}
 	status(): TrackingStatus {
-		return {
-			provider: this.descriptor(),
-			...(this.options.providers
-				? { providers: [...this.options.providers] }
-				: {}),
-			generation: this.connection.generation,
-			account: this.connection.account ? { ...this.connection.account } : null,
-			state: this.connection.state,
-			connectivity: this.connectivity,
-			checkedAt: this.connection.checkedAt,
-		};
+		return backendStatus(
+			this.connection,
+			this.descriptor(),
+			this.connectivity,
+			this.options,
+		);
+	}
+	private activeGeneration(connection = this.connection): string {
+		return connection.backendGeneration ?? connection.generation;
+	}
+	private changeConnection(
+		next: TrackingConnection,
+		connectivity: TrackingStatus["connectivity"],
+	): void {
+		this.connection = next;
+		this.connectivity = connectivity;
+		this.accountLifetime.abort();
+		this.accountLifetime = new AbortController();
+		this.options.onChange();
+	}
+	selectBackend(providerKey: string, generation: string): TrackingStatus {
+		this.assertGeneration(generation);
+		const current = this.status();
+		if (current.provider.key === providerKey) return current;
+		const next = selectBackend(
+			this.connection,
+			current,
+			providerKey,
+			this.options.standalone,
+		);
+		try {
+			this.options.store.save(next);
+		} catch {
+			this.logger?.error(
+				{
+					event: "tracking.persistence_failed",
+					operation: "select-backend",
+					provider: providerKey,
+				},
+				"Tracking backend selection could not be persisted.",
+			);
+			throw new DomainError(
+				"TRACKING_UNAVAILABLE",
+				"Tracking backend could not be saved.",
+			);
+		}
+		this.changeConnection(next, "unknown");
+		this.logger?.info(
+			{
+				event: "tracking.backend_selected",
+				provider: providerKey,
+				previous: current.provider.key,
+				generation: next.backendGeneration,
+			},
+			"Tracking backend selected.",
+		);
+		return this.status();
 	}
 	private async removeCredential(
 		id: string,
@@ -119,7 +177,11 @@ export class TrackingConnectionState {
 	async acquire(): Promise<TrackingLease> {
 		this.assertOpen();
 		const connection = { ...this.connection };
-		if (!connection.account || connection.state !== "connected")
+		if (
+			!this.status().account ||
+			!connection.account ||
+			connection.state !== "connected"
+		)
 			throw new DomainError(
 				"TRACKING_AUTHORIZATION_REQUIRED",
 				"Connect Tracking first.",
@@ -129,11 +191,12 @@ export class TrackingConnectionState {
 			this.accountLifetime.signal,
 		]);
 		const credential = await this.options.credentials.read(connection);
-		this.assertGeneration(connection.generation);
+		const generation = this.activeGeneration(connection);
+		this.assertGeneration(generation);
 		signal.throwIfAborted();
 		return {
 			accountId: connection.account.id,
-			generation: connection.generation,
+			generation,
 			credential,
 			signal,
 		};
@@ -163,7 +226,7 @@ export class TrackingConnectionState {
 	}
 	private assertGeneration(generation: string): void {
 		this.assertOpen();
-		if (this.connection.generation !== generation)
+		if (this.activeGeneration() !== generation)
 			throw new DomainError(
 				"TRACKING_CONFLICT",
 				"Tracking connection changed. Retry.",
@@ -205,11 +268,7 @@ export class TrackingConnectionState {
 			);
 		}
 		const previous = this.connection;
-		this.connection = next;
-		this.connectivity = "available";
-		this.accountLifetime.abort();
-		this.accountLifetime = new AbortController();
-		this.options.onChange();
+		this.changeConnection(next, "available");
 		if (previous.credentialId)
 			await this.removeCredential(previous.credentialId, "replacement").catch(
 				() => {},
@@ -227,6 +286,11 @@ export class TrackingConnectionState {
 	}
 	async disconnect(generation: string): Promise<TrackingStatus> {
 		this.assertGeneration(generation);
+		if (this.status().provider.authorization.kind === "none")
+			throw new DomainError(
+				"INVALID_REQUEST",
+				"Select a cloud tracking backend before disconnecting its account.",
+			);
 		const previous = this.connection;
 		const next: TrackingConnection = {
 			providerKey: this.descriptor().key,
@@ -248,11 +312,7 @@ export class TrackingConnectionState {
 				"Disconnect could not be saved.",
 			);
 		}
-		this.connection = next;
-		this.connectivity = "unknown";
-		this.accountLifetime.abort();
-		this.accountLifetime = new AbortController();
-		this.options.onChange();
+		this.changeConnection(next, "unknown");
 		if (previous.credentialId) {
 			try {
 				await this.removeCredential(previous.credentialId, "disconnect");
@@ -283,7 +343,7 @@ export class TrackingConnectionState {
 		return AbortSignal.any([this.lifetime.signal, this.accountLifetime.signal]);
 	}
 	checked(connection: TrackingConnection, account: TrackingAccount): void {
-		this.assertGeneration(connection.generation);
+		this.assertGeneration(this.activeGeneration(connection));
 		const next: TrackingConnection = {
 			...connection,
 			account,

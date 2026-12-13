@@ -1,3 +1,4 @@
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import type { TrackingAccountResponse } from "../../src/shared/api/contracts.js";
 export const trackingProvider: TrackingAccountResponse["provider"] = {
 	key: "anilist",
@@ -9,6 +10,7 @@ export const trackingProvider: TrackingAccountResponse["provider"] = {
 	},
 	capabilities: {
 		progress: "cumulative-episodes",
+		...cloudTrackingCapabilities,
 		maximumProgress: 2147483647,
 		statuses: [
 			"watching",

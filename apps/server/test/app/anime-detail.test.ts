@@ -1,4 +1,5 @@
 import { workKey } from "@anishelf/contracts/references";
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { registerAnimeDetailRoutes } from "../../src/app/anime-detail.js";
@@ -33,6 +34,7 @@ function tracking(): TrackingListSnapshot {
 			authorization: { kind: "credential", label: "Token", url: null },
 			capabilities: {
 				progress: "cumulative-episodes",
+				...cloudTrackingCapabilities,
 				maximumProgress: 2147483647,
 				statuses: ["watching"],
 			},

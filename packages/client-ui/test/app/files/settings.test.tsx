@@ -268,7 +268,15 @@ test("the Account form lets users select a tracking service independently of the
 				provider: trackingProvider,
 				providers: [
 					trackingProvider,
-					{ ...trackingProvider, key: "bangumi", name: "Bangumi" },
+					{
+						...trackingProvider,
+						key: "bangumi",
+						name: "Bangumi",
+						authorization: {
+							...trackingProvider.authorization,
+							personalToken: true,
+						},
+					},
 				],
 				generation: "fixture",
 				account: null,

@@ -378,9 +378,20 @@ created and saved Catalog decisions remain authoritative.
 External Works owns metadata and tracking under `anime/external-works/`. Its factory
 assembles source adapters, the permanent identity registry, metadata cache/artwork,
 tracking credentials, account state and synchronization workers. Both AniList and
-Bangumi support metadata and Tracking; one tracking account can be connected at a
-time. Catalog, resource files and local playback history retain their own
+Bangumi support metadata and Tracking. The active tracking backend is either
+Local or the selected cloud service. Local saves cumulative viewing state in the
+durable database using the work's source identity. Backend selection has its own
+generation so a switch can invalidate pending requests while retaining the saved
+cloud credential. Catalog, resource files and playback history keep independent
 identities and lifecycles.
+
+The TrackingBackend interface owns list reads and operation admission. Cloud
+adapters share the list cache and submission queue. Local commits the entry and
+operation in one transaction. A standalone selection exposes a scope ID with no
+account. List and operation accountId fields carry that scope for standalone
+backends. The provider descriptor declares target identity, delivery mode,
+refresh, binding and Watching support. Library, detail and playback use the
+same source identity policy.
 
 Directory identification fingerprints persist in Catalog alongside saved
 recognition evidence so unchanged directories reuse prior identification results

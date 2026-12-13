@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
 import type { TrackingListSnapshot } from "../domain/list.js";
@@ -20,6 +21,7 @@ interface Active {
 export interface TrackingListReaderOptions {
 	access: TrackingListAccess;
 	store: TrackingListStore;
+
 	provider: TrackingListProvider;
 	logger?: Logger;
 	now?: () => number;
@@ -90,11 +92,12 @@ export class TrackingListReader {
 	): Promise<TrackingListSnapshot> {
 		this.assert(generation);
 		const status = this.options.access.status();
+		const requestedGeneration = generation ?? status.generation;
 		if (!status.account || status.state !== "connected")
-			return this.read(generation, false);
+			return this.read(requestedGeneration, false);
 		if (this.active?.generation === status.generation) {
 			await this.active.task;
-			return this.read(generation, false);
+			return this.read(requestedGeneration, false);
 		}
 		this.active?.controller.abort();
 		const controller = new AbortController();
@@ -110,7 +113,7 @@ export class TrackingListReader {
 			},
 		);
 		await active.task;
-		return this.read(generation, false);
+		return this.read(requestedGeneration, false);
 	}
 	private async fetch(
 		generation: string,
@@ -129,6 +132,7 @@ export class TrackingListReader {
 			if (lease.generation !== generation)
 				throw new DomainError("TRACKING_CONFLICT", "Account changed.");
 			const signal = AbortSignal.any([lease.signal, controller.signal]);
+			signal.throwIfAborted();
 			const entries = await this.options.provider.read(lease, signal);
 			signal.throwIfAborted();
 			this.assert(generation);

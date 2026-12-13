@@ -22,6 +22,7 @@ export class TrackingAccountApplication
 	readonly status: TrackingConnectionState["status"];
 	readonly acquire: TrackingConnectionState["acquire"];
 	readonly assertCurrent: TrackingConnectionState["assertCurrent"];
+	readonly accountSignal: TrackingConnectionState["accountSignal"];
 	readonly authorizationFailed: TrackingConnectionState["authorizationFailed"];
 	private tail: Promise<unknown> = Promise.resolve();
 	constructor(private readonly options: TrackingAccountApplicationOptions) {
@@ -32,6 +33,9 @@ export class TrackingAccountApplication
 			options.connection,
 		);
 		this.authorizationFailed = options.connection.authorizationFailed.bind(
+			options.connection,
+		);
+		this.accountSignal = options.connection.accountSignal.bind(
 			options.connection,
 		);
 	}
@@ -68,12 +72,20 @@ export class TrackingAccountApplication
 			this.exclusive(() => this.options.connection.disconnect(generation)),
 		);
 	}
+	selectBackend(
+		providerKey: string,
+		generation: string,
+	): Promise<TrackingStatus> {
+		return this.exclusive(() =>
+			this.options.connection.selectBackend(providerKey, generation),
+		);
+	}
 	check(): Promise<TrackingStatus> {
 		return this.options.diagnostics.observe("check", () =>
 			this.options.checks.check(),
 		);
 	}
-	private exclusive<T>(operation: () => Promise<T>): Promise<T> {
+	private exclusive<T>(operation: () => T | Promise<T>): Promise<T> {
 		const task = this.tail.then(operation);
 		this.tail = task.catch(() => {});
 		return task;

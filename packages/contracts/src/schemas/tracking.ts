@@ -8,6 +8,8 @@ const TrackingAccountSchema = Type.Object({
 export const TrackingStatusSchema = Type.Object({
 	provider: TrackingProviderSchema,
 	providers: Type.Optional(Type.Array(TrackingProviderSchema)),
+	scopeId: Type.Optional(Type.String({ minLength: 1 })),
+	savedCloudProviderKey: Type.Optional(Type.String({ minLength: 1 })),
 	generation: Type.String(),
 	account: Type.Union([TrackingAccountSchema, Type.Null()]),
 	state: Type.Union([
@@ -44,5 +46,12 @@ export const TrackingConfirmSchema = Type.Object(
 );
 export const TrackingDisconnectSchema = Type.Object(
 	{ generation: Type.String({ format: "uuid" }) },
+	{ additionalProperties: false },
+);
+export const TrackingBackendSelectionSchema = Type.Object(
+	{
+		providerKey: Type.String({ minLength: 1, maxLength: 64 }),
+		generation: Type.String({ format: "uuid" }),
+	},
 	{ additionalProperties: false },
 );

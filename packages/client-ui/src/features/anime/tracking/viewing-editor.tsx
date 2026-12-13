@@ -102,8 +102,15 @@ function ViewingForm({
 	const statusId = useId();
 	const pending =
 		operation && !["succeeded", "cancelled"].includes(operation.state);
+	const immediate = snapshot.provider.capabilities.delivery === "immediate";
+	const initialPrompt = immediate
+		? "playbackCompletion.localInitial"
+		: "playbackCompletion.initial";
 	const remote =
-		operation && (snapshot.fetchedAt ?? 0) < operation.updatedAt
+		operation &&
+		(immediate && operation.state === "succeeded"
+			? operation.updatedAt >= (snapshot.entry?.updatedAt ?? 0)
+			: (snapshot.fetchedAt ?? 0) < operation.updatedAt)
 			? operation.remote
 			: snapshot.entry;
 	const [progress, setProgress] = useState(
@@ -119,11 +126,12 @@ function ViewingForm({
 			snapshot.provider.capabilities.statuses[0] ??
 			"watching",
 	);
-	const bangumi = snapshot.provider.key === "bangumi";
+	const episodeCollections =
+		snapshot.provider.capabilities.progress === "episode-collections";
 	const [progressEdited, setProgressEdited] = useState(false);
 	const [confirmProgress, setConfirmProgress] = useState(false);
 	const [statusEdited, setStatusEdited] = useState(false);
-	const progressChanged = bangumi
+	const progressChanged = episodeCollections
 		? confirmProgress
 		: progressEdited &&
 			(Number(progress) !== remote?.progress ||
@@ -178,7 +186,7 @@ function ViewingForm({
 						: { ...body, keepRemote: command === "remote" },
 				);
 			const desired: TrackingUpdateRequest["desired"] = {};
-			if (progressChanged || (!bangumi && !remote))
+			if (progressChanged || (!episodeCollections && !remote))
 				desired.progress = Number(progress);
 			if (!remote || statusChanged) desired.status = status;
 			return request<TrackingOperationResponse>(
@@ -216,7 +224,7 @@ function ViewingForm({
 		Number(progress) <= snapshot.provider.capabilities.maximumProgress;
 	const changed =
 		(!remote || progressChanged || statusChanged) &&
-		(!bangumi || !progressEdited || confirmProgress);
+		(!episodeCollections || !progressEdited || confirmProgress);
 	return (
 		<form
 			className="grid gap-4"
@@ -288,7 +296,7 @@ function ViewingForm({
 					</Button>
 				</div>
 			</div>
-			{bangumi && (
+			{episodeCollections && (
 				<div className="flex items-start gap-2 text-sm">
 					<Checkbox
 						id={`${statusId}-confirm-progress`}
@@ -301,7 +309,10 @@ function ViewingForm({
 						id={`${statusId}-confirm-label`}
 						htmlFor={`${statusId}-confirm-progress`}
 					>
-						{t("trackingUpdate.bangumiProgress", { episode: progress })}
+						{t("trackingUpdate.collectionProgress", {
+							provider: snapshot.provider.name,
+							episode: progress,
+						})}
 					</label>
 				</div>
 			)}
@@ -348,17 +359,21 @@ function ViewingForm({
 					<p>
 						{t(
 							operation.decisionReason === "initial-status-required"
-								? "playbackCompletion.initial"
-								: bangumi
-									? "trackingUpdate.bangumiProgress"
+								? initialPrompt
+								: episodeCollections
+									? "trackingUpdate.collectionProgress"
 									: "playbackCompletion.advance",
-							{ episode: operation.desired.progress },
+							{
+								provider: snapshot.provider.name,
+								episode: operation.desired.progress,
+							},
 						)}
 					</p>
-					{bangumi &&
+					{episodeCollections &&
 						operation.decisionReason === "initial-status-required" && (
 							<p>
-								{t("trackingUpdate.bangumiProgress", {
+								{t("trackingUpdate.collectionProgress", {
+									provider: snapshot.provider.name,
 									episode: operation.desired.progress,
 								})}
 							</p>
@@ -386,9 +401,10 @@ function ViewingForm({
 			<div className="flex flex-wrap gap-2">
 				{operation?.state === "conflict" ? (
 					<>
-						{bangumi && operation.desired.progress !== undefined && (
+						{episodeCollections && operation.desired.progress !== undefined && (
 							<p className="basis-full text-sm">
-								{t("trackingUpdate.bangumiProgress", {
+								{t("trackingUpdate.collectionProgress", {
+									provider: snapshot.provider.name,
 									episode: operation.desired.progress,
 								})}
 							</p>
@@ -429,7 +445,7 @@ function ViewingForm({
 							{(mutation.isPending ||
 								operation?.state === "pending" ||
 								operation?.state === "submitting") && <Spinner />}
-							{t("trackingUpdate.save")}
+							{t(immediate ? "actions.save" : "trackingUpdate.save")}
 						</Button>
 						{operation?.state === "failed" && (
 							<Button

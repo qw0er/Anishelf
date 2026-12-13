@@ -1,11 +1,13 @@
 import type { TrackingStatus } from "../domain/model.js";
 import type { TrackingApi } from "../public.js";
 import type { TrackingAccountApplication } from "./account.js";
+import { type TrackingBackend, unavailableSnapshot } from "./backend.js";
 import type { TrackingListReader } from "./list-cache.js";
 import type { TrackingUpdates } from "./updates.js";
 /** Module boundary: account commands and list reads expose no internal credential access. */
 export class TrackingModule implements TrackingApi {
 	readonly status: TrackingApi["status"];
+	readonly accountSignal: TrackingAccountApplication["accountSignal"];
 	readonly preview: TrackingApi["preview"];
 	readonly list: TrackingApi["list"];
 	readonly refreshList: TrackingApi["refreshList"];
@@ -20,12 +22,20 @@ export class TrackingModule implements TrackingApi {
 		private readonly accounts: TrackingAccountApplication,
 		private readonly lists: TrackingListReader,
 		private readonly updates: TrackingUpdates,
+		backend: () => TrackingBackend,
 	) {
 		this.status = accounts.status;
+		this.accountSignal = accounts.accountSignal;
 		this.preview = accounts.preview.bind(accounts);
-		this.list = lists.read.bind(lists);
-		this.refreshList = lists.refresh.bind(lists);
-		this.acquisitionSnapshot = lists.acquisitionSnapshot.bind(lists);
+		this.list = (...args) => backend().list(...args);
+		this.refreshList = (generation) => backend().refreshList(generation);
+		this.acquisitionSnapshot = () => {
+			const status = accounts.status();
+			return status.provider.capabilities.supportsWatchingAutomation
+				? (backend().acquisitionSnapshot?.() ??
+						unavailableSnapshot(status.generation))
+				: unavailableSnapshot(status.generation);
+		};
 		this.operations = updates.operations.bind(updates);
 		this.replayCommand = updates.replayCommand.bind(updates);
 		this.manualVersion = updates.manualVersion.bind(updates);
@@ -48,6 +58,14 @@ export class TrackingModule implements TrackingApi {
 	}
 	async disconnect(generation: string): Promise<TrackingStatus> {
 		const status = await this.accounts.disconnect(generation);
+		this.updates.connectionChanged();
+		return status;
+	}
+	async selectBackend(
+		providerKey: string,
+		generation: string,
+	): Promise<TrackingStatus> {
+		const status = await this.accounts.selectBackend(providerKey, generation);
 		this.updates.connectionChanged();
 		return status;
 	}

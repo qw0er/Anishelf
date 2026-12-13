@@ -2,6 +2,7 @@ import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { request } from "../../../shared/api/client.js";
 import { getClientRuntime } from "../../../shared/api/connection.js";
 import type {
+	TrackingAccountResponse,
 	TrackingEpisodeTargetResponse,
 	TrackingOperationResponse,
 	TrackingOperationsResponse,
@@ -121,10 +122,23 @@ export function reportTrackingOperations(
 		}
 		if (op.state === "authorization-required")
 			void invalidateAnimeQueries(client, "viewing");
+		const account = client.getQueryData<TrackingAccountResponse>([
+			"tracking",
+			"account",
+		]);
+		const immediateInitialDecision =
+			account?.generation === identity.generation &&
+			account.provider.capabilities.delivery === "immediate" &&
+			op.state === "decision-required" &&
+			op.decisionReason === "initial-status-required";
 		const notice = {
 			id,
-			type: "error" as const,
-			title: i18n.t(`trackingUpdate.states.${op.state}`),
+			type: immediateInitialDecision ? ("info" as const) : ("error" as const),
+			title: i18n.t(
+				immediateInitialDecision
+					? "playbackCompletion.localInitialNotice"
+					: `trackingUpdate.states.${op.state}`,
+			),
 			timeout: 0,
 			actionProps: {
 				children: i18n.t("trackingUpdate.edit"),

@@ -1,3 +1,4 @@
+import { trackingScopeId } from "@anishelf/contracts/tracking";
 import { FolderPlus, Library, ScanLine, SearchX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -97,7 +98,7 @@ export function AnimeLibrary({
 			document.getElementById(`work-${id}`)?.focus({ preventScroll: true });
 		}
 	}, [location.key, location.state, query.data]);
-	const viewingEnabled = Boolean(query.account?.account);
+	const viewingEnabled = Boolean(trackingScopeId(query.account));
 	const activeFilters = activeLibraryFilters(filters, viewingEnabled);
 	const filtered = activeFilters.length > 0;
 	const failure = !query.data && queryLoadFailure(query);

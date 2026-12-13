@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { workKey, workReference } from "@anishelf/contracts/references";
+import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
@@ -13,9 +14,14 @@ import { TrackingViewingCommands } from "../../../../src/modules/anime/external-
 import { createTrackingModule } from "../../../../src/modules/anime/external-works/tracking/create.js";
 import type { TrackingProviderDescriptor } from "../../../../src/modules/anime/external-works/tracking/domain/model.js";
 import type { TrackingDesiredState } from "../../../../src/modules/anime/external-works/tracking/domain/operation.js";
+import { viewingStatuses } from "../../../../src/modules/anime/external-works/tracking/domain/viewing.js";
 import { registerTrackingListRoutes } from "../../../../src/modules/anime/external-works/tracking/http/lists.js";
+import { registerTrackingRoutes } from "../../../../src/modules/anime/external-works/tracking/http/tracking.js";
 import { registerTrackingUpdateRoutes } from "../../../../src/modules/anime/external-works/tracking/http/updates.js";
-import type { TrackingUpdateProvider } from "../../../../src/modules/anime/external-works/tracking/ports.js";
+import type {
+	TrackingListProvider,
+	TrackingUpdateProvider,
+} from "../../../../src/modules/anime/external-works/tracking/ports.js";
 import {
 	externalId,
 	externalIdParts,
@@ -36,6 +42,7 @@ const descriptor: TrackingProviderDescriptor = {
 	},
 	capabilities: {
 		progress: "cumulative-episodes",
+		...cloudTrackingCapabilities,
 		maximumProgress: 1000,
 		statuses: ["watching", "planned", "completed"],
 	},
@@ -48,11 +55,13 @@ const reference = {
 const accountId = externalId("fixture", "user/alpha");
 const mediaId = workKey(reference);
 
-async function fixture(persistent = false) {
+async function fixture(persistent = false, connect = true) {
 	const directory = await mkdtemp(join(tmpdir(), "anishelf-provider-"));
 	cleanup.push(() => rm(directory, { recursive: true, force: true }));
+	const cacheDir = join(directory, "cache");
+	await mkdir(cacheDir);
 	let database = persistent
-		? ApplicationDatabase.open(directory)
+		? ApplicationDatabase.open(directory, undefined, undefined, cacheDir)
 		: ApplicationDatabase.openMemory();
 	cleanup.push(() => database.close());
 	// Deliberately different wire codes, opaque IDs, no remote modification timestamp.
@@ -95,47 +104,51 @@ async function fixture(persistent = false) {
 			return decode();
 		},
 	);
+	const read = vi.fn<TrackingListProvider["read"]>(async () => [
+		{
+			...decode(),
+			mediaId,
+			titles: ["Fixture work"],
+			format: "TV",
+			year: 2026,
+			episodeCount: 12,
+			coverUrl: null,
+		},
+	]);
+	const viewer = vi.fn(async (providerKey: string) => ({
+		id: externalId(providerKey, "user/alpha"),
+		name: "Fixture",
+	}));
 	const construct = (provider = descriptor) =>
 		createTrackingModule({
 			dataDir: directory,
 			store: database.tracking,
 			listStore: database.trackingLists,
 			operationStore: database.trackingOperations,
+			localStore: database.localTracking,
 			providers: [
 				{
 					descriptor: provider,
 					accountProvider: {
-						viewer: async () => ({
-							id: externalId(provider.key, "user/alpha"),
-							name: "Fixture",
-						}),
+						viewer: async () => viewer(provider.key),
 					},
-					listProvider: {
-						read: async () => [
-							{
-								...decode(),
-								mediaId,
-								titles: ["Fixture work"],
-								format: "TV",
-								year: 2026,
-								episodeCount: 12,
-								coverUrl: null,
-							},
-						],
-					},
+					listProvider: { read },
 					updateProvider: { get, save },
 				},
 			],
 		});
 	let module = await construct();
 	cleanup.push(() => module.close());
-	const preview = await module.preview(
-		"session",
-		"opaque credential with spaces",
-	);
-	await module.confirm("session", preview.candidateId, preview.generation);
-	await module.refreshList();
+	if (connect) {
+		const preview = await module.preview(
+			"session",
+			"opaque credential with spaces",
+		);
+		await module.confirm("session", preview.candidateId, preview.generation);
+		await module.refreshList();
+	}
 	return {
+		directory,
 		get module() {
 			return module;
 		},
@@ -144,12 +157,20 @@ async function fixture(persistent = false) {
 		},
 		get,
 		save,
-		async restart(provider = descriptor) {
+		read,
+		viewer,
+		async restart(provider = descriptor, clearCache = false) {
 			if (!persistent)
 				throw new Error("Restart requires a persistent fixture.");
 			await module.close();
 			database.close();
-			database = ApplicationDatabase.open(directory);
+			if (clearCache) await rm(cacheDir, { recursive: true, force: true });
+			database = ApplicationDatabase.open(
+				directory,
+				undefined,
+				undefined,
+				cacheDir,
+			);
 			module = await construct(provider);
 		},
 		setRemote(progress: number) {
@@ -275,6 +296,297 @@ test("provider changes fence saved accounts and isolate colliding account and wo
 		f.database.trackingOperations.list(externalId("other", "user/alpha")),
 	).toEqual([]);
 	expect(f.save).not.toHaveBeenCalled();
+});
+
+test("Local needs no credentials and persists all viewing states independently of the cache", async () => {
+	const f = await fixture(true, false);
+	const http = createHttpApp({
+		config: { host: "127.0.0.1", port: 3000 },
+		logger: pino({ enabled: false }),
+		registrations: [(app) => registerTrackingRoutes(app, f.module)],
+		closeDependencies: async () => {},
+	});
+	cleanup.push(() => http.close());
+	const before = f.module.status();
+	const selected = await http.inject({
+		method: "POST",
+		url: "/api/tracking/backend",
+		payload: { providerKey: "local", generation: before.generation },
+	});
+	expect(selected.statusCode, selected.body).toBe(200);
+	const { generation } = f.module.status();
+	expect(generation).not.toBe(before.generation);
+	expect(selected.json()).toMatchObject({
+		provider: {
+			key: "local",
+			authorization: { kind: "none" },
+			capabilities: {
+				supportsRefresh: false,
+				supportsBinding: false,
+				supportsWatchingAutomation: false,
+				delivery: "immediate",
+				targetIdentity: "work",
+			},
+		},
+		account: null,
+		scopeId: "local:library",
+		state: "connected",
+		generation,
+	});
+	expect(await readdir(join(f.directory, "tracking-credentials"))).toEqual([]);
+	expect(f.module.list(generation)).toMatchObject({
+		stale: false,
+		entries: [],
+	});
+	const otherKey = workKey({ ...reference, provider: "bangumi" });
+	const library = new AnimeLibraryQueries({
+		catalog: undefined,
+		lists: f.module,
+		logger: pino({ enabled: false }),
+	});
+	f.module.update(otherKey, {
+		generation,
+		revision: null,
+		baseline: null,
+		desired: { status: "planned", progress: 2 },
+	});
+	let previous = f.module.update(mediaId, {
+		generation,
+		revision: null,
+		baseline: null,
+		desired: { status: "watching", progress: 7 },
+	});
+	for (const status of viewingStatuses) {
+		previous = f.module.update(mediaId, {
+			generation,
+			revision: previous.revision,
+			baseline: previous.remote,
+			desired: { status },
+		});
+		expect(previous).toMatchObject({
+			state: "succeeded",
+			remote: { progress: 7, status },
+		});
+		expect(
+			(await library.list({ scope: "all", viewingStatus: status })).items,
+		).toContainEqual(
+			expect.objectContaining({
+				id: mediaId,
+				localWorkId: null,
+				viewing: expect.objectContaining({ status, progress: 7 }),
+			}),
+		);
+	}
+	await f.restart(descriptor, true);
+	expect(f.module.status()).toMatchObject({
+		provider: { key: "local" },
+		generation,
+	});
+	expect((await f.module.refreshList(generation)).entries).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ mediaId, progress: 7, status: "rewatching" }),
+			expect.objectContaining({
+				mediaId: otherKey,
+				progress: 2,
+				status: "planned",
+			}),
+		]),
+	);
+	expect(f.viewer).not.toHaveBeenCalled();
+	expect(f.read).not.toHaveBeenCalled();
+	expect(f.get).not.toHaveBeenCalled();
+	expect(f.save).not.toHaveBeenCalled();
+});
+
+test("switching to Local aborts cloud refresh, pauses Watching and preserves the cloud account", async () => {
+	const f = await fixture(true);
+	const cloud = f.module.status();
+	const saved = f.database.tracking.get();
+	let refreshSignal: AbortSignal | undefined;
+	f.read.mockImplementationOnce(async (_lease, signal) => {
+		refreshSignal = signal;
+		await new Promise<void>((resolve) =>
+			signal.addEventListener("abort", () => resolve(), { once: true }),
+		);
+		signal.throwIfAborted();
+		return [];
+	});
+	const inFlight = f.module
+		.refreshList(cloud.generation)
+		.catch((error: unknown) => error);
+	await vi.waitFor(() => expect(refreshSignal).toBeDefined());
+	const local = await f.module.selectBackend("local", cloud.generation);
+	expect(refreshSignal?.aborted).toBe(true);
+	expect(await inFlight).toMatchObject({ code: "TRACKING_CONFLICT" });
+	expect(local.savedCloudProviderKey).toBe(descriptor.key);
+	expect(f.module.acquisitionSnapshot()).toMatchObject({
+		accountId: null,
+		fresh: false,
+		refreshAllowed: false,
+		entries: [],
+	});
+	expect(() =>
+		f.module.update(mediaId, {
+			generation: cloud.generation,
+			revision: null,
+			baseline: null,
+			desired: { status: "completed" },
+		}),
+	).toThrow();
+	const command = {
+		commandId: randomUUID(),
+		generation: local.generation,
+		revision: null,
+		baseline: null,
+		desired: { status: "completed" as const, progress: 10 },
+	};
+	const written = f.module.update(mediaId, command);
+	expect(f.module.update(mediaId, command)).toEqual(written);
+	expect(f.module.manualVersion(mediaId, local.generation)).toBe(1);
+	expect(() =>
+		f.module.update(mediaId, {
+			...command,
+			commandId: randomUUID(),
+			revision: written.revision,
+			desired: { status: "paused" },
+		}),
+	).toThrow();
+	await f.module.check();
+	await f.module.refreshList();
+	expect(f.read).toHaveBeenCalledTimes(2);
+	expect(f.viewer).toHaveBeenCalledTimes(1);
+	expect(f.get).not.toHaveBeenCalled();
+	expect(f.save).not.toHaveBeenCalled();
+
+	await f.restart();
+	expect(f.database.tracking.get()).toMatchObject({
+		account: saved?.account,
+		credentialId: saved?.credentialId,
+		generation: saved?.generation,
+	});
+	const restored = await f.module.selectBackend(
+		cloud.provider.key,
+		local.generation,
+	);
+	expect(restored).toMatchObject({
+		account: cloud.account,
+		state: "connected",
+	});
+	expect(restored.generation).not.toBe(cloud.generation);
+	expect(restored.generation).not.toBe(local.generation);
+	expect((await f.module.refreshList()).entries[0]).toMatchObject({
+		progress: 3,
+		status: "watching",
+	});
+	expect(f.module.acquisitionSnapshot()).toMatchObject({
+		accountId,
+		generation: restored.generation,
+		fresh: true,
+	});
+	expect(f.viewer).toHaveBeenCalledTimes(1);
+	expect(f.module.operations(restored.generation)).toEqual([]);
+	await f.module.selectBackend("local", restored.generation);
+	expect(f.module.list().entries[0]).toMatchObject({
+		progress: 10,
+		status: "completed",
+	});
+});
+
+test("Local playback asks before first tracking, confirms skipped episodes and fences manual corrections", async () => {
+	const f = await fixture(false, false);
+	const { generation } = await f.module.selectBackend(
+		"local",
+		f.module.status().generation,
+	);
+	const otherKey = workKey({ ...reference, provider: "bangumi" });
+	const association = {
+		reference: { id: reference.id },
+		kind: "regular",
+		number: "1",
+		episodeId: "episode",
+	};
+	const review = {
+		id: "review",
+		available: true,
+		decision: "confirmed",
+		sourceVersion: "v1",
+		revision: 1,
+		associations: [association],
+	} as ReviewItem;
+	const viewing = new TrackingViewingCommands(
+		{ fileReviews: async () => [review] },
+		f.module,
+		undefined,
+		undefined,
+		fixtureIdentities("bangumi"),
+	);
+	const capture = async () => {
+		const context = await viewing.capture("file", "v1");
+		if (!context) throw new Error("Missing observation context.");
+		return context;
+	};
+	const confirmCompletion = (episode: number, firstStatus?: "paused") =>
+		viewing.mark({
+			generation,
+			commandId: randomUUID(),
+			revision: f.module.operations(generation)[0]?.revision ?? null,
+			fileId: "file",
+			sourceVersion: "v1",
+			mappingRevision: 1,
+			expectedTarget: { mediaId: otherKey, episode },
+			action: "mark",
+			...(firstStatus ? { initialStatus: firstStatus } : {}),
+			confirmSkipped: true,
+		});
+	expect(await viewing.submit(await capture(), randomUUID())).toMatchObject({
+		state: "accepted",
+	});
+	const [decision] = f.module.operations(generation);
+	expect(decision).toMatchObject({ decisionReason: "initial-status-required" });
+	expect(f.module.list().entries).toEqual([]);
+	expect(await confirmCompletion(1, "paused")).toMatchObject({
+		state: "succeeded",
+		remote: { status: "paused", progress: 1 },
+	});
+	expect(await viewing.submit(await capture(), randomUUID())).toMatchObject({
+		reason: "already-tracked",
+	});
+	association.number = "2";
+	expect(await viewing.submit(await capture(), randomUUID())).toMatchObject({
+		state: "accepted",
+	});
+	expect(f.module.list().entries[0]).toMatchObject({
+		status: "paused",
+		progress: 2,
+	});
+	association.number = "4";
+	expect(await viewing.submit(await capture(), randomUUID())).toMatchObject({
+		state: "accepted",
+	});
+	expect(f.module.operations(generation)[0]).toMatchObject({
+		decisionReason: "skipped-episodes",
+	});
+	expect(f.module.list().entries[0]?.progress).toBe(2);
+	expect(await confirmCompletion(4)).toMatchObject({
+		state: "succeeded",
+		remote: { status: "paused", progress: 4 },
+	});
+	association.number = "5";
+	const captured = await capture();
+	const operation = f.module.operations(generation)[0];
+	f.module.update(otherKey, {
+		generation,
+		revision: operation?.revision ?? null,
+		baseline: operation?.remote ?? null,
+		desired: { progress: 0 },
+	});
+	expect(await viewing.submit(captured, randomUUID())).toMatchObject({
+		reason: "manual-change",
+	});
+	expect(f.module.list().entries[0]).toMatchObject({
+		status: "paused",
+		progress: 0,
+	});
 });
 
 test("episode resolution reports unmapped, ambiguous and unsupported independently of Provider spelling", async () => {

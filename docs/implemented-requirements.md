@@ -421,7 +421,7 @@ logs to make active membership and resulting acquisition decisions diagnosable.
 
 AniList is the authority for anime viewing status and cumulative episode progress. Display its tracked titles and supported statuses, and submit automatic completion updates and manual progress/status corrections to AniList. Reuse confirmed local work/episode associations and provider identifiers; mapping is already delivered and is not a new implementation requirement. Keep source playback positions and local playback history independent from AniList state. Multiple file versions must not increment progress repeatedly.
 
-AniList cumulative progress does not provide an independent watched/unwatched flag for every episode. Derived episode indicators must be labeled as based on AniList progress, rather than exact local per-episode viewing records. Watching a later episode must not silently imply earlier episodes were watched: noncontiguous completion requires an explicit cumulative-progress decision. The selected automatic policy requires reaching 87 percent of the source timeline or natural source end, plus 30 seconds of normal wall-clock playback in the current session. Seeks, resume restoration, pauses and buffering add no normal time; playback speed does not multiply it. Player manual marks require no telemetry. All entry points report consistent pending, confirmed and failed outcomes; delayed automatic updates must not override explicit manual corrections. Do not introduce a separate authoritative local tracking list or per-episode watched-state store.
+AniList cumulative progress provides a derived watched indicator for each episode. Noncontiguous completion requires an explicit cumulative-progress decision. The selected automatic policy requires reaching 87 percent of the source timeline or natural source end, plus 30 seconds of normal wall-clock playback in the current session. Seeks, resume restoration, pauses and buffering add no normal time. Playback speed does not multiply it. Player manual marks require no telemetry. All entry points report pending, confirmed and failed outcomes. Explicit manual corrections take priority over delayed automatic updates. [Local tracking (W14)](requirements.md#local-tracking-w14) applies these rules to a separate, opt-in cumulative progress store.
 
 ### 2.5 Subscriptions and Resource Discovery
 
@@ -815,7 +815,7 @@ or Bangumi account can be connected at a time.
 
 #### AniList Accounts: Delivered Scope
 
-AniList is the viewing-state authority. The delivered scope includes account connection, cached list access, progress/status submissions, durable retries and remote-conflict handling. It reuses existing work/episode mappings and keeps local playback history independent. Independent local tracking, list import/export and reimport merging are excluded.
+AniList is the viewing-state authority while AniList is selected. The delivered scope includes account connection, cached list access, progress/status submissions, durable retries and remote-conflict handling. It reuses existing work/episode mappings and keeps local playback history independent.
 
 [Archived AniList accounts requirements](history.md#anilist-accounts-requirements) retain the completed scope and consistency rules. Current implementation ownership is maintained in [Architecture](development/architecture.md).
 

@@ -1,10 +1,17 @@
-import type { ViewingStatus } from "./viewing.js";
+import {
+	standaloneTrackingCapabilities,
+	type TrackingCapabilities,
+} from "@anishelf/contracts/tracking";
+import { type ViewingStatus, viewingStatuses } from "./viewing.js";
 export interface TrackingAccount {
 	id: string;
 	name: string;
 }
 export interface TrackingConnection {
 	providerKey?: string;
+	standaloneSelected?: boolean;
+	backendGeneration?: string;
+	/** Cloud connection generation, also used to authenticate its credential file. */
 	generation: string;
 	account: TrackingAccount | null;
 	credentialId: string | null;
@@ -14,6 +21,8 @@ export interface TrackingConnection {
 export interface TrackingStatus {
 	provider: TrackingProviderDescriptor;
 	providers?: TrackingProviderDescriptor[];
+	scopeId?: string;
+	savedCloudProviderKey?: string;
 	generation: string;
 	account: TrackingAccount | null;
 	state: TrackingConnection["state"];
@@ -44,10 +53,30 @@ export interface TrackingAuthorization {
 export interface TrackingProviderDescriptor {
 	key: string;
 	name: string;
-	authorization: { kind: "credential"; label: string; url: string | null };
-	capabilities: {
+	authorization:
+		| {
+				kind: "credential";
+				label: string;
+				personalToken?: boolean;
+				url: string | null;
+		  }
+		| { kind: "none" };
+	capabilities: TrackingCapabilities & {
 		progress: "cumulative-episodes" | "episode-collections";
 		maximumProgress: number;
 		statuses: ViewingStatus[];
 	};
 }
+
+export const localTrackingProvider: TrackingProviderDescriptor = {
+	key: "local",
+	name: "Local",
+	authorization: { kind: "none" },
+	capabilities: {
+		...standaloneTrackingCapabilities,
+		progress: "cumulative-episodes",
+		maximumProgress: Number.MAX_SAFE_INTEGER,
+		statuses: [...viewingStatuses],
+	},
+};
+export const localTrackingScope = "local:library";

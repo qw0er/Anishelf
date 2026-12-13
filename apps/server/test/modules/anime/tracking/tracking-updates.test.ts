@@ -73,6 +73,7 @@ async function fixture(persistent = false) {
 	const confirmed = vi.fn();
 	const construct = () =>
 		new TrackingUpdates({
+			backend: () => database.trackingOperations,
 			access,
 			provider: { get, save },
 			store: database.trackingOperations,
