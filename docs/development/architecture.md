@@ -405,20 +405,43 @@ revision checks.
 Work descriptions, artwork, relations and airing schedules come from the work's
 source. Titles and regular episode catalogs can use verified supplemental data.
 
-`EnrichmentCoordinator` schedules cross-source reads for both capabilities.
-It considers verified peers first, checks which providers can supply the missing
-data and stops when the request is satisfied. Cached-only reads never start
-verification. `WorkCorrespondenceService` owns identity evidence, shared in-flight
-verification and episode alignment checks. Tracking uses the same verification
+`EnrichmentCoordinator.enrich()` runs both capabilities through the same
+sequence. The caller supplies a typed `MetadataEnricher` with a capability
+reader, a demand check, validation rules and a merge operation. A work query
+already has a primary result and supplies it as the basis. Otherwise the
+coordinator reads the primary capability first. It visits capable peers by
+descending `enrichmentPriority` for the requested capability. Unspecified
+priorities default to zero. Registration order breaks ties.
+
+The coordinator checks demand before each peer and gives the reader a lazy
+identity resolver. A cache hit can skip resolution. A missing match or provider
+outage leaves later candidates eligible. Cancellation stops the read.
+Cached-only reads never initiate external requests.
+
+`WorkCorrespondenceService` owns shared verification and identity evidence.
+Verified matches contain source references, snapshot IDs, fingerprints and
+episode counts. Readers obtain content independently. The service checks both
+fingerprints when restoring a cached match. Tracking shares the verification
 service and retains its own binding rules.
 
-- `MetadataEnrichmentPipeline` runs work-level enrichers. `MetadataNameEnrichment`
-  declares missing title roles, merges aliases and records snapshot proofs.
-- `MetadataEpisodes` requests an independent single-provider plan. The primary
-  source takes precedence. Without primary support, the coordinator requires a
-  single capable alternative. Only the episode cache loader triggers verification.
-  Cache reads recheck source fingerprints and numbering before projection.
-  Loading titles alone never fetches an episode catalog.
+- `MetadataNameEnrichment` requests missing title roles and merges aliases.
+  The title reader projects the current detail snapshot. This avoids a second
+  detail request and keeps synchronous projections tied to the same proof.
+- `MetadataEpisodes` reads a separate catalog snapshot for each candidate.
+  Only the cache loader triggers verification. The episode policy checks
+  numbering alignment before loading and again when reusing a snapshot.
+  Several verified providers can contribute to a single projection. An
+  ambiguous work within a provider contributes nothing. Loading work titles
+  alone never fetches episode catalogs.
+- `EpisodeSelection` fills missing episode numbers and preferred title roles.
+  It retains the first nonempty title per role and applies language fallback
+  after candidate selection. Descriptions, durations and air dates fill gaps
+  opportunistically. They never trigger requests on their own. Source IDs and
+  evidence stay in the individual snapshots. The merged view is transient.
+
+To add a capability, extend `MetadataCapabilities`, provide a reader backed
+by the appropriate source cache and define its enrichment policy at the query
+boundary. Keep capability-specific validation and fallback rules in that policy.
 
 Verification uses source-declared native, English or romaji names with
 corroborating release facts. The domain name

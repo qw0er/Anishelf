@@ -11,6 +11,8 @@ import type {
 } from "../../src/modules/anime/external-works/bangumi/public.js";
 import { EnrichmentCoordinator } from "../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
 import { MetadataNameEnrichment } from "../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
+import { createTitleReader } from "../../src/modules/anime/external-works/metadata/application/title-reader.js";
+import { WorkCorrespondenceService } from "../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import type { CachedMetadata } from "../../src/modules/anime/external-works/metadata/domain/model.js";
 import type { WorkDetails } from "../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import { AniListProvider } from "../../src/modules/anime/external-works/metadata/infrastructure/anilist.js";
@@ -277,7 +279,12 @@ export async function testTitleEnrichmentCorpus(split?: string) {
 			},
 		};
 		const matcher = new MetadataNameEnrichment(
-			new EnrichmentCoordinator(source, logger),
+			new EnrichmentCoordinator(
+				source,
+				new WorkCorrespondenceService(source, logger),
+				logger,
+			),
+			createTitleReader(source),
 		);
 		let selectedBangumiId: number | null = null;
 		let error: string | null = null;

@@ -6,11 +6,9 @@ import type {
 } from "../domain/model.js";
 import { projectSummary } from "../domain/projection.js";
 import type { SourceMetadataApi } from "../ports.js";
-import type {
-	EnrichmentRequest,
-	MetadataEnrichmentPipeline,
-} from "./enrichment.js";
+import type { EnrichmentRequest } from "./enrichment.js";
 import type { MetadataIdentities } from "./identities.js";
+import type { MetadataNameEnrichment } from "./name-enrichment.js";
 import { projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
 export class MetadataSearch {
@@ -24,7 +22,7 @@ export class MetadataSearch {
 		private readonly logger?: Logger,
 		private readonly defaultProvider: () => string = () =>
 			this.source.providers()[0]?.key ?? "",
-		private readonly enrichments?: Pick<MetadataEnrichmentPipeline, "enrich">,
+		private readonly enrichments?: Pick<MetadataNameEnrichment, "enrich">,
 		private readonly titleDisplayPreference: () => TitleDisplayPreference = () =>
 			"native",
 	) {}

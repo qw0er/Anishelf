@@ -146,7 +146,7 @@ test("resolves cross-source correspondence via offline mapping without calling s
 	});
 	const matches = await service.verify(envelope(anilist));
 	expect(matches).toHaveLength(1);
-	expect(matches[0]?.peer.data.reference).toEqual({
+	expect(matches[0]?.target).toEqual({
 		provider: "bangumi",
 		mediaType: "anime",
 		id: "400602",
@@ -270,22 +270,32 @@ test("falls back to live search when offline mapping points to a mismatched work
 	});
 	const matches = await service.verify(envelope(anilist));
 	expect(matches).toHaveLength(1);
-	expect(matches[0]?.peer.data.reference.id).toBe("400602");
+	expect(matches[0]?.target.id).toBe("400602");
 	expect(search).toHaveBeenCalled();
 });
 
-test("AniList episode titles require verified numbering, survive restart and stop on conflicting evidence", async () => {
+test("independent episode catalogs survive restart and only the conflicting peer is discarded", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "anishelf-episode-proof-"));
 	const anime = work("anilist", "154587");
 	const peer = work("bangumi", "400602");
+	const other = work("secondary", "400602");
 	const episodes = vi.fn<NonNullable<MetadataProvider["episodes"]>>(
-		async () => ({
+		async (reference) => ({
 			data: [
 				{
-					number: 1,
+					number: reference.provider === "bangumi" ? 1 : 2,
 					sort: 13,
 					id: "999",
-					titles: [{ kind: "native", value: "First Light", language: null }],
+					titles: [
+						{
+							kind: "native",
+							value:
+								reference.provider === "bangumi"
+									? "First Light"
+									: "Second Light",
+							language: null,
+						},
+					],
 					description: null,
 					airDate: null,
 					durationSeconds: null,
@@ -294,16 +304,16 @@ test("AniList episode titles require verified numbering, survive restart and sto
 		}),
 	);
 	const search = vi.fn<MetadataProvider["search"]>();
-	const providers: MetadataProvider[] = [anime, peer].map((item) => ({
+	const providers: MetadataProvider[] = [anime, peer, other].map((item) => ({
 		capabilities: {
 			...capabilities(item.reference.provider),
-			canonicalEpisodes: item === peer,
+			canonicalEpisodes: item !== anime,
 		},
 		get: async () => ({ data: item }),
 		search,
 		relations: vi.fn(),
 		airing: vi.fn(),
-		...(item === peer ? { episodes } : {}),
+		...(item !== anime ? { episodes } : {}),
 	}));
 	let offset = 0;
 	let database = ApplicationDatabase.open(dir);
@@ -316,14 +326,17 @@ test("AniList episode titles require verified numbering, survive restart and sto
 			defaultProvider: "anilist",
 			artworkHosts: [],
 			offlineMappings: {
-				lookup: (reference) => ({
+				lookup: (reference, target) => ({
 					conflicted: false,
 					candidates: [
 						{
 							id: reference.provider === "anilist" ? "400602" : "154587",
 							datasets: ["bangumi-ext-linker"],
 							hopCount: 1,
-							episodeOffset: offset,
+							episodeOffset:
+								reference.provider === "bangumi" || target === "bangumi"
+									? offset
+									: 0,
 						},
 					],
 				}),
@@ -333,7 +346,10 @@ test("AniList episode titles require verified numbering, survive restart and sto
 	try {
 		const reference = metadata.resolveReference("anilist:anime:154587");
 		const first = await metadata.episodes(reference);
-		expect(first.data.items[0]?.title).toBe("First Light");
+		expect(first.data.items.map((item) => item.title)).toEqual([
+			"First Light",
+			"Second Light",
+		]);
 		expect(episodes).toHaveBeenCalledWith(
 			peer.reference,
 			expect.any(AbortSignal),
@@ -346,14 +362,17 @@ test("AniList episode titles require verified numbering, survive restart and sto
 			first,
 		);
 		offset = 12;
-		expect((await metadata.episodes(reference)).data).toEqual({
-			unavailable: true,
-			items: [],
-		});
 		expect(
-			(await metadata.episodes(reference, { refresh: true })).data.items,
-		).toEqual([]);
-		expect(episodes).toHaveBeenCalledTimes(1);
+			(await metadata.episodes(reference)).data.items.map((item) => item.title),
+		).toEqual(["Second Light"]);
+		expect(episodes).toHaveBeenCalledTimes(2);
+		expect(
+			(await metadata.episodes(reference, { refresh: true })).data.items.map(
+				(item) => item.title,
+			),
+		).toEqual(["Second Light"]);
+		expect(episodes).toHaveBeenCalledTimes(3);
+		expect(episodes.mock.calls[2]?.[0]).toEqual(other.reference);
 		expect(search).not.toHaveBeenCalled();
 	} finally {
 		await metadata.close();

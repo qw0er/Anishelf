@@ -69,7 +69,18 @@ export type MetadataSnapshot =
 	| ({ kind: "relations" } & CachedMetadata<Page<WorkRelation>>)
 	| ({ kind: "airing" } & CachedMetadata<Page<AiringEpisode>>);
 
+export interface MetadataCapabilities {
+	titles: {
+		source: SupplementSource;
+		titles: import("./model.js").MetadataTitle[];
+	};
+	episodes: SourceEpisodeCatalog;
+}
+export type EnrichmentCapability = keyof MetadataCapabilities;
 export interface ProviderCapabilities {
+	/** Higher values take precedence among supplements. Equal values retain registration order. */
+	enrichmentPriority?: Partial<Record<EnrichmentCapability, number>>;
+	episodeTitleRoles?: readonly TitleDisplayPreference[];
 	key: string;
 	name: string;
 	version: string;

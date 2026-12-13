@@ -6,247 +6,190 @@ import {
 	MetadataError,
 	type ReadOptions,
 } from "../domain/model.js";
-import { nameFingerprint } from "../domain/name-correspondence.js";
 import type {
+	EnrichmentCapability,
+	MetadataCapabilities,
 	ProviderCapabilities,
 	ProviderReference,
-	SupplementSource,
-	WorkDetails,
 	WorkSummary,
 } from "../domain/source-model.js";
 import type { SupplementPlan } from "../ports.js";
-import {
-	type CorrespondenceSource,
-	type CorrespondenceVerificationOptions,
-	type VerifiedCorrespondence,
-	type WorkCorrespondenceOptions,
+import type { MetadataEnricher } from "./enrichment.js";
+import type {
+	CorrespondenceSource,
+	CorrespondenceVerificationOptions,
 	WorkCorrespondenceService,
 } from "./work-correspondence.js";
 
-interface PeerStrategy<T> {
-	capability: string;
-	missing(): readonly T[];
-	canSupply(provider: ProviderCapabilities, missing: readonly T[]): boolean;
-	onPeerVerified?(match: VerifiedCorrespondence): Promise<void> | void;
-}
-
-interface VerifiedSupplementPlan extends SupplementPlan {
-	accepts(
-		source: SupplementSource,
-		validate: (origin: WorkDetails) => boolean,
-	): boolean;
-}
-
-interface SupplementPolicy {
-	capability: string;
-	canSupply(provider: ProviderCapabilities): boolean;
-	eligible(work: WorkDetails): boolean;
-	alignedEpisodes: boolean;
-}
-
-function signature(own: WorkDetails, peer: WorkDetails) {
-	return JSON.stringify([nameFingerprint(own), nameFingerprint(peer)]);
-}
-
 /** Share verification evidence across independent readers without sharing their refresh lifetimes. */
 export class EnrichmentCoordinator {
-	readonly correspondence: WorkCorrespondenceService;
-
 	constructor(
-		private readonly source: CorrespondenceSource,
+		private readonly source: Pick<
+			CorrespondenceSource,
+			"providers" | "current" | "get"
+		>,
+		private readonly correspondence: Pick<
+			WorkCorrespondenceService,
+			"verify" | "restore" | "cached"
+		>,
 		private readonly logger?: Logger,
-		options: WorkCorrespondenceOptions = {},
+	) {}
+
+	cachedPeers(
+		value: CachedMetadata<WorkSummary>,
+		capability: EnrichmentCapability,
 	) {
-		this.correspondence = new WorkCorrespondenceService(
-			source,
-			logger,
-			options,
+		const matches = this.correspondence.cached(value);
+		if (matches.length < 2) return matches;
+		const order = this.ordered(capability, value.data.reference.provider).map(
+			(p) => p.key,
+		);
+		return matches.sort(
+			(a, b) =>
+				order.indexOf(a.target.provider) - order.indexOf(b.target.provider),
 		);
 	}
 
-	async resolvePeers<T>(
-		value: CachedMetadata<WorkSummary>,
+	async enrich<K extends EnrichmentCapability>(
+		origin: ProviderReference,
 		options: ReadOptions,
-		verification: CorrespondenceVerificationOptions,
-		strategy?: PeerStrategy<T>,
-	): Promise<void> {
-		options.signal?.throwIfAborted();
-		if (!strategy) {
-			await this.correspondence.verify(value, options, verification);
-			return;
-		}
-		const provider = value.data.reference.provider;
-		const context = { provider, capability: strategy.capability };
-		let missing = strategy.missing();
-		if (!missing.length) {
-			this.logger?.debug(
-				{
-					...context,
-					event: "metadata.enrichment_skipped",
-					reason: "already-satisfied",
-				},
-				"Requested metadata is already available.",
-			);
-			return;
-		}
-		const cached = new Map(
-			this.correspondence
-				.cached(value)
-				.map((match) => [match.peer.data.reference.provider, match]),
-		);
-		const peers = this.source
-			.providers()
-			.filter((peer) => peer.key !== provider && peer.search && peer.details);
-		// Consume verified peers first. Preserve registration order within each group.
-		const ordered = peers.sort(
-			(a, b) => Number(cached.has(b.key)) - Number(cached.has(a.key)),
-		);
-		let firstError: unknown;
-		for (const peer of ordered) {
+		policy: MetadataEnricher<K>,
+		verification: CorrespondenceVerificationOptions = {},
+	) {
+		const snapshots: CachedMetadata<MetadataCapabilities[K]>[] = [];
+		const failures: unknown[] = [];
+		let merged = false;
+		const { capability, basis } = policy;
+		for (const provider of this.ordered(capability, origin.provider)) {
 			options.signal?.throwIfAborted();
-
-			if (!strategy.canSupply(peer, missing)) continue;
-			const existing = cached.get(peer.key);
-			if (existing && !strategy.onPeerVerified) continue;
-			if (!existing && options.cachedOnly) continue;
+			const primary = provider.key === origin.provider;
+			if (primary && basis) continue;
+			if (!policy.canSupply(provider)) continue;
+			if (
+				!primary &&
+				!policy.needs(
+					provider,
+					basis?.data ?? this.source.current(origin)?.data,
+				)
+			)
+				continue;
+			const plan = this.plan(
+				origin,
+				provider.key,
+				policy,
+				options,
+				verification,
+			);
+			let result: CachedMetadata<MetadataCapabilities[K]> | null;
 			try {
-				const match =
-					existing ??
-					(
-						await this.correspondence.verify(
-							value,
-							options,
-							{ ...verification, throwOnFailure: true },
-							[peer.key],
-						)
-					)[0];
-				if (!match) continue;
-				await strategy.onPeerVerified?.(match);
-				options.signal?.throwIfAborted();
-				missing = strategy.missing();
-				if (!missing.length) {
-					this.logger?.debug(
-						{
-							...context,
-							event: "metadata.enrichment_satisfied",
-							matchedPeer: peer.key,
-							fromCache: !!existing,
-						},
-						"Verified peer supplied requested metadata.",
-					);
-					return;
-				}
+				result = await policy.reader(plan, options);
 			} catch (error) {
 				options.signal?.throwIfAborted();
-				firstError ??= error;
-				missing = strategy.missing();
-				if (!missing.length) return;
-			}
-		}
-		if (firstError !== undefined && verification.throwOnFailure)
-			throw firstError;
-		this.logger?.debug(
-			{
-				...context,
-				event: "metadata.enrichment_unresolved",
-				missingCount: missing.length,
-			},
-			"No remaining peer could supply requested metadata.",
-		);
-	}
-
-	/** Select a single provider before cache lookup. Resolve its identity only on cache miss or refresh. */
-	plan(
-		origin: ProviderReference,
-		policy: SupplementPolicy,
-	): VerifiedSupplementPlan | null {
-		const candidates = this.source
-			.providers()
-			.filter((provider) => policy.canSupply(provider));
-		const primary = candidates.find(
-			(provider) => provider.key === origin.provider,
-		);
-		const target =
-			primary ?? (candidates.length === 1 ? candidates[0] : undefined);
-		if (!target) {
-			this.logger?.debug(
-				{
-					event: "metadata.enrichment_skipped",
-					capability: policy.capability,
-					provider: origin.provider,
-					reason: candidates.length ? "ambiguous-providers" : "no-capable-peer",
-				},
-				"No unique metadata provider selected.",
-			);
-			return null;
-		}
-		return {
-			origin,
-			verificationVersion: metadataDefaults.nameVerificationVersion,
-			providerKey: target.key,
-			resolve: async (
-				signal: AbortSignal,
-			): Promise<SupplementSource | null> => {
-				signal.throwIfAborted();
-				if (primary) return { reference: origin, signature: null };
-				const own = await this.freshOrigin(origin, signal);
-				if (!policy.eligible(own.data)) return null;
-				let resolved: SupplementSource | null = null;
-				await this.resolvePeers(
-					own,
-					{ signal },
+				if (
+					error instanceof MetadataError &&
+					(error.failure.code === "storage-unavailable" ||
+						error.failure.code === "invalid-request")
+				)
+					throw error;
+				failures.push(error);
+				this.logger?.debug(
 					{
-						throwOnFailure: true,
-						timeoutMs: metadataDefaults.nameVerificationTimeoutMs,
+						event: "metadata.enrichment_candidate_failed",
+						capability,
+						provider: provider.key,
+						cachedOnly: !!options.cachedOnly,
 					},
-					{
-						capability: policy.capability,
-						missing: () => (resolved ? [] : [policy.capability]),
-						canSupply: (provider) => provider.key === target.key,
-						onPeerVerified: (match) => {
-							if (
-								policy.alignedEpisodes &&
-								!this.correspondence.alignedPeer(match)
-							)
-								return;
-							resolved = {
-								reference: match.peer.data.reference,
-								signature: signature(match.own.data, match.peer.data),
-							};
-						},
-					},
+					"Continuing with remaining metadata providers.",
 				);
-				return resolved;
-			},
-			accepts: (
-				source: SupplementSource,
-				validate: (origin: WorkDetails) => boolean,
-			): boolean => {
-				if (source.reference.provider !== target.key) return false;
-				if (primary) return workKey(source.reference) === workKey(origin);
-				const own = this.source.current(origin);
-				const peer = this.source.current(source.reference);
-				// Stale but unchanged evidence remains useful during outages and after restart.
-				const valid =
-					!!own &&
-					!!peer &&
-					source.signature === signature(own.data, peer.data) &&
-					policy.eligible(own.data) &&
-					(!policy.alignedEpisodes ||
-						!!this.correspondence.alignedPeer({ own, peer })) &&
-					validate(own.data);
-				if (!valid)
+				continue;
+			}
+			options.signal?.throwIfAborted();
+			if (!result) continue;
+			snapshots.push(result);
+			const { data } = result;
+			const { source } = data;
+			if (!source || source.reference.provider !== provider.key) continue;
+			if (primary) {
+				if (workKey(source.reference) !== workKey(origin)) continue;
+			} else {
+				const match = this.correspondence.restore(
+					origin,
+					source.reference,
+					source.signature,
+				);
+				if (
+					!match ||
+					(policy.accepts && !policy.accepts(match)) ||
+					(policy.validate && !policy.validate(data, match))
+				) {
 					this.logger?.debug(
 						{
 							event: "metadata.enrichment_rejected",
-							capability: policy.capability,
-							provider: origin.provider,
-							target: target.key,
-							reason: "changed-evidence",
+							capability,
+							provider: provider.key,
 						},
-						"Ignoring supplemental data with invalid evidence.",
+						"Ignoring unverified supplemental metadata.",
 					);
-				return valid;
+					continue;
+				}
+			}
+			policy.merge(data, result.snapshotId);
+			merged = true;
+			this.logger?.trace(
+				{
+					event: "metadata.enrichment_merged",
+					capability,
+					provider: provider.key,
+					primary,
+				},
+				"Merged metadata capability.",
+			);
+		}
+		options.signal?.throwIfAborted();
+		if (!basis && !merged && failures.length) throw failures[0];
+		return { snapshots, failures };
+	}
+
+	private ordered(capability: EnrichmentCapability, origin: string) {
+		const priority = (p: ProviderCapabilities) =>
+			p.enrichmentPriority?.[capability] ?? 0;
+		return [...this.source.providers()].sort(
+			(a, b) =>
+				Number(b.key === origin) - Number(a.key === origin) ||
+				priority(b) - priority(a),
+		);
+	}
+
+	private plan<K extends EnrichmentCapability>(
+		origin: ProviderReference,
+		providerKey: string,
+		policy: MetadataEnricher<K>,
+		options: ReadOptions,
+		verification: CorrespondenceVerificationOptions,
+	): SupplementPlan {
+		return {
+			origin,
+			providerKey,
+			verificationVersion: metadataDefaults.nameVerificationVersion,
+			resolve: async (signal) => {
+				signal.throwIfAborted();
+				if (origin.provider === providerKey)
+					return { reference: origin, signature: null };
+				const own =
+					policy.basis ??
+					(options.cachedOnly
+						? this.source.current(origin)
+						: await this.freshOrigin(origin, signal));
+				if (!own) return null;
+				if (policy.eligible && !policy.eligible(own.data)) return null;
+				const [match] = await this.correspondence.verify(
+					own,
+					{ ...options, signal },
+					{ ...verification, throwOnFailure: true },
+					[providerKey],
+				);
+				if (!match || (policy.accepts && !policy.accepts(match))) return null;
+				return { reference: match.target, signature: match.signature };
 			},
 		};
 	}

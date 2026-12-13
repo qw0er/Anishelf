@@ -91,9 +91,30 @@ export interface CorrespondenceVerificationOptions {
 }
 
 export interface VerifiedCorrespondence {
-	own: CachedMetadata<WorkDetails>;
-	peer: CachedMetadata<WorkDetails>;
-	policyVersion: string;
+	origin: WorkDetails["reference"];
+	target: WorkDetails["reference"];
+	originSnapshotId: string;
+	targetSnapshotId: string;
+	episodeCount: number | null;
+	targetEpisodeCount: number | null;
+	signature: string;
+}
+
+function evidence(
+	own: CachedMetadata<WorkDetails>,
+	peer: CachedMetadata<WorkDetails>,
+	ownSignature: string,
+	peerSignature: string,
+): VerifiedCorrespondence {
+	return {
+		origin: own.data.reference,
+		target: peer.data.reference,
+		originSnapshotId: own.snapshotId,
+		targetSnapshotId: peer.snapshotId,
+		episodeCount: own.data.episodeCount,
+		targetEpisodeCount: peer.data.episodeCount,
+		signature: JSON.stringify([ownSignature, peerSignature]),
+	};
 }
 
 /** Verifies bidirectional unique correspondence across registered metadata providers. */
@@ -163,13 +184,25 @@ export class WorkCorrespondenceService {
 				nameFingerprint(peer.data) !== entry.peerSignature
 			)
 				continue;
-			matches.push({
-				own,
-				peer,
-				policyVersion: metadataDefaults.nameVerificationVersion,
-			});
+			matches.push(evidence(own, peer, ownSignature, entry.peerSignature));
 		}
 		return matches;
+	}
+
+	/** Persisted supplements can outlive the process cache. Validate both fingerprints even during outages. */
+	restore(
+		origin: WorkDetails["reference"],
+		target: WorkDetails["reference"],
+		signature: string | null,
+	): VerifiedCorrespondence | null {
+		const own = this.source.current(origin);
+		const peer = this.source.current(target);
+		if (!own || !peer) return null;
+		const left = nameFingerprint(own.data),
+			right = nameFingerprint(peer.data);
+		if (!left || !right) return null;
+		const match = evidence(own, peer, left, right);
+		return match.signature === signature ? match : null;
 	}
 
 	async verify(
@@ -186,7 +219,7 @@ export class WorkCorrespondenceService {
 			return [];
 		const cached = this.cached(value, peers);
 		const cachedProviders = new Set(
-			cached.map((match) => match.peer.data.reference.provider),
+			cached.map((match) => match.target.provider),
 		);
 		const missingPeers = peers.filter((key) => !cachedProviders.has(key));
 		if (!missingPeers.length || options.cachedOnly) return cached;
@@ -280,11 +313,15 @@ export class WorkCorrespondenceService {
 
 	/** A verified work match can still use different episode numbering. */
 	alignedPeer(
-		match: Pick<VerifiedCorrespondence, "own" | "peer"> | undefined,
+		match: VerifiedCorrespondence | undefined,
 	): WorkDetails["reference"] | null {
 		if (!match) return null;
-		const { reference: own, episodeCount } = match.own.data;
-		const { reference: peer, episodeCount: peerCount } = match.peer.data;
+		const {
+			origin: own,
+			target: peer,
+			episodeCount,
+			targetEpisodeCount: peerCount,
+		} = match;
 		if (
 			episodeCount === null ||
 			episodeCount <= 0 ||

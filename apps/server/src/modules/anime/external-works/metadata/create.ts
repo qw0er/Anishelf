@@ -1,7 +1,6 @@
 import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { MetadataArtworkReader } from "./application/artwork.js";
-import { MetadataEnrichmentPipeline } from "./application/enrichment.js";
 import { EnrichmentCoordinator } from "./application/enrichment-coordinator.js";
 import { MetadataEpisodes } from "./application/episodes.js";
 import { MetadataIdentities } from "./application/identities.js";
@@ -10,7 +9,9 @@ import { MetadataNameEnrichment } from "./application/name-enrichment.js";
 import { MetadataSearch } from "./application/search.js";
 import { MetadataSnapshots } from "./application/snapshots.js";
 import { SourceMetadataApplication } from "./application/source-metadata.js";
+import { createTitleReader } from "./application/title-reader.js";
 import { MetadataTitles } from "./application/titles.js";
+import { WorkCorrespondenceService } from "./application/work-correspondence.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
 import {
@@ -90,19 +91,23 @@ export function createMetadataApplication(
 ): MetadataModule {
 	const identities = new MetadataIdentities(source, store, logger);
 	const titles = new MetadataTitles(titleDisplayPreference);
-	const coordinator = new EnrichmentCoordinator(source, logger, {
+	const correspondence = new WorkCorrespondenceService(source, logger, {
 		...(offlineMappings ? { offlineMappings } : {}),
 	});
-	const { correspondence } = coordinator;
-	const enrichments = new MetadataEnrichmentPipeline([
-		new MetadataNameEnrichment(coordinator),
-	]);
+	const coordinator = new EnrichmentCoordinator(source, correspondence, logger);
+	const enrichments = new MetadataNameEnrichment(
+		coordinator,
+		createTitleReader(source),
+	);
 	const snapshots = new MetadataSnapshots(
 		source,
 		store,
 		identities,
 		logger,
-		(capability) => enrichments.policyVersion(capability),
+		(capability) =>
+			capability === enrichments.capability
+				? enrichments.policyVersion
+				: undefined,
 	);
 	const works = new MetadataWorkReader(
 		source,
@@ -111,9 +116,10 @@ export function createMetadataApplication(
 		enrichments,
 	);
 	const episodes = new MetadataEpisodes(
-		source,
+		source.episodes.bind(source),
 		identities,
 		coordinator,
+		correspondence,
 		titleDisplayPreference,
 	);
 	const libraryTitles = new MetadataLibraryTitles({

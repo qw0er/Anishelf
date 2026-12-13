@@ -13,11 +13,9 @@ import type { ProjectDocument } from "../domain/project-document.js";
 import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
 import type { SourceMetadataApi } from "../ports.js";
-import type {
-	EnrichmentRequest,
-	MetadataEnrichmentPipeline,
-} from "./enrichment.js";
+import type { EnrichmentRequest } from "./enrichment.js";
 import type { MetadataIdentities } from "./identities.js";
+import type { MetadataNameEnrichment } from "./name-enrichment.js";
 import { readMetadata } from "./operations.js";
 import { combineResults, projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
@@ -45,8 +43,8 @@ export class MetadataWorkReader {
 			"save" | "currentDetail" | "reuseDetail"
 		>,
 		private readonly enrichments?: Pick<
-			MetadataEnrichmentPipeline,
-			"cached" | "enrich" | "proofs"
+			MetadataNameEnrichment,
+			"cached" | "enrich" | "proof"
 		>,
 	) {}
 	private sourceReference(reference: WorkReference) {
@@ -64,7 +62,8 @@ export class MetadataWorkReader {
 		value: CachedMetadata<Source.WorkDetails>,
 		previous: ProjectDocument | null,
 	): CachedMetadata<WorkDetails> {
-		const proofs = this.enrichments?.proofs(value) ?? [];
+		const proof = this.enrichments?.proof(value);
+		const proofs = proof ? [proof] : [];
 		if (!proofs.length) {
 			const reused = this.snapshots.reuseDetail(previous, value);
 			if (reused) return reused;

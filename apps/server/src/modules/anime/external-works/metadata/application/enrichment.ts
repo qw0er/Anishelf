@@ -3,78 +3,37 @@ import type {
 	ReadOptions,
 	TitleDisplayPreference,
 } from "../domain/model.js";
-import type { CollaborationEvidence } from "../domain/project-document.js";
-import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
-import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
+import type {
+	EnrichmentCapability,
+	MetadataCapabilities,
+	ProviderCapabilities,
+	WorkSummary,
+} from "../domain/source-model.js";
+import type { SupplementPlan } from "../ports.js";
+import type { VerifiedCorrespondence } from "./work-correspondence.js";
 
 export interface EnrichmentRequest {
-	/** Title categories needed by this read; omit when titles do not need enrichment. */
 	titles?: readonly TitleDisplayPreference[];
 }
 
-export interface MetadataEnricher {
-	readonly capability: string;
-	readonly policyVersion: string;
-	handles(request: EnrichmentRequest): boolean;
-	cached<T extends WorkSummary>(value: CachedMetadata<T>): CachedMetadata<T>;
-	enrich<T extends WorkSummary>(
-		value: CachedMetadata<T>,
-		options?: ReadOptions,
-		verification?: CorrespondenceVerificationOptions,
-		request?: EnrichmentRequest,
-	): Promise<CachedMetadata<T>>;
-	proof(value: CachedMetadata<WorkDetails>): CollaborationEvidence | undefined;
-}
+/** Readers own cache placement. Identity resolution can be deferred until a cache load. */
+export type CapabilityReader<K extends EnrichmentCapability> = (
+	plan: SupplementPlan,
+	options: ReadOptions,
+) => Promise<CachedMetadata<MetadataCapabilities[K]> | null>;
 
-/** Applies registered cross-source enrichers and collects their snapshot proofs. */
-export class MetadataEnrichmentPipeline {
-	private readonly policies: Map<string, string>;
-
-	constructor(private readonly enrichers: readonly MetadataEnricher[]) {
-		this.policies = new Map(
-			enrichers.map((enricher) => [
-				enricher.capability,
-				enricher.policyVersion,
-			]),
-		);
-	}
-
-	policyVersion(capability: string): string | undefined {
-		return this.policies.get(capability);
-	}
-
-	cached<T extends WorkSummary>(value: CachedMetadata<T>): CachedMetadata<T> {
-		return this.enrichers.reduce(
-			(current, enricher) => enricher.cached(current),
-			value,
-		);
-	}
-
-	async enrich<T extends WorkSummary>(
-		value: CachedMetadata<T>,
-		options: ReadOptions = {},
-		verification: CorrespondenceVerificationOptions = {},
-		request?: EnrichmentRequest,
-	): Promise<CachedMetadata<T>> {
-		let current = value;
-		for (const enricher of this.enrichers) {
-			if (request && !enricher.handles(request))
-				current = enricher.cached(current);
-			else
-				current = await enricher.enrich(
-					current,
-					options,
-					verification,
-					request,
-				);
-		}
-		return current;
-	}
-
-	proofs(value: CachedMetadata<WorkDetails>): CollaborationEvidence[] {
-		return this.enrichers.flatMap((enricher) => {
-			const proof = enricher.proof(value);
-			return proof ? [proof] : [];
-		});
-	}
+export interface MetadataEnricher<K extends EnrichmentCapability> {
+	capability: K;
+	reader: CapabilityReader<K>;
+	/** A work query already has the primary provider's result. */
+	basis?: CachedMetadata<WorkSummary>;
+	canSupply(provider: ProviderCapabilities): boolean;
+	needs(provider: ProviderCapabilities, work: WorkSummary | undefined): boolean;
+	eligible?(work: WorkSummary): boolean;
+	accepts?(match: VerifiedCorrespondence): boolean;
+	validate?(
+		data: MetadataCapabilities[K],
+		match: VerifiedCorrespondence,
+	): boolean;
+	merge(data: MetadataCapabilities[K], snapshotId: string): void;
 }

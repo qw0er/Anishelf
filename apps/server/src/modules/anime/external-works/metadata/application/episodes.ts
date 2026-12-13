@@ -1,22 +1,28 @@
-import {
-	type CachedMetadata,
-	type EpisodeCatalog,
-	type ReadOptions,
-	type TitleDisplayPreference,
-	type WorkReference,
-	workTitle,
+import { metadataDefaults } from "../defaults.js";
+import { EpisodeSelection } from "../domain/episode-selection.js";
+import type {
+	CachedMetadata,
+	EpisodeCatalog,
+	ReadOptions,
+	TitleDisplayPreference,
+	WorkReference,
 } from "../domain/model.js";
-import type { SourceMetadataApi } from "../ports.js";
+import type { CapabilityReader } from "./enrichment.js";
 import type { EnrichmentCoordinator } from "./enrichment-coordinator.js";
 import type { MetadataIdentities } from "./identities.js";
 import { readMetadata } from "./operations.js";
-import { combineResults, projectEnvelope } from "./results.js";
+import { combineResults } from "./results.js";
+import type { WorkCorrespondenceService } from "./work-correspondence.js";
 
 export class MetadataEpisodes {
 	constructor(
-		private readonly source: Pick<SourceMetadataApi, "episodes">,
+		private readonly reader: CapabilityReader<"episodes">,
 		private readonly identities: Pick<MetadataIdentities, "references">,
-		private readonly coordinator: Pick<EnrichmentCoordinator, "plan">,
+		private readonly coordinator: Pick<EnrichmentCoordinator, "enrich">,
+		private readonly correspondence: Pick<
+			WorkCorrespondenceService,
+			"alignedPeer"
+		>,
 		private readonly preference: () => TitleDisplayPreference,
 	) {}
 
@@ -25,41 +31,30 @@ export class MetadataEpisodes {
 		options: ReadOptions = {},
 	): Promise<CachedMetadata<EpisodeCatalog>> {
 		const [origin] = this.identities.references(reference);
-		const unavailable = { unavailable: true, items: [] };
-		if (!origin) return combineResults([], unavailable);
-		const plan = this.coordinator.plan(origin, {
-			capability: "episodes",
-			canSupply: (provider) => provider.canonicalEpisodes,
-			eligible: (work) => Boolean(work.episodeCount) && work.format !== "MOVIE",
-			alignedEpisodes: true,
-		});
-		if (!plan) return combineResults([], unavailable);
-		const result = await readMetadata(() =>
-			this.source.episodes(plan, options),
+		const selection = new EpisodeSelection(this.preference());
+		if (!origin) return combineResults([], selection.project());
+		const { snapshots, failures } = await readMetadata(() =>
+			this.coordinator.enrich(
+				origin,
+				options,
+				{
+					capability: "episodes",
+					reader: this.reader,
+					canSupply: (provider) => provider.canonicalEpisodes,
+					needs: (provider, work) =>
+						selection.needs(work?.episodeCount, provider.episodeTitleRoles),
+					eligible: (work) =>
+						Boolean(work.episodeCount) && work.format !== "MOVIE",
+					accepts: (match) => !!this.correspondence.alignedPeer(match),
+					validate: (data, match) =>
+						data.items.every(
+							(item) => item.number <= (match.episodeCount ?? 0),
+						),
+					merge: (data) => selection.add(data),
+				},
+				{ timeoutMs: metadataDefaults.nameVerificationTimeoutMs },
+			),
 		);
-		const preference = this.preference();
-		return projectEnvelope(result, ({ source, items }) => {
-			if (
-				!source ||
-				!plan.accepts(source, (work) =>
-					items.every((item) => item.number <= (work.episodeCount ?? 0)),
-				)
-			)
-				return unavailable;
-			return {
-				unavailable: false,
-				items: items.map(
-					({ number, titles, description, durationSeconds, airDate }) => ({
-						number,
-						title: workTitle(titles, "", preference) || null,
-						originalTitle:
-							titles.find((title) => title.kind === "native")?.value ?? null,
-						description,
-						durationSeconds,
-						airDate,
-					}),
-				),
-			};
-		});
+		return combineResults(snapshots, selection.project(), failures.length > 0);
 	}
 }

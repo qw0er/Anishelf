@@ -1,13 +1,21 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { EnrichmentCoordinator } from "../../../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
+import { MetadataEpisodes } from "../../../../src/modules/anime/external-works/metadata/application/episodes.js";
 import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
+import { createTitleReader } from "../../../../src/modules/anime/external-works/metadata/application/title-reader.js";
+import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
 	ProviderCapabilities,
+	SourceEpisode,
+	SourceEpisodeCatalog,
 	WorkDetails,
 } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type { SourceMetadataApi } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import type {
+	SourceMetadataApi,
+	SupplementPlan,
+} from "../../../../src/modules/anime/external-works/metadata/ports.js";
 
 const envelope = <T>(data: T): CachedMetadata<T> => ({
 	data,
@@ -105,7 +113,10 @@ function fixture() {
 		two,
 		items,
 		source,
-		names: new MetadataNameEnrichment(new EnrichmentCoordinator(source)),
+		names: new MetadataNameEnrichment(
+			new EnrichmentCoordinator(source, new WorkCorrespondenceService(source)),
+			createTitleReader(source),
+		),
 	};
 }
 afterEach(() => vi.useRealTimers());
@@ -602,7 +613,11 @@ test("evidence cache uses LRU eviction when exceeding maxEntries", async () => {
 		},
 	};
 	const names = new MetadataNameEnrichment(
-		new EnrichmentCoordinator(source, undefined, { maxEntries: 4 }),
+		new EnrichmentCoordinator(
+			source,
+			new WorkCorrespondenceService(source, undefined, { maxEntries: 4 }),
+		),
+		createTitleReader(source),
 	);
 	await names.enrich(envelope(one1));
 	await names.enrich(envelope(one2));
@@ -694,7 +709,8 @@ function threeProviderFixture() {
 			return found ? envelope(found) : null;
 		},
 	};
-	const coordinator = new EnrichmentCoordinator(source);
+	const correspondence = new WorkCorrespondenceService(source);
+	const coordinator = new EnrichmentCoordinator(source, correspondence);
 	return {
 		one,
 		two,
@@ -702,8 +718,8 @@ function threeProviderFixture() {
 		items,
 		source,
 		coordinator,
-		correspondence: coordinator.correspondence,
-		names: new MetadataNameEnrichment(coordinator),
+		correspondence,
+		names: new MetadataNameEnrichment(coordinator, createTitleReader(source)),
 	};
 }
 
@@ -769,20 +785,17 @@ test("three-provider enrichment still applies healthy peers when another peer is
 test("WorkCorrespondenceService caches bidirectional peers across three providers and invalidates changed peers independently", async () => {
 	const f = threeProviderFixture();
 	const matches = await f.correspondence.verify(envelope(f.one));
-	expect(matches.map((item) => item.peer.data.reference.provider)).toEqual([
-		"two",
-		"three",
-	]);
+	expect(matches.map((item) => item.target.provider)).toEqual(["two", "three"]);
 	expect(
 		f.correspondence
 			.cached(envelope(f.two))
-			.map((item) => item.peer.data.reference.provider),
+			.map((item) => item.target.provider),
 	).toEqual(["one"]);
 	f.two.format = "ONA";
 	expect(
 		f.correspondence
 			.cached(envelope(f.one))
-			.map((item) => item.peer.data.reference.provider),
+			.map((item) => item.target.provider),
 	).toEqual(["three"]);
 });
 
@@ -1004,7 +1017,10 @@ test("request-driven enrichment stops across four providers as soon as all reque
 			return found ? envelope(found) : null;
 		},
 	};
-	const names = new MetadataNameEnrichment(new EnrichmentCoordinator(source));
+	const names = new MetadataNameEnrichment(
+		new EnrichmentCoordinator(source, new WorkCorrespondenceService(source)),
+		createTitleReader(source),
+	);
 	const result = await names.enrich(
 		envelope(one),
 		{},
@@ -1036,137 +1052,217 @@ test("request-driven enrichment stops across four providers as soon as all reque
 	);
 });
 
-test("EnrichmentCoordinator.resolvePeers supports generic non-title capabilities with onPeerVerified and cache short-circuiting", async () => {
+test("the same coordinator can read a capability independently of identity evidence", async () => {
 	const f = threeProviderFixture();
-	vi.spyOn(f.source, "providers").mockReturnValue([
-		{
-			key: "one",
-			name: "one",
-			version: "test",
-			search: true,
-			details: true,
-			relations: false,
-			airing: false,
-			streamingLinks: false,
-			canonicalEpisodes: false,
-		},
-		{
-			key: "two",
-			name: "two",
-			version: "test",
-			search: true,
-			details: true,
-			relations: true,
-			airing: false,
-			streamingLinks: false,
-			canonicalEpisodes: false,
-		},
-		{
-			key: "three",
-			name: "three",
-			version: "test",
-			search: true,
-			details: true,
-			relations: true,
-			airing: false,
-			streamingLinks: false,
-			canonicalEpisodes: false,
-		},
-	]);
-
-	let fetchedFrom: string | null = null;
-	await f.coordinator.resolvePeers(
-		envelope(f.one),
-		{},
-		{},
-		{
-			capability: "episodes",
-			missing: () => (fetchedFrom ? [] : ["episode-1"]),
-			canSupply: (provider) => provider.relations,
-			onPeerVerified: (match) => {
-				fetchedFrom = match.peer.data.reference.provider;
+	const read = vi.fn(async (plan: SupplementPlan) => {
+		const source = await plan.resolve(new AbortController().signal);
+		return source
+			? envelope({
+					source,
+					titles: [
+						{
+							value: "Reader title",
+							kind: "native" as const,
+							language: null,
+						},
+					],
+				})
+			: null;
+	});
+	async function run(cachedOnly: boolean) {
+		const titles: string[] = [];
+		await f.coordinator.enrich(
+			f.one.reference,
+			{ cachedOnly },
+			{
+				capability: "titles",
+				basis: envelope(f.one),
+				reader: read,
+				canSupply: () => true,
+				needs: () => !titles.length,
+				merge: (data) =>
+					titles.push(...data.titles.map((title) => title.value)),
 			},
-		},
-	);
-	expect(fetchedFrom).toBe("two");
-	expect(f.source.search).not.toHaveBeenCalledWith(
-		expect.objectContaining({ provider: "three" }),
-		expect.anything(),
-	);
-
+		);
+		return titles;
+	}
+	expect(await run(false)).toEqual(["Reader title"]);
+	expect(read).toHaveBeenCalledTimes(1);
 	vi.mocked(f.source.search).mockClear();
 	vi.mocked(f.source.get).mockClear();
-	let reusedFrom: string | null = null;
-	await f.coordinator.resolvePeers(
-		envelope(f.one),
-		{},
-		{},
-		{
-			capability: "episodes",
-			missing: () => (reusedFrom ? [] : ["episode-1"]),
-			canSupply: (provider) => provider.relations,
-			onPeerVerified: (match) => {
-				reusedFrom = match.peer.data.reference.provider;
-			},
-		},
-	);
-	expect(reusedFrom).toBe("two");
+	expect(await run(true)).toEqual(["Reader title"]);
 	expect(f.source.search).not.toHaveBeenCalled();
 	expect(f.source.get).not.toHaveBeenCalled();
 });
 
-const catalogPolicy = {
-	capability: "episodes",
-	canSupply: (provider: ProviderCapabilities) => provider.canonicalEpisodes,
-	eligible: (item: WorkDetails) => !!item.episodeCount,
-	alignedEpisodes: true,
-};
+function episode(
+	number: number,
+	native: string,
+	chinese?: string,
+): SourceEpisode {
+	const titles: SourceEpisode["titles"] = [
+		{ kind: "native", language: null, value: native },
+	];
+	if (chinese) titles.push({ kind: "alias", language: "zh", value: chinese });
+	return {
+		id: String(number),
+		number,
+		sort: null,
+		titles,
+		description: null,
+		durationSeconds: null,
+		airDate: null,
+	};
+}
 
-test("catalog planning reuses title verification lazily and rejects changed evidence", async () => {
+function catalogFixture(primary = false) {
 	const f = threeProviderFixture();
-	const providers = f.source.providers();
-	vi.spyOn(f.source, "providers").mockReturnValue(
-		providers.map((provider) => ({
-			...provider,
-			canonicalEpisodes: provider.key === "two",
-		})),
+	for (const work of f.items) work.episodeCount = 2;
+	const providers = f.source.providers().map((provider) => ({
+		...provider,
+		canonicalEpisodes: primary || provider.key !== "one",
+		enrichmentPriority: { episodes: provider.key === "three" ? 10 : 0 },
+	}));
+	vi.spyOn(f.source, "providers").mockReturnValue(providers);
+	const rows = new Map<string, SourceEpisode[]>();
+	const cached = new Map<string, SourceEpisodeCatalog>();
+	const load = vi.fn<SourceMetadataApi["episodes"]>(async (plan, options) => {
+		const key = plan.providerKey;
+		const existing = cached.get(key);
+		if (existing && !options.refresh) return envelope(existing);
+		if (options.cachedOnly) throw new Error("Uncached");
+		const source = await plan.resolve(
+			options.signal ?? new AbortController().signal,
+		);
+		const data = { source, items: source ? (rows.get(key) ?? []) : [] };
+		cached.set(key, data);
+		return envelope(data);
+	});
+	const reader = new MetadataEpisodes(
+		load,
+		{ references: () => [f.one.reference] },
+		f.coordinator,
+		f.correspondence,
+		() => "chinese",
 	);
-	const plan = f.coordinator.plan(f.one.reference, catalogPolicy);
-	if (!plan) throw new Error("Expected a single catalog provider");
+	return { ...f, reader, load, rows, cached, providers };
+}
+
+test("catalog reads reuse title verification and reject changed evidence without new requests", async () => {
+	const f = catalogFixture();
+	f.rows.set("two", [episode(1, "First", "一"), episode(2, "Next", "二")]);
+	f.providers.forEach((p) => {
+		if (p.key === "three") p.canonicalEpisodes = false;
+	});
 	expect(f.source.search).not.toHaveBeenCalled();
-	expect(f.source.get).not.toHaveBeenCalled();
 	await f.names.enrich(envelope(f.one), {}, {}, { titles: ["chinese"] });
 	vi.mocked(f.source.search).mockClear();
 	vi.mocked(f.source.get).mockClear();
-	const result = await plan.resolve(new AbortController().signal);
-	if (!result) throw new Error("Expected verified catalog evidence");
-	expect(result.reference).toEqual(f.two.reference);
-	expect(plan.accepts(result, () => true)).toBe(true);
+	expect((await f.reader.read(f.one.reference)).data.items).toHaveLength(2);
 	f.two.year = 1990;
-	expect(plan.accepts(result, () => true)).toBe(false);
+	expect(
+		(await f.reader.read(f.one.reference, { cachedOnly: true })).data
+			.unavailable,
+	).toBe(true);
 	expect(f.source.search).not.toHaveBeenCalled();
 	expect(f.source.get).not.toHaveBeenCalled();
 });
 
-test("single-provider plans prefer the work source and refuse ambiguous alternatives without requests", async () => {
-	const f = threeProviderFixture();
-	const providers = f.source.providers().map((provider) => ({
-		...provider,
-		canonicalEpisodes: provider.key !== "one",
-	}));
-	vi.spyOn(f.source, "providers").mockReturnValue(providers);
-	expect(f.coordinator.plan(f.one.reference, catalogPolicy)).toBeNull();
-	const plan = f.coordinator.plan(f.two.reference, catalogPolicy);
-	expect(await plan?.resolve(new AbortController().signal)).toEqual({
-		reference: f.two.reference,
-		signature: null,
-	});
-	expect(
-		plan?.accepts(
-			{ reference: f.three.reference, signature: null },
-			() => true,
-		),
-	).toBe(false);
+test("catalog priority fills gaps before language fallback and retains higher priority fields", async () => {
+	const f = catalogFixture();
+	f.rows.set("three", [
+		{ ...episode(1, "First", "首集"), durationSeconds: 60 },
+		episode(2, "Next"),
+	]);
+	f.rows.set("two", [
+		{
+			...episode(1, "Other", "替代"),
+			description: "Story",
+			durationSeconds: 30,
+		},
+		episode(2, "Other", "次集"),
+	]);
+	const result = await f.reader.read(f.one.reference);
+	expect(f.load.mock.calls.map(([plan]) => plan.providerKey)).toEqual([
+		"three",
+		"two",
+	]);
+	expect(result.data.items).toMatchObject([
+		{
+			number: 1,
+			title: "首集",
+			originalTitle: "First",
+			durationSeconds: 60,
+			description: "Story",
+		},
+		{ number: 2, title: "次集", originalTitle: "Next" },
+	]);
+	expect(f.cached.get("three")?.items[0]?.description).toBeNull();
+});
+
+test("a complete primary catalog stops before peer verification", async () => {
+	const f = catalogFixture(true);
+	f.rows.set("one", [episode(1, "First", "一"), episode(2, "Next", "二")]);
+	const result = await f.reader.read(f.one.reference);
+	expect(result.data.items).toHaveLength(2);
+	expect(f.load.mock.calls.map(([plan]) => plan.providerKey)).toEqual(["one"]);
 	expect(f.source.search).not.toHaveBeenCalled();
 	expect(f.source.get).not.toHaveBeenCalled();
+});
+
+test("a partial primary keeps its valid titles and fills missing rows from the first capable peer", async () => {
+	const f = catalogFixture(true);
+	f.rows.set("one", [episode(1, "First", "主源")]);
+	f.rows.set("three", [episode(1, "Other", "备选"), episode(2, "Next", "二")]);
+	expect(
+		(await f.reader.read(f.one.reference)).data.items.map((item) => item.title),
+	).toEqual(["主源", "二"]);
+	expect(f.load.mock.calls.map(([plan]) => plan.providerKey)).toEqual([
+		"one",
+		"three",
+	]);
+});
+
+test("a failed catalog does not prevent fallback and cancellation stops iteration", async () => {
+	const f = catalogFixture();
+	f.rows.set("two", [episode(1, "First")]);
+	f.load.mockRejectedValueOnce(new Error("offline"));
+	const result = await f.reader.read(f.one.reference);
+	expect(result.data.items[0]?.title).toBe("First");
+	expect(result.refreshError?.code).toBe("unavailable");
+	const controller = new AbortController();
+	f.load.mockClear().mockImplementationOnce(async () => {
+		controller.abort();
+		throw new Error("cancelled");
+	});
+	await expect(
+		f.reader.read(f.one.reference, { signal: controller.signal }),
+	).rejects.toMatchObject({ name: "AbortError" });
+	expect(f.load).toHaveBeenCalledTimes(1);
+});
+
+test("title priority is independent of episode priority and cached lower-priority aliases", async () => {
+	const f = threeProviderFixture();
+	f.three.titles.push({ kind: "alias", language: "zh", value: "优先标题" });
+	const providers = f.source.providers().map((provider) => ({
+		...provider,
+		enrichmentPriority: {
+			titles: provider.key === "three" ? 5 : 0,
+			episodes: provider.key === "two" ? 5 : 0,
+		},
+	}));
+	vi.spyOn(f.source, "providers").mockReturnValue(providers);
+	await f.correspondence.verify(envelope(f.one), {}, {}, ["two"]);
+	const enriched = await f.names.enrich(
+		envelope(f.one),
+		{},
+		{},
+		{ titles: ["chinese"] },
+	);
+	expect(
+		enriched.data.titles
+			.filter((t) => t.language?.startsWith("zh"))
+			.map((t) => t.value),
+	).toEqual(["优先标题", "中文标题"]);
+	expect(providers.map((p) => p.key)).toEqual(["one", "two", "three"]);
 });
