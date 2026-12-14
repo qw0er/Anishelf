@@ -383,3 +383,58 @@ test("schedule groups local days, separates unconfirmed times and keeps the sche
 		),
 	);
 });
+
+test("disconnected schedule keeps the standard page panel and links to tracking setup", async () => {
+	renderApp("/schedule");
+	const title = await screen.findByRole("heading", {
+		name: "Schedule unavailable",
+	});
+	expect(title.closest('[data-slot="card"]')).toBeTruthy();
+	expect(
+		screen
+			.getByRole("heading", { name: "Airing schedule" })
+			.closest(".page-header"),
+	).toBeTruthy();
+	expect(
+		within(screen.getByRole("main"))
+			.getByRole("link", { name: "Settings" })
+			.getAttribute("href"),
+	).toBe("/settings?section=account");
+});
+
+test("schedule with no announced broadcasts offers the library inside its empty state", async () => {
+	const fallback = requiredFetch(fetcher.getMockImplementation());
+	const account = {
+		provider: trackingProvider,
+		generation: "fixture",
+		state: "connected",
+		account: { id: "anilist:7" },
+	};
+	fetcher.mockImplementation(async (input, init) => {
+		const path = String(input);
+		if (path === "/api/tracking/account") return json(account);
+		if (path.startsWith("/api/anime/library?"))
+			return json({
+				items: [animeFixture().work],
+				total: 1,
+				perPage: 50,
+				tracking: {
+					...account,
+					accountId: account.account.id,
+					fetchedAt: Date.now(),
+					stale: false,
+					refreshing: false,
+					error: null,
+				},
+			});
+		return fallback(input, init);
+	});
+	renderApp("/schedule");
+	const empty = await screen.findByRole("region", {
+		name: "No upcoming broadcasts",
+	});
+	expect(
+		within(empty).getByRole("link", { name: "Library" }).getAttribute("href"),
+	).toBe("/");
+	expect(screen.getByRole("button", { name: "Refresh schedule" })).toBeTruthy();
+});

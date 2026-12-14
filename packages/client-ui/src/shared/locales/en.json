@@ -3,6 +3,9 @@
 		"justNow": "just now"
 	},
 	"schedule": {
+		"unavailable": "Schedule unavailable",
+		"emptyTitle": "No upcoming broadcasts",
+		"refresh": "Refresh schedule",
 		"tab": "Schedule",
 		"title": "Airing schedule",
 		"back": "Back to schedule",
@@ -10,7 +13,7 @@
 		"tomorrow": "Tomorrow",
 		"episode": "Episode {{episode}}",
 		"progress": "{{count}} watched",
-		"empty": "No broadcasts announced yet.",
+		"empty": "Shows in Watching will appear here when their next broadcast time is announced.",
 		"watching": "Add a show to Watching to see upcoming episodes.",
 		"connect": "Connect a tracking account to see your schedule.",
 		"unsupported": "{{provider}} does not supply exact broadcast times in its tracking list.",
