@@ -1,10 +1,10 @@
 import pino from "pino";
 import { expect, test } from "vitest";
+import { JackettIndexerHealth } from "../../../../src/integrations/jackett/indexer-health.js";
+import { jackettPolicy } from "../../../../src/integrations/jackett/policy.js";
 import { SourceContext } from "../../../../src/modules/acquisition/sources/application/context.js";
 import { SourceScheduler } from "../../../../src/modules/acquisition/sources/application/scheduler.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
-import { JackettIndexerHealth } from "../../../../src/modules/acquisition/sources/jackett/indexer-health.js";
-import { jackettPolicy } from "../../../../src/modules/acquisition/sources/jackett/policy.js";
 
 const logger = pino({ level: "silent" });
 

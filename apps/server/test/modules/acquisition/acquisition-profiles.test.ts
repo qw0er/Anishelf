@@ -375,7 +375,7 @@ test("persisted waiting and profile selection survive database/module restart an
 		"../../../src/app/bootstrap/database.js"
 	);
 	const { createAcquisitionModule } = await import(
-		"../../../src/modules/acquisition/create.js"
+		"../../../src/app/composition/acquisition.js"
 	);
 	const dir = await mkdtemp(join(tmpdir(), "anishelf-profile-restart-"));
 	let database = ApplicationDatabase.open(dir);
@@ -407,7 +407,7 @@ test("persisted waiting and profile selection survive database/module restart an
 		).toContain("custom:any");
 		const stamp = {
 			revision: "target",
-			connectionGeneration: module.api.connection.settings().generation,
+			connectionGeneration: module.connection.settings().generation,
 			scopeId: "root",
 			path: "/downloads",
 			validated: true,

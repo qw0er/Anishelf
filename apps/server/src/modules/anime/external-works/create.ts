@@ -2,8 +2,6 @@ import type { Logger } from "pino";
 import type { SystemApi } from "../../system/public.js";
 import type { AnimeCatalogApi } from "../anime-catalog/public.js";
 import type { AnimePersistence } from "../persistence.js";
-import { createAniListSource } from "./adapters/anilist.js";
-import { createBangumiSource } from "./adapters/bangumi.js";
 import { createIdMappingModule } from "./id-mapping/create.js";
 import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
@@ -15,22 +13,30 @@ import {
 } from "./tracking/create.js";
 
 export async function createExternalWorks(options: {
+	sources: readonly ExternalWorkSource[];
 	system: SystemApi;
 	database: AnimePersistence;
 	logger: Logger;
 	cacheReady?: boolean;
 }) {
 	const { system, database, logger } = options;
-	const sources: ExternalWorkSource[] = [
-		createAniListSource(logger),
-		createBangumiSource(logger),
-	];
+	const sources = options.sources;
 	let registry: ReturnType<typeof indexExternalSources>;
+	let tracking: Awaited<ReturnType<typeof createTrackingModule>>;
 	try {
 		registry = indexExternalSources(
 			sources,
 			system.snapshot.settings.defaultMetadataProvider,
 		);
+		tracking = await createTrackingModule({
+			dataDir: system.deployment.dataDir,
+			store: database.tracking,
+			listStore: database.trackingLists,
+			operationStore: database.trackingOperations,
+			localStore: database.localTracking,
+			providers: registry.trackingProviders,
+			logger,
+		});
 	} catch (err) {
 		await Promise.all(sources.map((source) => source.close()));
 		throw err;
@@ -40,6 +46,7 @@ export async function createExternalWorks(options: {
 		metadataKeys,
 		trackingProviders,
 		bridgeProviders,
+		schedules,
 		defaultProvider,
 	} = registry;
 	const defaultSearchProvider = () =>
@@ -47,21 +54,13 @@ export async function createExternalWorks(options: {
 	logger.info(
 		{
 			event: "external_sources.registered",
+			scheduleKeys: [...schedules.keys()],
 			metadataKeys,
 			trackingKeys: trackingProviders.map(({ descriptor }) => descriptor.key),
 			bridgeProviders,
 		},
 		"External anime sources registered.",
 	);
-	const tracking = await createTrackingModule({
-		dataDir: system.deployment.dataDir,
-		store: database.tracking,
-		listStore: database.trackingLists,
-		operationStore: database.trackingOperations,
-		localStore: database.localTracking,
-		providers: trackingProviders,
-		logger,
-	});
 	const trackingByKey = new Map(
 		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
 	);
@@ -108,18 +107,16 @@ export async function createExternalWorks(options: {
 	return {
 		quiesce,
 		schedule: {
-			supports: (key: string) =>
-				sources.some((source) => source.key === key && source.schedule),
+			supports: (key: string) => schedules.has(key),
 			async batch(
 				key: string,
 				ids: readonly string[],
 				start: number,
 				end: number,
 			) {
-				const source = sources.find((source) => source.key === key);
-				if (!source?.schedule)
-					throw new Error("Schedule provider unavailable.");
-				return source.schedule(ids, start, end, tracking.accountSignal());
+				const schedule = schedules.get(key);
+				if (!schedule) throw new Error("Schedule provider unavailable.");
+				return schedule(ids, start, end, tracking.accountSignal());
 			},
 		},
 		metadataKeys,

@@ -35,7 +35,7 @@ export interface SourcesApi {
 }
 export interface SourceFetchOptions {
 	refresh?: boolean;
-	/** Revalidate Jackett first pages against the indexer for a release follow-up. */
+	/** Revalidate first pages against the indexer for a release follow-up. */
 	freshLatest?: boolean;
 	/** Saved subscriptions may continue or suspend historical collection. */
 	history?: "continue" | "hold";

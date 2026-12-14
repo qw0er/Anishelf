@@ -112,3 +112,71 @@ test("download transfer stage excludes business collaborators", async () => {
 		);
 	}
 });
+
+test("new business roots reject embedded provider decisions", async () => {
+	for (const root of [
+		"modules/identity/domain",
+		"modules/tracking/application",
+		"modules/metadata/domain",
+		"modules/catalog/domain",
+		"modules/identification/domain",
+		"queries/schedule",
+		"app/workflows",
+	]) {
+		await assert.rejects(
+			scan({
+				[`apps/server/src/${root}/rule.ts`]: 'export const key = "bangumi";',
+			}),
+			/provider-independent-business/,
+		);
+	}
+});
+
+test("composition owns adapters and page queries stay independent", async () => {
+	const violations = await scan({
+		"apps/server/src/modules/metadata/ports.ts":
+			'export type { Result } from "../../integrations/first/client.js";',
+		"apps/server/src/integrations/first/store.ts":
+			'import "../../modules/metadata/infrastructure/store.js";',
+		"apps/server/src/app/composition/bad.ts":
+			'import "../../modules/metadata/infrastructure/store.js";',
+		"apps/server/src/modules/metadata/infrastructure/store.ts": "export {};",
+		"apps/server/src/integrations/first/client.ts":
+			'export type { Result } from "../second/client.js";',
+		"apps/server/src/integrations/second/client.ts":
+			"export type Result = string;",
+		"apps/server/src/queries/schedule/read.ts": 'import "../library/read.js";',
+		"apps/server/src/queries/library/read.ts": "export {};",
+		"apps/server/src/app/bootstrap/start.ts":
+			'import "../../integrations/first/client.js";',
+		"packages/client-ui/src/features/anime/schedule/read.ts":
+			'import "../library/queries.js";',
+		"packages/client-ui/src/features/anime/library/queries.ts": "export {};",
+	});
+	for (const name of [
+		"business-no-integrations",
+		"integration-isolation",
+		"composition-uses-factories",
+		"integration-uses-consumer-contracts",
+		"query-isolation",
+		"only-composition-selects-integrations",
+		"schedule-independent-of-library",
+	])
+		assert.ok(violations.includes(name), name);
+});
+
+test("neutral acquisition contracts exclude provider configuration types", async () => {
+	for (const root of [
+		"acquisition/public",
+		"acquisition/torrent-clients/public",
+		"acquisition/sources/ports",
+	]) {
+		await assert.rejects(
+			scan({
+				[`apps/server/src/modules/${root}.ts`]:
+					"export type QbittorrentOptions = string;",
+			}),
+			/provider-independent-business/,
+		);
+	}
+});

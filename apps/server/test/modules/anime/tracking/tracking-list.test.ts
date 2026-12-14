@@ -5,11 +5,13 @@ import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
+import { AniListListProvider } from "../../../../src/integrations/anilist/list-provider.js";
+import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
+import { AniListError } from "../../../../src/integrations/anilist/public.js";
 import type { AnimeCatalogApi } from "../../../../src/modules/anime/anime-catalog/public.js";
 import { AnimeLibraryQueries } from "../../../../src/modules/anime/anime-library/application/library.js";
 import type { LocalIndex } from "../../../../src/modules/anime/anime-library/domain/model.js";
 import { registerAnimeLibraryRoutes } from "../../../../src/modules/anime/anime-library/http/library.js";
-import { AniListError } from "../../../../src/modules/anime/external-works/anilist/public.js";
 import { TrackingListReader } from "../../../../src/modules/anime/external-works/tracking/application/list-cache.js";
 import { createTrackingModule } from "../../../../src/modules/anime/external-works/tracking/create.js";
 import type {
@@ -20,8 +22,6 @@ import type {
 } from "../../../../src/modules/anime/external-works/tracking/domain/list.js";
 import { TrackingProviderError } from "../../../../src/modules/anime/external-works/tracking/domain/list.js";
 import type { TrackingStatus } from "../../../../src/modules/anime/external-works/tracking/domain/model.js";
-import { AniListListProvider } from "../../../../src/modules/anime/external-works/tracking/infrastructure/list-provider.js";
-import { aniListTracking } from "../../../../src/modules/anime/external-works/tracking/infrastructure/provider-mapping.js";
 import type { TrackingListStore } from "../../../../src/modules/anime/external-works/tracking/ports.js";
 import {
 	AniListListsClient,
@@ -1191,4 +1191,42 @@ test("two-week schedule shares one batch across library pages, maps playback and
 	await expect(
 		app.list({ ...query, scheduleEnd: String(end + 86400000) }),
 	).rejects.toThrow("Invalid schedule window");
+});
+
+test("300 active works share one schedule batch across cold and warm Library collections", async () => {
+	const { snapshot } = projection();
+	snapshot.entries = Array.from({ length: 300 }, (_, i) => item(i + 1));
+	const batch = vi.fn().mockResolvedValue([]);
+	const app = new AnimeLibraryQueries({
+		catalog: undefined,
+		identities: fixtureIdentities("anilist"),
+		logger: pino({ enabled: false }),
+		lists: { list: () => snapshot, refreshList: async () => snapshot },
+		schedule: { supports: (key) => key === "anilist", batch },
+	});
+	const start = Date.UTC(2026, 11, 14);
+	for (const pass of ["cold", "warm"]) {
+		const began = performance.now();
+		let count = 0;
+		for (let page = 1; page <= 6; page++) {
+			const result = await app.list({
+				schedule: "true",
+				scheduleStart: String(start),
+				scheduleEnd: String(start + 14 * 86400000),
+				scope: "all",
+				viewingStatus: "watching",
+				sort: "title",
+				perPage: 50,
+				page,
+			});
+			count += result.items.length;
+			if (pass === "warm" || page > 1)
+				expect(result.scheduleRefreshing).toBeFalsy();
+		}
+		if (process.env.ANISHELF_REPORT_BASELINE)
+			console.info({ pass, durationMs: performance.now() - began });
+		expect(count).toBe(300);
+		expect(batch).toHaveBeenCalledTimes(1);
+		expect(batch.mock.calls[0]?.[1]).toHaveLength(300);
+	}
 });

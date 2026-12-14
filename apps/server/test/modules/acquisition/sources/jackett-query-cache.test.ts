@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { JackettQueryCache } from "../../../../src/modules/acquisition/sources/jackett/query-cache.js";
+import { JackettQueryCache } from "../../../../src/integrations/jackett/query-cache.js";
 
 const signal = () => new AbortController().signal;
 const value = (input: string) => ({ value: input, ttlMs: 1000, weight: 1 });

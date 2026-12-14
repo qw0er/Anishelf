@@ -316,7 +316,7 @@ receives ordinary identification rather than an identity-preserving source relin
 
 The [backend refactoring plan](anime-module-refactor.md) describes the planned
 retirement of both anime aggregate layers, independent business modules and
-queries, and the migration of provider adapters including Jackett and qBittorrent.
+queries, and the completed extraction of AniList, Bangumi, Jackett and qBittorrent.
 
 ```mermaid
 flowchart LR
@@ -380,7 +380,7 @@ shutdown drains the run. Restart clears this transient status; no durable job is
 created and saved Catalog decisions remain authoritative.
 
 External Works owns metadata and tracking under `anime/external-works/`. Its factory
-assembles source adapters, the permanent identity registry, metadata cache/artwork,
+receives source adapters from composition and assembles the identity registry, metadata cache/artwork,
 tracking credentials, account state and synchronization workers. Both AniList and
 Bangumi support metadata and Tracking. The active tracking backend is either
 Local or the selected cloud service. Local saves cumulative viewing state in the
@@ -723,7 +723,7 @@ omitting `provider` uses the persisted default. `GET /api/metadata/providers` li
 registered metadata sources in order, including their display names and Tracking
 availability. Settings and review share this list. The first metadata source is
 the default when no preference is saved. Search, settings updates and startup
-reject unknown metadata keys. Register each adapter in `external-works/create.ts`
+reject unknown metadata keys. Register each adapter in `app/composition/anime.ts`
 with a unique key matching its provider descriptors. Enable `mappingBridge` only
 when the source can safely connect offline ID mappings across datasets. Direct
 matches do not require this flag. MAL and AniDB also serve as dataset bridges.
@@ -734,7 +734,7 @@ unqualified numeric inputs resolve against AniList. Details and artwork use proj
 routes. The cross-source association command has been removed.
 
 The consumed OpenAPI subset is checked in at
-`apps/server/src/modules/anime/external-works/bangumi/openapi.yaml`, copied from the
+`apps/server/src/integrations/bangumi/openapi.yaml`, copied from the
 [official v0 schema](https://github.com/bangumi/api/blob/master/open-api/v0.yaml).
 Regenerate types with:
 

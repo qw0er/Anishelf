@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, expect, test, vi } from "vitest";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import { ManifestPreview } from "../../../../src/modules/acquisition/manifest-preview.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import {
 	type TorrentClient,
 	TorrentError,

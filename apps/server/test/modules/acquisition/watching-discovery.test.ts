@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { readHistory } from "../../../src/modules/acquisition/sources/jackett/history.js";
+import { readHistory } from "../../../src/integrations/jackett/history.js";
 import { SubscriptionDiscovery } from "../../../src/modules/acquisition/subscriptions/application/discovery.js";
 
 import {

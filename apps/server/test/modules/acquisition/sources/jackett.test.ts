@@ -6,21 +6,21 @@ import pino from "pino";
 import { MockAgent } from "undici";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
-import { SourceRequestGate } from "../../../../src/modules/acquisition/sources/infrastructure/request-gate.js";
-import { JackettClient } from "../../../../src/modules/acquisition/sources/jackett/client.js";
-import { JackettConfigurationFile } from "../../../../src/modules/acquisition/sources/jackett/configuration.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
-import { jackettPolicy } from "../../../../src/modules/acquisition/sources/jackett/policy.js";
-import { JackettTransport } from "../../../../src/modules/acquisition/sources/jackett/transport.js";
-import { titleQueries } from "../../../../src/modules/acquisition/sources/jackett/validation.js";
+import { JackettClient } from "../../../../src/integrations/jackett/client.js";
+import { JackettConfigurationFile } from "../../../../src/integrations/jackett/configuration.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
+import { jackettPolicy } from "../../../../src/integrations/jackett/policy.js";
+import { JackettTransport } from "../../../../src/integrations/jackett/transport.js";
+import { titleQueries } from "../../../../src/integrations/jackett/validation.js";
 import {
 	capabilities,
 	document,
 	indexers,
 	releases,
-} from "../../../../src/modules/acquisition/sources/jackett/xml.js";
-import { RssTransport } from "../../../../src/modules/acquisition/sources/rss/transport.js";
+} from "../../../../src/integrations/jackett/xml.js";
+import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
+import { PublicSourceTransport } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
+import { SourceRequestGate } from "../../../../src/modules/acquisition/sources/infrastructure/request-gate.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -461,7 +461,7 @@ test("public torrent redirects use RSS transport without Jackett credentials", a
 		logger,
 		new SourceRequestGate(0),
 		agent,
-		new RssTransport(publicAgent),
+		new PublicSourceTransport(publicAgent),
 	);
 	cleanup.push(() => transport.close());
 	const desc = transport.download(
@@ -557,7 +557,7 @@ test("private config survives restart; generations fence stale queries and unifi
 	cleanup.push(async () => database.close());
 	const options = {
 		store: database.acquisition,
-		jackett: connection,
+		connection,
 		rss: {
 			store: {
 				feed: () => null,
@@ -934,7 +934,7 @@ test.each([undefined, "continue"] as const)(
 			);
 			const sources = new SourcesApplication({
 				store: database.acquisition,
-				jackett: connection,
+				connection,
 				now: () => now,
 				rss: {
 					store: database.acquisition,

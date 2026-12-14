@@ -4,12 +4,12 @@ import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
+import { createSourcesModule } from "../../../../src/app/composition/sources.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import {
 	SourceError,
 	sourcePolicy,
 } from "../../../../src/modules/acquisition/sources/domain/model.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import type {
 	SourceInput,
 	SourcesApi,

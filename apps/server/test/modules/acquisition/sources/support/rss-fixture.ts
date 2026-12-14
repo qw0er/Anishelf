@@ -5,7 +5,7 @@ import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import pino from "pino";
 import { afterEach, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.js";
-import { createAcquisitionModule } from "../../../../../src/modules/acquisition/create.js";
+import { createAcquisitionModule } from "../../../../../src/app/composition/acquisition.js";
 import type { FeedTransport } from "../../../../../src/modules/acquisition/sources/rss/ports.js";
 import type { AcquisitionTarget } from "../../../../../src/modules/anime/public.js";
 import { AnimeReleaseAssessment } from "../../../../../src/modules/anime/release-assessment/application.js";
@@ -99,7 +99,7 @@ export async function fixture(
 	function stamp() {
 		const value = {
 			revision: "destination",
-			connectionGeneration: module.api.connection.settings().generation,
+			connectionGeneration: module.connection.settings().generation,
 			scopeId: "root",
 			path: "/downloads",
 			validated: true,

@@ -3,7 +3,7 @@
 [Architecture](architecture.md) · [Watching automation](../guide/watching-automation.md) · [Acquisition profiles](../guide/acquisition-profiles.md) · [Jackett setup](../guide/jackett-setup.md)
 
 The [backend refactoring plan](anime-module-refactor.md#jackett-and-qbittorrent-migration-contracts)
-describes the planned move of Jackett and qBittorrent into `integrations/`.
+records the extraction of Jackett and qBittorrent into `integrations/`.
 The layout below describes the current implementation.
 
 ## Acquisition business ownership
@@ -12,10 +12,11 @@ The layout below describes the current implementation.
 | --- | --- |
 | Watching | Opt-in automatic subscription group, current Watching membership, account-bound permissions and exclusions |
 | Subscriptions | Saved intent, pending discovery, pinned site/feed, starting episode, profile, accepted scope and candidate selection |
-| Sources | RSS/Jackett configuration, transport, cached evidence, backoff, opaque download references |
+| Sources | RSS, request admission, cached evidence, backoff, opaque download references |
 | Downloads | Destination, stable directories, reservations, submission, observation, recovery, completion policy and verified import |
-| TorrentClients | Provider-neutral torrent contracts, connection generations, client acquisition/probing and shutdown; private provider adapters |
-| TorrentClients / qBittorrent | Private account configuration and storage, SDK authentication, protocol translation and HTTP configuration endpoints |
+| TorrentClients | Provider-neutral torrent contracts, connection generations, client acquisition/probing and shutdown |
+| Jackett | Private connection settings, provisioning, Torznab transport, provider cache and content resolution |
+| qBittorrent | Private account configuration and storage, SDK authentication, protocol translation and HTTP configuration endpoints |
 
 ```mermaid
 flowchart LR
@@ -42,10 +43,10 @@ Downloads imports only this public contract. TorrentClients never imports Downlo
 Subscriptions, Sources, Anime or Resources. Its `ownerKey` is opaque; it knows nothing
 about subscription permissions, episode reservations or download intent state.
 
-`torrent-clients/create.ts` selects the provider, binds configuration and runtime
-capabilities, and registers the provider's HTTP routes. Acquisition composes this
-submodule through its factory and public API, without importing provider internals.
-The qBittorrent implementation lives entirely in `torrent-clients/qbittorrent/`.
+`app/composition/torrent-clients.ts` selects the provider and binds its configuration
+to the neutral connection factory. Application composition registers private
+settings routes and supplies the normalized API to Acquisition.
+The qBittorrent implementation lives in `integrations/qbittorrent/`.
 Its configuration adapter owns private credentials, serialized saves, bundled setup
 and account validation. The shared `application/connection.ts` depends on a
 configuration port, owns client reuse, generation fences, connection checks, active
@@ -173,8 +174,8 @@ candidate-write failures roll back publication. Sources owns collection errors a
 backoff; Subscriptions owns assessment errors. Only enabled subscriptions drive
 recurring collection. Pausing/removing them retains existing evidence/references.
 
-RSS and Jackett adapters, credentials, raw locators and runtime scheduling remain
-private to Sources. Downloads and Subscriptions share one `SourcesApi`. Connector
+Sources owns RSS, raw evidence and scheduling. The adapter in
+`integrations/jackett/` owns credentials and resolves private locators. Downloads and Subscriptions share one `SourcesApi`. Connector
 changes fence old search bindings and unsent references. Existing submitted tasks
 can reconcile without a live source service.
 

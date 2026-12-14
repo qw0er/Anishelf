@@ -12,12 +12,10 @@ import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
-import { createAcquisitionModule } from "../../../../src/modules/acquisition/create.js";
-import {
-	type QbittorrentOptions,
-	TorrentError,
-} from "../../../../src/modules/acquisition/public.js";
-import { createQbittorrentClient } from "../../../../src/modules/acquisition/torrent-clients/create.js";
+import { createAcquisitionModule } from "../../../../src/app/composition/acquisition.js";
+import { createQbittorrentClient } from "../../../../src/integrations/qbittorrent/create.js";
+import type { QbittorrentOptions } from "../../../../src/integrations/qbittorrent/public.js";
+import { TorrentError } from "../../../../src/modules/acquisition/public.js";
 import { createAuthenticationModule } from "../../../../src/modules/system/create.js";
 import { loginHeaders } from "../../../support/http-auth.js";
 
@@ -82,7 +80,7 @@ async function fixture(bundled = false) {
 		probe,
 		module,
 		createClient,
-		connection: module.api.connection,
+		connection: module.connection,
 		file: join(dataDir, "acquisition", "qbittorrent.json"),
 	};
 }
@@ -119,8 +117,8 @@ test("manual credentials persist privately across restart and never appear in pu
 		createClient: f.createClient,
 	});
 	cleanup.push(() => reopened.close());
-	expect(reopened.api.connection.settings()).toEqual(saved);
-	expect(await reopened.api.connection.probe(saved.generation)).toMatchObject({
+	expect(reopened.connection.settings()).toEqual(saved);
+	expect(await reopened.connection.probe(saved.generation)).toMatchObject({
 		available: true,
 		version: "v5.0.5",
 	});
@@ -236,12 +234,12 @@ test("invalid private configuration does not prevent local startup and can be re
 		logger: f.logger,
 	});
 	cleanup.push(() => reopened.close());
-	expect(reopened.api.connection.settings().state).toBe("unavailable");
-	await reopened.api.connection.save({
+	expect(reopened.connection.settings().state).toBe("unavailable");
+	await reopened.connection.save({
 		...details,
-		generation: reopened.api.connection.settings().generation,
+		generation: reopened.connection.settings().generation,
 	});
-	expect(reopened.api.connection.settings().state).toBe("configured");
+	expect(reopened.connection.settings().state).toBe("configured");
 	expect(f.logs.join("")).not.toContain(details.password);
 });
 test("failed credential publication preserves the previously saved connection", async () => {
@@ -401,7 +399,7 @@ test("deployment API hint never configures an account and saved accounts overrid
 		suggestedApiUrl: "http://qbittorrent:8080",
 	});
 	cleanup.push(() => suggested.close());
-	const connection = suggested.api.connection;
+	const connection = suggested.connection;
 	expect(connection.settings()).toMatchObject({
 		state: "unconfigured",
 		url: "http://qbittorrent:8080/",
@@ -425,8 +423,8 @@ test("deployment API hint never configures an account and saved accounts overrid
 		suggestedApiUrl: "http://another:8080",
 	});
 	cleanup.push(() => restarted.close());
-	expect(restarted.api.connection.settings()).toEqual(saved);
-	const removed = await restarted.api.connection.clear(saved.generation);
+	expect(restarted.connection.settings()).toEqual(saved);
+	const removed = await restarted.connection.clear(saved.generation);
 	expect(removed).toMatchObject({
 		state: "unconfigured",
 		url: "http://another:8080/",
@@ -484,38 +482,36 @@ test("bundled credentials seed once, remain private, and preserve manual replace
 			bundledConnectionFile: seed,
 		});
 	const first = await open();
-	const settings = first.api.connection.settings();
+	const settings = first.connection.settings();
 	expect(settings.bundled).toBe(true);
 	expect(JSON.stringify(settings)).not.toContain(details.password);
-	expect(first.api.connection.credentials(settings.generation)).toEqual({
+	expect(first.connection.credentials(settings.generation)).toEqual({
 		username: details.username,
 		password: details.password,
 	});
 	await first.close();
 	const second = await open();
-	expect(second.api.connection.settings().generation).toBe(settings.generation);
-	const updated = await second.api.connection.save({
+	expect(second.connection.settings().generation).toBe(settings.generation);
+	const updated = await second.connection.save({
 		...details,
 		generation: settings.generation,
 		password: "new-webui-password",
 	});
 	expect(updated.bundled).toBe(true);
-	expect(second.api.connection.credentials(updated.generation).password).toBe(
+	expect(second.connection.credentials(updated.generation).password).toBe(
 		"new-webui-password",
 	);
-	const external = await second.api.connection.save({
+	const external = await second.connection.save({
 		...details,
 		generation: updated.generation,
 		url: "http://external:8080",
 	});
 	expect(external.bundled).toBeUndefined();
-	expect(() =>
-		second.api.connection.credentials(external.generation),
-	).toThrow();
-	await second.api.connection.clear(external.generation);
+	expect(() => second.connection.credentials(external.generation)).toThrow();
+	await second.connection.clear(external.generation);
 	await second.close();
 	const third = await open();
-	expect(third.api.connection.settings().state).toBe("unconfigured");
+	expect(third.connection.settings().state).toBe("unconfigured");
 	await third.close();
 	expect(f.logs.join("\n")).not.toContain(details.password);
 	expect(f.logs.join("\n")).not.toContain("new-webui-password");

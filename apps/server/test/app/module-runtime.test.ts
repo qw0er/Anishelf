@@ -5,6 +5,7 @@ import { MediaTools } from "@anishelf/media-tools";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../src/app/bootstrap/database.js";
+import { createWorkSources } from "../../src/app/composition/anime.js";
 import { createAnimeModule } from "../../src/modules/anime/create.js";
 import { createMediaModule } from "../../src/modules/media/create.js";
 import { mediaProcessingPolicy } from "../../src/modules/media/preparation/execution/policy.js";
@@ -68,6 +69,7 @@ test("large modules expose capability objects and quiesce without destroying sha
 		logger,
 	});
 	const anime = await createAnimeModule({
+		sources: createWorkSources(logger),
 		system: system.api,
 		resources: resources.api,
 		database,

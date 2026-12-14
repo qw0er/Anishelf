@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import type { ManifestPreview } from "../../../../src/modules/acquisition/manifest-preview.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/public.js";
 import { TorrentError } from "../../../../src/modules/acquisition/torrent-clients/public.js";
 import {

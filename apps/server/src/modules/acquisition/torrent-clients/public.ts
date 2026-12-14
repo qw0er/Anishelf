@@ -6,7 +6,6 @@ import type {
 	TorrentSubmission,
 	TorrentTask,
 } from "./domain/model.js";
-import type { QbittorrentConnectionApi } from "./qbittorrent/public.js";
 
 export type {
 	TorrentConnectionCheck,
@@ -25,8 +24,6 @@ export const torrentMetadataTimeoutMs = {
 	magnet: 120_000,
 	torrent: 30_000,
 } as const;
-
-export type { QbittorrentOptions } from "./qbittorrent/public.js";
 
 /** TorrentClients owns this contract; adapters translate provider protocols and errors. */
 export interface TorrentClient {
@@ -64,5 +61,4 @@ export interface TorrentConnection {
 /** One active client; transfer consumers do not inspect provider configuration. */
 export interface TorrentClientsApi extends TorrentConnection {
 	activeTasks(signal: AbortSignal): Promise<TorrentTask[] | null>;
-	readonly connection: QbittorrentConnectionApi;
 }

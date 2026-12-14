@@ -11,7 +11,7 @@ import type {
 	SourceDownload,
 	SourceLifecycleStore,
 } from "../infrastructure/store.js";
-import type { JackettConnection } from "../jackett/connection.js";
+import type { SourceContentReader } from "../ports.js";
 
 export interface SourceTorrentTransport {
 	read(url: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>>;
@@ -42,7 +42,7 @@ export class SourceContent {
 	constructor(
 		private readonly store: SourceLifecycleStore,
 		private readonly transport: SourceTorrentTransport,
-		private readonly jackett: JackettConnection | undefined,
+		private readonly reader: SourceContentReader | undefined,
 		private readonly signal: AbortSignal,
 		private readonly logger: Logger,
 		private readonly record?: (id: string) => SourceRecord | null,
@@ -111,7 +111,7 @@ export class SourceContent {
 	private locatorCurrent(saved: SourceDownload) {
 		return (
 			!this.signal.aborted &&
-			(!saved.generation || this.jackett?.current(saved.generation) === true)
+			(!saved.generation || this.reader?.current(saved.generation) === true)
 		);
 	}
 	publication(record: SourceRecord, current: () => boolean) {
@@ -283,10 +283,9 @@ export class SourceContent {
 	): Promise<DownloadContent> {
 		signal.throwIfAborted();
 		const descriptor = saved.descriptor;
-		if (saved.generation && !this.jackett)
-			throw new SourceError("source_unconfigured");
+
 		const content = saved.generation
-			? await this.readJackett(saved.generation, descriptor, signal)
+			? await this.readFromConnector(saved.generation, descriptor, signal)
 			: descriptor.kind === "magnet"
 				? { kind: "magnet" as const, uri: descriptor.uri }
 				: descriptor.kind === "public-torrent"
@@ -304,13 +303,13 @@ export class SourceContent {
 		);
 		return content;
 	}
-	private readJackett(
+	private readFromConnector(
 		generation: string,
 		descriptor: ReleaseDownload,
 		signal: AbortSignal,
 	) {
-		if (!this.jackett) throw new SourceError("source_unconfigured");
-		return this.jackett.readTorrent(generation, descriptor, signal);
+		if (!this.reader) throw new SourceError("source_unconfigured");
+		return this.reader.readTorrent(generation, descriptor, signal);
 	}
 	async close() {
 		for (const entry of this.inFlight.values()) entry.controller.abort();

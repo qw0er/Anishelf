@@ -5,12 +5,12 @@ import { join, parse } from "node:path";
 import pino from "pino";
 import { afterEach, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.js";
-import { createAcquisitionModule } from "../../../../../src/modules/acquisition/create.js";
+import { createAcquisitionModule } from "../../../../../src/app/composition/acquisition.js";
+import { createSourcesModule } from "../../../../../src/app/composition/sources.js";
 import { createDownloadsModule } from "../../../../../src/modules/acquisition/downloads/application/application.js";
 import type { TorrentReader } from "../../../../../src/modules/acquisition/downloads/public.js";
 import type { ManifestPreview } from "../../../../../src/modules/acquisition/manifest-preview.js";
 import { SourceContent } from "../../../../../src/modules/acquisition/sources/application/content.js";
-import { createSourcesModule } from "../../../../../src/modules/acquisition/sources/create.js";
 import { SubscriptionsApplication } from "../../../../../src/modules/acquisition/subscriptions/application/application.js";
 import type { TorrentClient } from "../../../../../src/modules/acquisition/torrent-clients/public.js";
 import type {
@@ -413,8 +413,8 @@ export async function connectedModule(
 		autoStart,
 	});
 	cleanup.push(() => module.close());
-	await module.api.connection.save({
-		generation: module.api.connection.settings().generation,
+	await module.connection.save({
+		generation: module.connection.settings().generation,
 		url: "http://downloader:8080",
 		username: "user",
 		password: "password",

@@ -9,18 +9,18 @@ export interface SourceEntry extends ReleaseAttributes {
 	download?: ReleaseDownload | null;
 	downloadUrl: string | null;
 }
-export type JackettScanStop = "end" | "missing_pagination" | "repeated_page";
-export interface JackettScan {
+export type HistoryCursorStop = "end" | "missing_pagination" | "repeated_page";
+export interface HistoryCursor {
 	/** Indexed by the immutable, normalized title order in the source binding. */
 	keywords: readonly (
 		| { offset: number; overlap: number; fingerprints: readonly string[] }
-		| { stop: JackettScanStop }
+		| { stop: HistoryCursorStop }
 		| null
 	)[];
 	firstKeyword: number;
 	interrupted?: { keyword: number; offset: number };
 }
-export interface JackettSearchResume {
+export interface SearchCursor {
 	keyword: number;
 	offset: number;
 	page: number;
@@ -29,8 +29,8 @@ export interface JackettSearchResume {
 	reason: SearchCoverage["reason"];
 }
 export interface SourceRecord {
-	jackettSearchResume?: JackettSearchResume;
-	jackettHistory?: { scan: JackettScan; active: boolean };
+	jackettSearchResume?: SearchCursor;
+	jackettHistory?: { scan: HistoryCursor; active: boolean };
 	coverage?: SearchCoverage;
 	outcome?: "matches" | "no_match";
 	id: string;
@@ -64,6 +64,7 @@ export class SourceError extends Error {
 }
 
 export const sourcePolicy = {
+	historyIntervalMs: 15 * 60_000,
 	refreshIntervalMs: 30 * 60_000,
 	requestIntervalMs: 5000,
 	retryMaximumMs: 60 * 60_000,
@@ -74,3 +75,5 @@ export const sourcePolicy = {
 	maximumBodyBytes: 5 * 1024 * 1024,
 	timeoutMs: 30_000,
 } as const;
+export const hasMoreHistory = (scan: HistoryCursor) =>
+	scan.keywords.some((cursor) => !cursor || "offset" in cursor);

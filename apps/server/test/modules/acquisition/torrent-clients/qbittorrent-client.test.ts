@@ -7,11 +7,9 @@ import parseTorrent, { toTorrentFile } from "parse-torrent";
 import pino from "pino";
 import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, expect, test } from "vitest";
-import type {
-	QbittorrentOptions,
-	TorrentClient,
-} from "../../../../src/modules/acquisition/public.js";
-import { createQbittorrentClient } from "../../../../src/modules/acquisition/torrent-clients/create.js";
+import { createQbittorrentClient } from "../../../../src/integrations/qbittorrent/create.js";
+import type { QbittorrentOptions } from "../../../../src/integrations/qbittorrent/public.js";
+import type { TorrentClient } from "../../../../src/modules/acquisition/public.js";
 
 const hash = "0123456789abcdef0123456789abcdef01234567";
 const addInput = {

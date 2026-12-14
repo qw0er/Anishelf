@@ -1,8 +1,11 @@
 import pino from "pino";
 import { expect, test } from "vitest";
-import { createAniListSource } from "../../../src/modules/anime/external-works/adapters/anilist.js";
-import { createBangumiSource } from "../../../src/modules/anime/external-works/adapters/bangumi.js";
-import { indexExternalSources } from "../../../src/modules/anime/external-works/sources.js";
+import { createAniListSource } from "../../../src/integrations/anilist/create.js";
+import { createBangumiSource } from "../../../src/integrations/bangumi/create.js";
+import {
+	indexCapabilities,
+	indexExternalSources,
+} from "../../../src/modules/anime/external-works/sources.js";
 
 test("metadata defaults, tracking and bridge eligibility follow independent registrations", async () => {
 	const logger = pino({ enabled: false });
@@ -31,4 +34,22 @@ test("metadata defaults, tracking and bridge eligibility follow independent regi
 	} finally {
 		await Promise.all([first.close(), second.close()]);
 	}
+});
+
+test("an airing-only adapter needs no account, metadata or bridge", async () => {
+	const rows = [{ mediaId: "42", episode: 2, airingAt: 123 }];
+	const registry = indexCapabilities([
+		{ key: "airing", schedule: async () => rows, close: async () => {} },
+	]);
+	expect(registry.metadataSources).toEqual([]);
+	expect(registry.trackingProviders).toEqual([]);
+	expect(registry.bridgeProviders).toEqual([]);
+	expect(
+		await registry.schedules.get("airing")?.(
+			["42"],
+			100,
+			200,
+			new AbortController().signal,
+		),
+	).toEqual(rows);
 });

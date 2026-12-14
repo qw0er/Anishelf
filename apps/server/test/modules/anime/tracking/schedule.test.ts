@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { readAniListSchedule } from "../../../../src/modules/anime/external-works/anilist/infrastructure/schedule-client.js";
+import { readAniListSchedule } from "../../../../src/integrations/anilist/infrastructure/schedule-client.js";
 import { fixture } from "../../../support/anilist-fixture.js";
 
 test("AniList queries all watched IDs together and paginates by broadcasts", async () => {

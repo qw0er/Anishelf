@@ -19,7 +19,9 @@ const sourceRoots = [
 
 export async function checkArchitecture(baseDir = process.cwd()) {
 	for (const relative of [
-		"apps/server/src/modules/anime",
+		"apps/server/src/modules",
+		"apps/server/src/queries",
+		"apps/server/src/app/workflows",
 		"packages/anime-identification/src",
 		"packages/client-ui/src/features/anime",
 	]) {
@@ -35,19 +37,22 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 			if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
 			const normalizedFile = file.split(sep).join("/");
 			if (
-				relative.startsWith("apps/server/") &&
-				!/^(?:external-works\/(?:tracking|metadata)|anime-library|anime-catalog|identification)\/(?:application\/|domain\/|(?:ports|public|policy|defaults)\.ts$)/.test(
+				relative.endsWith("/modules") &&
+				!/^acquisition\/(?:sources\/|torrent-clients\/)?(?:ports|public)\.ts$/.test(
+					normalizedFile,
+				) &&
+				!/^(?:anime\/(?:external-works\/(?:tracking|metadata)|anime-library|anime-catalog|identification)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|(?:ports|public|policy|defaults)\.ts$)/.test(
 					normalizedFile,
 				)
 			)
 				continue;
 			if (
-				/\b(?:AniList|anilist)\b/.test(
+				/\b(?:anilist|bangumi|qbittorrent|jackett)\w*/i.test(
 					await readFile(join(directory, file), "utf8"),
 				)
 			)
 				throw new Error(
-					`provider-independent-business: ${relative}/${file} contains AniList-specific code`,
+					`provider-independent-business: ${relative}/${file} contains provider-specific code`,
 				);
 		}
 	}

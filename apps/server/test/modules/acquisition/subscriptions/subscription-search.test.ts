@@ -4,9 +4,9 @@ import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { createSourcesModule } from "../../../../src/app/composition/sources.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import type { ManifestPreview } from "../../../../src/modules/acquisition/manifest-preview.js";
-import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/public.js";
 import { SubscriptionsApplication } from "../../../../src/modules/acquisition/subscriptions/application/application.js";
 import type {

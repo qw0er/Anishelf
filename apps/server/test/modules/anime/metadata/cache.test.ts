@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { createAniListMetadata } from "../../../../src/modules/anime/external-works/adapters/anilist.js";
-import { AniListWrapper } from "../../../../src/modules/anime/external-works/anilist/public.js";
+import { createAniListMetadata } from "../../../../src/integrations/anilist/create.js";
+import { AniListWrapper } from "../../../../src/integrations/anilist/public.js";
 import { SourceMetadataApplication as MetadataApplication } from "../../../../src/modules/anime/external-works/metadata/application/source-metadata.js";
 import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";

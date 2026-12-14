@@ -5,8 +5,8 @@ import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
-import { createAcquisitionModule } from "../../../../src/modules/acquisition/create.js";
-import { JackettClient } from "../../../../src/modules/acquisition/sources/jackett/client.js";
+import { createAcquisitionModule } from "../../../../src/app/composition/acquisition.js";
+import { JackettClient } from "../../../../src/integrations/jackett/client.js";
 import { createAuthenticationModule } from "../../../../src/modules/system/create.js";
 import { loginHeaders } from "../../../support/http-auth.js";
 

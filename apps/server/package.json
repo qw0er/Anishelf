@@ -14,7 +14,7 @@
 		"test:watch": "vitest",
 		"benchmark:persistence": "node scripts/benchmark-persistence.mjs",
 		"db:generate": "drizzle-kit generate",
-		"generate:bangumi": "openapi-typescript src/modules/anime/external-works/bangumi/openapi.yaml -o src/modules/anime/external-works/bangumi/openapi.gen.ts && biome check --write src/modules/anime/external-works/bangumi/openapi.gen.ts",
+		"generate:bangumi": "openapi-typescript src/integrations/bangumi/openapi.yaml -o src/integrations/bangumi/openapi.gen.ts && biome check --write src/integrations/bangumi/openapi.gen.ts",
 		"auth": "tsx src/cli.ts auth",
 		"prebuild": "node ../../scripts/build-info.mjs",
 		"predev": "node ../../scripts/build-info.mjs"

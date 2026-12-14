@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
+import { createTorrentClientsModule } from "../../../../src/app/composition/torrent-clients.js";
 import { TorrentClientConnection } from "../../../../src/modules/acquisition/torrent-clients/application/connection.js";
-import { createTorrentClientsModule } from "../../../../src/modules/acquisition/torrent-clients/create.js";
+import { createTorrentClientsModule as createConnections } from "../../../../src/modules/acquisition/torrent-clients/create.js";
 import {
 	type TorrentClient,
 	type TorrentConnectionStatus,
@@ -143,7 +144,7 @@ test("TorrentClients starts and shuts down without Downloads or any database", a
 	});
 	cleanup.push(() => module.runtime.close());
 	expect(createClient).not.toHaveBeenCalled();
-	const saved = await module.api.connection.save({
+	const saved = await module.connection.save({
 		generation: module.api.connectionGeneration(),
 		url: "http://downloader:8080",
 		username: "secret-user",
@@ -159,10 +160,27 @@ test("TorrentClients starts and shuts down without Downloads or any database", a
 	await expect(
 		module.api.withClient(saved.generation, (active) => active.tasks()),
 	).rejects.toMatchObject({ code: "ACQUISITION_UNAVAILABLE" });
-	await expect(
-		module.api.connection.clear(saved.generation),
-	).rejects.toMatchObject({ code: "ACQUISITION_UNAVAILABLE" });
+	await expect(module.connection.clear(saved.generation)).rejects.toMatchObject(
+		{ code: "ACQUISITION_UNAVAILABLE" },
+	);
 	expect(logs.join("")).toContain("torrent_clients.initialized");
 	expect(logs.join("")).toContain("torrent_clients.stopped");
 	expect(logs.join("")).not.toMatch(/secret-user|secret-password/);
+});
+
+test("the neutral factory drains a replacement downloader without exposing credentials", async () => {
+	const client = engine();
+	const module = createConnections(
+		{
+			settings: () => ({ generation: "fake", state: "configured" }),
+			createClient: () => client,
+		},
+		logger,
+	);
+	expect(module.api).not.toHaveProperty("connection");
+	await module.api.withClient("fake", (active) => active.tasks());
+	await module.invalidate();
+	await module.close();
+	expect(client.tasks).toHaveBeenCalledOnce();
+	expect(client.close).toHaveBeenCalledOnce();
 });

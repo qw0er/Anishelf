@@ -7,8 +7,8 @@ import type {
 } from "@anishelf/contracts/http";
 import { toTorrentFile } from "parse-torrent";
 import { afterEach, expect, test, vi } from "vitest";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import { registerDownloadRoutes } from "../../../../src/modules/acquisition/downloads/http/downloads.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import {
 	type TorrentClient,
 	TorrentError,

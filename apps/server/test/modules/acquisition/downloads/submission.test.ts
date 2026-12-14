@@ -72,7 +72,7 @@ test("direct subscription save binds the current target without a source request
 		startEpisode: 1,
 		revision: f.db.acquisition.subscription(key)?.revision ?? null,
 		destinationRevision: dest.revision,
-		connectionGeneration: module.api.connection.settings().generation,
+		connectionGeneration: module.connection.settings().generation,
 	};
 	const saved = await module.api.subscriptions.save(input);
 	expect(saved.candidates).toEqual([]);
@@ -260,7 +260,7 @@ test("subscription save rolls back binding, subscription, candidates and permiss
 		startEpisode: 2,
 		revision: before?.revision ?? null,
 		destinationRevision: destination.revision,
-		connectionGeneration: module.api.connection.settings().generation,
+		connectionGeneration: module.connection.settings().generation,
 	};
 	const authorize = f.db.acquisition.authorize.bind(f.db.acquisition);
 	const write = vi

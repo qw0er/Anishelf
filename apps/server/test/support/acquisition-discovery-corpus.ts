@@ -4,9 +4,9 @@ import pino from "pino";
 import { type Static, Type } from "typebox";
 import { Check } from "typebox/value";
 import { MockAgent } from "undici";
+import { JackettClient } from "../../src/integrations/jackett/client.js";
+import { JackettTransport } from "../../src/integrations/jackett/transport.js";
 import { SourceRequestGate } from "../../src/modules/acquisition/sources/infrastructure/request-gate.js";
-import { JackettClient } from "../../src/modules/acquisition/sources/jackett/client.js";
-import { JackettTransport } from "../../src/modules/acquisition/sources/jackett/transport.js";
 import { acquisitionSearchTitles } from "../../src/modules/anime/release-assessment/search-titles.js";
 
 const text = Type.String({ minLength: 1 });

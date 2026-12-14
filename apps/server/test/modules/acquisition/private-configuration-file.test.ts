@@ -11,11 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
-import { JackettConfigurationFile } from "../../../src/modules/acquisition/sources/jackett/configuration.js";
+import { JackettConfigurationFile } from "../../../src/integrations/jackett/configuration.js";
 import {
 	QbittorrentConfigurationFile,
 	readBundledConnection,
-} from "../../../src/modules/acquisition/torrent-clients/qbittorrent/configuration.js";
+} from "../../../src/integrations/qbittorrent/configuration.js";
 import * as filesystem from "../../../src/platform/filesystem.js";
 
 const directories: string[] = [];

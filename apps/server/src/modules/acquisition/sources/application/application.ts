@@ -4,10 +4,10 @@ import type { SourceRead } from "../domain/adapter.js";
 import { SourceError } from "../domain/model.js";
 import type { SourceReference } from "../domain/reference.js";
 import { SourceEvidence } from "../infrastructure/evidence.js";
+import { PublicSourceTransport } from "../infrastructure/public-transport.js";
 import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import type { SourceLifecycleStore } from "../infrastructure/store.js";
-import { JackettSource } from "../jackett/application.js";
-import type { JackettConnection } from "../jackett/connection.js";
+import type { SourceConnection } from "../ports.js";
 import type {
 	SourceFetchOptions,
 	SourceInput,
@@ -16,16 +16,16 @@ import type {
 } from "../public.js";
 import { RssSource } from "../rss/application.js";
 import type { RssSourceOptions } from "../rss/ports.js";
-import { RssTransport } from "../rss/transport.js";
 import { SourceContent, type SourceTorrentTransport } from "./content.js";
 import { SourceContext } from "./context.js";
 import { SourceScheduler } from "./scheduler.js";
+import { SearchSource } from "./search.js";
 
 export interface SourcesApplicationOptions {
 	rss: RssSourceOptions;
 	store: SourceLifecycleStore;
 	torrentTransport?: SourceTorrentTransport;
-	jackett?: JackettConnection;
+	connection?: SourceConnection;
 	logger: Logger;
 	now?: () => number;
 }
@@ -43,7 +43,7 @@ function needsHistoryCollection(record: SourceRead["record"]) {
 export class SourcesApplication {
 	private readonly context: SourceContext;
 	private readonly rss: RssSource;
-	private readonly query: JackettSource;
+	private readonly query: SearchSource;
 	private readonly downloads: SourceContent;
 	private readonly evidence: SourceEvidence;
 	private readonly prepared = new WeakMap<
@@ -64,10 +64,10 @@ export class SourcesApplication {
 	constructor(private readonly options: SourcesApplicationOptions) {
 		this.context = new SourceContext(options);
 		this.rss = new RssSource(this.context, options.rss, options.store);
-		this.query = new JackettSource(
+		this.query = new SearchSource(
 			this.context,
 			options.store,
-			options.jackett,
+			options.connection,
 		);
 		this.evidence = new SourceEvidence(
 			options.store,
@@ -76,8 +76,8 @@ export class SourcesApplication {
 		);
 		this.downloads = new SourceContent(
 			options.store,
-			options.torrentTransport ?? new RssTransport(),
-			options.jackett,
+			options.torrentTransport ?? new PublicSourceTransport(),
+			options.connection,
 			this.context.signal,
 			options.logger,
 			(id) => this.evidence.read(id),

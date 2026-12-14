@@ -6,7 +6,9 @@ import pino, { type Logger } from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
-import { AniListError } from "../../../../src/modules/anime/external-works/anilist/public.js";
+import { AniListAccountProvider } from "../../../../src/integrations/anilist/account-provider.js";
+import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
+import { AniListError } from "../../../../src/integrations/anilist/public.js";
 import type { TrackingAccountApplication } from "../../../../src/modules/anime/external-works/tracking/application/account.js";
 import {
 	createTrackingAccounts,
@@ -15,9 +17,7 @@ import {
 import { registerTrackingListRoutes } from "../../../../src/modules/anime/external-works/tracking/http/lists.js";
 import { registerTrackingRoutes } from "../../../../src/modules/anime/external-works/tracking/http/tracking.js";
 import { registerTrackingUpdateRoutes } from "../../../../src/modules/anime/external-works/tracking/http/updates.js";
-import { AniListAccountProvider } from "../../../../src/modules/anime/external-works/tracking/infrastructure/account-provider.js";
 import { TrackingCredentialFiles } from "../../../../src/modules/anime/external-works/tracking/infrastructure/credentials.js";
-import { aniListTracking } from "../../../../src/modules/anime/external-works/tracking/infrastructure/provider-mapping.js";
 import type {
 	TrackingCredentials,
 	TrackingStore,

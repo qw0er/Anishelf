@@ -1,13 +1,13 @@
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
+import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import type { SourceInput } from "../../../../src/modules/acquisition/sources/public.js";
 import { parseRss } from "../../../../src/modules/acquisition/sources/rss/parser.js";
 import type { FeedTransport } from "../../../../src/modules/acquisition/sources/rss/ports.js";
-import { rssUrl } from "../../../../src/modules/acquisition/sources/rss/transport.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -67,10 +67,10 @@ async function fixture() {
 			store: database.acquisition,
 			transport: { fetch, close: async () => {} },
 			parse: parseRss,
-			normalizeUrl: rssUrl,
+			normalizeUrl: publicSourceUrl,
 			logger,
 		},
-		jackett: connection,
+		connection,
 		logger,
 		now: () => now,
 	});

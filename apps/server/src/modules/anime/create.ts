@@ -15,6 +15,7 @@ import { AnimeReleaseAssessment } from "./release-assessment/application.js";
 import { AcquisitionIngestion } from "./release-assessment/ingestion.js";
 import { createIdentificationModule } from "./workflows/create-identification.js";
 export async function createAnimeModule(options: {
+	sources: Parameters<typeof createExternalWorks>[0]["sources"];
 	system: SystemApi;
 	resources: ResourcesApi;
 	database: AnimePersistence;

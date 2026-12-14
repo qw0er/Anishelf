@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
 import type { ReviewItem } from "../../../../src/modules/anime/anime-catalog/public.js";
 import { TrackingUpdates } from "../../../../src/modules/anime/external-works/tracking/application/updates.js";
 import { TrackingViewingCommands } from "../../../../src/modules/anime/external-works/tracking/application/viewing.js";
 import type { TrackingStatus } from "../../../../src/modules/anime/external-works/tracking/domain/model.js";
 import type { TrackingRemoteState } from "../../../../src/modules/anime/external-works/tracking/domain/operation.js";
-import { aniListTracking } from "../../../../src/modules/anime/external-works/tracking/infrastructure/provider-mapping.js";
 import type { TrackingEpisodeCommand } from "../../../../src/modules/anime/external-works/tracking/public.js";
 import { fixtureIdentities } from "../../../support/metadata-identities.js";
 

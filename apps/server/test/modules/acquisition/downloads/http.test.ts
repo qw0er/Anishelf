@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
-import { createAcquisitionModule } from "../../../../src/modules/acquisition/create.js";
+import { createAcquisitionModule } from "../../../../src/app/composition/acquisition.js";
 import { createAuthenticationModule } from "../../../../src/modules/system/create.js";
 
 import {
@@ -142,8 +142,8 @@ test("download endpoints enforce authentication, CSRF, revision checks and safe 
 			})
 		).statusCode,
 	).toBe(400);
-	await module.api.connection.save({
-		generation: module.api.connection.settings().generation,
+	await module.connection.save({
+		generation: module.connection.settings().generation,
 		url: "http://downloader:8080",
 		username: "user",
 		password: "secret-password",

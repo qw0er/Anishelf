@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import { ProfileYamlEditor } from "../../platform/profile-yaml.js";
 import { DomainError } from "../../shared/errors.js";
 import { freeze } from "../../shared/policy.js";
+
 import { registerProfileYamlRoutes } from "../../transport/profile-yaml.js";
 import type { AnimeApi, ReleaseAssessmentApi } from "../anime/public.js";
 import type { AcquisitionResources } from "../resources/public.js";
@@ -12,10 +13,7 @@ import { registerAcquisitionHttp } from "./http.js";
 import { ManifestPreview } from "./manifest-preview.js";
 import type { AcquisitionStore } from "./persistence.js";
 import type { AcquisitionApi } from "./public.js";
-import {
-	createSourcesModule,
-	type SourcesModuleOptions,
-} from "./sources/create.js";
+import type { createSourcesModule } from "./sources/create.js";
 import { SubscriptionsApplication } from "./subscriptions/application/application.js";
 import {
 	acquisitionProfileFingerprint,
@@ -27,10 +25,7 @@ import {
 	loadAcquisitionProfiles,
 	parseAcquisitionProfiles,
 } from "./subscriptions/infrastructure/profiles.js";
-import {
-	createTorrentClientsModule,
-	type TorrentClientsModuleOptions,
-} from "./torrent-clients/create.js";
+import type { TorrentClientsApi } from "./torrent-clients/public.js";
 import { WatchingApplication } from "./watching/application/application.js";
 import type { WatchingListPort } from "./watching/public.js";
 
@@ -38,17 +33,17 @@ export async function createAcquisitionModule(options: {
 	dataDir: string;
 	watching?: WatchingListPort;
 	logger: Logger;
-	createClient?: TorrentClientsModuleOptions["createClient"];
-	suggestedApiUrl?: string;
-	bundledConnectionFile?: string;
-	bundledSourcesConfigFile?: string;
+	torrentClients: {
+		api: TorrentClientsApi;
+
+		runtime: { initializeBundled(): Promise<boolean>; close(): Promise<void> };
+	};
+	sources: Awaited<ReturnType<typeof createSourcesModule>>;
 	store: AcquisitionStore;
 	downloadStore: DownloadStore;
 	resources?: AcquisitionResources;
 	ingestion?: NonNullable<AnimeApi["ingestion"]>;
-	torrentTransport?: SourcesModuleOptions["torrentTransport"];
 	anime?: ReleaseAssessmentApi;
-	transport?: SourcesModuleOptions["transport"];
 	now?: () => number;
 	autoStart?: boolean;
 	defaultAcquisitionProfileId?: () => string | undefined;
@@ -71,31 +66,8 @@ export async function createAcquisitionModule(options: {
 		"Acquisition profiles loaded.",
 	);
 
-	const torrentClients = await createTorrentClientsModule({
-		dataDir: options.dataDir,
-		logger: options.logger.child({ module: "acquisition" }),
-		...(options.createClient ? { createClient: options.createClient } : {}),
-		...(options.suggestedApiUrl
-			? { suggestedApiUrl: options.suggestedApiUrl }
-			: {}),
-		...(options.bundledConnectionFile
-			? { bundledConnectionFile: options.bundledConnectionFile }
-			: {}),
-	});
+	const { torrentClients, sources } = options;
 	const subscriptionStore = options.store;
-	const sources = await createSourcesModule({
-		...(options.bundledSourcesConfigFile
-			? { bundledConfigFile: options.bundledSourcesConfigFile }
-			: {}),
-		dataDir: options.dataDir,
-		logger: options.logger,
-		store: subscriptionStore,
-		...(options.transport ? { transport: options.transport } : {}),
-		...(options.torrentTransport
-			? { torrentTransport: options.torrentTransport }
-			: {}),
-		...(options.now ? { now: options.now } : {}),
-	});
 	const manifestPreview = options.anime?.mapReleaseFiles
 		? new ManifestPreview(
 				torrentClients.api,
@@ -274,7 +246,7 @@ export async function createAcquisitionModule(options: {
 	const api: AcquisitionApi = {
 		watching,
 		sources: sources.api,
-		connection: torrentClients.api.connection,
+
 		...(downloads ? { downloads: downloads.api } : {}),
 		subscriptions: {
 			list: subscriptions.list.bind(subscriptions),
@@ -299,12 +271,7 @@ export async function createAcquisitionModule(options: {
 				"/api/acquisition/profiles/yaml",
 				profileYaml,
 			);
-			registerAcquisitionHttp(
-				app,
-				api,
-				sources.registerHttp,
-				torrentClients.registerHttp,
-			);
+			registerAcquisitionHttp(app, api, sources.registerHttp);
 		},
 		close: () => {
 			closing ??= (async () => {

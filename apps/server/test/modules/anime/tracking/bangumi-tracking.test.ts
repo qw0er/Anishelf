@@ -6,18 +6,18 @@ import { join } from "node:path";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import type { ReviewItem } from "../../../../src/modules/anime/anime-catalog/public.js";
-import {
-	BangumiClient,
-	BangumiError,
-} from "../../../../src/modules/anime/external-works/bangumi/public.js";
-import { TrackingViewingCommands } from "../../../../src/modules/anime/external-works/tracking/application/viewing.js";
-import { createTrackingModule } from "../../../../src/modules/anime/external-works/tracking/create.js";
+import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
 import {
 	BangumiTrackingProvider,
 	bangumiTracking,
-} from "../../../../src/modules/anime/external-works/tracking/infrastructure/bangumi-provider.js";
-import { aniListTracking } from "../../../../src/modules/anime/external-works/tracking/infrastructure/provider-mapping.js";
+} from "../../../../src/integrations/bangumi/bangumi-provider.js";
+import {
+	BangumiClient,
+	BangumiError,
+} from "../../../../src/integrations/bangumi/public.js";
+import type { ReviewItem } from "../../../../src/modules/anime/anime-catalog/public.js";
+import { TrackingViewingCommands } from "../../../../src/modules/anime/external-works/tracking/application/viewing.js";
+import { createTrackingModule } from "../../../../src/modules/anime/external-works/tracking/create.js";
 import { fixtureIdentities } from "../../../support/metadata-identities.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 

@@ -1,6 +1,5 @@
 import type { MediaTools } from "@anishelf/media-tools";
 import type { Logger } from "pino";
-import { createAcquisitionModule } from "../../modules/acquisition/create.js";
 import { createAnimeModule } from "../../modules/anime/create.js";
 import { createMediaModule } from "../../modules/media/create.js";
 import { createPlaybackModule } from "../../modules/playback/create.js";
@@ -13,6 +12,8 @@ import { createAuthenticationModule } from "../../modules/system/create.js";
 import { registerSystemHttp } from "../../modules/system/http.js";
 import type { SystemApi } from "../../modules/system/public.js";
 import { registerAnimeDetailRoutes } from "../anime-detail.js";
+import { createAcquisitionModule } from "../composition/acquisition.js";
+import { createWorkSources } from "../composition/anime.js";
 import { closeModules } from "../lifecycle.js";
 import type { ApplicationDatabase } from "./database.js";
 import { createHttpApp } from "./http.js";
@@ -55,6 +56,7 @@ export async function createServer(
 		});
 		owners.media = media;
 		const anime = await createAnimeModule({
+			sources: createWorkSources(logger),
 			system,
 			cacheReady,
 			resources: resources.api,

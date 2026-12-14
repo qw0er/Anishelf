@@ -5,11 +5,11 @@ import { toTorrentFile } from "parse-torrent";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
+import type { JackettConfiguration } from "../../../../src/integrations/jackett/model.js";
 import { resolveTorrent } from "../../../../src/modules/acquisition/downloads/infrastructure/torrent.js";
 import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
-import type { JackettConfiguration } from "../../../../src/modules/acquisition/sources/jackett/model.js";
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {
@@ -104,7 +104,7 @@ async function fixture() {
 				normalizeUrl: (url) => url,
 				logger,
 			},
-			jackett: connection,
+			connection,
 			logger,
 			now: () => clock,
 		});

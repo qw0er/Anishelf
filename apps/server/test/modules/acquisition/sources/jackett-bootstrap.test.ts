@@ -10,10 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
-import { JackettBootstrapStateFile } from "../../../../src/modules/acquisition/sources/jackett/bootstrap-state.js";
-import { BundledJackett } from "../../../../src/modules/acquisition/sources/jackett/bundled.js";
-import { JackettConfigurationFile } from "../../../../src/modules/acquisition/sources/jackett/configuration.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
+import { JackettBootstrapStateFile } from "../../../../src/integrations/jackett/bootstrap-state.js";
+import { BundledJackett } from "../../../../src/integrations/jackett/bundled.js";
+import { JackettConfigurationFile } from "../../../../src/integrations/jackett/configuration.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {

@@ -5,9 +5,9 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — Target agreed, implementation pending. P0–P8 below are planned.
+**Status** — P0 and P1a–P1c implemented. P2–P8 remain open. See the [implementation review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
-the baseline at `8e902f4b`. Update them as each move lands. See the
+the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
 [Acquisition design](acquisition.md) and [schedule requirements](../requirements.md#upcoming-airing-schedule-m11).
 
@@ -35,8 +35,8 @@ new providers and a redesign of RSS are outside this plan.
 | [TrackingListReader](../../apps/server/src/modules/anime/external-works/tracking/application/list-cache.ts) can refresh on read. Library reads the list again to guard the account generation across awaits. | A read, a refresh request and a generation check have different costs and should be distinguishable. |
 | [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
 | [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) creates providers, Tracking, Metadata, mappings, bindings, viewing commands and a schedule reader. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the Metadata repository into multiple stores. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
-| [SourcesApplication](../../apps/server/src/modules/acquisition/sources/application/application.ts) constructs Jackett behavior, and [SourceContent](../../apps/server/src/modules/acquisition/sources/application/content.ts) knows its connection. | Moving the Jackett directory alone leaves business code coupled to the connector. |
-| [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) expose qBittorrent types and the [factory](../../apps/server/src/modules/acquisition/torrent-clients/create.ts) selects the SDK implementation. | The generic contract still depends on the selected downloader. |
+| [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
+| [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
 The [detail query](../../apps/server/src/modules/anime/queries.ts) already reads
 Catalog and Metadata independently. Preserve this behavior. Older statements in
@@ -350,7 +350,7 @@ Follow P0 through P8. Each phase ends with a working build, its own regression
 evidence and a reversible change. Extract a consumer interface before moving its
 implementation. Switch one caller at a time. Do not run old and new workers,
 schedulers or external writes side by side. Compare pure projections on recorded
-fixtures. All phases below are open.
+fixtures. The table above records the original paths.
 
 ### P0 — Baseline and dependency enforcement
 
@@ -496,6 +496,62 @@ are absent. No production import depends on the retired paths. Independent
 module tests, packaging and upgrade checks pass.
 **Rollback** — Revert the affected cleanup commit or rule. Do not roll back
 durable user state to restore a directory layout.
+
+## P0 and P1 implementation review
+
+The implementation baseline is `11425812` (3.2.1). Web and Desktop use the
+existing 3.2.1 server contracts, including remote Desktop connections. The
+embedded server ships with Desktop. No older minimum version is specified in
+[Clients](clients.md). These changes introduce no new minimum, wire adapter or
+retirement window. Establish the oldest supported remote pairing before P6
+removes any Library fields.
+
+### Runtime inventory
+
+| Boundary | Calls, state and lifecycle |
+| --- | --- |
+| Entry points | [Server bootstrap](../../apps/server/src/app/bootstrap/server.ts) binds the same modules for the server and local Desktop. The auth CLI enters through `app/bootstrap/auth-cli.ts` without creating providers. The Bangumi generator and Knip use the relocated OpenAPI files. |
+| P1a | [Work sources](../../apps/server/src/app/composition/anime.ts) creates one client per provider. Metadata, Tracking and range reads register separately through `external-works/sources.ts`. Protocol adapters use the consumer ports and domain types. External Works owns shutdown, including failed registration and Tracking startup. |
+| Query routes | `/api/anime/library` still handles Schedule flags. Detail retains `/api/anime/details/{local,works,metadata}/…` and `/api/anime/status/:key`. The Metadata, Catalog and Tracking registrars keep their routes. No client navigation or shared contract changed. |
+| P1b | [Source composition](../../apps/server/src/app/composition/sources.ts) injects Jackett into the shared request gate. RSS and public redirects reuse the validated public transport. Sources owns polling, cursors, retry and publication. Jackett owns the Torznab client, page cache, provisioning and connection. `/api/acquisition/sources` retains the connector settings and test routes. |
+| P1c | [Acquisition composition](../../apps/server/src/app/composition/acquisition.ts) registers `/api/acquisition/qbittorrent` and passes only normalized downloader operations and lifecycle to Acquisition. The SDK and credentials stay with qBittorrent. Generation checks and draining stay in TorrentClients. Downloads owns submission, reconciliation and import. |
+| Storage | [Schema exports](../../apps/server/src/app/schema.ts) remain Acquisition, Anime, Media, Playback, Resources and System. [Storage layout](persistent-data.md) retains durable `anishelf.sqlite`, disposable `cache.sqlite`, `tracking-credentials/<uuid>.json`, `acquisition/jackett.json` and `acquisition/qbittorrent.json`. Existing source binding discriminators, cursor keys, categories, tags and intent IDs are unchanged. No migration or data rebuild. |
+| Deployment | Compose and Quadlet still supply the Jackett config and qBittorrent connection file through deployment settings. The one-shot initializers in `deployment/` keep their existing volume contracts. Manual transfer fixtures now import the isolated SDK factory from `integrations/qbittorrent/create.ts`. |
+| Shutdown | [Lifecycle](../../apps/server/src/app/lifecycle.ts) closes Acquisition first. Watching stops admission, Downloads drains, subscriptions and Sources stop, then downloader connections close. Playback closes before Anime, Media and Resources quiesce. Anime drains Tracking, ID mapping, Metadata and shared clients. Media and Resources close before the database. |
+
+### Fixture evidence
+
+The [300-work fixture](../../apps/server/test/modules/anime/tracking/tracking-list.test.ts)
+ran against the baseline and the extracted adapters. It measures in-process
+Library calls with a mocked batch reader, one active source, 50 works per page
+and no broadcasts. Set `ANISHELF_REPORT_BASELINE=1` and run the test with
+`--reporter verbose -t "300 active"` to report elapsed time. Timings are single
+samples, not thresholds or live network measurements.
+
+| Revision | Collection | Library calls | New provider batches | Schedule reuse | Elapsed |
+| --- | --- | ---: | ---: | ---: | ---: |
+| P0 | Cold | 6 | 1 | 5 | 11.38 ms |
+| P0 | Warm | 6 | 0 | 6 | 6.04 ms |
+| P1 | Cold | 6 | 1 | 5 | 11.59 ms |
+| P1 | Warm | 6 | 0 | 6 | 6.19 ms |
+
+Regression fixtures under `apps/server/test/` cover detail and status
+(`app/anime-detail`), account fencing (`tracking-updates`), eviction
+(`metadata/cache`), automatic identification (`catalog/identification`),
+Watching (`watching-lifecycle`), partial search and cursor recovery
+(`jackett`, `source-lifecycle`), and uncertain submissions (`reconciliation`).
+The independent airing registration and replacement downloader fixtures exercise
+the new boundaries. Architecture fixtures check both old and new module roots,
+type imports, queries, workflows, composition and the shared client.
+
+Known defects remain separate from the regression budget. Missing descriptive
+cache entries can still hide cloud membership until P4. Calendar reads still
+traverse Library and use a separate refresh policy until P3 and P6.
+
+Backend baseline passed 1,629 tests. P1 passed 1,632 with the same 11 skips.
+Architecture and release fixtures passed 11 tests. Deployment passed 37 installer
+and three initializer checks. Five Linux-only checks were skipped on macOS.
+No live transfer or browser end-to-end run was performed.
 
 ## Migration and release safety
 

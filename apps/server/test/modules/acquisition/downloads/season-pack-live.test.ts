@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import { QBittorrent } from "@ctrl/qbittorrent";
 import { toTorrentFile } from "parse-torrent";
 import { afterEach, expect, test, vi } from "vitest";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
+import { createQbittorrentClient } from "../../../../src/integrations/qbittorrent/create.js";
 import { workDirectory } from "../../../../src/modules/acquisition/downloads/domain/paths.js";
 import { inspectTorrentContent } from "../../../../src/modules/acquisition/downloads/infrastructure/torrent.js";
 import { ManifestPreview } from "../../../../src/modules/acquisition/manifest-preview.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
-import { createQbittorrentClient } from "../../../../src/modules/acquisition/torrent-clients/create.js";
 import { TorrentError } from "../../../../src/modules/acquisition/torrent-clients/public.js";
 import {
 	frierenSeasonPackFixture,

@@ -8,9 +8,7 @@ export function registerAcquisitionHttp(
 	app: HttpInstance,
 	api: AcquisitionApi,
 	registerSources: (app: HttpInstance) => void,
-	registerTorrentClients: (app: HttpInstance) => void,
 ) {
-	registerTorrentClients(app);
 	registerSources(app);
 	if (api.watching) registerWatchingRoutes(app, api.watching);
 	if (api.downloads) registerDownloadRoutes(app, api.downloads);

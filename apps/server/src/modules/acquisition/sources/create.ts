@@ -4,23 +4,25 @@ import { SourcesApplication } from "./application/application.js";
 import type { SourceTorrentTransport } from "./application/content.js";
 import { SourceError, sourcePolicy } from "./domain/model.js";
 import { registerSourceRoutes } from "./http/routes.js";
+import {
+	PublicSourceTransport,
+	publicSourceUrl,
+} from "./infrastructure/public-transport.js";
 import { SourceRequestGate } from "./infrastructure/request-gate.js";
 import type { SourceLifecycleStore } from "./infrastructure/store.js";
 import type { SourcesRuntime } from "./integration.js";
-import { BundledJackett } from "./jackett/bundled.js";
-import { JackettClient } from "./jackett/client.js";
-import { JackettConfigurationFile } from "./jackett/configuration.js";
-import { JackettConnection } from "./jackett/connection.js";
-import { jackettPolicy } from "./jackett/policy.js";
-import { JackettTransport } from "./jackett/transport.js";
+import type { SourceConnection } from "./ports.js";
 import type { SourceConnectorApi, SourcesApi } from "./public.js";
 import { parseRss } from "./rss/parser.js";
 import type { FeedTransport, SourceStore } from "./rss/ports.js";
-import { RssTransport, rssUrl } from "./rss/transport.js";
 
 export interface SourcesModuleOptions {
-	dataDir: string;
-	bundledConfigFile?: string;
+	minimumIntervalForKey: (key: string) => number;
+	connect: (gate: SourceRequestGate) => Promise<{
+		connection: SourceConnection;
+		connector: SourceConnectorApi;
+		close(): Promise<void>;
+	}>;
 	logger: Logger;
 	store: SourceStore & SourceLifecycleStore;
 	transport?: FeedTransport;
@@ -62,106 +64,49 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 		sourcePolicy.requestIntervalMs,
 		options.now ?? Date.now,
 		{
-			minimumIntervalForKey: (key) =>
-				key.startsWith("jackett:") || key.startsWith("jackett-indexer:")
-					? jackettPolicy.requestIntervalMs
-					: sourcePolicy.requestIntervalMs,
+			minimumIntervalForKey: options.minimumIntervalForKey,
 			logger: options.logger,
 		},
 	);
-	const connection = new JackettConnection(
-		new JackettConfigurationFile(options.dataDir),
-		(configuration) => {
-			const saved = configuration.connection;
-			if (!saved?.apiKey) throw new SourceError("source_unconfigured");
-			return new JackettClient(
-				new JackettTransport(
-					saved.url,
-					saved.apiKey,
-					configuration.generation,
-					options.logger,
-					gate,
-				),
-				{ logger: options.logger },
-			);
-		},
-		options.logger,
-	);
-	await connection.initialize();
-	const bundled = new BundledJackett({
-		...(options.bundledConfigFile ? { path: options.bundledConfigFile } : {}),
-		dataDir: options.dataDir,
-		gate,
-		connection,
-		logger: options.logger,
-	});
-	bundled.start();
+	const adapter = await options.connect(gate);
 	const application = new SourcesApplication({
 		store: options.store,
 		rss: {
 			gate,
 			store: options.store,
-			transport: options.transport ?? new RssTransport(undefined, gate),
+			transport:
+				options.transport ?? new PublicSourceTransport(undefined, gate),
 			parse: parseRss,
-			normalizeUrl: rssUrl,
+			normalizeUrl: publicSourceUrl,
 			logger: options.logger,
 		},
-		jackett: connection,
+		connection: adapter.connection,
 		logger: options.logger,
 		torrentTransport:
-			options.torrentTransport ?? new RssTransport(undefined, gate),
+			options.torrentTransport ?? new PublicSourceTransport(undefined, gate),
 		...(options.now ? { now: options.now } : {}),
 	});
 	const runtime: SourcesRuntime = Object.freeze<SourcesRuntime>({
 		start: application.start.bind(application),
 		close: async () => {
-			await Promise.allSettled([bundled.close(), application.close()]);
+			await Promise.allSettled([adapter.close(), application.close()]);
 		},
 	});
-	const settings = () => {
-		const { indexers, ...value } = connection.settings();
-		return {
-			...value,
-			providers: indexers,
-			bundledAvailable: bundled.available,
-			...(options.bundledConfigFile ? { bundledSetup: bundled.setup } : {}),
-		};
-	};
 	const api: SourcesApi = Object.freeze<SourcesApi>({
 		snapshot: (input) => command(() => application.snapshot(input)),
 		fetch: application.fetch.bind(application),
 		readContent: application.readDownload.bind(application),
 		isContentCurrent: application.isDownloadCurrent.bind(application),
 		connector: Object.freeze<SourceConnectorApi>({
-			settings,
-			useBundled: (generation, initializeSite) =>
-				asyncCommand(async () => {
-					await bundled.activate(generation, initializeSite);
-					return settings();
-				}),
-			save: (input) =>
-				asyncCommand(async () => {
-					const { providers, ...value } = input;
-					await connection.save({ ...value, indexers: providers });
-					return settings();
-				}),
+			settings: adapter.connector.settings,
+			useBundled: (...args) =>
+				asyncCommand(() => adapter.connector.useBundled(...args)),
+			save: (input) => asyncCommand(() => adapter.connector.save(input)),
 			clear: (generation) =>
-				asyncCommand(async () => {
-					await connection.clear(generation);
-					return settings();
-				}),
+				asyncCommand(() => adapter.connector.clear(generation)),
 			providers: (generation) =>
-				asyncCommand(() => connection.indexers(generation)),
-			probe: (generation, providerId) =>
-				asyncCommand(async () => {
-					const result = await connection.probe(generation, providerId);
-					return {
-						generation: result.generation,
-						providerId: result.indexerId,
-						searchSupported: result.capabilities.search,
-						searchVerified: false as const,
-					};
-				}),
+				asyncCommand(() => adapter.connector.providers(generation)),
+			probe: (...args) => asyncCommand(() => adapter.connector.probe(...args)),
 		}),
 		test: (input) =>
 			asyncCommand(async () => {

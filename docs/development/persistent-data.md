@@ -24,8 +24,8 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 | `auth.json` | Administrator password hash | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
 | `auth-session.key` | Web session signing key | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
 | `tracking-credentials/<uuid>.json` | AniList / Bangumi tracking credentials referenced by SQLite `tracking_connection` | `apps/server/src/modules/anime/external-works/tracking/infrastructure/credentials.ts` |
-| `acquisition/jackett.json` | Jackett connection settings, API key, and bundled container bootstrap state (migrates and removes legacy `acquisition/jackett-bootstrap.json`) | `apps/server/src/modules/acquisition/sources/jackett/configuration.ts` |
-| `acquisition/qbittorrent.json` | qBittorrent connection settings and credentials | `apps/server/src/modules/acquisition/torrent-clients/qbittorrent/configuration.ts` |
+| `acquisition/jackett.json` | Jackett connection settings, API key, and bundled container bootstrap state (migrates and removes legacy `acquisition/jackett-bootstrap.json`) | `apps/server/src/integrations/jackett/configuration.ts` |
+| `acquisition/qbittorrent.json` | qBittorrent connection settings and credentials | `apps/server/src/integrations/qbittorrent/configuration.ts` |
 | `prepared-media/<sha256>.media` | User-managed prepared/transcoded media copies (excluded from disposable cache) | `apps/server/src/modules/media/artifacts/files.ts` |
 | `anishelf.sqlite` (`-wal`, `-shm`) | Primary SQLite database in WAL mode — 29 durable tables (see [Section 2](#2-current-server-sqlite-database)) | `apps/server/src/app/bootstrap/database.ts` |
 
@@ -39,7 +39,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 | `acquisition/source-cooldowns.json` | Retired upstream rate-limit cooldown file | Replaced by pure in-memory cooldowns in `SourceRequestGate` | `apps/server/src/modules/acquisition/sources/application/gate.ts` |
 | `cache/subtitles/`, `subtitle-fonts/` | Retired on-disk subtitle and font caches | Actively removed on startup | `apps/server/src/modules/media/create.ts` |
 
-> Note: `JackettQueryCache` (`apps/server/src/modules/acquisition/sources/jackett/query-cache.ts`) is strictly in-memory.
+> Note: `JackettQueryCache` (`apps/server/src/integrations/jackett/query-cache.ts`) is strictly in-memory.
 
 ### 1.3 Logs and Container Companion Volumes
 

@@ -2,12 +2,12 @@ import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
+import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import type {
 	FeedRecord,
 	SourceStore,
 } from "../../../../src/modules/acquisition/sources/persistence.js";
 import type { FeedTransport } from "../../../../src/modules/acquisition/sources/rss/ports.js";
-import { rssUrl } from "../../../../src/modules/acquisition/sources/rss/transport.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -43,7 +43,7 @@ function fixture() {
 		rss: {
 			store,
 			transport,
-			normalizeUrl: rssUrl,
+			normalizeUrl: publicSourceUrl,
 			parse: () => [
 				{
 					id: "release",

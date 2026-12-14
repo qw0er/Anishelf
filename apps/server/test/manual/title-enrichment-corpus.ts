@@ -1,22 +1,22 @@
 import { readFile } from "node:fs/promises";
 import { workKey } from "@anishelf/contracts/references";
 import pino from "pino";
+import { AniListProvider } from "../../src/integrations/anilist/metadata.js";
 import type {
 	AniListMediaDetails,
 	AniListMetadataApi,
-} from "../../src/modules/anime/external-works/anilist/public.js";
+} from "../../src/integrations/anilist/public.js";
+import { BangumiProvider } from "../../src/integrations/bangumi/metadata.js";
 import type {
 	BangumiMetadataApi,
 	BangumiSubject,
-} from "../../src/modules/anime/external-works/bangumi/public.js";
+} from "../../src/integrations/bangumi/public.js";
 import { EnrichmentCoordinator } from "../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
 import { MetadataNameEnrichment } from "../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
 import { createTitleReader } from "../../src/modules/anime/external-works/metadata/application/title-reader.js";
 import { WorkCorrespondenceService } from "../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import type { CachedMetadata } from "../../src/modules/anime/external-works/metadata/domain/model.js";
 import type { WorkDetails } from "../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import { AniListProvider } from "../../src/modules/anime/external-works/metadata/infrastructure/anilist.js";
-import { BangumiProvider } from "../../src/modules/anime/external-works/metadata/infrastructure/bangumi.js";
 import type { SourceMetadataApi } from "../../src/modules/anime/external-works/metadata/ports.js";
 
 const directory = new URL("../fixtures/title-enrichment/", import.meta.url);

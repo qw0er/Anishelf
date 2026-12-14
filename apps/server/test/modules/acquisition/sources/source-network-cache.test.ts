@@ -1,25 +1,23 @@
 import pino from "pino";
 import { MockAgent } from "undici";
 import { afterEach, expect, test, vi } from "vitest";
+import { provisionPublicSite } from "../../../../src/integrations/jackett/provisioning.js";
+import { jackettConnectionKey } from "../../../../src/integrations/jackett/request-keys.js";
+import { JackettTransport } from "../../../../src/integrations/jackett/transport.js";
 import {
 	SourceContent,
 	type SourceTorrentTransport,
 } from "../../../../src/modules/acquisition/sources/application/content.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
+import { PublicSourceTransport } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import { SourceRequestGate } from "../../../../src/modules/acquisition/sources/infrastructure/request-gate.js";
-import {
-	jackettConnectionKey,
-	sourceOriginKey,
-} from "../../../../src/modules/acquisition/sources/infrastructure/request-keys.js";
+import { sourceOriginKey } from "../../../../src/modules/acquisition/sources/infrastructure/request-keys.js";
 import { sourceRetryAt } from "../../../../src/modules/acquisition/sources/infrastructure/retry-after.js";
 import type {
 	SourceDownload,
 	SourceLifecycleStore,
 } from "../../../../src/modules/acquisition/sources/infrastructure/store.js";
-import type { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
-import { provisionPublicSite } from "../../../../src/modules/acquisition/sources/jackett/provisioning.js";
-import { JackettTransport } from "../../../../src/modules/acquisition/sources/jackett/transport.js";
-import { RssTransport } from "../../../../src/modules/acquisition/sources/rss/transport.js";
+import type { SourceContentReader } from "../../../../src/modules/acquisition/sources/ports.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -51,7 +49,7 @@ test.each([429, 503])(
 		const agent = new MockAgent();
 		agent.disableNetConnect();
 		const gate = new SourceRequestGate(0);
-		const transport = new RssTransport(agent, gate);
+		const transport = new PublicSourceTransport(agent, gate);
 		cleanup.push(() => transport.close());
 		agent
 			.get("https://feeds.example.org")
@@ -78,7 +76,7 @@ test("RSS redirect destinations pass their own budget before HTTP and retain ori
 	const agent = new MockAgent();
 	agent.disableNetConnect();
 	const gate = new SourceRequestGate(0);
-	const transport = new RssTransport(agent, gate);
+	const transport = new PublicSourceTransport(agent, gate);
 	cleanup.push(() => transport.close());
 	gate.cooldown(
 		sourceOriginKey("https://destination.example.org"),
@@ -137,7 +135,7 @@ test("public Jackett torrent redirects preserve connection cooldown ownership", 
 	const publicAgent = new MockAgent();
 	publicAgent.disableNetConnect();
 	const gate = new SourceRequestGate(0);
-	const publicTransport = new RssTransport(publicAgent, gate);
+	const publicTransport = new PublicSourceTransport(publicAgent, gate);
 	const transport = new JackettTransport(
 		"http://jackett:9117",
 		"private-key",
@@ -178,7 +176,7 @@ test("Jackett applies per-hop budgets to an injected public transport without ne
 	const publicAgent = new MockAgent();
 	publicAgent.disableNetConnect();
 	const gate = new SourceRequestGate(0);
-	const publicTransport = new RssTransport(publicAgent);
+	const publicTransport = new PublicSourceTransport(publicAgent);
 	const transport = new JackettTransport(
 		"http://jackett:9117",
 		"private-key",
@@ -370,7 +368,7 @@ test("bundled management holds admission until its response body has drained", a
 	expect(next).toHaveBeenCalledTimes(1);
 });
 
-function contentFixture(jackett?: JackettConnection) {
+function contentFixture(reader?: SourceContentReader) {
 	const downloads = new Map<string, SourceDownload>();
 	const store: SourceLifecycleStore = {
 		transaction: (operation) => operation(),
@@ -391,7 +389,7 @@ function contentFixture(jackett?: JackettConnection) {
 	const content = new SourceContent(
 		store,
 		{ read, close: async () => {} },
-		jackett,
+		reader,
 		shutdown.signal,
 		logger,
 		undefined,
@@ -493,7 +491,7 @@ test("cached content revalidates opaque references and connection generations", 
 	const connection = {
 		current: () => current,
 		readTorrent,
-	} as unknown as JackettConnection;
+	} satisfies SourceContentReader;
 	const f = contentFixture(connection);
 	f.add("one", "file.torrent", "g");
 	await f.content.read("one", signal());

@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createQbittorrentClient } from "../../../../src/modules/acquisition/torrent-clients/create.js";
+import { createQbittorrentClient } from "../../../../src/integrations/qbittorrent/create.js";
 import {
 	feed,
 	fixture,
@@ -116,8 +116,8 @@ test("known downloader hashes exclude alternate versions, while failed snapshots
 		vi.spyOn(client, "tasks").mockImplementation(tasks);
 		return client;
 	});
-	await f.module.api.connection.save({
-		generation: f.module.api.connection.settings().generation,
+	await f.module.connection.save({
+		generation: f.module.connection.settings().generation,
 		url: "http://qbittorrent:8080",
 		username: "admin",
 		password: "private-password",

@@ -7,12 +7,12 @@ import Database from "better-sqlite3";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
 import { AnimeLibraryQueries } from "../../../../src/modules/anime/anime-library/application/library.js";
 import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
 import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
-import { aniListTracking } from "../../../../src/modules/anime/external-works/tracking/infrastructure/provider-mapping.js";
 import { createHttpApp } from "../../../support/http.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 

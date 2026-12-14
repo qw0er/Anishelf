@@ -1,12 +1,12 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import { MockAgent } from "undici";
 import { expect, test, vi } from "vitest";
-import { parseRss } from "../../../../src/modules/acquisition/sources/rss/parser.js";
 import {
 	isPublicAddress,
-	RssTransport,
-	rssUrl,
-} from "../../../../src/modules/acquisition/sources/rss/transport.js";
+	PublicSourceTransport,
+	publicSourceUrl,
+} from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
+import { parseRss } from "../../../../src/modules/acquisition/sources/rss/parser.js";
 import {
 	assessor,
 	cleanup,
@@ -72,7 +72,7 @@ test("public destination validation rejects loopback, private, mapped and altern
 		"https://u:p@example.org/rss",
 		"https://example.org/rss#token",
 	])
-		expect(() => rssUrl(url)).toThrow();
+		expect(() => publicSourceUrl(url)).toThrow();
 	for (const address of [
 		"10.1.2.3",
 		"172.16.2.3",
@@ -82,16 +82,16 @@ test("public destination validation rejects loopback, private, mapped and altern
 	])
 		expect(isPublicAddress(address)).toBe(false);
 	expect(isPublicAddress("8.8.8.8")).toBe(true);
-	expect(rssUrl("https://feeds.example.org/rss?passkey=private")).toContain(
-		"passkey=private",
-	);
+	expect(
+		publicSourceUrl("https://feeds.example.org/rss?passkey=private"),
+	).toContain("passkey=private");
 });
 
 test("actual RSS transport handles conditional responses and rejects private redirects and excess bytes", async () => {
 	const agent = new MockAgent();
 	agent.disableNetConnect();
 	const pool = agent.get("https://feeds.example.org");
-	const transport = new RssTransport(agent);
+	const transport = new PublicSourceTransport(agent);
 	cleanup.push(() => transport.close());
 	pool
 		.intercept({ path: "/rss", headers: { "if-none-match": "etag-1" } })

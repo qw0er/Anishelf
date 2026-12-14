@@ -3,6 +3,69 @@ const implementation = `${modulePath}(?:(?:application|infrastructure|http)(?:/|
 module.exports = {
 	forbidden: [
 		{
+			name: "composition-uses-factories",
+			severity: "error",
+			from: { path: "^apps/server/src/app/composition/" },
+			to: {
+				path: "^apps/server/src/modules/",
+				pathNot: "/(?:public|create|ports)\\.ts$",
+			},
+		},
+		{
+			name: "integration-uses-consumer-contracts",
+			severity: "error",
+			from: { path: "^apps/server/src/integrations/" },
+			to: {
+				path: "^apps/server/src/modules/",
+				pathNot:
+					"/(?:public|ports)\\.ts$|/domain/|/anime/external-works/sources\\.ts$|/acquisition/sources/infrastructure/(?:public-transport|request-(?:gate|keys|observation)|response-body|retry-after)\\.ts$",
+			},
+		},
+		{
+			name: "provider-sdks-stay-private",
+			severity: "error",
+			from: { path: "^apps/server/src/(?!integrations/)" },
+			to: {
+				path: "(?:^|/)node_modules/(?:@ctrl/qbittorrent|@api-wrappers/|openapi-fetch/)",
+			},
+		},
+
+		{
+			name: "business-no-integrations",
+			severity: "error",
+			from: { path: "^apps/server/src/(?:modules|queries|app/workflows)/" },
+			to: { path: "^apps/server/src/integrations/" },
+		},
+		{
+			name: "integration-isolation",
+			severity: "error",
+			from: { path: "^apps/server/src/integrations/([^/]+)/" },
+			to: {
+				path: "^apps/server/src/(?:integrations/(?!$1/)|app/|queries/|modules/.+/(?:application|http)/)",
+			},
+		},
+		{
+			name: "query-isolation",
+			severity: "error",
+			from: { path: "^apps/server/src/queries/([^/]+)/" },
+			to: {
+				path: "^apps/server/src/(?:queries/(?!$1/)|modules/.+/(?:infrastructure|application)/|app/)",
+			},
+		},
+		{
+			name: "only-composition-selects-integrations",
+			severity: "error",
+			from: { path: "^apps/server/src/app/(?!composition/)" },
+			to: { path: "^apps/server/src/integrations/" },
+		},
+		{
+			name: "schedule-independent-of-library",
+			severity: "error",
+			from: { path: "^packages/client-ui/src/features/anime/schedule/" },
+			to: { path: "^packages/client-ui/src/features/anime/library/queries" },
+		},
+
+		{
 			name: "torrent-clients-implementation-is-private",
 			severity: "error",
 			from: {
@@ -215,7 +278,7 @@ module.exports = {
 		{
 			name: "backend-app-uses-module-entries",
 			severity: "error",
-			from: { path: "^apps/server/src/app/" },
+			from: { path: "^apps/server/src/app/(?!composition/)" },
 			to: {
 				path: "^apps/server/src/modules/",
 				pathNot:
@@ -227,7 +290,7 @@ module.exports = {
 			severity: "error",
 			from: {
 				path: "^apps/server/src/",
-				pathNot: "^apps/server/src/(app|modules)/",
+				pathNot: "^apps/server/src/(app|modules|integrations)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/",

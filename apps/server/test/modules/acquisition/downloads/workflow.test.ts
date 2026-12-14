@@ -1,9 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
+import { createSourcesModule } from "../../../../src/app/composition/sources.js";
+import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import { createDownloadsModule } from "../../../../src/modules/acquisition/downloads/application/application.js";
-import { createSourcesModule } from "../../../../src/modules/acquisition/sources/create.js";
-import { JackettConnection } from "../../../../src/modules/acquisition/sources/jackett/connection.js";
 import { SubscriptionsApplication } from "../../../../src/modules/acquisition/subscriptions/application/application.js";
 import { WatchingApplication } from "../../../../src/modules/acquisition/watching/application/application.js";
 import type { WatchingSnapshot } from "../../../../src/modules/acquisition/watching/public.js";
@@ -51,7 +51,7 @@ test("direct save flows through background selection, one download and verified 
 			profileId: "custom:any",
 			revision: null,
 			destinationRevision: destination.revision,
-			connectionGeneration: module.api.connection.settings().generation,
+			connectionGeneration: module.connection.settings().generation,
 		});
 		expect(saved.candidates).toEqual([]);
 		expect(f.anime.target).toHaveBeenCalledTimes(calls);
