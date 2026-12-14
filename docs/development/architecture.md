@@ -314,6 +314,10 @@ receives ordinary identification rather than an identity-preserving source relin
 
 ## Delivered anime-library workflow
 
+The [backend refactoring plan](anime-module-refactor.md) describes the planned
+retirement of both anime aggregate layers, independent business modules and
+queries, and the migration of provider adapters including Jackett and qBittorrent.
+
 ```mermaid
 flowchart LR
     Resources[Resource publication] --> Identify[Identification]
