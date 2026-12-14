@@ -57,6 +57,7 @@ export class DownloadPlanning {
 				this.context.options.logger.warn(
 					{
 						event: "acquisition.reservation_failed",
+						err: error,
 						workKey: subscription.workKey,
 						code: error instanceof DownloadError ? error.code : "unavailable",
 					},

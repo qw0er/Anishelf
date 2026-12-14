@@ -1,6 +1,7 @@
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { detailFreshnessMs, metadataDefaults as policy } from "../defaults.js";
+import { isValidSearchQuery } from "../domain/search-query.js";
 import {
 	MetadataError,
 	type MetadataSnapshot,
@@ -118,12 +119,10 @@ export class SourceMetadataApplication implements SourceMetadataApi {
 	}
 	search(request: SearchRequest, options: ReadOptions = {}) {
 		const query = request.query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-		if (
-			!query ||
-			query.length > 200 ||
-			[...query].some((character) => character.charCodeAt(0) < 32)
-		)
-			throw this.invalid("Search requires a title of 1–200 characters.");
+		if (!isValidSearchQuery(query))
+			throw this.invalid(
+				"Search requires a non-empty title without control characters.",
+			);
 		const provider = this.provider({
 			provider: request.provider ?? this.options.defaultProvider,
 			mediaType: "anime",

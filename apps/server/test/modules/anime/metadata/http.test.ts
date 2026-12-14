@@ -98,6 +98,10 @@ test("HTTP exposes normalized cache envelopes, refresh, artwork and safe failure
 		metadata: publicMetadata,
 	});
 	try {
+		const oversized = await app.inject({
+			url: `/api/metadata/search?query=${"a".repeat(233)}`,
+		});
+		expect(oversized.statusCode).toBe(400);
 		const search = await app.inject({
 			url: "/api/metadata/search?query=Frieren",
 		});

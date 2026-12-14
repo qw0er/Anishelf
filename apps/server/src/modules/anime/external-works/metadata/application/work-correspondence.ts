@@ -13,6 +13,7 @@ import {
 	nameFingerprint,
 	relatedNames,
 } from "../domain/name-correspondence.js";
+import { isValidSearchQuery } from "../domain/search-query.js";
 import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
 import type {
 	OfflineCorrespondenceLookup,
@@ -378,8 +379,11 @@ export class WorkCorrespondenceService {
 		options: ReadOptions,
 		read: Pick<SourceMetadataApi, "search" | "get">,
 	): Promise<WorkDetails[] | null> {
+		const names = explicitNames(origin);
+		// Skipping or truncating a primary spelling could hide a competing work.
+		if (names.some((name) => !isValidSearchQuery(name))) return null;
 		const results = await Promise.all(
-			explicitNames(origin).map(async (query) => {
+			names.map(async (query) => {
 				const request = { provider, query, page: 1, perPage: 50 };
 				const value = await read.search(request, options);
 				return !fresh(value) && !value.refreshError && !options.cachedOnly

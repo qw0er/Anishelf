@@ -588,6 +588,35 @@ test("the configured default source is independent of provider registration orde
 	expect(f.first.search).not.toHaveBeenCalled();
 });
 
+test("cross-source verification searches both providers with the full long romaji title", async () => {
+	const f = await fixture();
+	const romaji = "a".repeat(233);
+	f.first.data.titles.push({ value: romaji, kind: "romaji", language: null });
+	f.first.data.startDate = f.second.data.startDate = {
+		year: 2023,
+		month: 9,
+		day: 29,
+	};
+	f.second.data.titles.push({
+		value: "Same title",
+		kind: "native",
+		language: null,
+	});
+	const reference = f.metadata.resolveReference("anilist:anime:10");
+	const detail = await f.metadata.get(reference);
+	expect(detail.data.titles).toContainEqual(
+		expect.objectContaining({ value: romaji }),
+	);
+	expect(detail.data.titles).toContainEqual(
+		expect.objectContaining({ value: "中文名" }),
+	);
+	for (const provider of [f.first, f.second]) {
+		expect(provider.search.mock.calls.map(([query]) => query)).toContain(
+			romaji,
+		);
+	}
+});
+
 test("verified cross-source names enrich search and details without sharing identity or descriptive fields", async () => {
 	const f = await fixture();
 	f.first.data.startDate = { year: 2023, month: 9, day: 29 };

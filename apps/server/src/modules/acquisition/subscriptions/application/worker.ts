@@ -156,7 +156,7 @@ export class SubscriptionWorker {
 						locked,
 						policyRevision,
 					});
-				} catch {
+				} catch (error) {
 					if (this.context.signal.aborted) return;
 					results.push({
 						subscription,
@@ -170,6 +170,7 @@ export class SubscriptionWorker {
 					this.context.options.logger.warn(
 						{
 							event: "acquisition.assessment_failed",
+							err: error,
 							workKey: subscription.workKey,
 							sourceId: feed.id,
 						},

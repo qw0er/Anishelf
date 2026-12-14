@@ -1148,6 +1148,18 @@ function catalogFixture(primary = false) {
 	return { ...f, reader, load, rows, cached, providers };
 }
 
+test("episode catalogs verify the full long peer title in reverse", async () => {
+	const f = catalogFixture();
+	const romaji = "a".repeat(233);
+	f.two.titles.push({ kind: "romaji", language: null, value: romaji });
+	f.rows.set("two", [episode(1, "First")]);
+	const result = await f.reader.read(f.one.reference);
+	expect(result.data.items).toHaveLength(1);
+	expect(
+		vi.mocked(f.source.search).mock.calls.map(([request]) => request.query),
+	).toContain(romaji);
+});
+
 test("catalog reads reuse title verification and reject changed evidence without new requests", async () => {
 	const f = catalogFixture();
 	f.rows.set("two", [episode(1, "First", "一"), episode(2, "Next", "二")]);
