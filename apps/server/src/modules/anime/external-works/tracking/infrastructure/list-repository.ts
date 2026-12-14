@@ -2,9 +2,8 @@ import { workReference } from "@anishelf/contracts/references";
 import { eq } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Store } from "../../../../../platform/database/store.js";
-import type { MetadataWorkIndex } from "../../metadata/persistence.js";
 import type { TrackingListCache, TrackingListEntry } from "../domain/list.js";
-import type { TrackingListStore } from "../ports.js";
+import type { TrackingListStore, TrackingSummaryIndex } from "../ports.js";
 
 type AccountMembership = Pick<
 	TrackingListEntry,
@@ -32,7 +31,7 @@ export class TrackingListRepository implements TrackingListStore {
 	>();
 	constructor(
 		private readonly cacheStore: Store,
-		private readonly metadataWorks: MetadataWorkIndex,
+		private readonly metadataWorks: TrackingSummaryIndex,
 	) {}
 
 	read(accountId: string): TrackingListCache | undefined {

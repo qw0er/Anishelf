@@ -13,6 +13,7 @@ import { createMetadataModule } from "../../../../src/modules/anime/external-wor
 import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
 import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { createHttpApp } from "../../../support/http.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 
@@ -113,6 +114,7 @@ async function fixture(
 		createMetadataModule({
 			dataDir: directory,
 			store: database.metadata,
+			bindIdentity: createIdentityModule(database.identity),
 			providers: [first.api, second.api],
 			defaultProvider,
 			trackingProviders: ["anilist"],
@@ -203,14 +205,14 @@ test("upgrading the old identity registry preserves UUIDs exactly", async () => 
 	const database = ApplicationDatabase.open(directory);
 	try {
 		expect(
-			database.metadata.identify({
+			database.identity.identify({
 				provider: "anilist",
 				mediaType: "anime",
 				id: "10",
 			}),
 		).toBe(id);
-		expect(database.metadata.identity(id)).toBe(id);
-		expect(database.metadata.references(id)).toEqual([
+		expect(database.identity.identity(id)).toBe(id);
+		expect(database.identity.references(id)).toEqual([
 			{ provider: "anilist", mediaType: "anime", id: "10" },
 		]);
 	} finally {
@@ -361,6 +363,7 @@ test("metadata.providers() exposes capabilities.name for third-party providers w
 	const metadata = await createMetadataModule({
 		dataDir: directory,
 		store: database.metadata,
+		bindIdentity: createIdentityModule(database.identity),
 		providers: [
 			provider("anilist", "10").api,
 			provider("bangumi", "20").api,
@@ -508,13 +511,13 @@ test.each([false, true])(
 			const db = ApplicationDatabase.open(directory);
 			try {
 				expect(
-					db.metadata.identify({
+					db.identity.identify({
 						provider: "anilist",
 						mediaType: "anime",
 						id: "10",
 					}),
 				).toBe(canonical);
-				const second = db.metadata.identify({
+				const second = db.identity.identify({
 					provider: "bangumi",
 					mediaType: "anime",
 					id: "20",
@@ -532,6 +535,7 @@ test.each([false, true])(
 				const metadata = await createMetadataModule({
 					dataDir: directory,
 					store: db.metadata,
+					bindIdentity: createIdentityModule(db.identity),
 					providers: [
 						provider("anilist", "10").api,
 						provider("bangumi", "20").api,
@@ -549,7 +553,7 @@ test.each([false, true])(
 					await metadata.close();
 				}
 				expect(db.metadata.get("history")?.data).toEqual(data);
-				expect(db.metadata.references(canonical)).toEqual([
+				expect(db.identity.references(canonical)).toEqual([
 					{ provider: "anilist", mediaType: "anime", id: "10" },
 				]);
 			} finally {
@@ -929,6 +933,7 @@ test("search short-circuits across three metadata providers once titleDisplayPre
 	const metadata = await createMetadataModule({
 		dataDir: directory,
 		store: database.metadata,
+		bindIdentity: createIdentityModule(database.identity),
 		providers: [one.api, two.api, three.api],
 		defaultProvider: "anilist",
 		trackingProviders: ["anilist"],

@@ -6,6 +6,7 @@ import { SourceMetadataApplication as MetadataApplication } from "../../../../sr
 import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CacheEntry } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 
 import {
 	failure,
@@ -39,6 +40,7 @@ test("fresh cache survives database restart and returned values are independent"
 		const next = await createMetadataModule({
 			dataDir: dir,
 			store: reopened.metadata,
+			bindIdentity: createIdentityModule(reopened.identity),
 			logger,
 			fetch: offline,
 			...createAniListMetadata(

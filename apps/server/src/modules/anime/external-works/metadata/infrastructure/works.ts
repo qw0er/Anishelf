@@ -1,8 +1,9 @@
 import { workKey } from "@anishelf/contracts/references";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Store } from "../../../../../platform/database/store.js";
+import type { ProjectLookup } from "../../../../identity/public.js";
 import { type WorkSummary, workTitle } from "../domain/source-model.js";
-import { metadataReferences, metadataWorks } from "./schema.js";
+import { metadataWorks } from "./schema.js";
 
 export type MetadataWorkRow = typeof metadataWorks.$inferSelect;
 
@@ -21,7 +22,7 @@ export type WorkSummaryInput = Pick<
 /** Only the Metadata adapter writes the shared index, including summaries supplied by Tracking. */
 export function saveWorkSummary(
 	cacheStore: Store,
-	mainStore: Store,
+	identities: ProjectLookup,
 	work: WorkSummaryInput,
 	fetchedAt: number,
 	detail = false,
@@ -66,26 +67,17 @@ export function saveWorkSummary(
 	onSaved?.(value);
 	// A source update also refreshes its single project summary.
 	if (work.reference.provider !== "metadata") {
-		const identity = mainStore
-			.select()
-			.from(metadataReferences)
-			.where(
-				and(
-					eq(metadataReferences.provider, work.reference.provider),
-					eq(metadataReferences.providerId, work.reference.id),
-				),
-			)
-			.get();
-		if (identity) {
+		const projectId = identities.projectId(work.reference);
+		if (projectId) {
 			saveWorkSummary(
 				cacheStore,
-				mainStore,
+				identities,
 				{
 					...work,
 					reference: {
 						provider: "metadata",
 						mediaType: "anime",
-						id: identity.workId,
+						id: projectId,
 					},
 				},
 				fetchedAt,

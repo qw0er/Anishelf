@@ -1,9 +1,11 @@
-import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
+import type {
+	BindIdentity,
+	OfflineCorrespondenceLookup,
+} from "../../../identity/public.js";
 import { MetadataArtworkReader } from "./application/artwork.js";
 import { EnrichmentCoordinator } from "./application/enrichment-coordinator.js";
 import { MetadataEpisodes } from "./application/episodes.js";
-import { MetadataIdentities } from "./application/identities.js";
 import { MetadataLibraryTitles } from "./application/library-titles.js";
 import { MetadataNameEnrichment } from "./application/name-enrichment.js";
 import { MetadataSearch } from "./application/search.js";
@@ -11,26 +13,22 @@ import { MetadataSnapshots } from "./application/snapshots.js";
 import { SourceMetadataApplication } from "./application/source-metadata.js";
 import { createTitleReader } from "./application/title-reader.js";
 import { MetadataTitles } from "./application/titles.js";
-import { WorkCorrespondenceService } from "./application/work-correspondence.js";
+import { verificationSource } from "./application/verification-source.js";
 import { MetadataWorkReader } from "./application/work-reader.js";
 import { metadataDefaults } from "./defaults.js";
-import {
-	MetadataError,
-	type TitleDisplayPreference,
-	workTitle,
-} from "./domain/model.js";
+import { type TitleDisplayPreference, workTitle } from "./domain/model.js";
 import { presentBanner } from "./domain/projection.js";
 import { MetadataArtworkCache } from "./infrastructure/artwork.js";
 import type {
 	MetadataProvider,
 	MetadataStore,
-	OfflineCorrespondenceLookup,
 	SourceMetadataApi,
 } from "./ports.js";
 import type { MetadataModule } from "./public.js";
 
 export async function createMetadataModule(options: {
 	dataDir: string;
+	bindIdentity: BindIdentity;
 	artworkDir?: string;
 	artworkDisabled?: boolean;
 	store: MetadataStore;
@@ -71,6 +69,7 @@ export async function createMetadataModule(options: {
 	return createMetadataApplication(
 		source,
 		options.store,
+		options.bindIdentity,
 		options.logger,
 		options.defaultSearchProvider ?? (() => options.defaultProvider),
 		options.titleDisplayPreference,
@@ -83,17 +82,18 @@ export async function createMetadataModule(options: {
 export function createMetadataApplication(
 	source: SourceMetadataApi,
 	store: MetadataStore,
+	bindIdentity: BindIdentity,
 	logger?: Logger,
 	defaultSearchProvider: () => string = () => source.providers()[0]?.key ?? "",
 	titleDisplayPreference: () => TitleDisplayPreference = () => "native",
 	trackingProviders: readonly string[] = [],
 	offlineMappings?: OfflineCorrespondenceLookup,
 ): MetadataModule {
-	const identities = new MetadataIdentities(source, store, logger);
+	const { identities, correspondence } = bindIdentity(
+		verificationSource(source),
+		offlineMappings,
+	);
 	const titles = new MetadataTitles(titleDisplayPreference);
-	const correspondence = new WorkCorrespondenceService(source, logger, {
-		...(offlineMappings ? { offlineMappings } : {}),
-	});
 	const coordinator = new EnrichmentCoordinator(source, correspondence, logger);
 	const enrichments = new MetadataNameEnrichment(
 		coordinator,
@@ -194,27 +194,10 @@ export function createMetadataApplication(
 		correspondence: {
 			cachedPeer: correspondence.cachedTrackingPeer.bind(correspondence),
 			verifyPeer: correspondence.verifyTrackingPeer.bind(correspondence),
-			resolveExternalReference: (value, provider) => {
-				const trimmed = value.trim();
-				let parsed: ReturnType<typeof workReference> | undefined;
-				try {
-					parsed = workReference(trimmed);
-				} catch {
-					/* A raw ID or URL can be resolved by the provider below. */
-				}
-				if (parsed) return source.resolveReference(parsed.id, parsed.provider);
-				try {
-					const existing = identities.externalReference({ id: trimmed });
-					if (existing) return existing;
-				} catch (error) {
-					if (
-						!(error instanceof MetadataError) ||
-						error.failure.code !== "not-found"
-					)
-						throw error;
-				}
-				return source.resolveReference(trimmed, provider);
-			},
+		},
+		targetMetadata: {
+			resolveExternalReference:
+				identities.resolveExternalReference.bind(identities),
 			summary: async (reference, opts) => {
 				try {
 					const cached = source.current(reference);

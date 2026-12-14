@@ -36,7 +36,7 @@ continues to use the disk-backed `openDatabase()` path and its existing logs.
 | `resource_roots` | Opaque scope identity and creation time |
 | `media_sources` | Scoped source identity, resource-root foreign key and lookup indexes |
 | `auth_device_sessions` | Device ID and label, hashed bearer credential, password fingerprint and expiry (web sessions and media access links live strictly in memory) |
-| `metadata_references` | Permanent one-to-one project/source identities; independent of cache eviction |
+| `metadata_references` | Identity owns permanent one-to-one project/source references that survive cache eviction |
 | `catalog_works` | Local identity, mapping revision and creation/update times; descriptive fields come from Metadata |
 | `catalog_provider_links` | Local work foreign key, loose `snapshot_id` reference (survives cache clearing) and unique project metadata work ID |
 | `catalog_episodes` | Work foreign key, unique episode identity, constrained kind and provenance |

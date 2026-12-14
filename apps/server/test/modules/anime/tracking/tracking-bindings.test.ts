@@ -18,6 +18,7 @@ import type {
 	TrackingApi,
 	TrackingListSnapshot,
 } from "../../../../src/modules/anime/external-works/tracking/public.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 
 const logger = pino({ level: "silent" });
@@ -377,11 +378,12 @@ describe("TrackingBindingService", () => {
 				}),
 			],
 			store: db.metadata,
+			bindIdentity: createIdentityModule(db.identity),
 		});
 		const bindings = new TrackingBindingService({
 			store: db.trackingBindings,
 			status: () => status,
-			targetMetadata: metadata.correspondence,
+			targetMetadata: metadata.targetMetadata,
 			logger,
 		});
 		const snapshot: TrackingListSnapshot = {
@@ -429,7 +431,7 @@ describe("TrackingBindingService", () => {
 		});
 
 		try {
-			const searchResultId = db.metadata.identify({
+			const searchResultId = db.identity.identify({
 				provider: "anilist",
 				id: "154587",
 				mediaType: "anime",

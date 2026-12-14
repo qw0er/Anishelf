@@ -5,6 +5,7 @@ import { SourceMetadataApplication as MetadataApplication } from "../../../../sr
 import { createMetadataApplication as createPublicMetadata } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 
 import {
 	cleanups,
@@ -52,7 +53,11 @@ test("public metadata uses durable project identities across search, detail, sna
 	database.metadata.prune(0, 0);
 	const reopened = ApplicationDatabase.open(dir);
 	try {
-		const projection = createPublicMetadata(application, reopened.metadata);
+		const projection = createPublicMetadata(
+			application,
+			reopened.metadata,
+			createIdentityModule(reopened.identity),
+		);
 		expect(projection.resolveReference("154587")).toEqual(identity);
 		expect(projection.identities.externalReference(identity)).toEqual(
 			reference,
@@ -165,7 +170,11 @@ test("different configured sources produce the same project contract without sou
 		logger,
 	});
 	cleanups.push(() => source.close());
-	const api = createPublicMetadata(source, database.metadata);
+	const api = createPublicMetadata(
+		source,
+		database.metadata,
+		createIdentityModule(database.identity),
+	);
 	const search = await api.search({ query: "Frieren" });
 	const found = search.data.items[0]?.reference;
 	expect(api.resolveReference("https://example.com/work/42")).toEqual(found);

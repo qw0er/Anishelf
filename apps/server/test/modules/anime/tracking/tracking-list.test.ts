@@ -1002,7 +1002,7 @@ test("Tracking-only posters read supplemental Chinese titles from the current pr
 			fetchedAt: 1000,
 			entries: [item(), item(2)],
 		});
-		const projectId = database.metadata.identify({
+		const projectId = database.identity.identify({
 			provider: "anilist",
 			mediaType: "anime",
 			id: "1",

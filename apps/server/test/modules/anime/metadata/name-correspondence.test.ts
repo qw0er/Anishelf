@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { nameCorrespondence } from "../../../../src/modules/anime/external-works/metadata/domain/name-correspondence.js";
 import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
+import { nameCorrespondence } from "../../../../src/modules/identity/domain/name-correspondence.js";
 
 function work(overrides: Partial<WorkDetails> = {}): WorkDetails {
 	return {

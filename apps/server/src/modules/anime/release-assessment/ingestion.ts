@@ -7,6 +7,7 @@ import {
 } from "@anishelf/anime-identification";
 import { workReference } from "@anishelf/contracts/references";
 import { DomainError } from "../../../shared/errors.js";
+import type { IdentityReader } from "../../identity/public.js";
 import type {
 	ResourceAccessApi,
 	SourceIdentity,
@@ -15,7 +16,6 @@ import type {
 	AnimeCatalogApi,
 	CatalogMetadata,
 } from "../anime-catalog/public.js";
-import type { MetadataIdentitiesApi } from "../external-works/metadata/public.js";
 import type {
 	AcceptedAcquisitionTarget,
 	AcquisitionCommitGuard,
@@ -25,7 +25,7 @@ import type {
 export class AcquisitionIngestion {
 	constructor(
 		private readonly metadata: CatalogMetadata,
-		private readonly identities: MetadataIdentitiesApi,
+		private readonly identities: IdentityReader,
 		private readonly parser: ReleaseParser,
 		private readonly catalog: AnimeCatalogApi,
 		private readonly sources: ResourceAccessApi,

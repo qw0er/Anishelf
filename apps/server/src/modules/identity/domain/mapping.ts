@@ -9,17 +9,6 @@ export interface IdMappingEdge {
 	episodeRanges: Record<string, string> | null;
 }
 
-export interface IdMappingDatasetState {
-	datasetId: string;
-	etag: string | null;
-	lastModified: string | null;
-	fetchedAt: number | null;
-	nextAttemptAt: number;
-	failures: number;
-	entryCount: number;
-	error: string | null;
-}
-
 export interface OfflineMappingCandidate {
 	id: string;
 	season: number | null;

@@ -1,13 +1,19 @@
-export interface WorkReference {
-	id: string;
-}
-export interface MetadataTitle {
-	/** Explicit source-provided role retained when a verified supplemental name is an alias. */
-	searchKind?: "romaji" | "english";
-	value: string;
-	language: string | null;
-	kind: "romaji" | "english" | "native" | "alias";
-}
+import type {
+	IdentityTitle as MetadataTitle,
+	WorkReference,
+} from "../../../../identity/public.js";
+
+export type {
+	IdentityTitle as MetadataTitle,
+	WorkReference,
+} from "../../../../identity/public.js";
+
+import type { MetadataFailure } from "../../../../../shared/metadata-error.js";
+
+export {
+	MetadataError,
+	type MetadataFailure,
+} from "../../../../../shared/metadata-error.js";
 export type TitleDisplayPreference =
 	| "chinese"
 	| "native"
@@ -140,28 +146,6 @@ export interface AiringEpisode {
 	id: string;
 	episode: number;
 	airingAt: number;
-}
-type MetadataFailureCode =
-	| "invalid-request"
-	| "not-found"
-	| "unavailable"
-	| "rate-limited"
-	| "invalid-response"
-	| "busy"
-	| "storage-unavailable";
-export interface MetadataFailure {
-	code: MetadataFailureCode;
-	message: string;
-	retryAt: number | null;
-}
-export class MetadataError extends Error {
-	constructor(
-		readonly failure: MetadataFailure,
-		options?: ErrorOptions,
-	) {
-		super(failure.message, options);
-		this.name = "MetadataError";
-	}
 }
 export interface CachedMetadata<T> {
 	snapshotId: string;

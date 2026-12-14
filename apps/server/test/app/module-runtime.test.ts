@@ -69,7 +69,7 @@ test("large modules expose capability objects and quiesce without destroying sha
 		logger,
 	});
 	const anime = await createAnimeModule({
-		sources: createWorkSources(logger),
+		...createWorkSources(logger, database),
 		system: system.api,
 		resources: resources.api,
 		database,

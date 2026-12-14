@@ -1,3 +1,4 @@
+import type { VerifiedCorrespondence } from "../../../../identity/public.js";
 import type {
 	CachedMetadata,
 	ReadOptions,
@@ -10,7 +11,6 @@ import type {
 	WorkSummary,
 } from "../domain/source-model.js";
 import type { SupplementPlan } from "../ports.js";
-import type { VerifiedCorrespondence } from "./work-correspondence.js";
 
 export interface EnrichmentRequest {
 	titles?: readonly TitleDisplayPreference[];

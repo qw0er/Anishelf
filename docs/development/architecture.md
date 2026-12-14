@@ -316,7 +316,7 @@ receives ordinary identification rather than an identity-preserving source relin
 
 The [backend refactoring plan](anime-module-refactor.md) describes the planned
 retirement of both anime aggregate layers, independent business modules and
-queries, and the completed extraction of AniList, Bangumi, Jackett and qBittorrent.
+queries, and the extraction of Identity and the AniList, Bangumi, ID mapping, Jackett and qBittorrent adapters.
 
 ```mermaid
 flowchart LR
@@ -380,7 +380,7 @@ shutdown drains the run. Restart clears this transient status; no durable job is
 created and saved Catalog decisions remain authoritative.
 
 External Works owns metadata and tracking under `anime/external-works/`. Its factory
-receives source adapters from composition and assembles the identity registry, metadata cache/artwork,
+receives source adapters and Identity capabilities from composition and assembles metadata cache/artwork,
 tracking credentials, account state and synchronization workers. Both AniList and
 Bangumi support metadata and Tracking. The active tracking backend is either
 Local or the selected cloud service. Local saves cumulative viewing state in the
@@ -402,10 +402,13 @@ recognition evidence so unchanged directories reuse prior identification results
 across backend restarts. Reuse keys include the configured metadata source and
 are bypassed by explicit Review re-identification.
 
-Each permanent project work ID (`reference: { id }`) identifies exactly one source
-entry. Source identities are explicit in metadata responses. Cross-source identity linking, ID aliases, field composition and cross-source Tracking
-are unsupported.
-Matching titles never establish identity across providers.
+[Identity](../../apps/server/src/modules/identity/public.ts) assigns each permanent
+project work ID (`reference: { id }`) to exactly one source entry. Different sources
+keep distinct IDs even when their works correspond. The offline mapping adapter
+supplies candidates to Identity. Verification reads raw fingerprints and checks
+corroborating facts in both directions. Matching titles alone are insufficient.
+Metadata decides whether to use supplemental names or episode titles. Tracking
+applies account, binding, target and episode rules before admitting a write.
 
 `defaultMetadataProvider` is persisted in settings and defaults to `anilist`.
 Automatic identification and searches without an explicit provider use this source
@@ -481,7 +484,7 @@ insufficient evidence. Each source must resolve uniquely, including a reverse
 check back to the origin. A title-related candidate with insufficient evidence
 blocks uniqueness rather than being silently discarded. Decisions are confirmed,
 conflict or insufficient; multiple confirmed candidates are ambiguous. Debug
-`metadata.name_candidate_assessed` events expose reasons and matched-name counts.
+`identity.name_candidate_assessed` events expose reasons and matched-name counts.
 Truncated searches, stale data and provider failures leave source names unchanged.
 
 Verification uses bounded search and detail requests. The default foreground
@@ -508,8 +511,8 @@ Existing queued updates retain their captured target and delivery state.
 
 ### Metadata implementation responsibilities
 
-`external-works/create.ts` owns assembly and shutdown. Within the module, metadata
-and Tracking share source identity translation directly. Metadata application services
+`external-works/create.ts` owns assembly and shutdown. Metadata and Tracking
+consume scoped Identity capabilities and have no direct imports of one another. Metadata application services
 handle single-source searches, content projection, immutable snapshots and artwork;
 Tracking services retain account, list-cache and operation-queue responsibilities.
 Protocol clients remain independent of business contracts and arrive through adapter

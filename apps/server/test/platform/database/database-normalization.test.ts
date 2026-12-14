@@ -345,7 +345,7 @@ test("persists all normalized aggregates, preserves ordered children and survive
 				typeof seeded.acquisition.saveSubscription
 			>[1][number],
 		]);
-		const metadataId = seeded.metadata.identify({
+		const metadataId = seeded.identity.identify({
 			provider: "fixture",
 			mediaType: "anime",
 			id: "1",

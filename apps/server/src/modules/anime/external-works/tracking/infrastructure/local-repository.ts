@@ -1,14 +1,17 @@
 import { eq } from "drizzle-orm";
 import type { Store } from "../../../../../platform/database/store.js";
-import type { MetadataWorkIndex } from "../../metadata/persistence.js";
 import type { TrackingListEntry } from "../domain/list.js";
-import type { LocalTrackingEntry, LocalTrackingStore } from "../ports.js";
+import type {
+	LocalTrackingEntry,
+	LocalTrackingStore,
+	TrackingSummaryIndex,
+} from "../ports.js";
 import { localTrackingEntries } from "./schema.js";
 
 export class LocalTrackingRepository implements LocalTrackingStore {
 	constructor(
 		private readonly store: Store,
-		private readonly metadata: Pick<MetadataWorkIndex, "workSummary">,
+		private readonly metadata: Pick<TrackingSummaryIndex, "workSummary">,
 	) {}
 
 	list(): TrackingListEntry[] {

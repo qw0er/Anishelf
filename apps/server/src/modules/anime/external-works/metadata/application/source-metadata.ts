@@ -1,7 +1,7 @@
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
+import { isValidSearchQuery } from "../../../../../shared/search-query.js";
 import { detailFreshnessMs, metadataDefaults as policy } from "../defaults.js";
-import { isValidSearchQuery } from "../domain/search-query.js";
 import {
 	MetadataError,
 	type MetadataSnapshot,

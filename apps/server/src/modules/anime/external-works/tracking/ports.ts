@@ -178,3 +178,29 @@ export interface TrackingTargetMetadataPort {
 		coverUrl: string | null;
 	} | null>;
 }
+
+type TrackingSummary = Pick<
+	import("./domain/list.js").TrackingListEntry,
+	"format" | "year" | "episodeCount" | "coverUrl"
+> & {
+	titles: NonNullable<
+		import("./domain/list.js").TrackingListEntry["titleVariants"]
+	>;
+};
+export interface TrackingSummaryIndex {
+	workSummary(key: string):
+		| (TrackingSummary & {
+				nextAiringEpisode: number | null;
+				nextAiringAt: number | null;
+				fetchedAt: number;
+		  })
+		| undefined;
+	saveSummaries(
+		items: readonly (TrackingSummary & {
+			reference: import("@anishelf/contracts/references").ExternalWorkReference;
+			status: null;
+			nextAiringEpisode: { episode: number; airingAt: number } | null;
+		})[],
+		fetchedAt: number,
+	): void;
+}

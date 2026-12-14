@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { Store } from "../../../../../platform/database/store.js";
+import type { Store } from "../../../platform/database/store.js";
 import { idMappingDefaults } from "../defaults.js";
 import type { IdMappingDatasetState, IdMappingEdge } from "../domain/model.js";
 import type { IdMappingStore } from "../ports.js";

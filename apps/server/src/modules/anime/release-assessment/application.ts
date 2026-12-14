@@ -6,11 +6,11 @@ import {
 import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { DomainError } from "../../../shared/errors.js";
+import type { IdentityReader } from "../../identity/public.js";
 import type {
 	AnimeCatalogApi,
 	CatalogMetadata,
 } from "../anime-catalog/public.js";
-import type { MetadataIdentitiesApi } from "../external-works/metadata/public.js";
 import { mapReleaseFiles } from "./file-mapping.js";
 import type { AcquisitionTarget, ReleaseAssessmentApi } from "./public.js";
 import { acquisitionSearchTitles } from "./search-titles.js";
@@ -23,7 +23,7 @@ export class AnimeReleaseAssessment implements ReleaseAssessmentApi {
 		private readonly catalog:
 			| Pick<AnimeCatalogApi, "availableEpisodes">
 			| undefined,
-		private readonly identities: MetadataIdentitiesApi,
+		private readonly identities: IdentityReader,
 		private readonly logger?: Logger,
 	) {}
 	async target(

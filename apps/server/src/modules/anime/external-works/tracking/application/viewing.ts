@@ -1,8 +1,8 @@
 import { trackingScopeId } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../../shared/errors.js";
+import type { IdentityReader } from "../../../../identity/public.js";
 import type { AnimeCatalogApi } from "../../../anime-catalog/public.js";
-import type { MetadataIdentitiesApi } from "../../metadata/public.js";
 import type {
 	TrackingEpisodeTarget,
 	TrackingOperation,
@@ -40,7 +40,7 @@ export class TrackingViewingCommands {
 		>,
 		private readonly resolver: TrackingTargetResolver = new ExactTrackingTargets(),
 		private readonly logger?: Logger,
-		private readonly identities?: MetadataIdentitiesApi,
+		private readonly identities?: IdentityReader,
 		private readonly supportsMovie?: (
 			mediaId: string,
 			providerKey?: string,

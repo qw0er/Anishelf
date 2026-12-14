@@ -16,6 +16,7 @@ import {
 	type AnimePersistence,
 	createAnimePersistence,
 } from "../../modules/anime/persistence.js";
+import { createReferenceStore } from "../../modules/identity/persistence.js";
 import {
 	createMediaPersistence,
 	type MediaPersistence,
@@ -31,6 +32,7 @@ import type { AuthenticationStore } from "../../modules/system/public.js";
 import type { Store } from "../../platform/database/store.js";
 import { storageRules } from "../../platform/storage.js";
 import type { DeepReadonly } from "../../shared/policy.js";
+import { createMappingStore } from "../composition/id-mapping.js";
 
 import * as schema from "../schema.js";
 import {
@@ -55,7 +57,8 @@ export class ApplicationDatabase {
 	readonly tracking: AnimePersistence["tracking"];
 	readonly trackingBindings: AnimePersistence["trackingBindings"];
 	readonly metadata: AnimePersistence["metadata"];
-	readonly idMappings: AnimePersistence["idMappings"];
+	readonly identity: ReturnType<typeof createReferenceStore>;
+	readonly idMappings: ReturnType<typeof createMappingStore>;
 	readonly catalog: AnimePersistence["catalog"];
 	readonly playback: PlaybackPersistence["playback"];
 	readonly inspections: MediaPersistence["inspections"];
@@ -75,7 +78,14 @@ export class ApplicationDatabase {
 		this.acquisition = createAcquisitionPersistence(store, cache);
 		this.acquisitionDownloads = createDownloadPersistence(store);
 		const { sources } = createResourcesPersistence(store);
-		const anime = createAnimePersistence(store, sources, cache, logger);
+		this.identity = createReferenceStore(store);
+		const anime = createAnimePersistence(
+			store,
+			sources,
+			cache,
+			this.identity,
+			logger,
+		);
 		this.flushMetadataAccess = anime.metadata.flushAccess.bind(anime.metadata);
 		const media = createMediaPersistence(store, sources, cache);
 		const playback = createPlaybackPersistence(
@@ -92,7 +102,7 @@ export class ApplicationDatabase {
 		this.trackingLists = anime.trackingLists;
 		this.trackingOperations = anime.trackingOperations;
 		this.metadata = anime.metadata;
-		this.idMappings = anime.idMappings;
+		this.idMappings = createMappingStore(cache);
 		this.playback = playback.playback;
 		this.preparation = media.preparation;
 		this.inspections = media.inspections;

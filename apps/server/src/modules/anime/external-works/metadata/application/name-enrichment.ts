@@ -1,3 +1,4 @@
+import type { CorrespondenceVerificationOptions } from "../../../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import {
 	type CachedMetadata,
@@ -11,7 +12,6 @@ import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
 import type { EnrichmentRequest } from "./enrichment.js";
 import type { EnrichmentCoordinator } from "./enrichment-coordinator.js";
 import type { createTitleReader } from "./title-reader.js";
-import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
 
 function missingTitleRoles(
 	titles: readonly MetadataTitle[],

@@ -1,5 +1,9 @@
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
+import type {
+	CorrespondenceVerificationOptions,
+	WorkCorrespondenceService,
+} from "../../../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import {
 	type CachedMetadata,
@@ -13,19 +17,14 @@ import type {
 	ProviderReference,
 	WorkSummary,
 } from "../domain/source-model.js";
-import type { SupplementPlan } from "../ports.js";
+import type { SourceMetadataApi, SupplementPlan } from "../ports.js";
 import type { MetadataEnricher } from "./enrichment.js";
-import type {
-	CorrespondenceSource,
-	CorrespondenceVerificationOptions,
-	WorkCorrespondenceService,
-} from "./work-correspondence.js";
 
 /** Share verification evidence across independent readers without sharing their refresh lifetimes. */
 export class EnrichmentCoordinator {
 	constructor(
 		private readonly source: Pick<
-			CorrespondenceSource,
+			SourceMetadataApi,
 			"providers" | "current" | "get"
 		>,
 		private readonly correspondence: Pick<

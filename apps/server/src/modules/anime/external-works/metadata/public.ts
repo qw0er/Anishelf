@@ -1,4 +1,5 @@
 import type { ExternalWorkReference } from "@anishelf/contracts/references";
+import type { IdentityReader } from "../../../identity/public.js";
 import type {
 	AiringEpisode,
 	ArtworkAsset,
@@ -16,7 +17,6 @@ import type {
 	WorkRelation,
 	WorkSummary,
 } from "./domain/model.js";
-import type { MetadataIdentitiesApi } from "./identities.js";
 
 export type {
 	MetadataTitle,
@@ -94,19 +94,7 @@ export interface MetadataLibraryTitlesApi {
 	): boolean;
 }
 
-interface MetadataCorrespondenceApi {
-	cachedPeer(
-		reference: ExternalWorkReference,
-		targetProvider: string,
-	): ExternalWorkReference | null;
-	verifyPeer(
-		reference: ExternalWorkReference,
-		targetProvider: string,
-		options?: {
-			signal?: AbortSignal | undefined;
-			timeoutMs?: number | undefined;
-		},
-	): Promise<ExternalWorkReference | null>;
+interface TargetMetadata {
 	resolveExternalReference(
 		value: string,
 		provider?: string,
@@ -128,9 +116,10 @@ interface MetadataCorrespondenceApi {
 
 /** Assembly result; ordinary consumers depend on MetadataApi or narrower ports. */
 export interface MetadataModule extends MetadataApi {
-	readonly identities: MetadataIdentitiesApi;
+	readonly identities: IdentityReader;
 	readonly libraryTitles: MetadataLibraryTitlesApi;
-	readonly correspondence: MetadataCorrespondenceApi;
+	readonly correspondence: import("../../../identity/public.js").PeerEvidence;
+	readonly targetMetadata: TargetMetadata;
 	close(): Promise<void>;
 }
 
@@ -139,5 +128,3 @@ export type {
 	MetadataFailure,
 	WorkDetails,
 } from "./domain/model.js";
-/** Explicit external integration boundary, separate from MetadataApi content reads. */
-export type { MetadataIdentitiesApi } from "./identities.js";

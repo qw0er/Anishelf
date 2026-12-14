@@ -1,3 +1,7 @@
+import type {
+	CorrespondenceVerificationOptions,
+	ReferenceRegistry,
+} from "../../../../identity/public.js";
 import {
 	type AiringEpisode,
 	type CachedMetadata,
@@ -14,12 +18,10 @@ import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
 import type { SourceMetadataApi } from "../ports.js";
 import type { EnrichmentRequest } from "./enrichment.js";
-import type { MetadataIdentities } from "./identities.js";
 import type { MetadataNameEnrichment } from "./name-enrichment.js";
 import { readMetadata } from "./operations.js";
 import { combineResults, projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
-import type { CorrespondenceVerificationOptions } from "./work-correspondence.js";
 
 const DETAIL_TITLE_NEEDS: readonly TitleDisplayPreference[] = [
 	"native",
@@ -35,7 +37,7 @@ export class MetadataWorkReader {
 			"get" | "current" | "providers" | "relations" | "airing"
 		>,
 		private readonly identities: Pick<
-			MetadataIdentities,
+			ReferenceRegistry,
 			"references" | "referenceForExternal"
 		>,
 		private readonly snapshots: Pick<

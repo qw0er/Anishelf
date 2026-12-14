@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0 and P1a–P1c implemented. P2–P8 remain open. See the [implementation review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c and [P2](#p2-implementation-review) implemented. P3–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -34,7 +34,7 @@ new providers and a redesign of RSS are outside this plan.
 | [TrackingListRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/list-repository.ts) writes summaries through the Metadata index and skips membership when a summary is absent. [LocalTrackingRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/local-repository.ts) also reads that index. | Metadata eviction can change the apparent cloud list. A missing description must never look like removal from Watching. |
 | [TrackingListReader](../../apps/server/src/modules/anime/external-works/tracking/application/list-cache.ts) can refresh on read. Library reads the list again to guard the account generation across awaits. | A read, a refresh request and a generation check have different costs and should be distinguishable. |
 | [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
-| [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) creates providers, Tracking, Metadata, mappings, bindings, viewing commands and a schedule reader. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the Metadata repository into multiple stores. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
+| [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) receives providers and Identity capabilities from composition and assembles Tracking, Metadata, bindings, viewing commands and a schedule reader. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the Metadata repository into multiple stores. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
@@ -552,6 +552,45 @@ Backend baseline passed 1,629 tests. P1 passed 1,632 with the same 11 skips.
 Architecture and release fixtures passed 11 tests. Deployment passed 37 installer
 and three initializer checks. Five Linux-only checks were skipped on macOS.
 No live transfer or browser end-to-end run was performed.
+
+## P2 implementation review
+
+[Identity](../../apps/server/src/modules/identity/public.ts) owns the permanent
+reference registry, offline candidate selection, bidirectional proof checks,
+fingerprints and expiry. [Database startup](../../apps/server/src/app/bootstrap/database.ts)
+opens its repository once. The [application schema](../../apps/server/src/app/schema.ts)
+exports the same Drizzle table instance as [Identity persistence](../../apps/server/src/modules/identity/persistence.ts).
+The table name, indexes, UUIDs and provider keys are unchanged. No data migration,
+wire change or compatibility shim was needed.
+
+[Composition](../../apps/server/src/app/composition/anime.ts) binds the
+[dataset adapter](../../apps/server/src/integrations/id-mapping/create.ts)
+to Identity's edge lookup. The adapter handles downloads, parsing, cache writes
+and shutdown. An unavailable cache disables both reads and synchronization.
+The resolver retains direct and bounded bridge candidates, ambiguity and
+episode ranges. A candidate does not grant permission to write.
+
+The [verification reader](../../apps/server/src/modules/anime/external-works/metadata/application/verification-source.ts)
+projects raw source evidence before enrichment. Identity sees provider keys,
+search completeness, snapshot freshness, references, original titles, year,
+format, episode count and start date. Tracking receives peer evidence separately
+from target descriptions. It retains manual bindings, offsets and write checks.
+Tracking's summary index still uses the Metadata repository through a local
+port. P4 will separate membership from cached descriptions.
+
+[Registry tests](../../apps/server/test/modules/identity/registry.test.ts) cover
+table identity, round trips, separate source namespaces and disabled datasets.
+[Correspondence tests](../../apps/server/test/modules/anime/metadata/offline-correspondence.test.ts)
+cover raw projection, reverse verification, episode alignment and fallback.
+The architecture suite rejects Identity dependencies on peer business modules
+and direct imports between Tracking and Metadata.
+
+P2 passed the repository checks, backend build and all 12 architecture and
+release tests. The backend suite passed 1,635 tests with 11 skips. The raw
+projection fixture observed zero detail requests on a cached read and one
+call each for explicit detail and search. The disabled dataset fixture
+observed zero cache reads and zero fetches. Browser end-to-end and live
+dataset tests were not run.
 
 ## Migration and release safety
 

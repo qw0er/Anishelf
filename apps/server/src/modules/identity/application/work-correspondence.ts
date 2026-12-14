@@ -1,23 +1,21 @@
 import { workKey } from "@anishelf/contracts/references";
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
-import { abortable } from "../../../../../shared/abortable.js";
-import { metadataDefaults } from "../defaults.js";
-import {
-	type CachedMetadata,
-	MetadataError,
-	type ReadOptions,
-} from "../domain/model.js";
+import { abortable } from "../../../shared/abortable.js";
+import { MetadataError } from "../../../shared/metadata-error.js";
+import { isValidSearchQuery } from "../../../shared/search-query.js";
+import { identityDefaults } from "../defaults.js";
+import type { WorkDetails, WorkSummary } from "../domain/model.js";
 import {
 	nameCorrespondence,
 	nameFingerprint,
 	relatedNames,
 } from "../domain/name-correspondence.js";
-import { isValidSearchQuery } from "../domain/search-query.js";
-import type { WorkDetails, WorkSummary } from "../domain/source-model.js";
 import type {
+	CorrespondenceSource,
+	Observation,
 	OfflineCorrespondenceLookup,
-	SourceMetadataApi,
+	ReadOptions,
 } from "../ports.js";
 
 const normalizeName = (value: string) =>
@@ -44,7 +42,7 @@ function explicitNames(work: WorkSummary): string[] {
 	];
 }
 
-const fresh = (value: CachedMetadata<unknown>) =>
+const fresh = (value: Observation<unknown>) =>
 	!value.stale && !value.refreshing && !value.refreshError;
 const trackingVerificationTimeoutMs = 4_000;
 
@@ -75,11 +73,6 @@ interface Evidence {
 	expiresAt: number;
 }
 
-export type CorrespondenceSource = Pick<
-	SourceMetadataApi,
-	"get" | "current" | "search" | "providers"
->;
-
 export interface WorkCorrespondenceOptions {
 	freshMs?: number;
 	maxEntries?: number;
@@ -102,8 +95,8 @@ export interface VerifiedCorrespondence {
 }
 
 function evidence(
-	own: CachedMetadata<WorkDetails>,
-	peer: CachedMetadata<WorkDetails>,
+	own: Observation<WorkDetails>,
+	peer: Observation<WorkDetails>,
 	ownSignature: string,
 	peerSignature: string,
 ): VerifiedCorrespondence {
@@ -130,16 +123,16 @@ export class WorkCorrespondenceService {
 		private readonly logger?: Logger,
 		options: WorkCorrespondenceOptions = {},
 	) {
-		this.freshMs = options.freshMs ?? metadataDefaults.nameEvidenceFreshMs;
+		this.freshMs = options.freshMs ?? identityDefaults.nameEvidenceFreshMs;
 		this.offlineMappings = options.offlineMappings;
 		this.evidence = new LRUCache<string, Evidence>({
-			max: options.maxEntries ?? metadataDefaults.nameEvidenceMaximumEntries,
+			max: options.maxEntries ?? identityDefaults.nameEvidenceMaximumEntries,
 			ttl: this.freshMs,
 		});
 	}
 
 	cached(
-		value: CachedMetadata<WorkSummary>,
+		value: Observation<WorkSummary>,
 		peerProviders?: readonly string[],
 	): VerifiedCorrespondence[] {
 		if (!fresh(value)) return [];
@@ -169,7 +162,7 @@ export class WorkCorrespondenceService {
 				this.evidence.delete(cacheKey);
 				this.logger?.debug(
 					{
-						event: "metadata.name_evidence_expired",
+						event: "identity.name_evidence_expired",
 						provider: value.data.reference.provider,
 						peerProvider,
 					},
@@ -207,7 +200,7 @@ export class WorkCorrespondenceService {
 	}
 
 	async verify(
-		value: CachedMetadata<WorkSummary>,
+		value: Observation<WorkSummary>,
 		options: ReadOptions = {},
 		verification: CorrespondenceVerificationOptions = {},
 		peerProviders?: readonly string[],
@@ -231,7 +224,7 @@ export class WorkCorrespondenceService {
 		if (!task) {
 			// A foreground subscriber must not shorten or cancel a shared background verification.
 			task = this.verifyPeers(value.data, missingPeers, {
-				signal: AbortSignal.timeout(metadataDefaults.nameVerificationTimeoutMs),
+				signal: AbortSignal.timeout(identityDefaults.nameVerificationTimeoutMs),
 			}).finally(() => this.pending.delete(pendingKey));
 			this.pending.set(pendingKey, task);
 		}
@@ -244,7 +237,7 @@ export class WorkCorrespondenceService {
 		} catch (error) {
 			this.logger?.debug(
 				{
-					event: "metadata.name_enrichment_skipped",
+					event: "identity.name_enrichment_skipped",
 					provider: value.data.reference.provider,
 					reason: signal.aborted ? "cancelled-or-timeout" : "source-failure",
 					err: error,
@@ -301,7 +294,7 @@ export class WorkCorrespondenceService {
 			options?.signal?.throwIfAborted();
 			this.logger?.debug(
 				{
-					event: "metadata.tracking_verification_failed",
+					event: "identity.tracking_verification_failed",
 					source: workKey(reference),
 					targetProvider,
 					err,
@@ -338,7 +331,7 @@ export class WorkCorrespondenceService {
 		) {
 			this.logger?.trace(
 				{
-					event: "metadata.episode_numbering_unverified",
+					event: "identity.episode_numbering_unverified",
 					source: workKey(own),
 					target: workKey(peer),
 				},
@@ -377,7 +370,7 @@ export class WorkCorrespondenceService {
 		provider: string,
 		origin: WorkDetails,
 		options: ReadOptions,
-		read: Pick<SourceMetadataApi, "search" | "get">,
+		read: Pick<CorrespondenceSource, "search" | "get">,
 	): Promise<WorkDetails[] | null> {
 		const names = explicitNames(origin);
 		// Skipping or truncating a primary spelling could hide a competing work.
@@ -426,7 +419,7 @@ export class WorkCorrespondenceService {
 		for (const { detail, decision } of decisions)
 			this.logger?.debug(
 				{
-					event: "metadata.name_candidate_assessed",
+					event: "identity.name_candidate_assessed",
 					originId: origin.reference.id,
 					provider,
 					providerId: detail.data.reference.id,
@@ -447,7 +440,7 @@ export class WorkCorrespondenceService {
 		basis: string,
 		peerProvider: string,
 		options: ReadOptions,
-		read: Pick<SourceMetadataApi, "get">,
+		read: Pick<CorrespondenceSource, "get">,
 	): Promise<boolean> {
 		const lookup = this.offlineMappings?.lookup(origin.reference, peerProvider);
 		if (!lookup?.candidates.length) return false;
@@ -478,7 +471,7 @@ export class WorkCorrespondenceService {
 		if (detailFailure || details.some((detail) => !fresh(detail))) {
 			this.logger?.debug(
 				{
-					event: "metadata.offline_correspondence_skipped",
+					event: "identity.offline_correspondence_skipped",
 					provider: origin.reference.provider,
 					peerProvider,
 					reason: "candidate-detail-unavailable",
@@ -496,7 +489,7 @@ export class WorkCorrespondenceService {
 		for (const { detail, decision } of assessments) {
 			this.logger?.debug(
 				{
-					event: "metadata.offline_candidate_assessed",
+					event: "identity.offline_candidate_assessed",
 					originId: origin.reference.id,
 					provider: peerProvider,
 					providerId: detail.data.reference.id,
@@ -529,7 +522,7 @@ export class WorkCorrespondenceService {
 		) {
 			this.logger?.debug(
 				{
-					event: "metadata.offline_correspondence_skipped",
+					event: "identity.offline_correspondence_skipped",
 					provider: origin.reference.provider,
 					peerProvider,
 					reason: "reverse-mapping-incomplete-or-ambiguous",
@@ -559,7 +552,7 @@ export class WorkCorrespondenceService {
 		);
 		this.logger?.debug(
 			{
-				event: "metadata.offline_correspondence_verified",
+				event: "identity.offline_correspondence_verified",
 				provider: origin.reference.provider,
 				peerProvider,
 				datasets: match.candidate?.datasets ?? [],
@@ -588,7 +581,7 @@ export class WorkCorrespondenceService {
 		) {
 			this.logger?.debug(
 				{
-					event: "metadata.name_enrichment_rejected",
+					event: "identity.name_enrichment_rejected",
 					provider: work.reference.provider,
 					reason: "origin-evidence-incomplete-or-changed",
 				},
@@ -596,11 +589,14 @@ export class WorkCorrespondenceService {
 			);
 			return;
 		}
-		const searches = new Map<string, ReturnType<SourceMetadataApi["search"]>>();
-		const details = new Map<string, ReturnType<SourceMetadataApi["get"]>>([
+		const searches = new Map<
+			string,
+			ReturnType<CorrespondenceSource["search"]>
+		>();
+		const details = new Map<string, ReturnType<CorrespondenceSource["get"]>>([
 			[`${workKey(work.reference)}:false`, Promise.resolve(origin)],
 		]);
-		const read: Pick<SourceMetadataApi, "search" | "get"> = {
+		const read: Pick<CorrespondenceSource, "search" | "get"> = {
 			search: (request, readOptions) => {
 				const key = JSON.stringify([request, readOptions?.refresh === true]);
 				let value = searches.get(key);
@@ -651,7 +647,7 @@ export class WorkCorrespondenceService {
 		) {
 			this.logger?.debug(
 				{
-					event: "metadata.name_enrichment_rejected",
+					event: "identity.name_enrichment_rejected",
 					provider: ownProvider,
 					reason: "candidate-evidence-incomplete-or-ambiguous",
 					state: own && own.length > 1 ? "ambiguous" : "insufficient",
@@ -675,7 +671,7 @@ export class WorkCorrespondenceService {
 			if (peer?.length !== 1) {
 				this.logger?.debug(
 					{
-						event: "metadata.name_enrichment_rejected",
+						event: "identity.name_enrichment_rejected",
 						provider: ownProvider,
 						peerProvider,
 						reason: "candidate-evidence-incomplete-or-ambiguous",
@@ -706,7 +702,7 @@ export class WorkCorrespondenceService {
 				) {
 					this.logger?.debug(
 						{
-							event: "metadata.name_enrichment_rejected",
+							event: "identity.name_enrichment_rejected",
 							provider: ownProvider,
 							peerProvider,
 							reason: "reverse-evidence-incomplete-or-ambiguous",
@@ -741,7 +737,7 @@ export class WorkCorrespondenceService {
 				});
 				this.logger?.debug(
 					{
-						event: "metadata.names_verified",
+						event: "identity.names_verified",
 						provider: ownProvider,
 						peerProvider,
 						matchedTitleCount: explicitNames(origin.data).filter((name) =>

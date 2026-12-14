@@ -13,6 +13,7 @@ import {
 import { SourceMetadataApplication as MetadataApplication } from "../../../../../src/modules/anime/external-works/metadata/application/source-metadata.js";
 import { createMetadataApplication as createPublicMetadata } from "../../../../../src/modules/anime/external-works/metadata/create.js";
 import { MetadataArtworkCache } from "../../../../../src/modules/anime/external-works/metadata/infrastructure/artwork.js";
+import { createIdentityModule } from "../../../../../src/modules/identity/create.js";
 
 export const logger = pino({ enabled: false });
 
@@ -168,7 +169,11 @@ export async function setup(
 		fetcher,
 		provider,
 		artwork,
-		publicMetadata: createPublicMetadata(application, database.metadata),
+		publicMetadata: createPublicMetadata(
+			application,
+			database.metadata,
+			createIdentityModule(database.identity),
+		),
 	};
 }
 

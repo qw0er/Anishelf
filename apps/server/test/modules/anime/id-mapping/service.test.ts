@@ -1,12 +1,12 @@
 import pino from "pino";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { IdMappingResolver } from "../../../../src/modules/anime/external-works/id-mapping/application/resolver.js";
-import { IdMappingSyncService } from "../../../../src/modules/anime/external-works/id-mapping/application/sync.js";
+import { IdMappingSyncService } from "../../../../src/integrations/id-mapping/application/sync.js";
 import {
 	parseAniBridgeMappings,
 	parseBangumiExtLinker,
-} from "../../../../src/modules/anime/external-works/id-mapping/domain/parsers.js";
+} from "../../../../src/integrations/id-mapping/domain/parsers.js";
+import { IdMappingResolver } from "../../../../src/modules/identity/application/resolver.js";
 
 const logger = pino({ level: "silent" });
 const databases: ApplicationDatabase[] = [];

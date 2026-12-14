@@ -5,7 +5,6 @@ import {
 	integer,
 	sqliteTable,
 	text,
-	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
 import type { MetadataTitle } from "../domain/model.js";
@@ -90,24 +89,5 @@ export const metadataWorks = sqliteTable(
 	(table) => [
 		check("metadata_work_titles", sql`json_valid(${table.titles})`),
 		index("metadata_work_filter").on(table.format, table.year),
-	],
-);
-
-/** Main database table (`anishelf.sqlite`): permanent private source mappings, independent of evictable caches. */
-export const metadataReferences = sqliteTable(
-	"metadata_references",
-	{
-		id: text("id").primaryKey(),
-		provider: text("provider").notNull(),
-		providerId: text("provider_id").notNull(),
-		workId: text("work_id").notNull(),
-	},
-	(table) => [
-		index("metadata_reference_work").on(table.workId),
-		uniqueIndex("metadata_reference_work_unique").on(table.workId),
-		uniqueIndex("metadata_reference_source").on(
-			table.provider,
-			table.providerId,
-		),
 	],
 );

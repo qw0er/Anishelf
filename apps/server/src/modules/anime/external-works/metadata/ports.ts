@@ -73,9 +73,6 @@ export interface MetadataStore {
 	titles(
 		references: readonly ProviderReference[],
 	): ReadonlyMap<string, readonly MetadataTitle[]>;
-	identify(reference: ProviderReference): string;
-	identity(id: string): string | null;
-	references(id: string): ProviderReference[];
 	current(key: string): CacheEntry | null;
 	find(key: string): CacheEntry | null;
 	get(id: string): CacheEntry | null;
@@ -166,22 +163,4 @@ export interface SourceMetadataApi {
 		reference: ProviderReference,
 		kind: "cover" | "banner",
 	): Promise<string | null>;
-}
-
-interface OfflineCorrespondenceCandidate {
-	id: string;
-	episodeOffset?: number | null;
-	episodeRanges?: Record<string, string> | null;
-	datasets: readonly string[];
-	hopCount: 1 | 2 | 3;
-}
-
-export interface OfflineCorrespondenceLookup {
-	lookup(
-		source: { provider: string; id: string },
-		targetProvider: string,
-	): {
-		candidates: readonly OfflineCorrespondenceCandidate[];
-		conflicted: boolean;
-	};
 }

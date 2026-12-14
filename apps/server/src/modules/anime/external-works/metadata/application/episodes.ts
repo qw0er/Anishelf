@@ -1,3 +1,7 @@
+import type {
+	ReferenceRegistry,
+	WorkCorrespondenceService,
+} from "../../../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import { EpisodeSelection } from "../domain/episode-selection.js";
 import type {
@@ -9,15 +13,13 @@ import type {
 } from "../domain/model.js";
 import type { CapabilityReader } from "./enrichment.js";
 import type { EnrichmentCoordinator } from "./enrichment-coordinator.js";
-import type { MetadataIdentities } from "./identities.js";
 import { readMetadata } from "./operations.js";
 import { combineResults } from "./results.js";
-import type { WorkCorrespondenceService } from "./work-correspondence.js";
 
 export class MetadataEpisodes {
 	constructor(
 		private readonly reader: CapabilityReader<"episodes">,
-		private readonly identities: Pick<MetadataIdentities, "references">,
+		private readonly identities: Pick<ReferenceRegistry, "references">,
 		private readonly coordinator: Pick<EnrichmentCoordinator, "enrich">,
 		private readonly correspondence: Pick<
 			WorkCorrespondenceService,

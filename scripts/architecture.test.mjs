@@ -180,3 +180,25 @@ test("neutral acquisition contracts exclude provider configuration types", async
 		);
 	}
 });
+
+test("identity reads raw evidence and keeps persistence private", async () => {
+	const rules = await scan({
+		"apps/server/src/modules/identity/application/check.ts":
+			'import "../../anime/public.js"; import "../infrastructure/store.js";',
+		"apps/server/src/modules/identity/infrastructure/store.ts": "export {};",
+		"apps/server/src/modules/identity/domain/rule.ts":
+			'import "../application/check.js";',
+		"apps/server/src/modules/anime/public.ts": "export {};",
+		"apps/server/src/modules/anime/external-works/tracking/ports.ts":
+			'import "../metadata/public.js";',
+		"apps/server/src/modules/anime/external-works/metadata/public.ts":
+			"export {};",
+	});
+	for (const name of [
+		"identity-independent-of-business-peers",
+		"identity-inner-layers",
+		"identity-domain-is-independent",
+		"tracking-and-metadata-use-ports",
+	])
+		assert.ok(rules.includes(name), name);
+});

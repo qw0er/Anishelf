@@ -56,7 +56,7 @@ export async function createServer(
 		});
 		owners.media = media;
 		const anime = await createAnimeModule({
-			sources: createWorkSources(logger),
+			...createWorkSources(logger, database),
 			system,
 			cacheReady,
 			resources: resources.api,

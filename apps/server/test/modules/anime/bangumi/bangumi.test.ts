@@ -7,6 +7,7 @@ import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { BangumiProvider } from "../../../../src/integrations/bangumi/metadata.js";
 import { BangumiClient } from "../../../../src/integrations/bangumi/public.js";
 import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { createHttpApp } from "../../../support/http.js";
 
 const logger = pino({ enabled: false });
@@ -141,6 +142,7 @@ test("the relations API caches and paginates Bangumi anime and external works", 
 	const metadata = await createMetadataModule({
 		dataDir: dir,
 		store: database.metadata,
+		bindIdentity: createIdentityModule(database.identity),
 		providers: [new BangumiProvider(client(fetcher))],
 		defaultProvider: "bangumi",
 		artworkHosts: ["lain.bgm.tv"],
@@ -487,6 +489,7 @@ test("HTTP caches searches in memory and preserves detail snapshots and project 
 		createMetadataModule({
 			dataDir: dir,
 			store: database.metadata,
+			bindIdentity: createIdentityModule(database.identity),
 			providers: [provider],
 			defaultProvider: "bangumi",
 			artworkHosts: ["lain.bgm.tv"],
@@ -528,7 +531,7 @@ test("HTTP caches searches in memory and preserves detail snapshots and project 
 			startDate: { year: 2023, month: 9, day: 29 },
 		});
 		expect(fetcher).toHaveBeenCalledTimes(2);
-		const otherId = database.metadata.identify({
+		const otherId = database.identity.identify({
 			provider: "anilist",
 			mediaType: "anime",
 			id: "400602",
@@ -603,6 +606,7 @@ test("a failed stale refresh preserves the snapshot and communicates the shared 
 	const metadata = await createMetadataModule({
 		dataDir: dir,
 		store: database.metadata,
+		bindIdentity: createIdentityModule(database.identity),
 		providers: [new BangumiProvider(api)],
 		defaultProvider: "bangumi",
 		artworkHosts: ["lain.bgm.tv"],
@@ -792,6 +796,7 @@ test("episode API shares a paged catalog, localizes on read and keeps the cache 
 	const metadata = await createMetadataModule({
 		dataDir: dir,
 		store: db.metadata,
+		bindIdentity: createIdentityModule(db.identity),
 		providers: [new BangumiProvider(client(fetcher))],
 		defaultProvider: "bangumi",
 		artworkHosts: [],

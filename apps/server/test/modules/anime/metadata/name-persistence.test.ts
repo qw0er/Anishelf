@@ -9,6 +9,7 @@ import { metadataDefaults } from "../../../../src/modules/anime/external-works/m
 import type { ProjectDocument } from "../../../../src/modules/anime/external-works/metadata/domain/project-document.js";
 import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -94,6 +95,7 @@ async function fixture() {
 		createMetadataModule({
 			dataDir: directory,
 			store: database.metadata,
+			bindIdentity: createIdentityModule(database.identity),
 			providers,
 			defaultProvider: "one",
 			artworkHosts: [],
@@ -327,6 +329,7 @@ test("three-provider evidences survive restart and invalidating one peer invalid
 		createMetadataModule({
 			dataDir: directory,
 			store: database.metadata,
+			bindIdentity: createIdentityModule(database.identity),
 			providers,
 			defaultProvider: "one",
 			artworkHosts: [],

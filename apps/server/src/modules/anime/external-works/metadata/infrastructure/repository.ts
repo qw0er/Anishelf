@@ -1,10 +1,10 @@
-import { randomUUID } from "node:crypto";
 import type { ExternalWorkReference } from "@anishelf/contracts/references";
 import { workKey } from "@anishelf/contracts/references";
 import { and, asc, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import type { Store } from "../../../../../platform/database/store.js";
+import type { ProjectLookup } from "../../../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import type { MetadataTitle } from "../domain/model.js";
 import {
@@ -19,12 +19,7 @@ import type {
 	WorkSummary,
 } from "../domain/source-model.js";
 import type { ArtworkRecord, CacheEntry, MetadataStore } from "../ports.js";
-import {
-	metadataArtwork,
-	metadataReferences,
-	metadataSnapshots,
-	metadataWorks,
-} from "./schema.js";
+import { metadataArtwork, metadataSnapshots, metadataWorks } from "./schema.js";
 import {
 	type MetadataWorkRow,
 	saveWorkSummary,
@@ -51,8 +46,8 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 	private flushTimer?: NodeJS.Timeout | undefined;
 
 	constructor(
-		private readonly store: Store,
-		private readonly cacheStore: Store = store,
+		private readonly identities: ProjectLookup,
+		private readonly cacheStore: Store,
 		private readonly logger?: Logger,
 	) {}
 
@@ -77,7 +72,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 	saveSummary(work: WorkSummaryInput, fetchedAt: number): void {
 		saveWorkSummary(
 			this.cacheStore,
-			this.store,
+			this.identities,
 			work,
 			fetchedAt,
 			false,
@@ -91,7 +86,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 			for (const work of items)
 				saveWorkSummary(
 					cache,
-					this.store,
+					this.identities,
 					work,
 					fetchedAt,
 					false,
@@ -126,32 +121,14 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 			if (row) sourceRows.push(row);
 		}
 		if (!sourceRows.length) return result;
-		const refByProviderKey = new Map<string, string>();
-		for (let offset = 0; offset < sourceRows.length; offset += 200) {
-			const batch = sourceRows.slice(offset, offset + 200);
-			const providers = [...new Set(batch.map((row) => row.provider))];
-			const providerIds = [...new Set(batch.map((row) => row.providerId))];
-			for (const ref of this.store
-				.select()
-				.from(metadataReferences)
-				.where(
-					and(
-						inArray(metadataReferences.provider, providers),
-						inArray(metadataReferences.providerId, providerIds),
-					),
-				)
-				.all())
-				refByProviderKey.set(`${ref.provider}\0${ref.providerId}`, ref.workId);
-		}
+		const refByProviderKey = this.identities.projectIds(sourceRows);
 		const projectSnapshotIds: string[] = [];
 		const matched: {
 			source: MetadataWorkRow;
 			project: MetadataWorkRow | undefined;
 		}[] = [];
 		for (const source of sourceRows) {
-			const workId = refByProviderKey.get(
-				`${source.provider}\0${source.providerId}`,
-			);
+			const workId = refByProviderKey.get(source.key);
 			const project = workId
 				? works.get(
 						workKey({ provider: "metadata", mediaType: "anime", id: workId }),
@@ -219,59 +196,6 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 			);
 		}
 		return result;
-	}
-	identify(reference: ExternalWorkReference): string {
-		return this.store.transaction(() => {
-			const existing = this.store
-				.select()
-				.from(metadataReferences)
-				.where(
-					and(
-						eq(metadataReferences.provider, reference.provider),
-						eq(metadataReferences.providerId, reference.id),
-					),
-				)
-				.get();
-			if (existing) return existing.workId;
-			const id = randomUUID();
-			this.store
-				.insert(metadataReferences)
-				.values({
-					id,
-					workId: id,
-					provider: reference.provider,
-					providerId: reference.id,
-				})
-				.run();
-			return id;
-		});
-	}
-	identity(id: string): string | null {
-		return (
-			this.store
-				.select()
-				.from(metadataReferences)
-				.where(eq(metadataReferences.id, id))
-				.get()?.workId ?? null
-		);
-	}
-	references(id: string): ExternalWorkReference[] {
-		const workId = this.identity(id);
-		if (!workId) return [];
-		return this.store
-			.select()
-			.from(metadataReferences)
-			.where(eq(metadataReferences.workId, workId))
-			.orderBy(
-				asc(metadataReferences.provider),
-				asc(metadataReferences.providerId),
-			)
-			.all()
-			.map((row) => ({
-				provider: row.provider,
-				id: row.providerId,
-				mediaType: "anime",
-			}));
 	}
 	private decode(row: typeof metadataSnapshots.$inferSelect): CacheEntry {
 		return {
@@ -372,7 +296,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 					const work = document.project.data;
 					saveWorkSummary(
 						cache,
-						this.store,
+						this.identities,
 						{
 							...work,
 							coverUrl: document.artwork.cover?.coverUrl ?? null,
@@ -401,7 +325,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 			if (entry.kind === "detail")
 				saveWorkSummary(
 					cache,
-					this.store,
+					this.identities,
 					entry.data as WorkSummary,
 					entry.fetchedAt,
 					true,
@@ -413,7 +337,7 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 					if ("work" in relation)
 						saveWorkSummary(
 							cache,
-							this.store,
+							this.identities,
 							relation.work,
 							entry.fetchedAt,
 							false,

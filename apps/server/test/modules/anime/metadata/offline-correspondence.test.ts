@@ -4,7 +4,7 @@ import { join } from "node:path";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
+import { verificationSource } from "../../../../src/modules/anime/external-works/metadata/application/verification-source.js";
 import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
@@ -13,9 +13,11 @@ import type {
 } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type {
 	MetadataProvider,
-	OfflineCorrespondenceLookup,
 	SourceMetadataApi,
 } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import { WorkCorrespondenceService } from "../../../../src/modules/identity/application/work-correspondence.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import type { OfflineCorrespondenceLookup } from "../../../../src/modules/identity/public.js";
 
 function envelope<T>(data: T): CachedMetadata<T> {
 	return {
@@ -320,6 +322,7 @@ test("independent episode catalogs survive restart and only the conflicting peer
 	const build = () =>
 		createMetadataModule({
 			store: database.metadata,
+			bindIdentity: createIdentityModule(database.identity),
 			dataDir: dir,
 			logger: pino({ enabled: false }),
 			providers,
@@ -379,4 +382,33 @@ test("independent episode catalogs survive restart and only the conflicting peer
 		database.close();
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+test("verification sees only raw fingerprints and never calls enrichment", async () => {
+	const origin = work("first", "42", {
+		description: "private",
+		coverUrl: "private",
+	});
+	const { source, get, search } = createSource([origin]);
+	const reader = verificationSource({
+		...source,
+		resolveReference: () => origin.reference,
+	});
+	const { reference, format, year, episodeCount, titles, startDate } = origin;
+	const fields = { reference, format, year, episodeCount, titles };
+	expect(reader.current(reference)?.data).toEqual({ ...fields, startDate });
+	expect(get).not.toHaveBeenCalled();
+	expect((await reader.get(reference)).data).toEqual({ ...fields, startDate });
+	expect(
+		(
+			await reader.search({
+				provider: "first",
+				query: "葬送",
+				page: 1,
+				perPage: 50,
+			})
+		).data,
+	).toEqual({ items: [fields], hasNextPage: false });
+	expect(get).toHaveBeenCalledOnce();
+	expect(search).toHaveBeenCalledOnce();
 });

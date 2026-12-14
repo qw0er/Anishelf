@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
 	parseAniBridgeMappings,
 	parseBangumiExtLinker,
-} from "../../../../src/modules/anime/external-works/id-mapping/domain/parsers.js";
+} from "../../../../src/integrations/id-mapping/domain/parsers.js";
 
 describe("parseAniBridgeMappings", () => {
 	test("parses v3 descriptors, skips $schema and non-regular anidb scopes, and infers episode offsets", () => {

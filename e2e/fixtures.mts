@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { test as base } from "@playwright/test";
-import { idMappingDefaults } from "../apps/server/src/modules/anime/external-works/id-mapping/defaults.js";
+import { idMappingDefaults } from "../apps/server/src/integrations/id-mapping/defaults.js";
 
 const run = promisify(execFile);
 export const repository = fileURLToPath(new URL("../", import.meta.url));

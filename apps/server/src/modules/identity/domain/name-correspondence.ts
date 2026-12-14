@@ -1,6 +1,5 @@
 import { romanSeasonEvidence } from "@anishelf/anime-identification";
-import type { MetadataTitle } from "./model.js";
-import type { WorkDetails, WorkSummary } from "./source-model.js";
+import type { MetadataTitle, WorkDetails, WorkSummary } from "./model.js";
 
 export type NameDecision = {
 	state: "confirmed" | "conflict" | "insufficient";

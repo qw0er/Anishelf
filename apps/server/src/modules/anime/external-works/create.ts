@@ -1,8 +1,8 @@
 import type { Logger } from "pino";
+import type { BindIdentity, OfflineCandidates } from "../../identity/public.js";
 import type { SystemApi } from "../../system/public.js";
 import type { AnimeCatalogApi } from "../anime-catalog/public.js";
 import type { AnimePersistence } from "../persistence.js";
-import { createIdMappingModule } from "./id-mapping/create.js";
 import { createMetadataModule } from "./metadata/create.js";
 import type { MetadataModule } from "./metadata/public.js";
 import { type ExternalWorkSource, indexExternalSources } from "./sources.js";
@@ -14,6 +14,11 @@ import {
 
 export async function createExternalWorks(options: {
 	sources: readonly ExternalWorkSource[];
+	bindIdentity: BindIdentity;
+	createMappings: (
+		bridgeProviders: readonly string[],
+		cacheReady?: boolean,
+	) => OfflineCandidates;
 	system: SystemApi;
 	database: AnimePersistence;
 	logger: Logger;
@@ -64,12 +69,7 @@ export async function createExternalWorks(options: {
 	const trackingByKey = new Map(
 		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
 	);
-	const idMapping = createIdMappingModule({
-		store: database.idMappings,
-		bridgeProviders,
-		cacheReady: options.cacheReady,
-		logger,
-	});
+	const idMapping = options.createMappings(bridgeProviders, options.cacheReady);
 	let metadata: MetadataModule | undefined;
 	try {
 		metadata = await createMetadataModule({
@@ -85,6 +85,7 @@ export async function createExternalWorks(options: {
 				system.snapshot.settings.titleDisplayPreference ?? "native",
 			defaultSearchProvider,
 			offlineMappings: idMapping,
+			bindIdentity: options.bindIdentity,
 			logger,
 		});
 	} catch (err) {
@@ -99,7 +100,7 @@ export async function createExternalWorks(options: {
 		accountSignal: tracking.accountSignal,
 		correspondence: metadata?.correspondence,
 		offlineCandidates: idMapping,
-		targetMetadata: metadata?.correspondence,
+		targetMetadata: metadata?.targetMetadata,
 		logger,
 	});
 	let stopped: Promise<void> | undefined;

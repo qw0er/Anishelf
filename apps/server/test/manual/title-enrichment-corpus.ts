@@ -14,10 +14,10 @@ import type {
 import { EnrichmentCoordinator } from "../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
 import { MetadataNameEnrichment } from "../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
 import { createTitleReader } from "../../src/modules/anime/external-works/metadata/application/title-reader.js";
-import { WorkCorrespondenceService } from "../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import type { CachedMetadata } from "../../src/modules/anime/external-works/metadata/domain/model.js";
 import type { WorkDetails } from "../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import type { SourceMetadataApi } from "../../src/modules/anime/external-works/metadata/ports.js";
+import { WorkCorrespondenceService } from "../../src/modules/identity/application/work-correspondence.js";
 
 const directory = new URL("../fixtures/title-enrichment/", import.meta.url);
 type Verdict = "same-work" | "different-work" | "unresolved";
@@ -304,15 +304,15 @@ export async function testTitleEnrichmentCorpus(split?: string) {
 		}
 		outcomes.set(key, {
 			candidateAssessments: diagnostics.filter(
-				(item) => item.event === "metadata.name_candidate_assessed",
+				(item) => item.event === "identity.name_candidate_assessed",
 			),
 			snapshot: key,
 			selectedBangumiId,
 			rejectionReasons: diagnostics
 				.filter(
 					(item) =>
-						item.event === "metadata.name_enrichment_rejected" ||
-						item.event === "metadata.name_enrichment_skipped",
+						item.event === "identity.name_enrichment_rejected" ||
+						item.event === "identity.name_enrichment_skipped",
 				)
 				.map((item) => item.reason ?? item.event),
 			candidateCounts: diagnostics.flatMap((item) =>

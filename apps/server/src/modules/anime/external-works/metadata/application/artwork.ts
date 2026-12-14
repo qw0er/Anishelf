@@ -1,10 +1,10 @@
+import type { ReferenceRegistry } from "../../../../identity/public.js";
 import {
 	MetadataError,
 	type ReadOptions,
 	type WorkReference,
 } from "../domain/model.js";
 import type { SourceMetadataApi } from "../ports.js";
-import type { MetadataIdentities } from "./identities.js";
 import { readMetadata } from "./operations.js";
 import type { MetadataSnapshots } from "./snapshots.js";
 import type { MetadataWorkReader } from "./work-reader.js";
@@ -15,7 +15,7 @@ export class MetadataArtworkReader {
 			SourceMetadataApi,
 			"artworkEvidence" | "snapshotArtwork" | "cachedArtworkId"
 		>,
-		private readonly identities: Pick<MetadataIdentities, "references">,
+		private readonly identities: Pick<ReferenceRegistry, "references">,
 		private readonly snapshots: Pick<MetadataSnapshots, "document">,
 		private readonly works: Pick<MetadataWorkReader, "get">,
 	) {}

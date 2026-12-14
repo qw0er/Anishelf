@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { AnimeCatalogApplication } from "../../../../src/modules/anime/anime-catalog/application/catalog.js";
 import { createMetadataApplication } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import type { TitleDisplayPreference } from "../../../../src/modules/anime/external-works/metadata/public.js";
+import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { resourceRootId } from "../../../../src/modules/resources/resource-access/domain/identity.js";
 import { createHttpApp } from "../../../support/http.js";
 import { updateResourceSettings } from "../../../support/settings.js";
@@ -345,6 +346,7 @@ test("Catalog detail and associated Review titles follow preference using stored
 	const metadata = createMetadataApplication(
 		f.metadata,
 		f.database.metadata,
+		createIdentityModule(f.database.identity),
 		logger,
 		() => "fixture",
 		() => preference,

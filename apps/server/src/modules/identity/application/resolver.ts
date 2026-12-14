@@ -2,8 +2,8 @@ import type {
 	IdMappingEdge,
 	OfflineMappingCandidate,
 	OfflineMappingResult,
-} from "../domain/model.js";
-import type { IdMappingStore } from "../ports.js";
+} from "../domain/mapping.js";
+import type { MappingLookup } from "../ports.js";
 
 function candidateKey(
 	id: string,
@@ -15,7 +15,7 @@ function candidateKey(
 
 export class IdMappingResolver {
 	constructor(
-		private readonly store: IdMappingStore,
+		private readonly store: MappingLookup,
 		private readonly bridgeProviders: ReadonlySet<string>,
 	) {}
 

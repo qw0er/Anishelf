@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { workKey } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
+import type { ReferenceRegistry } from "../../../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import type {
 	CachedMetadata,
@@ -19,7 +20,6 @@ import {
 import { projectDetails, projectSummary } from "../domain/projection.js";
 import type * as Source from "../domain/source-model.js";
 import type { MetadataStore, SourceMetadataApi } from "../ports.js";
-import type { MetadataIdentities } from "./identities.js";
 import { metadataStorage } from "./operations.js";
 import { projectEnvelope, projectPage } from "./results.js";
 
@@ -37,7 +37,7 @@ export class MetadataSnapshots {
 			"get" | "save" | "touch" | "prune" | "current"
 		>,
 		private readonly identities: Pick<
-			MetadataIdentities,
+			ReferenceRegistry,
 			"referenceForExternal"
 		>,
 		private readonly logger?: Logger,

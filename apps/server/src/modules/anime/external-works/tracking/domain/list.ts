@@ -11,7 +11,7 @@ export interface TrackingListEntry {
 	status: ViewingStatus;
 	updatedAt: number | null;
 	titles: string[];
-	titleVariants?: import("../../metadata/public.js").MetadataTitle[];
+	titleVariants?: import("../../../../identity/public.js").IdentityTitle[];
 	format: string | null;
 	year: number | null;
 	episodeCount: number | null;

@@ -3,6 +3,41 @@ const implementation = `${modulePath}(?:(?:application|infrastructure|http)(?:/|
 module.exports = {
 	forbidden: [
 		{
+			name: "identity-independent-of-business-peers",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/identity/" },
+			to: {
+				path: "^apps/server/src/(?:modules/(?!identity/)|app/|queries/|integrations/)",
+			},
+		},
+		{
+			name: "identity-inner-layers",
+			severity: "error",
+			from: {
+				path: "^apps/server/src/modules/identity/(?:domain/|application/|ports\\.ts$)",
+			},
+			to: {
+				path: "^apps/server/src/(?:modules/identity/(?:infrastructure/|(?:create|persistence)\\.ts$)|platform/|transport/)",
+			},
+		},
+		{
+			name: "identity-domain-is-independent",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/identity/domain/" },
+			to: { path: "^apps/server/src/modules/identity/(?!domain/)" },
+		},
+		{
+			name: "tracking-and-metadata-use-ports",
+			severity: "error",
+			from: {
+				path: "^apps/server/src/modules/anime/external-works/(tracking|metadata)/",
+			},
+			to: {
+				path: "^apps/server/src/modules/anime/external-works/(?!$1/)(?:tracking|metadata)/",
+			},
+		},
+
+		{
 			name: "composition-uses-factories",
 			severity: "error",
 			from: { path: "^apps/server/src/app/composition/" },
@@ -249,7 +284,7 @@ module.exports = {
 			name: "backend-module-entry-points",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/([^/]+)/(?!integration/|workflows/)([^/]+)/",
+				path: "^apps/server/src/modules/(?!identity/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/$1/(?!$2/)[^/]+/",

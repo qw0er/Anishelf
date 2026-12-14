@@ -1,4 +1,5 @@
 import type { Logger } from "pino";
+import type { ReferenceRegistry } from "../../../../identity/public.js";
 import type {
 	ReadOptions,
 	SearchRequest,
@@ -7,7 +8,6 @@ import type {
 import { projectSummary } from "../domain/projection.js";
 import type { SourceMetadataApi } from "../ports.js";
 import type { EnrichmentRequest } from "./enrichment.js";
-import type { MetadataIdentities } from "./identities.js";
 import type { MetadataNameEnrichment } from "./name-enrichment.js";
 import { projectEnvelope, projectPage } from "./results.js";
 import type { MetadataSnapshots } from "./snapshots.js";
@@ -15,7 +15,7 @@ export class MetadataSearch {
 	constructor(
 		private readonly source: Pick<SourceMetadataApi, "providers" | "search">,
 		private readonly identities: Pick<
-			MetadataIdentities,
+			ReferenceRegistry,
 			"referenceForExternal"
 		>,
 		private readonly snapshots: Pick<MetadataSnapshots, "save">,

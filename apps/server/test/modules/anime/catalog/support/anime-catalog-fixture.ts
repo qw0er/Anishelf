@@ -13,6 +13,7 @@ import { MetadataArtworkCache } from "../../../../../src/modules/anime/external-
 import type { MetadataProvider } from "../../../../../src/modules/anime/external-works/metadata/ports.js";
 import { createIdentificationMetadata } from "../../../../../src/modules/anime/integration/identification-metadata.js";
 import { createIdentificationModule } from "../../../../../src/modules/anime/workflows/create-identification.js";
+import { createIdentityModule } from "../../../../../src/modules/identity/create.js";
 import { LibraryIndex } from "../../../../../src/modules/resources/library/infrastructure/index.js";
 import { createLibraryModule } from "../../../../support/library.js";
 import { settingsStore } from "../../../../support/settings-store.js";
@@ -139,7 +140,11 @@ export async function fixture(
 	function makeCatalog() {
 		return new AnimeCatalogApplication({
 			store: database.catalog,
-			metadata: createPublicMetadata(metadata, database.metadata),
+			metadata: createPublicMetadata(
+				metadata,
+				database.metadata,
+				createIdentityModule(database.identity),
+			),
 			sources: library.sources,
 			logger,
 		});
@@ -192,7 +197,11 @@ export async function fixture(
 			return catalog;
 		},
 		get publicMetadata() {
-			return createPublicMetadata(metadata, database.metadata);
+			return createPublicMetadata(
+				metadata,
+				database.metadata,
+				createIdentityModule(database.identity),
+			);
 		},
 		get database() {
 			return database;
@@ -257,7 +266,11 @@ export async function enableAutomatic(f: Awaited<ReturnType<typeof fixture>>) {
 		sources: f.library.sources,
 		logger,
 		metadata: createIdentificationMetadata(
-			createPublicMetadata(f.metadata, f.database.metadata),
+			createPublicMetadata(
+				f.metadata,
+				f.database.metadata,
+				createIdentityModule(f.database.identity),
+			),
 		),
 		catalog: f.catalog,
 		onPublication: (...args) => f.catalog.publish(...args),

@@ -5,6 +5,7 @@ import {
 } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
+import type { IdentityReader } from "../../../identity/public.js";
 import type { PlaybackResumeTarget } from "../../../playback/public.js";
 import type {
 	AnimeCatalogApi,
@@ -12,7 +13,6 @@ import type {
 	WorkCard,
 } from "../../anime-catalog/public.js";
 import { isLocalCatalogUnavailable } from "../../catalog-availability.js";
-import type { MetadataIdentitiesApi } from "../../external-works/metadata/public.js";
 import {
 	type MetadataLibraryTitlesApi,
 	type MetadataTitle,
@@ -51,7 +51,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			schedule?: ScheduleReader;
 			bindings?: Pick<TrackingBindingsApi, "resolveSync" | "warm">;
 			logger: Logger;
-			identities?: MetadataIdentitiesApi;
+			identities?: IdentityReader;
 			titleDisplayPreference?: () => TitleDisplayPreference;
 			titles?: MetadataLibraryTitlesApi;
 		},

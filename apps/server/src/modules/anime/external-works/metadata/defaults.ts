@@ -16,8 +16,6 @@ export const metadataDefaults = {
 	emptyEpisodesFreshMs: 24 * 60 * 60 * 1000,
 	airingFreshMs: 6 * 60 * 60 * 1000,
 	relationsFreshMs: 7 * 24 * 60 * 60 * 1000,
-	nameEvidenceFreshMs: 24 * 60 * 60 * 1000,
-	nameEvidenceMaximumEntries: 500,
 	searchKeys: 1000,
 	snapshots: 2000,
 	maximumPending: 100,

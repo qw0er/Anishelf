@@ -1,26 +1,26 @@
 import type { Logger } from "pino";
-import { IdMappingResolver } from "./application/resolver.js";
 import { IdMappingSyncService } from "./application/sync.js";
 import { idMappingDefaults } from "./defaults.js";
 import {
 	parseAniBridgeMappings,
 	parseBangumiExtLinker,
 } from "./domain/parsers.js";
-import { IdMappingRepository } from "./infrastructure/repository.js";
 import type { IdMappingDatasetDefinition, IdMappingStore } from "./ports.js";
-import type { IdMappingApi } from "./public.js";
 
-export type { IdMappingStore };
-export { IdMappingRepository };
-
-export function createIdMappingModule(options: {
+export function createMappingAdapter(options: {
 	store: IdMappingStore;
-	bridgeProviders: readonly string[];
 	logger: Logger;
 	cacheReady?: boolean | undefined;
 	syncEnabled?: boolean | undefined;
 	fetch?: typeof fetch | undefined;
-}): IdMappingApi {
+}) {
+	if (options.cacheReady === false) {
+		options.logger.debug(
+			{ event: "id_mapping.cache_unavailable" },
+			"Offline mapping cache unavailable. Skipping dataset reads and synchronization.",
+		);
+		return { findEdges: () => [], close: async () => {} };
+	}
 	const datasets: readonly IdMappingDatasetDefinition[] = [
 		{
 			id: "anibridge-mappings",
@@ -34,10 +34,6 @@ export function createIdMappingModule(options: {
 		},
 	];
 
-	const resolver = new IdMappingResolver(
-		options.store,
-		new Set(["mal", "anidb", ...options.bridgeProviders]),
-	);
 	const sync = new IdMappingSyncService({
 		store: options.store,
 		datasets,
@@ -45,13 +41,12 @@ export function createIdMappingModule(options: {
 		...(options.fetch ? { fetch: options.fetch } : {}),
 	});
 
-	if (options.cacheReady !== false && options.syncEnabled !== false) {
+	if (options.syncEnabled !== false) {
 		sync.start();
 	}
 
 	return {
-		lookup: (source, targetProvider) => resolver.lookup(source, targetProvider),
-		syncNow: (datasetId) => sync.syncNow(datasetId),
+		findEdges: options.store.findEdges.bind(options.store),
 		close: () => sync.close(),
 	};
 }

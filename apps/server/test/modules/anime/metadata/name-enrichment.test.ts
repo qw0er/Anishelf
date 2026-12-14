@@ -3,7 +3,6 @@ import { EnrichmentCoordinator } from "../../../../src/modules/anime/external-wo
 import { MetadataEpisodes } from "../../../../src/modules/anime/external-works/metadata/application/episodes.js";
 import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
 import { createTitleReader } from "../../../../src/modules/anime/external-works/metadata/application/title-reader.js";
-import { WorkCorrespondenceService } from "../../../../src/modules/anime/external-works/metadata/application/work-correspondence.js";
 import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
 import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
 import type {
@@ -16,6 +15,8 @@ import type {
 	SourceMetadataApi,
 	SupplementPlan,
 } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import { WorkCorrespondenceService } from "../../../../src/modules/identity/application/work-correspondence.js";
+import { identityDefaults } from "../../../../src/modules/identity/defaults.js";
 
 const envelope = <T>(data: T): CachedMetadata<T> => ({
 	data,
@@ -206,7 +207,7 @@ test("verification expires and never promotes supplemental names to primary titl
 		kind: "alias",
 		language: "en",
 	});
-	await vi.advanceTimersByTimeAsync(metadataDefaults.nameEvidenceFreshMs - 1);
+	await vi.advanceTimersByTimeAsync(identityDefaults.nameEvidenceFreshMs - 1);
 	expect(f.names.cached(envelope(f.one)).data.titles).toContainEqual({
 		value: "Peer English",
 		searchKind: "english",

@@ -58,7 +58,7 @@ function snapshot(data = details(), id = "detail", fetchedAt = 100) {
 test("one current summary serves Catalog and every account without changing local revisions", () => {
 	const database = ApplicationDatabase.openMemory();
 	try {
-		const project = { id: database.metadata.identify(reference) };
+		const project = { id: database.identity.identify(reference) };
 		const initial = {
 			...details(),
 			titles: [
