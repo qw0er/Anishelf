@@ -15,6 +15,7 @@ import ThemeToggle from "../../shared/components/theme-toggle.js";
 import { buttonStyles } from "../../shared/components/ui/button.js";
 import { Tooltip } from "../../shared/components/ui/tooltip.js";
 
+import { useMediaQuery } from "../../shared/hooks/use-media-query.js";
 export default function AppHeader({
 	pending = false,
 	identificationEnabled = false,
@@ -38,7 +39,8 @@ export default function AppHeader({
 			active: pathname === "/history",
 		},
 	] as const;
-	const manageEntries = [
+	const compact = useMediaQuery("(width < 768px)");
+	const [subscription, review, files] = [
 		{
 			to: "/subscriptions",
 			label: t("acquisition.manager.title"),
@@ -62,6 +64,17 @@ export default function AppHeader({
 				pathname.startsWith(`${offlineCachePath}/`),
 		},
 	] as const;
+	const manageEntries = compact
+		? [
+				subscription,
+				{
+					to: "/manage",
+					label: t("app.manage"),
+					icon: ListChecks,
+					active: pathname === "/manage" || review.active || files.active,
+				},
+			]
+		: [subscription, review, files];
 	const settingsActive = pathname === "/settings";
 
 	return (
@@ -107,7 +120,7 @@ export default function AppHeader({
 								className={`${buttonStyles("ghost")} header-nav-link app-nav-item ${active ? "app-nav-active" : ""} ${index === 0 ? "app-nav-management" : ""}`}
 							>
 								<span className="header-nav-icon-slot">
-									{to === "/review" ? (
+									{to === "/review" || to === "/manage" ? (
 										<IdentificationIndicator enabled={identificationEnabled} />
 									) : (
 										<Icon

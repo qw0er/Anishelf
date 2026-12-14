@@ -433,3 +433,34 @@ test("a failed background file search preserves cached results and offers retry"
 	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 	await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });
+
+test("compact navigation groups file and review destinations under Manage", async () => {
+	const match = window.matchMedia.bind(window);
+	const spy = vi
+		.spyOn(window, "matchMedia")
+		.mockImplementation((query) =>
+			match(query === "(width < 768px)" ? "all" : query),
+		);
+	try {
+		renderApp("/manage");
+		const main = await screen.findByRole("heading", { name: "Manage" });
+		const page = within(main.closest("main") as HTMLElement);
+		const nav = within(
+			screen.getByRole("navigation", { name: "Primary navigation" }),
+		);
+		const manage = nav.getByRole("link", { name: "Manage" });
+		expect(manage.getAttribute("aria-current")).toBe("page");
+		expect(nav.queryByRole("link", { name: "Files" })).toBeNull();
+		expect(main.parentElement?.querySelector('a[href="/review"]')).toBeTruthy();
+		expect(main.parentElement?.querySelectorAll("a")).toHaveLength(3);
+		fireEvent.click(page.getByRole("link", { name: "Files" }));
+		await waitFor(() =>
+			expect(
+				screen.getByRole("main").querySelector("h1")?.textContent,
+			).not.toBe("Manage"),
+		);
+		expect(manage.getAttribute("aria-current")).toBe("page");
+	} finally {
+		spy.mockRestore();
+	}
+});

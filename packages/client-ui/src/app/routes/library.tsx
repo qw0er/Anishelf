@@ -15,6 +15,7 @@ import RouteError, { RouteRecovery } from "./errors.js";
 import { AnimeDetailPage } from "./pages/anime-detail-page.js";
 import { AnimeLibraryPage } from "./pages/anime-library-page.js";
 import { DirectoryPage } from "./pages/directory-page.js";
+import { ManagePage } from "./pages/manage-page.js";
 import { NotFoundPage } from "./pages/not-found-page.js";
 import { PlayerPage } from "./pages/player-page.js";
 import { SettingsPage } from "./pages/settings-page.js";
@@ -63,6 +64,7 @@ export function createLibraryRoute({
 		errorElement: <RouteError kind="page" />,
 		hydrateFallbackElement: <InitialLoading />,
 		children: [
+			{ path: "manage", element: <ManagePage offlineCache={offlineCache} /> },
 			{ path: "subscriptions", element: <SubscriptionsPage /> },
 			{ path: "review", element: <ReviewPage /> },
 			{
