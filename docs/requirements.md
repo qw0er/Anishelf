@@ -120,6 +120,11 @@ connected tracking list (currently watching) that have announced or upcoming air
 information, and handle unconnected tracking accounts or empty watching lists with
 clear guidance.
 
+Cover 14 local calendar days including today, ending just before midnight on
+day 15. Include every announced episode in that window. Query supported sources
+in batches across active works, retaining next-episode summaries as a fallback
+while loading or when a batch fails. Never extrapolate a weekly release pattern.
+
 Present upcoming broadcasts in chronological order, grouped by local calendar day
 (such as Today, Tomorrow and subsequent dates) with explicit time-zone context.
 Each entry shows enough information to scan and act on: artwork, the work's

@@ -3,6 +3,8 @@
 		"justNow": "just now"
 	},
 	"schedule": {
+		"window": "Next 14 days",
+		"partial": "Could not refresh the full schedule. Available times may be incomplete.",
 		"unavailable": "Schedule unavailable",
 		"emptyTitle": "No upcoming broadcasts",
 		"refresh": "Refresh schedule",

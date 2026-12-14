@@ -3,6 +3,8 @@
 		"justNow": "刚刚"
 	},
 	"schedule": {
+		"window": "未来 14 天",
+		"partial": "完整时间表刷新失败，当前放送安排可能不全。",
 		"unavailable": "暂时无法显示时间表",
 		"emptyTitle": "暂无放送安排",
 		"refresh": "刷新放送时间表",

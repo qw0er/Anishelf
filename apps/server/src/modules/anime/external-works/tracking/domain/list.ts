@@ -24,6 +24,8 @@ export interface TrackingListCache {
 	entries: TrackingListEntry[];
 }
 export interface TrackingListSnapshot {
+	/** Local reads have no stable fetch timestamp. Advance only on explicit refresh. */
+	refreshRevision?: number;
 	accountId: string | null;
 	generation: string;
 	provider: TrackingProviderDescriptor;

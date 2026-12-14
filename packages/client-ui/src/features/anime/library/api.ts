@@ -3,6 +3,8 @@ import type { AnimeLibraryResponse } from "../../../shared/api/contracts.js";
 
 export interface LibraryFilters {
 	schedule?: "true";
+	scheduleStart?: string;
+	scheduleEnd?: string;
 	scope?: "local" | "all";
 	viewingStatus?:
 		| "all"

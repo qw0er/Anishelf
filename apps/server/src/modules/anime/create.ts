@@ -42,6 +42,7 @@ export async function createAnimeModule(options: {
 			? { resume: { latest: options.latestResume, source: catalog.source } }
 			: {}),
 		lists: tracking,
+		schedule: externalWorks.schedule,
 		bindings,
 		titleDisplayPreference,
 		logger,

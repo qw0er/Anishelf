@@ -17,7 +17,7 @@ import { Card, CardContent } from "../../../../shared/components/ui/card.js";
 import { LoadingState } from "../../../../shared/components/ui/loading-state.js";
 import { RefreshButton } from "../../../../shared/components/ui/refresh-button.js";
 import { animePlayerPath } from "../../../../shared/navigation.js";
-import { type Broadcast, scheduleDays } from "../schedule.js";
+import { type Broadcast, scheduleDays, scheduleWindow } from "../schedule.js";
 import { useLibraryData } from "../use-library-data.js";
 
 function BroadcastList({
@@ -62,7 +62,7 @@ function BroadcastList({
 				}
 				return (
 					<li
-						key={work.id}
+						key={`${work.id}:${episode}`}
 						className="flex items-center gap-2 transition-colors hover:bg-accent/40"
 					>
 						<Link
@@ -133,6 +133,7 @@ export function SchedulePage() {
 			sort: "title",
 			viewingStatus: "watching",
 			schedule: "true",
+			...scheduleWindow(now),
 			page: 1,
 		},
 		true,
@@ -160,11 +161,16 @@ export function SchedulePage() {
 	const local = account && !account.provider.capabilities.supportsRefresh;
 	const reconnect = account?.state === "authorization-required";
 	const connected = Boolean(trackingScopeId(account));
-	const unsupported = account && !local && account.provider.key !== "anilist";
-	const busy = isFetching || refresh.isPending || Boolean(snapshot?.refreshing);
+	const unsupported = data?.scheduleSupported === false && !local;
+	const busy =
+		data?.scheduleRefreshing ||
+		isFetching ||
+		refresh.isPending ||
+		Boolean(snapshot?.refreshing);
 	function retry() {
 		if (accountError) void retryAccount();
-		else if (error || local || !connected) void refetch();
+		else if (error || (local && !data?.scheduleSupported) || !connected)
+			void refetch();
 		else refresh.mutate();
 	}
 	function placeholder() {
@@ -198,7 +204,10 @@ export function SchedulePage() {
 			if (failure)
 				return <LoadFailure message={t("schedule.failed")} {...failure} />;
 		}
-		if (failed && snapshot?.fetchedAt == null)
+		if (
+			(failed && snapshot?.fetchedAt == null) ||
+			(data?.scheduleFailed && !data.scheduleRefreshing)
+		)
 			return (
 				<LoadFailure
 					message={t("schedule.failed")}
@@ -206,7 +215,11 @@ export function SchedulePage() {
 					retryState={busy ? "retrying" : undefined}
 				/>
 			);
-		if (!snapshot || (snapshot.refreshing && snapshot.fetchedAt == null))
+		if (
+			data?.scheduleRefreshing ||
+			!snapshot ||
+			(snapshot.refreshing && snapshot.fetchedAt == null)
+		)
 			return <LoadingState label={t("schedule.loading")} />;
 		return (
 			<EmptyState
@@ -232,9 +245,23 @@ export function SchedulePage() {
 				title={t("schedule.title")}
 				description={
 					<>
+						<span>{t("schedule.window")}</span> ·{" "}
 						<span>{date.resolvedOptions().timeZone}</span>
 						{account && connected && <span> · {account.provider.name}</span>}
-						{local && <span className="block">{t("schedule.local")}</span>}
+						{data?.scheduleRefreshing &&
+							Boolean(days.size || pending.length) && (
+								<span role="status"> · {t("schedule.loading")}</span>
+							)}
+						{data?.scheduleFailed && Boolean(days.size || pending.length) && (
+							<span role="status" className="block">
+								{t("schedule.partial")}
+								{data.scheduleFetchedAt &&
+									` · ${new Date(data.scheduleFetchedAt).toLocaleString(i18n.language)}`}
+							</span>
+						)}
+						{local && !data?.scheduleSupported && (
+							<span className="block">{t("schedule.local")}</span>
+						)}
 						{stale && snapshot?.fetchedAt != null && (
 							<span className="block" role="status">
 								{t("schedule.stale")} ·{" "}

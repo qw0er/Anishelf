@@ -7,6 +7,12 @@ import type { TrackingProvider } from "./tracking/ports.js";
 /** Self-contained external anime database source bundle. */
 export interface ExternalWorkSource {
 	readonly key: string;
+	schedule?(
+		keys: readonly string[],
+		start: number,
+		end: number,
+		signal: AbortSignal,
+	): Promise<{ mediaId: string; episode: number; airingAt: number }[]>;
 	/** Allow this identity namespace as an intermediate hop in offline mappings. */
 	readonly mappingBridge?: boolean;
 	readonly metadata?: {

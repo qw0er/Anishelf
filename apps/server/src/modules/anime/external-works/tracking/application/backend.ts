@@ -52,6 +52,7 @@ export class CloudTrackingBackend implements TrackingBackend {
 }
 
 export class LocalTrackingBackend implements TrackingBackend {
+	private refreshRevision = 0;
 	constructor(
 		private readonly access: TrackingListAccess,
 		private readonly entries: LocalTrackingStore,
@@ -70,12 +71,15 @@ export class LocalTrackingBackend implements TrackingBackend {
 			stale: false,
 			refreshing: false,
 			error: null,
+			refreshRevision: this.refreshRevision,
 			entries: this.entries.list(),
 		};
 	}
 
 	async refreshList(generation?: string) {
-		return this.list(generation);
+		const snapshot = this.list(generation);
+		this.refreshRevision++;
+		return { ...snapshot, refreshRevision: this.refreshRevision };
 	}
 	admit(operation: TrackingOperation) {
 		if (operation.state !== "pending") {

@@ -16,7 +16,7 @@ export interface AniListClient {
 		options: AniListRequestOptions,
 	): Promise<unknown>;
 }
-function fixture(client: AniListClient): SdkClient {
+export function fixture(client: AniListClient): SdkClient {
 	return {
 		async execute(options, operation) {
 			let failure: { error: unknown } | undefined;

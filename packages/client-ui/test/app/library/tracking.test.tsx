@@ -438,3 +438,62 @@ test("schedule with no announced broadcasts offers the library inside its empty 
 	).toBe("/");
 	expect(screen.getByRole("button", { name: "Refresh schedule" })).toBeTruthy();
 });
+
+test("schedule includes repeated broadcasts through day fourteen and excludes the following midnight", async () => {
+	const fallback = requiredFetch(fetcher.getMockImplementation());
+	const now = Date.now();
+	const start = new Date(now);
+	start.setHours(0, 0, 0, 0);
+	const end = new Date(start);
+	end.setDate(end.getDate() + 14);
+	const episode = (episode: number, airingAt: number) => ({
+		episode,
+		airingAt,
+		fetchedAt: now,
+		nextPlayback: null,
+	});
+	const account = {
+		provider: trackingProvider,
+		generation: "fixture",
+		state: "connected",
+		account: { id: "anilist:7" },
+	};
+	fetcher.mockImplementation(async (input, init) => {
+		const path = String(input);
+		if (path === "/api/tracking/account") return json(account);
+		if (path.startsWith("/api/anime/library?")) {
+			const params = new URL(path, "http://localhost").searchParams;
+			expect(params.get("scheduleStart")).toBe(String(start.getTime()));
+			expect(params.get("scheduleEnd")).toBe(String(end.getTime()));
+			return json({
+				items: [
+					{
+						...animeFixture().work,
+						localWorkId: "local",
+						broadcasts: [
+							episode(9, end.getTime()),
+							episode(8, end.getTime() - 1000),
+							episode(7, now + 86400000),
+						],
+					},
+				],
+				total: 1,
+				perPage: 50,
+				tracking: {
+					...account,
+					accountId: account.account.id,
+					fetchedAt: now,
+					stale: false,
+					refreshing: false,
+					error: null,
+				},
+			});
+		}
+		return fallback(input, init);
+	});
+	renderApp("/schedule");
+	await screen.findByText("Episode 7");
+	expect(screen.getByText("Episode 8")).toBeTruthy();
+	expect(screen.queryByText("Episode 9")).toBeNull();
+	expect(screen.getAllByText("Frieren")).toHaveLength(2);
+});

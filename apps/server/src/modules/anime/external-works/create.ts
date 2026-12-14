@@ -107,6 +107,21 @@ export async function createExternalWorks(options: {
 	const quiesce = () => (stopped ??= tracking.close());
 	return {
 		quiesce,
+		schedule: {
+			supports: (key: string) =>
+				sources.some((source) => source.key === key && source.schedule),
+			async batch(
+				key: string,
+				ids: readonly string[],
+				start: number,
+				end: number,
+			) {
+				const source = sources.find((source) => source.key === key);
+				if (!source?.schedule)
+					throw new Error("Schedule provider unavailable.");
+				return source.schedule(ids, start, end, tracking.accountSignal());
+			},
+		},
 		metadataKeys,
 		defaultSearchProvider,
 		createViewing: (catalog: Pick<AnimeCatalogApi, "fileReviews">) =>

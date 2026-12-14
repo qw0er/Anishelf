@@ -1114,3 +1114,81 @@ test("schedule projects the batched next broadcast and matches the exact local e
 	});
 	expect((await f.app.list()).items[0]?.nextPlayback?.fileId).toBe("file4");
 });
+
+test("two-week schedule shares one batch across library pages, maps playback and retains the last good batch", async () => {
+	const { snapshot, index, cards } = projection();
+	const start = new Date().setHours(0, 0, 0, 0);
+	const end = start + 14 * 86400000;
+	const query = {
+		schedule: "true",
+		scheduleStart: String(start),
+		scheduleEnd: String(end),
+		scope: "all",
+		viewingStatus: "watching",
+		sort: "title",
+		perPage: 1,
+	} as const;
+	snapshot.entries = [
+		{
+			...item(),
+			nextAiringEpisode: { episode: 4, airingAt: start + 86400000 },
+		},
+		{ ...item(2), status: "rewatching" },
+		{ ...item(3), status: "paused" },
+	];
+	const work = index.items[0];
+	if (!work) throw new Error("Missing work");
+	cards.mockResolvedValue([
+		{
+			...work,
+			displayTitle: work.providerTitle,
+			hasCover: false,
+			coverVersion: null,
+			metadataStale: false,
+			availableEpisodes: 1,
+			availableRegularEpisodes: 1,
+			availableEpisodeTargets: [target(5, ["file5", "v5"])],
+		},
+	]);
+	const batch = vi
+		.fn()
+		.mockResolvedValueOnce([
+			{ mediaId: item().mediaId, episode: 4, airingAt: start + 86400000 },
+			{ mediaId: item().mediaId, episode: 5, airingAt: start + 8 * 86400000 },
+		])
+		.mockRejectedValueOnce(new Error("offline"));
+	const app = new AnimeLibraryQueries({
+		catalog: { index: async () => index, cards },
+		identities: fixtureIdentities("anilist"),
+		logger: pino({ enabled: false }),
+		lists: { list: () => snapshot, refreshList: async () => snapshot },
+		schedule: { supports: (key) => key === "anilist", batch },
+	});
+	expect((await app.list()).scheduleRefreshing).toBeUndefined();
+	expect(batch).not.toHaveBeenCalled();
+	const initial = await app.list(query);
+	expect(initial.scheduleRefreshing).toBe(true);
+	expect(initial.items[0]?.airing?.episode).toBe(4);
+	await app.list({ ...query, page: 2 });
+	const full = await app.list(query);
+	expect(batch).toHaveBeenCalledTimes(1);
+	expect(batch).toHaveBeenCalledWith(
+		"anilist",
+		[item().mediaId, item(2).mediaId],
+		start,
+		end,
+	);
+	expect(full.items[0]?.broadcasts).toMatchObject([
+		{ episode: 4, nextPlayback: null },
+		{ episode: 5, nextPlayback: { fileId: "file5" } },
+	]);
+	snapshot.fetchedAt = 2000;
+	expect((await app.list(query)).scheduleRefreshing).toBe(true);
+	const failed = await app.list(query);
+	expect(failed.scheduleFailed).toBe(true);
+	expect(failed.items[0]?.broadcasts).toEqual(full.items[0]?.broadcasts);
+	expect(batch).toHaveBeenCalledTimes(2);
+	await expect(
+		app.list({ ...query, scheduleEnd: String(end + 86400000) }),
+	).rejects.toThrow("Invalid schedule window");
+});

@@ -81,6 +81,7 @@ export const animeLibraryQuery = (
 		gcTime: 15 * 60_000,
 		refetchOnWindowFocus: true,
 		refetchInterval: (query) =>
+			query.state.data?.scheduleRefreshing ||
 			query.state.data?.tracking?.refreshing ||
 			query.state.data?.titlesRefreshing
 				? 1500
