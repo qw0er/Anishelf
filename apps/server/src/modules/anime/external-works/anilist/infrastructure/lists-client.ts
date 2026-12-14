@@ -33,6 +33,15 @@ const entry = Type.Object({
 		startDate: Type.Object({ year: integer }),
 		seasonYear: integer,
 		episodes: integer,
+		nextAiringEpisode: Type.Optional(
+			Type.Union([
+				Type.Null(),
+				Type.Object({
+					episode: Type.Integer({ minimum: 1 }),
+					airingAt: Type.Integer({ minimum: 1, maximum: 8640000000000 }),
+				}),
+			]),
+		),
 		coverImage: Type.Object({ large: text }),
 	}),
 });
@@ -42,7 +51,7 @@ const chunk = Type.Object({
 		lists: Type.Array(Type.Object({ entries: Type.Array(entry) })),
 	}),
 });
-const query = `query AccountAnimeLists($userId: Int!, $chunk: Int!) { MediaListCollection(userId: $userId, type: ANIME, chunk: $chunk, perChunk: 100, sort: MEDIA_ID) { hasNextChunk lists { entries { id userId mediaId progress status updatedAt media { id type title { romaji english native } synonyms format startDate { year } seasonYear episodes coverImage { large } } } } } }`;
+const query = `query AccountAnimeLists($userId: Int!, $chunk: Int!) { MediaListCollection(userId: $userId, type: ANIME, chunk: $chunk, perChunk: 100, sort: MEDIA_ID) { hasNextChunk lists { entries { id userId mediaId progress status updatedAt media { id type title { romaji english native } synonyms format startDate { year } seasonYear episodes coverImage { large } nextAiringEpisode { episode airingAt } } } } } }`;
 function invalid(): never {
 	throw new AniListError({
 		code: "invalid-response",
@@ -106,6 +115,14 @@ export class AniListListsClient implements AniListListsApi {
 						format: value.media.format,
 						year: value.media.startDate.year ?? value.media.seasonYear,
 						episodeCount: value.media.episodes,
+						...(value.media.nextAiringEpisode
+							? {
+									nextAiringEpisode: {
+										episode: value.media.nextAiringEpisode.episode,
+										airingAt: value.media.nextAiringEpisode.airingAt * 1000,
+									},
+								}
+							: {}),
 						coverUrl: cover(value.media.coverImage.large),
 					};
 					const previous = entries.get(item.mediaId);

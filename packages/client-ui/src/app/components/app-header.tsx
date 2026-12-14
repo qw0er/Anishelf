@@ -1,5 +1,6 @@
 import { offlineCachePath } from "@anishelf/contracts/offline-cache";
 import {
+	CalendarDays,
 	FolderOpen,
 	History,
 	Library,
@@ -24,19 +25,30 @@ export default function AppHeader({
 	identificationEnabled?: boolean;
 }) {
 	const { t } = useTranslation();
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
+	const scheduleActive =
+		pathname === "/schedule" ||
+		(pathname.startsWith("/anime/") &&
+			new URLSearchParams(search).get("library") === "/schedule");
 	const browseEntries = [
 		{
 			to: "/",
 			label: t("app.library"),
 			icon: Library,
-			active: pathname === "/" || pathname.startsWith("/anime/"),
+			active:
+				!scheduleActive && (pathname === "/" || pathname.startsWith("/anime/")),
 		},
 		{
 			to: "/history",
 			label: t("app.history"),
 			icon: History,
 			active: pathname === "/history",
+		},
+		{
+			to: "/schedule",
+			label: t("schedule.tab"),
+			icon: CalendarDays,
+			active: scheduleActive,
 		},
 	] as const;
 	const compact = useMediaQuery("(width < 768px)");
@@ -66,12 +78,15 @@ export default function AppHeader({
 	] as const;
 	const manageEntries = compact
 		? [
-				subscription,
 				{
 					to: "/manage",
 					label: t("app.manage"),
 					icon: ListChecks,
-					active: pathname === "/manage" || review.active || files.active,
+					active:
+						pathname === "/manage" ||
+						subscription.active ||
+						review.active ||
+						files.active,
 				},
 			]
 		: [subscription, review, files];

@@ -2,6 +2,25 @@
 	"time": {
 		"justNow": "刚刚"
 	},
+	"schedule": {
+		"tab": "时间表",
+		"title": "放送时间表",
+		"back": "返回时间表",
+		"today": "今天",
+		"tomorrow": "明天",
+		"episode": "第 {{episode}} 集",
+		"progress": "已看 {{count}} 集",
+		"empty": "暂无已公布的放送时间。",
+		"watching": "将作品添加到「在看」后，即可在这里查看放送时间。",
+		"connect": "连接追踪账号后即可查看放送时间。",
+		"unsupported": "{{provider}} 的追踪列表不提供精确放送时间。",
+		"local": "本地追踪使用已缓存的元数据，放送时间可能有变。",
+		"pending": "已过计划时间，待确认",
+		"stale": "缓存时间表 · 放送时间可能有变",
+		"failed": "无法加载放送时间表。",
+		"play": "播放《{{title}}》第 {{episode}} 集",
+		"loading": "正在加载时间表…"
+	},
 	"app": {
 		"name": "Anishelf",
 		"library": "媒体库",

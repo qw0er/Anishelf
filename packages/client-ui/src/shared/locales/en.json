@@ -2,6 +2,25 @@
 	"time": {
 		"justNow": "just now"
 	},
+	"schedule": {
+		"tab": "Schedule",
+		"title": "Airing schedule",
+		"back": "Back to schedule",
+		"today": "Today",
+		"tomorrow": "Tomorrow",
+		"episode": "Episode {{episode}}",
+		"progress": "{{count}} watched",
+		"empty": "No broadcasts announced yet.",
+		"watching": "Add a show to Watching to see upcoming episodes.",
+		"connect": "Connect a tracking account to see your schedule.",
+		"unsupported": "{{provider}} does not supply exact broadcast times in its tracking list.",
+		"local": "Local tracking uses cached metadata. Times may be outdated.",
+		"pending": "Awaiting confirmation",
+		"stale": "Cached schedule · Times may have changed",
+		"failed": "Could not load the schedule.",
+		"play": "Play episode {{episode}} of {{title}}",
+		"loading": "Loading schedule…"
+	},
 	"app": {
 		"name": "Anishelf",
 		"library": "Library",

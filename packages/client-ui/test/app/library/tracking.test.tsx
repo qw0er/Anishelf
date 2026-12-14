@@ -311,3 +311,75 @@ test("Library filters allow All works before local setup and disable viewing sta
 	);
 	await screen.findByText(/No associated anime yet/);
 });
+
+test("schedule groups local days, separates unconfirmed times and keeps the schedule return path", async () => {
+	const fallback = requiredFetch(fetcher.getMockImplementation());
+	const now = Date.now();
+	const tomorrow = new Date(now);
+	tomorrow.setDate(tomorrow.getDate() + 1);
+	tomorrow.setHours(0, 0, 0, 0);
+	const at = tomorrow.getTime();
+	const work = animeFixture().work;
+	function broadcast(id: string, airingAt: number, fetchedAt = now) {
+		return {
+			...work,
+			id,
+			displayTitle: id,
+			localWorkId: id,
+			airing: { episode: 7, airingAt, fetchedAt },
+			viewing: { progress: 3, status: "watching" },
+		};
+	}
+	fetcher.mockImplementation(async (input, init) => {
+		const path = String(input);
+		if (path === "/api/tracking/account")
+			return json({
+				provider: trackingProvider,
+				account: { id: "anilist:7" },
+				generation: "fixture",
+				state: "connected",
+			});
+		if (path.startsWith("/api/anime/library?")) {
+			const params = new URL(path, "http://localhost").searchParams;
+			expect(params.get("schedule")).toBe("true");
+			expect(params.get("viewingStatus")).toBe("watching");
+			return json({
+				items: [
+					broadcast("Later", at + 3600000),
+					broadcast("Midnight", at),
+					broadcast("Expired", now - 3000, now - 6000),
+					broadcast("Aired", now - 5000),
+					broadcast("Next day", at + 36 * 3600000),
+				],
+				total: 5,
+				perPage: 50,
+				tracking: {
+					accountId: "anilist:7",
+					provider: trackingProvider,
+					generation: "fixture",
+					fetchedAt: now,
+					stale: true,
+					refreshing: false,
+					error: { code: "unavailable", retryAt: null },
+				},
+			});
+		}
+		return fallback(input, init);
+	});
+	renderApp("/schedule");
+	await screen.findByText("Midnight");
+	expect(screen.getByText(/Tomorrow/)).toBeTruthy();
+	expect(
+		screen.getByText(Intl.DateTimeFormat().resolvedOptions().timeZone),
+	).toBeTruthy();
+	expect(screen.getByText(/Cached schedule/)).toBeTruthy();
+	expect(screen.getByText(/Awaiting confirmation/)).toBeTruthy();
+	expect(screen.queryByText("Aired")).toBeNull();
+	const main = within(screen.getByRole("main"));
+	expect(main.getAllByRole("list")).toHaveLength(3);
+	expect(main.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
+		["Midnight", "Later", "Next%20day", "Expired"].map(
+			(id) => `/anime/${id}?library=%2Fschedule`,
+		),
+	);
+});

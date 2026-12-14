@@ -80,7 +80,11 @@ export function AnimeDetail({
 						to={libraryReturnPath(params.get("library"))}
 						className={buttonStyles("outline")}
 					>
-						{t("anime.back")}
+						{t(
+							params.get("library") === "/schedule"
+								? "schedule.back"
+								: "anime.back",
+						)}
 					</Link>
 				</LoadFailure>
 			</section>
@@ -92,7 +96,11 @@ export function AnimeDetail({
 						className={buttonStyles("outline")}
 					>
 						<ArrowLeft size={16} aria-hidden="true" />
-						{t("anime.back")}
+						{t(
+							params.get("library") === "/schedule"
+								? "schedule.back"
+								: "anime.back",
+						)}
 					</Link>
 				</div>
 				<div role="status" aria-label={t("anime.loading")}>
@@ -262,7 +270,11 @@ function LocalWorkDetail({
 							preventScrollReset
 						>
 							<ArrowLeft aria-hidden="true" />
-							{t("anime.back")}
+							{t(
+								params.get("library") === "/schedule"
+									? "schedule.back"
+									: "anime.back",
+							)}
 						</Link>
 						<Button
 							variant={data.bannerUrl ? "ghost" : "outline"}

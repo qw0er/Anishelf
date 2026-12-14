@@ -9,8 +9,9 @@ export function filePath(id: string, directoryId: string): string {
 	return `/files/${encodeURIComponent(id)}?${query}`;
 }
 
-/** Only the local poster wall can be supplied as a return destination. */
+/** Only the schedule and the local poster wall can be supplied as a return destination. */
 export function libraryReturnPath(value: string | null): string {
+	if (value === "/schedule") return value;
 	if (!value || !/^\/(?:\?[^#]*)?$/.test(value)) return "/";
 	return value;
 }

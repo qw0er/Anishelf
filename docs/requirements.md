@@ -79,7 +79,7 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
 | M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
-| M11 | View upcoming broadcast schedule across currently watching anime | Not started | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
+| M11 | View upcoming broadcast schedule across currently watching anime | In progress | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
 | M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
 | M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
 | M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService` for W13, pending M13 consumers | 3.1.0 |

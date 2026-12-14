@@ -73,7 +73,7 @@ export function TrackedAnimeDetail({
 							className={buttonStyles("outline")}
 							to={libraryReturnPath(library)}
 						>
-							{t("anime.back")}
+							{t(library === "/schedule" ? "schedule.back" : "anime.back")}
 						</Link>
 					</LoadFailure>
 				) : (
@@ -225,7 +225,7 @@ function TrackedDetail({
 								state={{ focusWork: mediaId }}
 							>
 								<ArrowLeft aria-hidden="true" />
-								{t("anime.back")}
+								{t(library === "/schedule" ? "schedule.back" : "anime.back")}
 							</Link>
 						}
 						subscription={renderSubscription?.(
@@ -294,7 +294,7 @@ function TrackedDetail({
 							state={{ focusWork: mediaId }}
 						>
 							<ArrowLeft aria-hidden="true" />
-							{t("anime.back")}
+							{t(library === "/schedule" ? "schedule.back" : "anime.back")}
 						</Link>
 					</div>
 					<p className="surface-low px-4 py-3 text-sm text-muted-foreground">

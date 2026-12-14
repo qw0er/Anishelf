@@ -81,6 +81,7 @@ type AniListViewingStatus =
 	| "DROPPED"
 	| "REPEATING";
 export interface AniListListEntry {
+	nextAiringEpisode?: { episode: number; airingAt: number };
 	id: number;
 	mediaId: number;
 	progress: number;

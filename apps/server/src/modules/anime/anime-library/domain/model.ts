@@ -10,6 +10,7 @@ import type {
 export interface AnimeLibraryQuery extends Omit<CatalogQuery, "sort"> {
 	sort?: "title" | "recent" | "updated" | "unwatched";
 	scope?: "local" | "all";
+	schedule?: "true";
 	includeTracking?: boolean;
 	viewingStatus?: ViewingStatus | "untracked";
 }
@@ -29,6 +30,7 @@ export interface LibraryResumeTarget {
 	positionMs: number;
 }
 export interface LibraryCard {
+	airing?: { episode: number; airingAt: number; fetchedAt: number };
 	viewingAvailability: "unknown" | "unsupported" | "tracked" | "untracked";
 	availableUnwatchedEpisodes?: number | null;
 	nextPlayback: LibraryPlaybackTarget | null;

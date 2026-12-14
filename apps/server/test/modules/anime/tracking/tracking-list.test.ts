@@ -1067,3 +1067,50 @@ test("Tracking-only posters read supplemental Chinese titles from the current pr
 		database.close();
 	}
 });
+
+test("schedule projects the batched next broadcast and matches the exact local episode", async () => {
+	const entry = raw();
+	const request = vi.fn().mockResolvedValue(
+		chunk([
+			{
+				...entry,
+				media: {
+					...entry.media,
+					nextAiringEpisode: { episode: 7, airingAt: 1800000000 },
+				},
+			},
+		]),
+	);
+	const provider = new AniListListProvider(new AniListListsClient({ request }));
+	const f = projection();
+	f.snapshot.entries = await provider.read(lease, lease.signal);
+	expect(request.mock.calls[0]?.[0]).toContain("nextAiringEpisode");
+	const indexed = f.index.items[0];
+	if (!indexed) throw new Error("Missing work");
+	f.cards.mockResolvedValue([
+		{
+			...indexed,
+			displayTitle: indexed.providerTitle,
+			hasCover: false,
+			coverVersion: null,
+			metadataStale: false,
+			availableEpisodes: 2,
+			availableRegularEpisodes: 2,
+			availableEpisodeTargets: [
+				target(4, ["file4", "v4"]),
+				target(7, ["file7", "v7"]),
+			],
+		},
+	]);
+	const result = await f.app.list({
+		schedule: "true",
+		viewingStatus: "watching",
+		scope: "all",
+		sort: "title",
+	});
+	expect(result.items[0]).toMatchObject({
+		airing: { episode: 7, airingAt: 1800000000000, fetchedAt: 1000 },
+		nextPlayback: { fileId: "file7" },
+	});
+	expect((await f.app.list()).items[0]?.nextPlayback?.fileId).toBe("file4");
+});

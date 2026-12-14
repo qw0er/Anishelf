@@ -23,6 +23,15 @@ export class LocalTrackingRepository implements LocalTrackingStore {
 				if (title && !titles.includes(title)) titles.push(title);
 				return {
 					...viewing,
+					...(work?.nextAiringEpisode && work.nextAiringAt
+						? {
+								nextAiringEpisode: {
+									episode: work.nextAiringEpisode,
+									airingAt: work.nextAiringAt,
+								},
+								airingFetchedAt: work.fetchedAt,
+							}
+						: {}),
 					id: workKey,
 					mediaId: workKey,
 					titles,

@@ -5,7 +5,11 @@ import {
 	SubscriptionsPage,
 	WorkDownloadAction,
 } from "../../features/acquisition/ui.js";
-import { ReviewPage, TrackedAnimeDetail } from "../../features/anime/ui.js";
+import {
+	ReviewPage,
+	SchedulePage,
+	TrackedAnimeDetail,
+} from "../../features/anime/ui.js";
 import { HistoryPage } from "../../features/playback/ui.js";
 import App from "../App.js";
 import { FilesLayout, PreparedMediaRoute } from "../components/files-layout.js";
@@ -64,6 +68,7 @@ export function createLibraryRoute({
 		errorElement: <RouteError kind="page" />,
 		hydrateFallbackElement: <InitialLoading />,
 		children: [
+			{ path: "schedule", element: <SchedulePage /> },
 			{ path: "manage", element: <ManagePage offlineCache={offlineCache} /> },
 			{ path: "subscriptions", element: <SubscriptionsPage /> },
 			{ path: "review", element: <ReviewPage /> },

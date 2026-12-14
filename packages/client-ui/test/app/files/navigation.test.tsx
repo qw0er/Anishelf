@@ -452,7 +452,14 @@ test("compact navigation groups file and review destinations under Manage", asyn
 		expect(manage.getAttribute("aria-current")).toBe("page");
 		expect(nav.queryByRole("link", { name: "Files" })).toBeNull();
 		expect(main.parentElement?.querySelector('a[href="/review"]')).toBeTruthy();
-		expect(main.parentElement?.querySelectorAll("a")).toHaveLength(3);
+		expect(
+			nav.getByRole("link", { name: "Schedule" }).getAttribute("href"),
+		).toBe("/schedule");
+		expect(nav.queryByRole("link", { name: "Subscriptions" })).toBeNull();
+		expect(
+			main.parentElement?.querySelector('a[href="/subscriptions"]'),
+		).toBeTruthy();
+		expect(main.parentElement?.querySelectorAll("a")).toHaveLength(4);
 		fireEvent.click(page.getByRole("link", { name: "Files" }));
 		await waitFor(() =>
 			expect(

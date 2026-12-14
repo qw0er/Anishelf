@@ -6,6 +6,7 @@ import {
 	ListChecks,
 	type LucideIcon,
 	MonitorPlay,
+	Rss,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -45,6 +46,11 @@ export function ManagePage({ offlineCache }: { offlineCache: boolean }) {
 					title: t("app.library"),
 					links: (
 						<>
+							<ManageLink
+								to="/subscriptions"
+								label={t("acquisition.manager.title")}
+								icon={Rss}
+							/>
 							<ManageLink
 								to="/directories/root"
 								label={t("app.files")}

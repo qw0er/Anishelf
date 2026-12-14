@@ -3,6 +3,8 @@ import type { ViewingStatus } from "./viewing.js";
 
 export type { ViewingStatus } from "./viewing.js";
 export interface TrackingListEntry {
+	airingFetchedAt?: number;
+	nextAiringEpisode?: { episode: number; airingAt: number };
 	id: string;
 	mediaId: string;
 	progress: number;

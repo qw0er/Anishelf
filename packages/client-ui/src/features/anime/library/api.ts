@@ -2,6 +2,7 @@ import { type RequestOptions, request } from "../../../shared/api/client.js";
 import type { AnimeLibraryResponse } from "../../../shared/api/contracts.js";
 
 export interface LibraryFilters {
+	schedule?: "true";
 	scope?: "local" | "all";
 	viewingStatus?:
 		| "all"
@@ -91,7 +92,7 @@ export function getAnimeLibrary(
 ): Promise<AnimeLibraryResponse> {
 	const params = new URLSearchParams(librarySearch(filters));
 	if (filters.viewingStatus === "all") params.delete("viewingStatus");
-	params.set("perPage", "24");
+	params.set("perPage", filters.schedule ? "50" : "24");
 	if (generation) params.set("generation", generation);
 	else params.set("includeTracking", "false");
 	return request(`/api/anime/library?${params}`, "GET", options);

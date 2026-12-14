@@ -30,7 +30,7 @@ export function useLibraryData(filters: LibraryFilters, enabled: boolean) {
 		retry: (failureCount, error) =>
 			!client.getQueryData(options.queryKey) &&
 			readRetry.retry(failureCount, error),
-		enabled,
+		enabled: enabled && (!filters.schedule || Boolean(identity)),
 	});
 	const refresh = useTrackingRefresh(account.data);
 	return {

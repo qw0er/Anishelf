@@ -26,6 +26,7 @@ export const AnimeLibraryQuerySchema = Type.Object(
 			Type.Union([ViewingStatusSchema, Type.Literal("untracked")]),
 		),
 		generation: Type.Optional(Type.String({ format: "uuid" })),
+		schedule: Type.Optional(Type.Literal("true")),
 		includeTracking: Type.Optional(
 			Type.Union([Type.Literal("true"), Type.Literal("false")]),
 		),
@@ -43,6 +44,13 @@ export const AnimeLibrarySchema = Type.Object({
 				mediaType: Type.Literal("anime"),
 				id: Type.String(),
 			}),
+			airing: Type.Optional(
+				Type.Object({
+					episode: Type.Integer(),
+					airingAt: Type.Integer(),
+					fetchedAt: Type.Integer(),
+				}),
+			),
 			displayTitle: Type.String(),
 			format: text,
 			year: integer,

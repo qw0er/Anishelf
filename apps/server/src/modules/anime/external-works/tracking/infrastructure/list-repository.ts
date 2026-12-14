@@ -8,7 +8,7 @@ import type { TrackingListStore } from "../ports.js";
 
 type AccountMembership = Pick<
 	TrackingListEntry,
-	"id" | "mediaId" | "progress" | "status" | "updatedAt"
+	"id" | "mediaId" | "progress" | "status" | "updatedAt" | "nextAiringEpisode"
 >;
 
 const trackingListSnapshots = sqliteTable("tracking_list_snapshots", {
@@ -87,7 +87,7 @@ export class TrackingListRepository implements TrackingListStore {
 				episodeCount: entry.episodeCount,
 				coverUrl: entry.coverUrl,
 				status: null,
-				nextAiringEpisode: null,
+				nextAiringEpisode: entry.nextAiringEpisode ?? null,
 			})),
 			cache.fetchedAt,
 		);
@@ -96,7 +96,8 @@ export class TrackingListRepository implements TrackingListStore {
 			fetchedAt: cache.fetchedAt,
 			invalidated: cache.invalidated ?? false,
 			entries: cache.entries.map(
-				({ id, mediaId, progress, status, updatedAt }) => ({
+				({ id, mediaId, progress, status, updatedAt, nextAiringEpisode }) => ({
+					...(nextAiringEpisode ? { nextAiringEpisode } : {}),
 					id,
 					mediaId,
 					progress,
