@@ -11,14 +11,14 @@ import {
 	MetadataSearchResponseSchema,
 } from "@anishelf/contracts/schemas/metadata";
 import { Type } from "typebox";
-import { sendCachedAsset } from "../../../../../transport/cache.js";
-import type { HttpInstance } from "../../../../../transport/instance.js";
-import { withRequestSignal } from "../../../../../transport/request-signal.js";
+import { sendCachedAsset } from "../../transport/cache.js";
+import type { HttpInstance } from "../../transport/instance.js";
+import { withRequestSignal } from "../../transport/request-signal.js";
 import {
 	type MetadataApi,
 	MetadataError,
 	type WorkReference,
-} from "../public.js";
+} from "./public.js";
 
 const reference = (params: { id: string }): WorkReference => ({
 	id: params.id,

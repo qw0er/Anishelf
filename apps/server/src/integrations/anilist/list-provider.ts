@@ -1,10 +1,10 @@
-import type { MetadataTitle } from "../../modules/anime/external-works/metadata/public.js";
 import type {
 	TrackingLease,
 	TrackingListEntry,
 } from "../../modules/anime/external-works/tracking/domain/list.js";
 import { TrackingProviderError } from "../../modules/anime/external-works/tracking/domain/list.js";
 import type { TrackingListProvider } from "../../modules/anime/external-works/tracking/ports.js";
+import type { MetadataTitle } from "../../modules/metadata/public.js";
 import {
 	aniListId,
 	aniListWork,

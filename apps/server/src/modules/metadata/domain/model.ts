@@ -1,19 +1,19 @@
 import type {
 	IdentityTitle as MetadataTitle,
 	WorkReference,
-} from "../../../../identity/public.js";
+} from "../../identity/public.js";
 
 export type {
 	IdentityTitle as MetadataTitle,
 	WorkReference,
-} from "../../../../identity/public.js";
+} from "../../identity/public.js";
 
-import type { MetadataFailure } from "../../../../../shared/metadata-error.js";
+import type { MetadataFailure } from "../../../shared/metadata-error.js";
 
 export {
 	MetadataError,
 	type MetadataFailure,
-} from "../../../../../shared/metadata-error.js";
+} from "../../../shared/metadata-error.js";
 export type TitleDisplayPreference =
 	| "chinese"
 	| "native"

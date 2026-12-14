@@ -8,14 +8,39 @@ import {
 	createOfflineCandidates,
 } from "../../modules/identity/create.js";
 import type { ReferenceStore } from "../../modules/identity/public.js";
+import { createMetadataModule } from "../../modules/metadata/create.js";
+import { registerMetadataRoutes } from "../../modules/metadata/http.js";
+import type {
+	MetadataModule,
+	MetadataRegistration,
+} from "../../modules/metadata/public.js";
+import type { HttpInstance } from "../../transport/instance.js";
 
 export function createWorkSources(
 	logger: Logger,
-	database: { identity: ReferenceStore; idMappings: IdMappingStore },
+	database: {
+		identity: ReferenceStore;
+		idMappings: IdMappingStore;
+		metadata: Parameters<typeof createMetadataModule>[0]["store"];
+	},
 ) {
 	return {
 		sources: [createAniListSource(logger), createBangumiSource(logger)],
-		bindIdentity: createIdentityModule(database.identity, logger),
+		async createMetadata(
+			options: MetadataRegistration,
+		): Promise<MetadataModule & { registerHttp(app: HttpInstance): void }> {
+			const metadata = await createMetadataModule({
+				...options,
+				store: database.metadata,
+				logger,
+				bindIdentity: createIdentityModule(database.identity, logger),
+			});
+			return {
+				...metadata,
+				registerHttp: (app: HttpInstance) =>
+					registerMetadataRoutes(app, metadata),
+			};
+		},
 		createMappings(bridgeProviders: readonly string[], cacheReady?: boolean) {
 			const adapter = createMappingAdapter({
 				store: database.idMappings,

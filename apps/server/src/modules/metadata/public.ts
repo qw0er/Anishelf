@@ -1,5 +1,31 @@
+import type { AiringPageReader, AiringRanges } from "./domain/airing.js";
+
+export {
+	type AiringPageReader,
+	type AiringRanges,
+	resolveBroadcasts,
+} from "./domain/airing.js";
+
+import type { OfflineCorrespondenceLookup } from "../identity/public.js";
+import type { MetadataProvider } from "./ports.js";
+
+export type { MetadataProvider } from "./ports.js";
+export interface MetadataRegistration {
+	dataDir: string;
+	artworkDir?: string;
+	artworkDisabled?: boolean;
+	providers: MetadataProvider[];
+	defaultProvider: string;
+	artworkHosts: readonly string[];
+	defaultSearchProvider?: () => string;
+	titleDisplayPreference?: () => TitleDisplayPreference;
+	trackingProviders?: readonly string[];
+	offlineMappings?: OfflineCorrespondenceLookup;
+	schedules?: ReadonlyMap<string, AiringPageReader>;
+}
+
 import type { ExternalWorkReference } from "@anishelf/contracts/references";
-import type { IdentityReader } from "../../../identity/public.js";
+import type { IdentityReader } from "../identity/public.js";
 import type {
 	AiringEpisode,
 	ArtworkAsset,
@@ -117,8 +143,9 @@ interface TargetMetadata {
 /** Assembly result; ordinary consumers depend on MetadataApi or narrower ports. */
 export interface MetadataModule extends MetadataApi {
 	readonly identities: IdentityReader;
+	readonly ranges: AiringRanges;
 	readonly libraryTitles: MetadataLibraryTitlesApi;
-	readonly correspondence: import("../../../identity/public.js").PeerEvidence;
+	readonly correspondence: import("../identity/public.js").PeerEvidence;
 	readonly targetMetadata: TargetMetadata;
 	close(): Promise<void>;
 }

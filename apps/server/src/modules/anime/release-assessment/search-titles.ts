@@ -1,4 +1,4 @@
-import type { WorkDetails } from "../external-works/metadata/public.js";
+import type { WorkDetails } from "../../metadata/public.js";
 
 /** One explicit name per category; generic aliases remain matching evidence only. */
 export function acquisitionSearchTitles(

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Logger } from "pino";
-import { abortable } from "../../../../../shared/abortable.js";
+import { abortable } from "../../../shared/abortable.js";
 import { detailFreshnessMs, metadataDefaults as policy } from "../defaults.js";
 import {
 	type AiringEpisode,

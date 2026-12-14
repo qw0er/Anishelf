@@ -1,13 +1,13 @@
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
+import {
+	type TitleDisplayPreference,
+	workTitle,
+} from "../../../metadata/public.js";
 import type {
 	ResourceAccessApi,
 	ResourceScope,
 } from "../../../resources/public.js";
-import {
-	type TitleDisplayPreference,
-	workTitle,
-} from "../../external-works/metadata/public.js";
 import { catalogDefaults as policy } from "../defaults.js";
 import {
 	automaticBlockers,

@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import type { ReferenceRegistry } from "../../../../identity/public.js";
+import type { ReferenceRegistry } from "../../identity/public.js";
 import type {
 	ReadOptions,
 	SearchRequest,

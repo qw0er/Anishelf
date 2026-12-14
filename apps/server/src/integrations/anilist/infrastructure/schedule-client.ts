@@ -1,6 +1,9 @@
 import { Type } from "typebox";
 import { Check } from "typebox/value";
+import type { AiringPageReader } from "../../../modules/metadata/public.js";
 import { type AniListClient, AniListError } from "../domain/model.js";
+import { readAniListMetadata } from "../metadata.js";
+import { aniListId, aniListWork } from "../provider-mapping.js";
 
 const query = `query WatchingSchedule($ids:[Int], $after:Int!, $before:Int!, $page:Int!) {
  Page(page:$page, perPage:50) {
@@ -30,43 +33,31 @@ function invalid(): never {
 		retryAt: null,
 	});
 }
-export async function readAniListSchedule(
+export function createAniListScheduleReader(
 	client: AniListClient,
-	mediaIds: readonly number[],
-	start: number,
-	end: number,
-	signal: AbortSignal,
-) {
-	const results = new Map<
-		string,
-		{ mediaId: number; episode: number; airingAt: number }
-	>();
-	for (let offset = 0; offset < mediaIds.length; offset += 500) {
-		const ids = mediaIds.slice(offset, offset + 500);
-		const allowed = new Set(ids);
-		for (let page = 1; ; page++) {
-			signal.throwIfAborted();
-			if (page > 100) invalid();
-			const raw = await client.execute({ signal }, (sdk) =>
+): AiringPageReader {
+	return async (keys, { start, end }, page, signal) => {
+		signal.throwIfAborted();
+		const ids = keys.map((key) => aniListId(key, true));
+		const raw = await readAniListMetadata(() =>
+			client.execute({ signal }, (sdk) =>
 				sdk.graphql.request(query, {
 					ids,
-					after: start / 1000 - 1,
-					before: end / 1000,
+					after: Math.ceil(start / 1000) - 1,
+					before: Math.ceil(end / 1000),
 					page,
 				}),
-			);
-			if (!Check(schema, raw) || raw.Page.pageInfo.currentPage !== page)
-				invalid();
-			const previous = results.size;
-			for (const row of raw.Page.airingSchedules) {
-				const airingAt = row.airingAt * 1000;
-				if (!allowed.has(row.mediaId) || airingAt < start || airingAt >= end)
-					invalid();
-				results.set(`${row.mediaId}:${row.episode}`, { ...row, airingAt });
-			}
-			if (!raw.Page.pageInfo.hasNextPage) break;
-			if (results.size === previous) invalid();
-		}
-	}
-	return [...results.values()];
+			),
+		);
+		if (!Check(schema, raw)) invalid();
+		return {
+			page: raw.Page.pageInfo.currentPage,
+			hasNextPage: raw.Page.pageInfo.hasNextPage,
+			items: raw.Page.airingSchedules.map(({ mediaId, episode, airingAt }) => ({
+				mediaId: aniListWork(mediaId),
+				episode,
+				airingAt: airingAt * 1000,
+			})),
+		};
+	};
 }

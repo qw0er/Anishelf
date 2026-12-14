@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import { MetadataTitles } from "../../../../src/modules/anime/external-works/metadata/application/titles.js";
+import { MetadataTitles } from "../../../../src/modules/metadata/application/titles.js";
 import {
 	type MetadataTitle,
 	type TitleDisplayPreference,
 	workTitle,
-} from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
+} from "../../../../src/modules/metadata/domain/model.js";
 
 const titles: MetadataTitle[] = [
 	{ value: "  ", kind: "native", language: null },

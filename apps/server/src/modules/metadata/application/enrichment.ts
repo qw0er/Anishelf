@@ -1,4 +1,4 @@
-import type { VerifiedCorrespondence } from "../../../../identity/public.js";
+import type { VerifiedCorrespondence } from "../../identity/public.js";
 import type {
 	CachedMetadata,
 	ReadOptions,

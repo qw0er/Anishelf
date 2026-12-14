@@ -2,7 +2,8 @@ import type { Logger } from "pino";
 import type {
 	BindIdentity,
 	OfflineCorrespondenceLookup,
-} from "../../../identity/public.js";
+} from "../identity/public.js";
+import { MetadataAiringRanges } from "./application/airing-ranges.js";
 import { MetadataArtworkReader } from "./application/artwork.js";
 import { EnrichmentCoordinator } from "./application/enrichment-coordinator.js";
 import { MetadataEpisodes } from "./application/episodes.js";
@@ -19,29 +20,17 @@ import { metadataDefaults } from "./defaults.js";
 import { type TitleDisplayPreference, workTitle } from "./domain/model.js";
 import { presentBanner } from "./domain/projection.js";
 import { MetadataArtworkCache } from "./infrastructure/artwork.js";
-import type {
-	MetadataProvider,
-	MetadataStore,
-	SourceMetadataApi,
-} from "./ports.js";
-import type { MetadataModule } from "./public.js";
+import type { MetadataStore, SourceMetadataApi } from "./ports.js";
+import type { MetadataModule, MetadataRegistration } from "./public.js";
 
-export async function createMetadataModule(options: {
-	dataDir: string;
-	bindIdentity: BindIdentity;
-	artworkDir?: string;
-	artworkDisabled?: boolean;
-	store: MetadataStore;
-	logger: Logger;
-	fetch?: typeof fetch;
-	providers: MetadataProvider[];
-	defaultProvider: string;
-	artworkHosts: readonly string[];
-	defaultSearchProvider?: () => string;
-	titleDisplayPreference?: () => TitleDisplayPreference;
-	trackingProviders?: readonly string[];
-	offlineMappings?: OfflineCorrespondenceLookup;
-}): Promise<MetadataModule> {
+export async function createMetadataModule(
+	options: MetadataRegistration & {
+		store: MetadataStore;
+		logger: Logger;
+		bindIdentity: BindIdentity;
+		fetch?: typeof fetch;
+	},
+): Promise<MetadataModule> {
 	const artwork = new MetadataArtworkCache({
 		hosts: options.artworkHosts,
 		dataDir: options.dataDir,
@@ -75,6 +64,7 @@ export async function createMetadataModule(options: {
 		options.titleDisplayPreference,
 		options.trackingProviders,
 		options.offlineMappings,
+		options.schedules,
 	);
 }
 
@@ -88,11 +78,13 @@ export function createMetadataApplication(
 	titleDisplayPreference: () => TitleDisplayPreference = () => "native",
 	trackingProviders: readonly string[] = [],
 	offlineMappings?: OfflineCorrespondenceLookup,
+	schedules: MetadataRegistration["schedules"] = new Map(),
 ): MetadataModule {
 	const { identities, correspondence } = bindIdentity(
 		verificationSource(source),
 		offlineMappings,
 	);
+	const ranges = new MetadataAiringRanges(schedules, logger);
 	const titles = new MetadataTitles(titleDisplayPreference);
 	const coordinator = new EnrichmentCoordinator(source, correspondence, logger);
 	const enrichments = new MetadataNameEnrichment(
@@ -167,6 +159,7 @@ export function createMetadataApplication(
 		"Metadata content, identity and snapshot services configured.",
 	);
 	return {
+		ranges,
 		resolveReference: identities.resolveReference.bind(identities),
 		search: async (...args) => titles.page(await search.search(...args)),
 		get: async (...args) =>
@@ -235,7 +228,7 @@ export function createMetadataApplication(
 				tracking: trackingProviders.includes(key),
 			})),
 		close: async () => {
-			await libraryTitles.close();
+			await Promise.all([libraryTitles.close(), ranges.close()]);
 			await source.close();
 		},
 	};

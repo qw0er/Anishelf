@@ -4,20 +4,20 @@ import { join } from "node:path";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { verificationSource } from "../../../../src/modules/anime/external-works/metadata/application/verification-source.js";
-import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
-import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
-import type {
-	ProviderCapabilities,
-	WorkDetails,
-} from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type {
-	MetadataProvider,
-	SourceMetadataApi,
-} from "../../../../src/modules/anime/external-works/metadata/ports.js";
 import { WorkCorrespondenceService } from "../../../../src/modules/identity/application/work-correspondence.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import type { OfflineCorrespondenceLookup } from "../../../../src/modules/identity/public.js";
+import { verificationSource } from "../../../../src/modules/metadata/application/verification-source.js";
+import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
+import type { CachedMetadata } from "../../../../src/modules/metadata/domain/model.js";
+import type {
+	ProviderCapabilities,
+	WorkDetails,
+} from "../../../../src/modules/metadata/domain/source-model.js";
+import type {
+	MetadataProvider,
+	SourceMetadataApi,
+} from "../../../../src/modules/metadata/ports.js";
 
 function envelope<T>(data: T): CachedMetadata<T> {
 	return {

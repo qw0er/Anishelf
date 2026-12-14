@@ -1,4 +1,4 @@
-import type { CorrespondenceVerificationOptions } from "../../../../identity/public.js";
+import type { CorrespondenceVerificationOptions } from "../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import {
 	type CachedMetadata,

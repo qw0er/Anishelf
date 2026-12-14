@@ -3,7 +3,7 @@ import type { Logger } from "pino";
 import type {
 	CorrespondenceVerificationOptions,
 	WorkCorrespondenceService,
-} from "../../../../identity/public.js";
+} from "../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import {
 	type CachedMetadata,

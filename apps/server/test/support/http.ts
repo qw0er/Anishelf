@@ -2,8 +2,6 @@ import type { Logger } from "pino";
 import { createHttpApp as createProtocolHttpApp } from "../../src/app/bootstrap/http.js";
 import { registerCatalogRoutes } from "../../src/modules/anime/anime-catalog/http/catalog.js";
 import type { AnimeCatalogApi } from "../../src/modules/anime/anime-catalog/public.js";
-import { registerMetadataRoutes } from "../../src/modules/anime/external-works/metadata/http/metadata.js";
-import type { MetadataApi } from "../../src/modules/anime/external-works/metadata/public.js";
 import type { MediaInspectionApplication } from "../../src/modules/media/inspection/application.js";
 import type { PreparationApplication } from "../../src/modules/media/preparation/application/preparation.js";
 import { registerPreparationRoutes } from "../../src/modules/media/preparation/http/preparation.js";
@@ -11,6 +9,8 @@ import type { MediaPlanningApplication } from "../../src/modules/media/preparati
 import type { SubtitleApplication } from "../../src/modules/media/subtitles/application/subtitles.js";
 import { registerSubtitleRoutes } from "../../src/modules/media/subtitles/http/subtitles.js";
 import { subtitlePolicy } from "../../src/modules/media/subtitles/policy.js";
+import { registerMetadataRoutes } from "../../src/modules/metadata/http.js";
+import type { MetadataApi } from "../../src/modules/metadata/public.js";
 import { registerPlaybackSelectionRoutes } from "../../src/modules/playback/playback-selection/http/selection.js";
 import type { PlaybackSelectionApi } from "../../src/modules/playback/playback-selection/public.js";
 import type { PlaybackApplication } from "../../src/modules/playback/progress/application/playback.js";

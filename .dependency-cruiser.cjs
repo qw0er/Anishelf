@@ -3,6 +3,37 @@ const implementation = `${modulePath}(?:(?:application|infrastructure|http)(?:/|
 module.exports = {
 	forbidden: [
 		{
+			name: "metadata-independent-of-consumers",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/metadata/" },
+			to: {
+				path: "^apps/server/src/(?:modules/(?!(?:identity|metadata)/)|app/|queries/|integrations/)",
+			},
+		},
+		{
+			name: "metadata-inner-layers",
+			severity: "error",
+			from: {
+				path: "^apps/server/src/modules/metadata/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
+			},
+			to: {
+				path: "^apps/server/src/(?:modules/metadata/(?:infrastructure/|(?:http|create|persistence)\\.ts$)|platform/|transport/)",
+			},
+		},
+		{
+			name: "metadata-domain-is-independent",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/metadata/domain/" },
+			to: { path: "^apps/server/src/modules/metadata/(?!domain/)" },
+		},
+		{
+			name: "tracking-does-not-import-metadata",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/anime/external-works/tracking/" },
+			to: { path: "^apps/server/src/modules/metadata/" },
+		},
+
+		{
 			name: "identity-independent-of-business-peers",
 			severity: "error",
 			from: { path: "^apps/server/src/modules/identity/" },
@@ -27,23 +58,12 @@ module.exports = {
 			to: { path: "^apps/server/src/modules/identity/(?!domain/)" },
 		},
 		{
-			name: "tracking-and-metadata-use-ports",
-			severity: "error",
-			from: {
-				path: "^apps/server/src/modules/anime/external-works/(tracking|metadata)/",
-			},
-			to: {
-				path: "^apps/server/src/modules/anime/external-works/(?!$1/)(?:tracking|metadata)/",
-			},
-		},
-
-		{
 			name: "composition-uses-factories",
 			severity: "error",
 			from: { path: "^apps/server/src/app/composition/" },
 			to: {
 				path: "^apps/server/src/modules/",
-				pathNot: "/(?:public|create|ports)\\.ts$",
+				pathNot: "/(?:public|create|ports|http)\\.ts$",
 			},
 		},
 		{
@@ -186,7 +206,7 @@ module.exports = {
 			name: "anime-applications-use-ports",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/anime/(?:external-works/(?:tracking|metadata)|anime-library|anime-catalog|identification)/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
+				path: "^apps/server/src/modules/anime/(?:external-works/tracking|anime-library|anime-catalog|identification)/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
 			},
 			to: {
 				path: "^apps/server/src/modules/anime/(?:external-works/)?(?:[^/]+/infrastructure/|(?:anilist|bangumi)/)",
@@ -284,7 +304,7 @@ module.exports = {
 			name: "backend-module-entry-points",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/(?!identity/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
+				path: "^apps/server/src/modules/(?!(?:identity|metadata)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/$1/(?!$2/)[^/]+/",

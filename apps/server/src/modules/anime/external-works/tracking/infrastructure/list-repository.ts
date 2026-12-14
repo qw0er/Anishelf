@@ -31,7 +31,10 @@ export class TrackingListRepository implements TrackingListStore {
 	>();
 	constructor(
 		private readonly cacheStore: Store,
-		private readonly metadataWorks: TrackingSummaryIndex,
+		private readonly metadataWorks: Pick<
+			TrackingSummaryIndex,
+			"readMany" | "ingest"
+		>,
 	) {}
 
 	read(accountId: string): TrackingListCache | undefined {
@@ -47,8 +50,11 @@ export class TrackingListRepository implements TrackingListStore {
 			this.memory.set(accountId, snapshot);
 		}
 		const entries: TrackingListEntry[] = [];
+		const summaries = this.metadataWorks.readMany(
+			snapshot.entries.map((entry) => entry.mediaId),
+		);
 		for (const entry of snapshot.entries) {
-			const work = this.metadataWorks.workSummary(entry.mediaId);
+			const work = summaries.get(entry.mediaId);
 			if (!work) continue;
 			entries.push({
 				...entry,
@@ -71,7 +77,7 @@ export class TrackingListRepository implements TrackingListStore {
 		const ids = new Set(cache.entries.map((entry) => entry.mediaId));
 		if (ids.size !== cache.entries.length)
 			throw new Error("Duplicate work in tracking list snapshot.");
-		this.metadataWorks.saveSummaries(
+		this.metadataWorks.ingest(
 			cache.entries.map((entry) => ({
 				reference: workReference(entry.mediaId),
 				titles:

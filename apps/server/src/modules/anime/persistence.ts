@@ -1,11 +1,8 @@
-import type { Logger } from "pino";
 import type { Store } from "../../platform/database/store.js";
-import type { ProjectLookup } from "../identity/public.js";
+import type { MetadataWorkIndex } from "../metadata/persistence.js";
 import type { SourceRegistry } from "../resources/public.js";
 import { CatalogRepository } from "./anime-catalog/infrastructure/repository.js";
 import type { CatalogStore } from "./anime-catalog/ports.js";
-import { MetadataRepository } from "./external-works/metadata/infrastructure/repository.js";
-import type { MetadataStore } from "./external-works/metadata/ports.js";
 
 import { TrackingBindingRepository } from "./external-works/tracking/infrastructure/binding-repository.js";
 import { TrackingListRepository } from "./external-works/tracking/infrastructure/list-repository.js";
@@ -43,25 +40,21 @@ export interface AnimePersistence {
 	trackingOperations: TrackingOperationStore;
 	trackingLists: TrackingListStore;
 	catalog: CatalogStore;
-	metadata: MetadataStore;
 }
 
 export function createAnimePersistence(
 	store: Store,
 	sources: SourceRegistry,
 	cache: Store,
-	identities: ProjectLookup,
-	logger?: Logger,
-): AnimePersistence & { metadata: MetadataRepository } {
-	const metadata = new MetadataRepository(identities, cache, logger);
+	metadata: MetadataWorkIndex,
+): AnimePersistence {
 	return {
 		localTracking: new LocalTrackingRepository(store, metadata),
 		catalog: new CatalogRepository(store, sources, cache, metadata),
 		tracking: new TrackingRepository(store),
 		trackingBindings: new TrackingBindingRepository(store),
 		trackingOperations: new TrackingOperationRepository(store),
-		trackingLists: new TrackingListRepository(cache, metadata),
-		metadata,
+		trackingLists: new TrackingListRepository(cache, metadata.summaries),
 	};
 }
 

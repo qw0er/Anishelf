@@ -6,11 +6,11 @@ import {
 	type WorkDetails,
 	type WorkRelation,
 	type WorkSummary,
-} from "../../modules/anime/external-works/metadata/domain/source-model.js";
+} from "../../modules/metadata/domain/source-model.js";
 import type {
 	MetadataProvider,
 	ProviderResult,
-} from "../../modules/anime/external-works/metadata/ports.js";
+} from "../../modules/metadata/ports.js";
 import { secondsToMs } from "../../shared/time.js";
 import {
 	AniListError,
@@ -97,28 +97,13 @@ export class AniListProvider implements MetadataProvider {
 		return Number(reference.id);
 	}
 
-	private async read<T>(action: () => Promise<T>): Promise<T> {
-		try {
-			return await action();
-		} catch (error) {
-			if (error instanceof AniListError)
-				throw new MetadataError({
-					...error.failure,
-					code:
-						error.failure.code === "unauthorized"
-							? "invalid-response"
-							: error.failure.code,
-				});
-			throw error;
-		}
-	}
 	async search(
 		query: string,
 		page: number,
 		perPage: number,
 		signal: AbortSignal,
 	): Promise<ProviderResult<Page<WorkSummary>>> {
-		const result = await this.read(() =>
+		const result = await readAniListMetadata(() =>
 			this.client.search(query, page, perPage, signal),
 		);
 		// AniList GraphQL PageInfo.total and lastPage are documented inaccurate; omit total.
@@ -130,7 +115,7 @@ export class AniListProvider implements MetadataProvider {
 		reference: ProviderReference,
 		signal: AbortSignal,
 	): Promise<ProviderResult<WorkDetails>> {
-		const result = await this.read(() =>
+		const result = await readAniListMetadata(() =>
 			this.client.get(this.id(reference), signal),
 		);
 		const media = result.data;
@@ -174,7 +159,7 @@ export class AniListProvider implements MetadataProvider {
 		perPage: number,
 		signal: AbortSignal,
 	): Promise<ProviderResult<Page<WorkRelation>>> {
-		const result = await this.read(() =>
+		const result = await readAniListMetadata(() =>
 			this.client.relations(this.id(reference), signal),
 		);
 		const end = page * perPage;
@@ -208,7 +193,7 @@ export class AniListProvider implements MetadataProvider {
 		perPage: number,
 		signal: AbortSignal,
 	): Promise<ProviderResult<Page<AiringEpisode>>> {
-		const result = await this.read(() =>
+		const result = await readAniListMetadata(() =>
 			this.client.airing(this.id(reference), page, perPage, signal),
 		);
 		return {
@@ -221,5 +206,23 @@ export class AniListProvider implements MetadataProvider {
 				})),
 			},
 		};
+	}
+}
+
+export async function readAniListMetadata<T>(
+	action: () => Promise<T>,
+): Promise<T> {
+	try {
+		return await action();
+	} catch (error) {
+		if (error instanceof AniListError)
+			throw new MetadataError({
+				...error.failure,
+				code:
+					error.failure.code === "unauthorized"
+						? "invalid-response"
+						: error.failure.code,
+			});
+		throw error;
 	}
 }

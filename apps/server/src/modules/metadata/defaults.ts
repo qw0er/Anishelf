@@ -14,6 +14,12 @@ export const metadataDefaults = {
 	episodesFreshMs: 12 * 60 * 60 * 1000,
 	finishedEpisodesFreshMs: 30 * 24 * 60 * 60 * 1000,
 	emptyEpisodesFreshMs: 24 * 60 * 60 * 1000,
+	rangeFreshMs: 15 * 60_000,
+	rangeRetryMs: 60_000,
+	rangeCacheEntries: 8,
+	rangeBatchSize: 500,
+	rangePageSize: 50,
+	rangeMaximumPages: 100,
 	airingFreshMs: 6 * 60 * 60 * 1000,
 	relationsFreshMs: 7 * 24 * 60 * 60 * 1000,
 	searchKeys: 1000,
@@ -22,10 +28,7 @@ export const metadataDefaults = {
 	requestTimeoutMs: 30_000,
 	artworkMaximumBytes: 5 * 1024 * 1024,
 	artworkBudgetBytes: 256 * 1024 * 1024,
-	artworkBannerWidth: 1440,
 } as const;
-
-export const bannerArtworkVariant = `webp-${metadataDefaults.artworkBannerWidth}-v1`;
 
 export function detailFreshnessMs(status: string | null): number {
 	if (status === "FINISHED") return metadataDefaults.finishedFreshMs;

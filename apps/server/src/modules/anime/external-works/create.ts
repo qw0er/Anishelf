@@ -1,10 +1,12 @@
 import type { Logger } from "pino";
-import type { BindIdentity, OfflineCandidates } from "../../identity/public.js";
+import type { OfflineCandidates } from "../../identity/public.js";
+import type {
+	MetadataModule,
+	MetadataRegistration,
+} from "../../metadata/public.js";
 import type { SystemApi } from "../../system/public.js";
 import type { AnimeCatalogApi } from "../anime-catalog/public.js";
 import type { AnimePersistence } from "../persistence.js";
-import { createMetadataModule } from "./metadata/create.js";
-import type { MetadataModule } from "./metadata/public.js";
 import { type ExternalWorkSource, indexExternalSources } from "./sources.js";
 import { TrackingViewingCommands } from "./tracking/application/viewing.js";
 import {
@@ -14,7 +16,13 @@ import {
 
 export async function createExternalWorks(options: {
 	sources: readonly ExternalWorkSource[];
-	bindIdentity: BindIdentity;
+	createMetadata: (options: MetadataRegistration) => Promise<
+		MetadataModule & {
+			registerHttp(
+				app: import("../../../transport/instance.js").HttpInstance,
+			): void;
+		}
+	>;
 	createMappings: (
 		bridgeProviders: readonly string[],
 		cacheReady?: boolean,
@@ -70,13 +78,13 @@ export async function createExternalWorks(options: {
 		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
 	);
 	const idMapping = options.createMappings(bridgeProviders, options.cacheReady);
-	let metadata: MetadataModule | undefined;
+	let metadata: Awaited<ReturnType<typeof options.createMetadata>> | undefined;
 	try {
-		metadata = await createMetadataModule({
+		metadata = await options.createMetadata({
 			dataDir: system.deployment.dataDir,
 			artworkDir: system.deployment.artworkDir,
 			artworkDisabled: options.cacheReady === false,
-			store: database.metadata,
+			schedules,
 			defaultProvider,
 			trackingProviders: [...trackingByKey.keys()],
 			providers: metadataSources.map((source) => source.provider),
@@ -85,8 +93,6 @@ export async function createExternalWorks(options: {
 				system.snapshot.settings.titleDisplayPreference ?? "native",
 			defaultSearchProvider,
 			offlineMappings: idMapping,
-			bindIdentity: options.bindIdentity,
-			logger,
 		});
 	} catch (err) {
 		logger.warn(
@@ -107,19 +113,6 @@ export async function createExternalWorks(options: {
 	const quiesce = () => (stopped ??= tracking.close());
 	return {
 		quiesce,
-		schedule: {
-			supports: (key: string) => schedules.has(key),
-			async batch(
-				key: string,
-				ids: readonly string[],
-				start: number,
-				end: number,
-			) {
-				const schedule = schedules.get(key);
-				if (!schedule) throw new Error("Schedule provider unavailable.");
-				return schedule(ids, start, end, tracking.accountSignal());
-			},
-		},
 		metadataKeys,
 		defaultSearchProvider,
 		createViewing: (catalog: Pick<AnimeCatalogApi, "fileReviews">) =>

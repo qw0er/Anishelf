@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
+import { MetadataError } from "../../../../src/modules/metadata/domain/source-model.js";
+import type { MetadataProvider } from "../../../../src/modules/metadata/ports.js";
 
 import {
 	confirm,

@@ -6,11 +6,11 @@ import {
 	type WorkDetails,
 	type WorkRelation,
 	type WorkSummary,
-} from "../../modules/anime/external-works/metadata/domain/source-model.js";
+} from "../../modules/metadata/domain/source-model.js";
 import type {
 	MetadataProvider,
 	ProviderResult,
-} from "../../modules/anime/external-works/metadata/ports.js";
+} from "../../modules/metadata/ports.js";
 import {
 	BangumiError,
 	type BangumiMetadataApi,

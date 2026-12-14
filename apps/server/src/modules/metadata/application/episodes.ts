@@ -1,7 +1,7 @@
 import type {
 	ReferenceRegistry,
 	WorkCorrespondenceService,
-} from "../../../../identity/public.js";
+} from "../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import { EpisodeSelection } from "../domain/episode-selection.js";
 import type {

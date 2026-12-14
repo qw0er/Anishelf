@@ -11,13 +11,13 @@ import type {
 	BangumiMetadataApi,
 	BangumiSubject,
 } from "../../src/integrations/bangumi/public.js";
-import { EnrichmentCoordinator } from "../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
-import { MetadataNameEnrichment } from "../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
-import { createTitleReader } from "../../src/modules/anime/external-works/metadata/application/title-reader.js";
-import type { CachedMetadata } from "../../src/modules/anime/external-works/metadata/domain/model.js";
-import type { WorkDetails } from "../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type { SourceMetadataApi } from "../../src/modules/anime/external-works/metadata/ports.js";
 import { WorkCorrespondenceService } from "../../src/modules/identity/application/work-correspondence.js";
+import { EnrichmentCoordinator } from "../../src/modules/metadata/application/enrichment-coordinator.js";
+import { MetadataNameEnrichment } from "../../src/modules/metadata/application/name-enrichment.js";
+import { createTitleReader } from "../../src/modules/metadata/application/title-reader.js";
+import type { CachedMetadata } from "../../src/modules/metadata/domain/model.js";
+import type { WorkDetails } from "../../src/modules/metadata/domain/source-model.js";
+import type { SourceMetadataApi } from "../../src/modules/metadata/ports.js";
 
 const directory = new URL("../fixtures/title-enrichment/", import.meta.url);
 type Verdict = "same-work" | "different-work" | "unresolved";

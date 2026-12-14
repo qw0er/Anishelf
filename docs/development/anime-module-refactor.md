@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c and [P2](#p2-implementation-review) implemented. P3–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review) and [P3](#p3-implementation-review) implemented. P4–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -30,11 +30,11 @@ new providers and a redesign of RSS are outside this plan.
 | Evidence in the current tree | Consequence |
 | --- | --- |
 | [AnimeLibraryQueries.list](../../apps/server/src/modules/anime/anime-library/application/library.ts) joins local and remote records, resolves bindings, schedules title and mapping work, computes resume and playback, sorts and paginates. Schedule flags also select a different playback target and suppress other work. | A calendar change can affect poster ordering, refresh behavior or quick play. |
-| [LibrarySchedule](../../apps/server/src/modules/anime/anime-library/application/schedule.ts) groups active IDs, owns a process cache and starts provider batches. [MetadataApi.airing](../../apps/server/src/modules/anime/external-works/metadata/public.ts) separately serves individual work pages. | Two consumers own related freshness rules. Detail also has a different need for historical pages. |
+| [MetadataAiringRanges](../../apps/server/src/modules/metadata/application/airing-ranges.ts) owns batch coverage and refresh. [MetadataApi.airing](../../apps/server/src/modules/metadata/public.ts) separately serves individual work pages. | Library still chooses eligible keys and the requested window until the Schedule query moves in P6. |
 | [TrackingListRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/list-repository.ts) writes summaries through the Metadata index and skips membership when a summary is absent. [LocalTrackingRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/local-repository.ts) also reads that index. | Metadata eviction can change the apparent cloud list. A missing description must never look like removal from Watching. |
 | [TrackingListReader](../../apps/server/src/modules/anime/external-works/tracking/application/list-cache.ts) can refresh on read. Library reads the list again to guard the account generation across awaits. | A read, a refresh request and a generation check have different costs and should be distinguishable. |
 | [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
-| [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) receives providers and Identity capabilities from composition and assembles Tracking, Metadata, bindings, viewing commands and a schedule reader. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the Metadata repository into multiple stores. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
+| [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) receives providers and a Metadata factory from composition and assembles Tracking, bindings and viewing commands. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the summary index to Tracking and Catalog. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
@@ -570,7 +570,7 @@ and shutdown. An unavailable cache disables both reads and synchronization.
 The resolver retains direct and bounded bridge candidates, ambiguity and
 episode ranges. A candidate does not grant permission to write.
 
-The [verification reader](../../apps/server/src/modules/anime/external-works/metadata/application/verification-source.ts)
+The [verification reader](../../apps/server/src/modules/metadata/application/verification-source.ts)
 projects raw source evidence before enrichment. Identity sees provider keys,
 search completeness, snapshot freshness, references, original titles, year,
 format, episode count and start date. Tracking receives peer evidence separately
@@ -591,6 +591,31 @@ projection fixture observed zero detail requests on a cached read and one
 call each for explicit detail and search. The disabled dataset fixture
 observed zero cache reads and zero fetches. Browser end-to-end and live
 dataset tests were not run.
+
+## P3 implementation review
+
+[Metadata](../../apps/server/src/modules/metadata/create.ts) owns snapshots,
+artwork, source details, titles, episodes and airing reads. Composition binds
+its HTTP routes, Identity and persistence. Cloud list storage uses the cached
+summary reader and validates source observations through the ingestion port.
+P4 still needs to separate membership from summary availability.
+
+Library requests a range refresh on the first page and reads cached coverage
+on subsequent pages. The cache partitions batches by caller scope, canonical
+work set, source and window. A changed revision or 15 minutes of age makes a
+snapshot stale. A source publishes only after all its pages and batches pass
+validation. Failures retain prior coverage and respect retry deadlines.
+Historical detail pages keep their separate cache and cannot certify a range.
+
+[Range tests](../../apps/server/test/modules/metadata/airing-ranges.test.ts)
+cover stale reads, invalid pages, cancellation, source isolation and removal of
+old hints. [Summary tests](../../apps/server/test/modules/metadata/summaries.test.ts)
+cover explicit misses and source validation. The 300-work Library fixture
+uses six pages per collection with one cold batch and zero warm batches.
+One local fixture run took 12.5 ms cold and 6.5 ms warm, excluding network
+latency. The repository checks, backend build and 13 architecture and release
+tests passed. The backend suite passed 1,649 tests with 11 skips. Browser
+end-to-end and live provider checks were not run.
 
 ## Migration and release safety
 

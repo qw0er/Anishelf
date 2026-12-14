@@ -1,4 +1,4 @@
-import type { BindIdentity } from "../../../../identity/public.js";
+import type { BindIdentity } from "../../identity/public.js";
 import type {
 	CachedMetadata,
 	WorkDetails,

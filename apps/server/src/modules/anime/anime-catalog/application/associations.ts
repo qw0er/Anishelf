@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint as commandFingerprint } from "../../../../shared/fingerprint.js";
-import { MetadataError } from "../../external-works/metadata/public.js";
+import { MetadataError } from "../../../metadata/public.js";
 import type { AcquisitionCommitGuard } from "../../public.js";
 import { catalogDefaults as policy } from "../defaults.js";
 import { conflict, invalid, targets, text } from "../domain/mapping.js";
@@ -36,8 +36,8 @@ export class AssociationApplication {
 	async preview(
 		request: PreviewRequest,
 		signal?: AbortSignal,
-		acceptedMetadata?: import("../../external-works/metadata/public.js").CachedMetadata<
-			import("../../external-works/metadata/public.js").WorkDetails
+		acceptedMetadata?: import("../../../metadata/public.js").CachedMetadata<
+			import("../../../metadata/public.js").WorkDetails
 		>,
 	): Promise<CatalogPreview> {
 		const scope = await this.context.scope();

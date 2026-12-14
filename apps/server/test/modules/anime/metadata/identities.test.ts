@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { SourceMetadataApplication as MetadataApplication } from "../../../../src/modules/anime/external-works/metadata/application/source-metadata.js";
-import { createMetadataApplication as createPublicMetadata } from "../../../../src/modules/anime/external-works/metadata/create.js";
-import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
-import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import { SourceMetadataApplication as MetadataApplication } from "../../../../src/modules/metadata/application/source-metadata.js";
+import { createMetadataApplication as createPublicMetadata } from "../../../../src/modules/metadata/create.js";
+import { metadataDefaults } from "../../../../src/modules/metadata/defaults.js";
+import { MetadataError } from "../../../../src/modules/metadata/public.js";
 
 import {
 	cleanups,

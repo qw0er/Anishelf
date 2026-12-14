@@ -6,6 +6,14 @@ import {
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
 import type { IdentityReader } from "../../../identity/public.js";
+import {
+	type AiringRanges,
+	type MetadataLibraryTitlesApi,
+	type MetadataTitle,
+	resolveBroadcasts,
+	type TitleDisplayPreference,
+	workTitle,
+} from "../../../metadata/public.js";
 import type { PlaybackResumeTarget } from "../../../playback/public.js";
 import type {
 	AnimeCatalogApi,
@@ -13,12 +21,6 @@ import type {
 	WorkCard,
 } from "../../anime-catalog/public.js";
 import { isLocalCatalogUnavailable } from "../../catalog-availability.js";
-import {
-	type MetadataLibraryTitlesApi,
-	type MetadataTitle,
-	type TitleDisplayPreference,
-	workTitle,
-} from "../../external-works/metadata/public.js";
 import type {
 	TrackingBindingsApi,
 	TrackingListEntry,
@@ -35,11 +37,10 @@ import type {
 	LibraryResumeTarget,
 	LocalIndex,
 } from "../domain/model.js";
-import type { AnimeLibraryApi, ScheduleReader } from "../public.js";
-import { LibrarySchedule } from "./schedule.js";
+import type { AnimeLibraryApi } from "../public.js";
+
 /** A read projection: joins stable provider IDs; never creates Catalog works. */
 export class AnimeLibraryQueries implements AnimeLibraryApi {
-	private readonly schedule: LibrarySchedule | undefined;
 	constructor(
 		private readonly options: {
 			catalog: Pick<AnimeCatalogApi, "index" | "cards"> | undefined;
@@ -48,18 +49,15 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				source: AnimeCatalogApi["source"];
 			};
 			lists: TrackingListsApi;
-			schedule?: ScheduleReader;
+			airing?: AiringRanges;
+			scopeSignal?: () => AbortSignal;
 			bindings?: Pick<TrackingBindingsApi, "resolveSync" | "warm">;
 			logger: Logger;
 			identities?: IdentityReader;
 			titleDisplayPreference?: () => TitleDisplayPreference;
 			titles?: MetadataLibraryTitlesApi;
 		},
-	) {
-		this.schedule = options.schedule
-			? new LibrarySchedule(options.schedule, options.logger)
-			: undefined;
-	}
+	) {}
 	async list(
 		query: AnimeLibraryQuery = {},
 		generation?: string,
@@ -69,7 +67,16 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			offset = 0,
 			total?: number | null,
 		) {
-			const broadcasts = entry ? schedule?.rows?.get(entry.mediaId) : undefined;
+			if (!query.schedule || !entry) return {};
+			const next = entry.nextAiringEpisode;
+			const fetchedAt = entry.airingFetchedAt ?? tracking?.fetchedAt;
+			const { broadcasts, airing } = resolveBroadcasts(
+				schedule?.rows.get(entry.mediaId),
+				schedule?.coverage.get(workReference(entry.mediaId).provider)
+					?.fetchedAt,
+				next && fetchedAt != null ? { ...next, fetchedAt } : undefined,
+				{ start, end },
+			);
 			if (broadcasts)
 				return {
 					broadcasts: broadcasts.flatMap((row) => {
@@ -78,20 +85,10 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 						return [{ ...row, episode, nextPlayback: null }];
 					}),
 				};
-			if (
-				schedule?.rows &&
-				!schedule.failed &&
-				!schedule.refreshing &&
-				entry &&
-				reader?.supports(workReference(entry.mediaId).provider)
-			)
-				return {};
-			const next = entry?.nextAiringEpisode;
-			const fetchedAt = entry?.airingFetchedAt ?? tracking?.fetchedAt;
-			if (!query.schedule || !next || fetchedAt == null) return {};
-			const episode = next.episode - offset;
+			if (!airing) return {};
+			const episode = airing.episode - offset;
 			if (episode < 1 || (total && episode > total)) return {};
-			return { airing: { episode, airingAt: next.airingAt, fetchedAt } };
+			return { airing: { ...airing, episode } };
 		}
 		const page = query.page ?? 1;
 		const perPage = query.perPage ?? 24;
@@ -108,7 +105,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		let entries: TrackingListEntry[] = [];
 		if (query.includeTracking !== false)
 			({ entries, ...tracking } = this.options.lists.list(generation));
-		const reader = this.options.schedule;
+		const reader = this.options.airing;
 		const start = Number(query.scheduleStart);
 		const end = Number(query.scheduleEnd);
 		const windowed =
@@ -125,10 +122,31 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				Math.abs(end - start - 14 * 24 * hour) > 3 * hour)
 		)
 			throw new DomainError("INVALID_REQUEST", "Invalid schedule window.");
-		const schedule =
-			windowed && tracking?.accountId
-				? this.schedule?.lookup({ ...tracking, entries }, start, end)
-				: undefined;
+		let schedule: ReturnType<AiringRanges["readMany"]> | undefined;
+		if (windowed && tracking?.accountId && reader) {
+			const request = {
+				keys: entries
+					.filter((entry) => isActiveViewing(entry.status))
+					.map((entry) => entry.mediaId),
+				scope: JSON.stringify([tracking.accountId, tracking.generation]),
+				revision: tracking.provider.capabilities.supportsRefresh
+					? tracking.fetchedAt
+					: (tracking.refreshRevision ?? null),
+				start,
+				end,
+			};
+			if (
+				page === 1 &&
+				tracking.state === "connected" &&
+				!tracking.refreshing
+			) {
+				void reader.requestRefresh(
+					request,
+					this.options.scopeSignal?.() ?? new AbortController().signal,
+				);
+			}
+			schedule = reader.readMany(request);
+		}
 		const index = await this.localIndex();
 		if (tracking) this.options.lists.list(tracking.generation, false);
 		const tracked = new Map(entries.map((entry) => [entry.mediaId, entry]));
@@ -381,7 +399,12 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				? {
 						scheduleSupported: tracking.provider.capabilities.supportsRefresh
 							? reader.supports(tracking.provider.key)
-							: Boolean(schedule),
+							: Boolean(
+									schedule &&
+										[...schedule.coverage.values()].some(
+											(item) => item.state !== "unsupported",
+										),
+								),
 					}
 				: {}),
 			...(schedule

@@ -1,4 +1,4 @@
-import type { ReferenceRegistry } from "../../../../identity/public.js";
+import type { ReferenceRegistry } from "../../identity/public.js";
 import {
 	MetadataError,
 	type ReadOptions,

@@ -10,10 +10,10 @@ import {
 	type AniListOptions,
 	AniListWrapper,
 } from "../../../../../src/integrations/anilist/public.js";
-import { SourceMetadataApplication as MetadataApplication } from "../../../../../src/modules/anime/external-works/metadata/application/source-metadata.js";
-import { createMetadataApplication as createPublicMetadata } from "../../../../../src/modules/anime/external-works/metadata/create.js";
-import { MetadataArtworkCache } from "../../../../../src/modules/anime/external-works/metadata/infrastructure/artwork.js";
 import { createIdentityModule } from "../../../../../src/modules/identity/create.js";
+import { SourceMetadataApplication as MetadataApplication } from "../../../../../src/modules/metadata/application/source-metadata.js";
+import { createMetadataApplication as createPublicMetadata } from "../../../../../src/modules/metadata/create.js";
+import { MetadataArtworkCache } from "../../../../../src/modules/metadata/infrastructure/artwork.js";
 
 export const logger = pino({ enabled: false });
 

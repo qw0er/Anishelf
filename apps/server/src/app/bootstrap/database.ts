@@ -21,6 +21,7 @@ import {
 	createMediaPersistence,
 	type MediaPersistence,
 } from "../../modules/media/persistence.js";
+import { createMetadataPersistence } from "../../modules/metadata/persistence.js";
 import type { PlaybackPolicy } from "../../modules/playback/create.js";
 import {
 	createPlaybackPersistence,
@@ -56,7 +57,7 @@ export class ApplicationDatabase {
 	readonly trackingLists: AnimePersistence["trackingLists"];
 	readonly tracking: AnimePersistence["tracking"];
 	readonly trackingBindings: AnimePersistence["trackingBindings"];
-	readonly metadata: AnimePersistence["metadata"];
+	readonly metadata: ReturnType<typeof createMetadataPersistence>;
 	readonly identity: ReturnType<typeof createReferenceStore>;
 	readonly idMappings: ReturnType<typeof createMappingStore>;
 	readonly catalog: AnimePersistence["catalog"];
@@ -79,14 +80,9 @@ export class ApplicationDatabase {
 		this.acquisitionDownloads = createDownloadPersistence(store);
 		const { sources } = createResourcesPersistence(store);
 		this.identity = createReferenceStore(store);
-		const anime = createAnimePersistence(
-			store,
-			sources,
-			cache,
-			this.identity,
-			logger,
-		);
-		this.flushMetadataAccess = anime.metadata.flushAccess.bind(anime.metadata);
+		this.metadata = createMetadataPersistence(this.identity, cache, logger);
+		this.flushMetadataAccess = this.metadata.flushAccess.bind(this.metadata);
+		const anime = createAnimePersistence(store, sources, cache, this.metadata);
 		const media = createMediaPersistence(store, sources, cache);
 		const playback = createPlaybackPersistence(
 			store,
@@ -101,7 +97,7 @@ export class ApplicationDatabase {
 		this.trackingBindings = anime.trackingBindings;
 		this.trackingLists = anime.trackingLists;
 		this.trackingOperations = anime.trackingOperations;
-		this.metadata = anime.metadata;
+
 		this.idMappings = createMappingStore(cache);
 		this.playback = playback.playback;
 		this.preparation = media.preparation;

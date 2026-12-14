@@ -34,7 +34,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 | Path | Purpose | Disposition | Owner |
 | --- | --- | --- | --- |
 | `<cacheDir>/cache.sqlite` (`-wal`, `-shm`) | Disposable SQLite cache database (`synchronous = OFF`, auto-recreated on corruption or schema change) — 11 cache tables | Disposable cache | `apps/server/src/app/bootstrap/cache-database.ts` |
-| `<cacheDir>/metadata-artwork/<sha256>` | Cached provider covers and banners (WebP, 600px covers, 1,440px banners, 256 MiB disk LRU + 24 MiB in-memory hot-read LRU) | Disposable cache | `apps/server/src/modules/anime/external-works/metadata/infrastructure/artwork.ts` |
+| `<cacheDir>/metadata-artwork/<sha256>` | Cached provider covers and banners (WebP, 600px covers, 1,440px banners, 256 MiB disk LRU + 24 MiB in-memory hot-read LRU) | Disposable cache | `apps/server/src/modules/metadata/infrastructure/artwork.ts` |
 | `<cacheDir>/media-processing/job-*/` | Active transcode staging workspaces; cleared on startup | Disposable cache | `apps/server/src/modules/media/preparation/execution/infrastructure/files.ts` |
 | `acquisition/source-cooldowns.json` | Retired upstream rate-limit cooldown file | Replaced by pure in-memory cooldowns in `SourceRequestGate` | `apps/server/src/modules/acquisition/sources/application/gate.ts` |
 | `cache/subtitles/`, `subtitle-fonts/` | Retired on-disk subtitle and font caches | Actively removed on startup | `apps/server/src/modules/media/create.ts` |

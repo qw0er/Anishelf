@@ -8,7 +8,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../../src/app/bootstrap/http.js";
 import { AniListProvider } from "../../../../src/integrations/anilist/metadata.js";
-import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import { TrackingBindingService } from "../../../../src/modules/anime/external-works/tracking/application/bindings.js";
 import { TrackingViewingCommands } from "../../../../src/modules/anime/external-works/tracking/application/viewing.js";
 import type { TrackingStatus } from "../../../../src/modules/anime/external-works/tracking/domain/model.js";
@@ -19,6 +18,7 @@ import type {
 	TrackingListSnapshot,
 } from "../../../../src/modules/anime/external-works/tracking/public.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 
 const logger = pino({ level: "silent" });

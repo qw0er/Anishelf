@@ -1,18 +1,16 @@
 import { MetadataProviderKeySchema } from "@anishelf/contracts/schemas/common";
 import { Check } from "typebox/value";
 import { DomainError } from "../../../shared/errors.js";
-import type { MetadataProvider } from "./metadata/ports.js";
+import type {
+	AiringPageReader,
+	MetadataProvider,
+} from "../../metadata/public.js";
 import type { TrackingProvider } from "./tracking/ports.js";
 
 /** Self-contained external anime database source bundle. */
 export interface ExternalWorkSource {
 	readonly key: string;
-	schedule?(
-		keys: readonly string[],
-		start: number,
-		end: number,
-		signal: AbortSignal,
-	): Promise<{ mediaId: string; episode: number; airingAt: number }[]>;
+	readonly schedule?: AiringPageReader;
 	/** Allow this identity namespace as an intermediate hop in offline mappings. */
 	readonly mappingBridge?: boolean;
 	readonly metadata?: {

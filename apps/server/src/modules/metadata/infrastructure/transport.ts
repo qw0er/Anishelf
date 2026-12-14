@@ -1,4 +1,4 @@
-import { abortable } from "../../../../../shared/abortable.js";
+import { abortable } from "../../../shared/abortable.js";
 import { metadataDefaults } from "../defaults.js";
 import { MetadataError } from "../domain/model.js";
 export async function boundedBody(

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/public.js";
 import { acquisitionSearchTitles } from "../../../../src/modules/anime/release-assessment/search-titles.js";
+import type { WorkDetails } from "../../../../src/modules/metadata/public.js";
 
 test("selects romaji, English, native and Chinese rather than the first four aliases", () => {
 	const titles: WorkDetails["titles"] = [

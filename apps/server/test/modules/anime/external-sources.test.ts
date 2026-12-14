@@ -39,7 +39,11 @@ test("metadata defaults, tracking and bridge eligibility follow independent regi
 test("an airing-only adapter needs no account, metadata or bridge", async () => {
 	const rows = [{ mediaId: "42", episode: 2, airingAt: 123 }];
 	const registry = indexCapabilities([
-		{ key: "airing", schedule: async () => rows, close: async () => {} },
+		{
+			key: "airing",
+			schedule: async () => ({ items: rows, page: 1, hasNextPage: false }),
+			close: async () => {},
+		},
 	]);
 	expect(registry.metadataSources).toEqual([]);
 	expect(registry.trackingProviders).toEqual([]);
@@ -47,9 +51,9 @@ test("an airing-only adapter needs no account, metadata or bridge", async () => 
 	expect(
 		await registry.schedules.get("airing")?.(
 			["42"],
-			100,
-			200,
+			{ start: 100, end: 200 },
+			1,
 			new AbortController().signal,
 		),
-	).toEqual(rows);
+	).toEqual({ items: rows, page: 1, hasNextPage: false });
 });

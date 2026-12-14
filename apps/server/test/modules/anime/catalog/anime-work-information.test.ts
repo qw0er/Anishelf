@@ -6,7 +6,7 @@ import { workKey } from "@anishelf/contracts/references";
 import Database from "better-sqlite3";
 import { expect, test } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
+import type { WorkDetails } from "../../../../src/modules/metadata/domain/source-model.js";
 
 const reference = {
 	provider: "fixture/:provider",

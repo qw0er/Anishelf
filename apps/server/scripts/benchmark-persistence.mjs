@@ -115,10 +115,7 @@ async function hotPaths(root) {
 		new URL("modules/resources/library/infrastructure/index.js", backend)
 	);
 	const { MetadataArtworkCache } = await import(
-		new URL(
-			"modules/anime/external-works/metadata/infrastructure/artwork.js",
-			backend,
-		)
+		new URL("modules/metadata/infrastructure/artwork.js", backend)
 	);
 	const { createResourceId } = await import(
 		new URL("modules/resources/library/domain/model.js", backend)

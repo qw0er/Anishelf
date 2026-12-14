@@ -1,12 +1,12 @@
-export { MetadataError } from "./external-works/metadata/public.js";
+export { MetadataError } from "../metadata/public.js";
 export {
 	isActiveViewing,
 	readTrackingEntry,
 } from "./external-works/tracking/public.js";
 
+import type { MetadataApi } from "../metadata/public.js";
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";
-import type { MetadataApi } from "./external-works/metadata/public.js";
 import type {
 	TrackingApi,
 	TrackingBindingsApi,
@@ -132,12 +132,10 @@ export interface AnimeDetail {
 	reference: import("@anishelf/contracts/references").ExternalWorkReference;
 	displayTitle: string;
 	metadata:
-		| import("./external-works/metadata/public.js").CachedMetadata<
-				import("./external-works/metadata/public.js").WorkDetails
+		| import("../metadata/public.js").CachedMetadata<
+				import("../metadata/public.js").WorkDetails
 		  >
 		| null;
-	metadataError:
-		| import("./external-works/metadata/public.js").MetadataFailure
-		| null;
+	metadataError: import("../metadata/public.js").MetadataFailure | null;
 	local: import("./anime-catalog/public.js").LocalWorkDetail | null;
 }

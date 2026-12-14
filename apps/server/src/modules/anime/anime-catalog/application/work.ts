@@ -3,7 +3,7 @@ import {
 	MetadataError,
 	type MetadataFailure,
 	type WorkDetails,
-} from "../../external-works/metadata/public.js";
+} from "../../../metadata/public.js";
 import { conflict } from "../domain/mapping.js";
 import type { LocalWorkDetail } from "../domain/model.js";
 import type { CatalogContext } from "./context.js";

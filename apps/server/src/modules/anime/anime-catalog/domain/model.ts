@@ -6,7 +6,7 @@ import type {
 	CachedMetadata,
 	WorkReference as ProviderReference,
 	WorkDetails,
-} from "../../external-works/metadata/public.js";
+} from "../../../metadata/public.js";
 import type { AcquisitionProvenance } from "../../public.js";
 
 export interface EpisodeTarget {
@@ -17,7 +17,7 @@ export interface EpisodeTarget {
 export interface LocalWork {
 	id: string;
 	providerTitle: string;
-	titleVariants?: import("../../external-works/metadata/public.js").MetadataTitle[];
+	titleVariants?: import("../../../metadata/public.js").MetadataTitle[];
 	searchTitles: string[];
 	format: string | null;
 	year: number | null;

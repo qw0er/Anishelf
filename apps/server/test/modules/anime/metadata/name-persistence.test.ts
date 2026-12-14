@@ -4,12 +4,12 @@ import { join } from "node:path";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
-import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
-import type { ProjectDocument } from "../../../../src/modules/anime/external-works/metadata/domain/project-document.js";
-import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
+import { metadataDefaults } from "../../../../src/modules/metadata/defaults.js";
+import type { ProjectDocument } from "../../../../src/modules/metadata/domain/project-document.js";
+import type { WorkDetails } from "../../../../src/modules/metadata/domain/source-model.js";
+import type { MetadataProvider } from "../../../../src/modules/metadata/ports.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {

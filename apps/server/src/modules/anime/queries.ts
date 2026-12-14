@@ -2,11 +2,11 @@ import { workKey, workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { DomainError } from "../../shared/errors.js";
 import type { IdentityReader } from "../identity/public.js";
+import type { WorkReference } from "../metadata/public.js";
+import { MetadataError, workTitle } from "../metadata/public.js";
 import type { CatalogMetadata as MetadataApi } from "./anime-catalog/ports.js";
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import { isLocalCatalogUnavailable } from "./catalog-availability.js";
-import type { WorkReference } from "./external-works/metadata/public.js";
-import { MetadataError, workTitle } from "./external-works/metadata/public.js";
 import type { AnimeApi, AnimeDetail } from "./public.js";
 
 /** Anime-only reads; cross-module acquisition composition belongs to app. */
@@ -19,7 +19,7 @@ export class AnimeQueries implements Queries {
 		private readonly metadata: Pick<MetadataApi, "get"> | undefined,
 		private readonly logger: Logger,
 		private readonly identities?: IdentityReader,
-		private readonly titleDisplayPreference: () => import("./external-works/metadata/public.js").TitleDisplayPreference = () =>
+		private readonly titleDisplayPreference: () => import("../metadata/public.js").TitleDisplayPreference = () =>
 			"native",
 	) {}
 	async detail(input: Parameters<Queries["detail"]>[0]): Promise<AnimeDetail> {

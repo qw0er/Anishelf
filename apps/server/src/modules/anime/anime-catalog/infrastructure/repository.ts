@@ -6,12 +6,12 @@ import { LRUCache } from "lru-cache";
 import type { Store } from "../../../../platform/database/store.js";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
+import type { MetadataWorkIndex } from "../../../metadata/persistence.js";
 import { mediaSources } from "../../../resources/persistence.js";
 import type {
 	SourceIdentity,
 	SourceRegistry,
 } from "../../../resources/public.js";
-import type { MetadataWorkIndex } from "../../external-works/metadata/persistence.js";
 
 import type {
 	Association,

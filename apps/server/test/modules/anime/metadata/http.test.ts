@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expect, test } from "vitest";
-import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
+import { MetadataError } from "../../../../src/modules/metadata/public.js";
 import { createHttpApp } from "../../../support/http.js";
 
 import {

@@ -6,8 +6,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { BangumiProvider } from "../../../../src/integrations/bangumi/metadata.js";
 import { BangumiClient } from "../../../../src/integrations/bangumi/public.js";
-import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
 import { createHttpApp } from "../../../support/http.js";
 
 const logger = pino({ enabled: false });

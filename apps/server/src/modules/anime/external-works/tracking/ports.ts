@@ -187,15 +187,15 @@ type TrackingSummary = Pick<
 		import("./domain/list.js").TrackingListEntry["titleVariants"]
 	>;
 };
+type CachedSummary = TrackingSummary & {
+	nextAiringEpisode: number | null;
+	nextAiringAt: number | null;
+	fetchedAt: number;
+};
 export interface TrackingSummaryIndex {
-	workSummary(key: string):
-		| (TrackingSummary & {
-				nextAiringEpisode: number | null;
-				nextAiringAt: number | null;
-				fetchedAt: number;
-		  })
-		| undefined;
-	saveSummaries(
+	workSummary(key: string): CachedSummary | undefined;
+	readMany(keys: readonly string[]): ReadonlyMap<string, CachedSummary | null>;
+	ingest(
 		items: readonly (TrackingSummary & {
 			reference: import("@anishelf/contracts/references").ExternalWorkReference;
 			status: null;

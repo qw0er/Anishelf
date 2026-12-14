@@ -1,13 +1,13 @@
 import { workKey } from "@anishelf/contracts/references";
 import { afterEach, expect, test, vi } from "vitest";
-import { MetadataLibraryTitles } from "../../../../src/modules/anime/external-works/metadata/application/library-titles.js";
-import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
+import { MetadataLibraryTitles } from "../../../../src/modules/metadata/application/library-titles.js";
+import { metadataDefaults } from "../../../../src/modules/metadata/defaults.js";
 import type {
 	CachedMetadata,
 	MetadataTitle,
 	WorkDetails,
-} from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
-import type { ProviderReference } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
+} from "../../../../src/modules/metadata/domain/model.js";
+import type { ProviderReference } from "../../../../src/modules/metadata/domain/source-model.js";
 
 const native: MetadataTitle = {
 	value: "Original",

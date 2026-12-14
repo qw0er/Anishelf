@@ -7,13 +7,13 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { AnimeCatalogApplication } from "../../../../src/modules/anime/anime-catalog/application/catalog.js";
 import type { CatalogMetadata } from "../../../../src/modules/anime/anime-catalog/ports.js";
-import type {
-	CachedMetadata,
-	WorkDetails,
-} from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
 import { AnimeReleaseAssessment } from "../../../../src/modules/anime/release-assessment/application.js";
 import { AcquisitionIngestion } from "../../../../src/modules/anime/release-assessment/ingestion.js";
 import { AutomaticIdentificationCoordinator } from "../../../../src/modules/anime/workflows/automatic-identification.js";
+import type {
+	CachedMetadata,
+	WorkDetails,
+} from "../../../../src/modules/metadata/domain/source-model.js";
 import { LibraryIndex } from "../../../../src/modules/resources/library/infrastructure/index.js";
 import { createLibraryModule } from "../../../support/library.js";
 import { fixtureIdentities } from "../../../support/metadata-identities.js";
@@ -70,7 +70,7 @@ async function fixture() {
 		episodeCatalog: "unavailable",
 	};
 	const snapshot: CachedMetadata<
-		import("../../../../src/modules/anime/external-works/metadata/domain/model.js").WorkDetails
+		import("../../../../src/modules/metadata/domain/model.js").WorkDetails
 	> = {
 		snapshotId: "snapshot",
 		fetchedAt: Date.now(),

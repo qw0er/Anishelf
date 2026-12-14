@@ -45,7 +45,8 @@ worker script. The packaged Web service caches fingerprinted assets.
 | Resources | Roots, filesystem monitoring, atomic index, confined source access | System |
 | Media | Actual asset descriptions, inspection, manual preparation, published artifacts and external subtitles | Resources, System, `@anishelf/media-tools` (FFprobe/FFmpeg) |
 | Playback | Viewing intent, actual asset selection, sessions, resume/history, completion observations | Resources, Media; injected Anime observation port |
-| Anime | Metadata, identification, Catalog/Review, Tracking, combined Library, AniList and Bangumi protocols | Resources, System, `@anishelf/anime-identification`, AniList, Bangumi |
+| Metadata | Descriptions, snapshots, artwork, titles, episodes and airing coverage | Identity and source adapters |
+| Anime | Identification, Catalog/Review, Tracking and combined Library | Resources, System, Identity, Metadata, `@anishelf/anime-identification` and tracking adapters |
 | Acquisition | Watching creation, Sources, Subscriptions, Downloads, TorrentClients | Anime, Resources, Jackett/RSS, qBittorrent |
 
 Module creation and lifecycle stay with each owner. App injects complete modules
@@ -379,9 +380,10 @@ Individual directory failures are counted while other directories continue, and
 shutdown drains the run. Restart clears this transient status; no durable job is
 created and saved Catalog decisions remain authoritative.
 
-External Works owns metadata and tracking under `anime/external-works/`. Its factory
-receives source adapters and Identity capabilities from composition and assembles metadata cache/artwork,
-tracking credentials, account state and synchronization workers. Both AniList and
+Composition binds `modules/metadata/` to the shared source adapters, Identity,
+cache store and HTTP routes. External Works assembles Tracking credentials,
+account state and synchronization workers under `anime/external-works/`.
+Both AniList and
 Bangumi support metadata and Tracking. The active tracking backend is either
 Local or the selected cloud service. Local saves cumulative viewing state in the
 durable database using the work's source identity. Backend selection has its own
@@ -511,12 +513,17 @@ Existing queued updates retain their captured target and delivery state.
 
 ### Metadata implementation responsibilities
 
-`external-works/create.ts` owns assembly and shutdown. Metadata and Tracking
-consume scoped Identity capabilities and have no direct imports of one another. Metadata application services
-handle single-source searches, content projection, immutable snapshots and artwork;
-Tracking services retain account, list-cache and operation-queue responsibilities.
-Protocol clients remain independent of business contracts and arrive through adapter
-ports. Module and dependency checks cover the nested External Works directories.
+[Metadata](../../apps/server/src/modules/metadata/create.ts) manages its own
+snapshot, artwork, title and airing lifecycles. Metadata and Tracking consume
+scoped Identity capabilities and have no direct imports of one another.
+Composition supplies shared clients through provider ports.
+
+The Library query selects active keys and supplies the account generation,
+window and cancellation signal. Metadata coalesces range refreshes and
+publishes each source atomically. Cached reads never start a batch. Successful
+ranges stay fresh for 15 minutes. Failed refreshes preserve the last complete
+range and leave cold hints available where coverage is missing. Historical
+detail pages have independent cache entries.
 
 ### Local work detail query naming
 

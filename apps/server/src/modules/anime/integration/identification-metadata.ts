@@ -1,10 +1,7 @@
 import { workCandidate } from "@anishelf/anime-identification";
 import type { IdentificationMetadata } from "../identification/public.js";
 export function createIdentificationMetadata(
-	metadata: Pick<
-		import("../external-works/metadata/public.js").MetadataApi,
-		"search"
-	>,
+	metadata: Pick<import("../../metadata/public.js").MetadataApi, "search">,
 ): IdentificationMetadata {
 	return {
 		search: async (query, signal, options) => {

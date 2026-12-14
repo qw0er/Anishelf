@@ -9,11 +9,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
 import { AnimeLibraryQueries } from "../../../../src/modules/anime/anime-library/application/library.js";
-import { createMetadataModule } from "../../../../src/modules/anime/external-works/metadata/create.js";
-import type { WorkDetails } from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
-import type { MetadataProvider } from "../../../../src/modules/anime/external-works/metadata/ports.js";
-import { MetadataError } from "../../../../src/modules/anime/external-works/metadata/public.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
+import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
+import type { WorkDetails } from "../../../../src/modules/metadata/domain/source-model.js";
+import type { MetadataProvider } from "../../../../src/modules/metadata/ports.js";
+import { MetadataError } from "../../../../src/modules/metadata/public.js";
 import { createHttpApp } from "../../../support/http.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 
@@ -86,7 +86,7 @@ function provider(
 }
 async function fixture(
 	defaultProvider = "anilist",
-	titleDisplayPreference: () => import("../../../../src/modules/anime/external-works/metadata/public.js").TitleDisplayPreference = () =>
+	titleDisplayPreference: () => import("../../../../src/modules/metadata/public.js").TitleDisplayPreference = () =>
 		"native",
 ) {
 	const directory = await mkdtemp(join(tmpdir(), "anishelf-unified-"));
@@ -330,7 +330,7 @@ test("HTTP exposes capabilities and source selection but has no association comm
 		logger,
 	});
 	const { registerMetadataRoutes } = await import(
-		"../../../../src/modules/anime/external-works/metadata/http/metadata.js"
+		"../../../../src/modules/metadata/http.js"
 	);
 	registerMetadataRoutes(app, f.metadata);
 	try {
@@ -385,7 +385,7 @@ test("metadata.providers() exposes capabilities.name for third-party providers w
 	]);
 	const app = createHttpApp({ config: { host: "localhost", port: 0 }, logger });
 	const { registerMetadataRoutes } = await import(
-		"../../../../src/modules/anime/external-works/metadata/http/metadata.js"
+		"../../../../src/modules/metadata/http.js"
 	);
 	registerMetadataRoutes(app, metadata);
 	try {
@@ -658,7 +658,7 @@ test("verified cross-source names enrich search and details without sharing iden
 });
 
 test("cached search and retained detail apply title preference without refetching or changing evidence", async () => {
-	let preference: import("../../../../src/modules/anime/external-works/metadata/public.js").TitleDisplayPreference =
+	let preference: import("../../../../src/modules/metadata/public.js").TitleDisplayPreference =
 		"native";
 	const f = await fixture("bangumi", () => preference);
 	f.second.data.titles.unshift({

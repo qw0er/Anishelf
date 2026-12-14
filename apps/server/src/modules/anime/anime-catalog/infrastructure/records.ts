@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import type { Store } from "../../../../platform/database/store.js";
-import type { MetadataWorkRow } from "../../external-works/metadata/persistence.js";
-import { airedEpisodeCount } from "../../external-works/metadata/public.js";
+import type { MetadataWorkRow } from "../../../metadata/persistence.js";
+import { airedEpisodeCount } from "../../../metadata/public.js";
 import type { Association, LocalWork } from "../domain/model.js";
 import type { StoredReviewResult } from "./cache-schema.js";
 import * as s from "./schema.js";

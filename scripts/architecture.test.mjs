@@ -190,15 +190,39 @@ test("identity reads raw evidence and keeps persistence private", async () => {
 			'import "../application/check.js";',
 		"apps/server/src/modules/anime/public.ts": "export {};",
 		"apps/server/src/modules/anime/external-works/tracking/ports.ts":
-			'import "../metadata/public.js";',
-		"apps/server/src/modules/anime/external-works/metadata/public.ts":
-			"export {};",
+			'import "../../../metadata/public.js";',
+		"apps/server/src/modules/metadata/public.ts": "export {};",
 	});
 	for (const name of [
 		"identity-independent-of-business-peers",
 		"identity-inner-layers",
 		"identity-domain-is-independent",
-		"tracking-and-metadata-use-ports",
+		"tracking-does-not-import-metadata",
 	])
 		assert.ok(rules.includes(name), name);
+});
+
+test("Metadata owns its range reader independently of Library and Tracking", async () => {
+	const rules = await scan({
+		"apps/server/src/modules/metadata/application/airing.ts":
+			'import "../../anime/public.js";import "../infrastructure/cache.js";',
+		"apps/server/src/modules/metadata/domain/rule.ts":
+			'import "../application/airing.js";',
+		"apps/server/src/modules/metadata/infrastructure/cache.ts": "export {};",
+		"apps/server/src/modules/anime/public.ts": "export {};",
+	});
+	for (const name of [
+		"metadata-independent-of-consumers",
+		"metadata-inner-layers",
+		"metadata-domain-is-independent",
+	])
+		assert.ok(rules.includes(name), name);
+	for (const path of [
+		"external-works/metadata/public.ts",
+		"anime-library/application/schedule.ts",
+	])
+		await assert.rejects(
+			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
+			/retired-metadata-path/,
+		);
 });

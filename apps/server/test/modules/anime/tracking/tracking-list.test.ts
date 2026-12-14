@@ -23,6 +23,7 @@ import type {
 import { TrackingProviderError } from "../../../../src/modules/anime/external-works/tracking/domain/list.js";
 import type { TrackingStatus } from "../../../../src/modules/anime/external-works/tracking/domain/model.js";
 import type { TrackingListStore } from "../../../../src/modules/anime/external-works/tracking/ports.js";
+import { MetadataAiringRanges } from "../../../../src/modules/metadata/application/airing-ranges.js";
 import {
 	AniListListsClient,
 	createAniListTracking,
@@ -260,7 +261,7 @@ test("authorization failure retains cached state and requires reconnect", async 
 	await f.reader.close();
 });
 function projection(
-	titleDisplayPreference: () => import("../../../../src/modules/anime/external-works/metadata/public.js").TitleDisplayPreference = () =>
+	titleDisplayPreference: () => import("../../../../src/modules/metadata/public.js").TitleDisplayPreference = () =>
 		"native",
 	resume?: NonNullable<
 		ConstructorParameters<typeof AnimeLibraryQueries>[0]["resume"]
@@ -965,10 +966,10 @@ test("Watching aggregates both active statuses while Rewatching stays exact acro
 });
 
 test("library uses the current preference for local and Tracking-only cached titles", async () => {
-	let preference: import("../../../../src/modules/anime/external-works/metadata/public.js").TitleDisplayPreference =
+	let preference: import("../../../../src/modules/metadata/public.js").TitleDisplayPreference =
 		"native";
 	const { app, snapshot, index } = projection(() => preference);
-	const titles: import("../../../../src/modules/anime/external-works/metadata/public.js").MetadataTitle[] =
+	const titles: import("../../../../src/modules/metadata/public.js").MetadataTitle[] =
 		[
 			{ value: "Original", language: null, kind: "native" },
 			{ value: "中文", language: "zh-Hans", kind: "alias" },
@@ -1162,9 +1163,21 @@ test("two-week schedule shares one batch across library pages, maps playback and
 		identities: fixtureIdentities("anilist"),
 		logger: pino({ enabled: false }),
 		lists: { list: () => snapshot, refreshList: async () => snapshot },
-		schedule: { supports: (key) => key === "anilist", batch },
+		airing: new MetadataAiringRanges(
+			new Map([
+				[
+					"anilist",
+					async (ids, window, page) => ({
+						items: await batch("anilist", ids, window.start, window.end),
+						page,
+						hasNextPage: false,
+					}),
+				],
+			]),
+		),
 	});
 	expect((await app.list()).scheduleRefreshing).toBeUndefined();
+	await app.list({ ...query, page: 2 });
 	expect(batch).not.toHaveBeenCalled();
 	const initial = await app.list(query);
 	expect(initial.scheduleRefreshing).toBe(true);
@@ -1202,9 +1215,20 @@ test("300 active works share one schedule batch across cold and warm Library col
 		identities: fixtureIdentities("anilist"),
 		logger: pino({ enabled: false }),
 		lists: { list: () => snapshot, refreshList: async () => snapshot },
-		schedule: { supports: (key) => key === "anilist", batch },
+		airing: new MetadataAiringRanges(
+			new Map([
+				[
+					"anilist",
+					async (ids, window, page) => ({
+						items: await batch("anilist", ids, window.start, window.end),
+						page,
+						hasNextPage: false,
+					}),
+				],
+			]),
+		),
 	});
-	const start = Date.UTC(2026, 11, 14);
+	const start = new Date().setHours(0, 0, 0, 0);
 	for (const pass of ["cold", "warm"]) {
 		const began = performance.now();
 		let count = 0;

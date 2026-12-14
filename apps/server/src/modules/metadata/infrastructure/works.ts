@@ -1,7 +1,7 @@
 import { workKey } from "@anishelf/contracts/references";
 import { eq } from "drizzle-orm";
-import type { Store } from "../../../../../platform/database/store.js";
-import type { ProjectLookup } from "../../../../identity/public.js";
+import type { Store } from "../../../platform/database/store.js";
+import type { ProjectLookup } from "../../identity/public.js";
 import { type WorkSummary, workTitle } from "../domain/source-model.js";
 import { metadataWorks } from "./schema.js";
 

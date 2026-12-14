@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { readAniListSchedule } from "../../../../src/integrations/anilist/infrastructure/schedule-client.js";
+import { createAniListScheduleReader } from "../../../../src/integrations/anilist/infrastructure/schedule-client.js";
+import { MetadataAiringRanges } from "../../../../src/modules/metadata/application/airing-ranges.js";
 import { fixture } from "../../../support/anilist-fixture.js";
 
 test("AniList queries all watched IDs together and paginates by broadcasts", async () => {
@@ -24,13 +25,18 @@ test("AniList queries all watched IDs together and paginates by broadcasts", asy
 				],
 			},
 		});
-	const result = await readAniListSchedule(
-		fixture({ request }),
-		[1, 2, 3],
+	const ranges = new MetadataAiringRanges(
+		new Map([["anilist", createAniListScheduleReader(fixture({ request }))]]),
+	);
+	const input = {
+		keys: [1, 2, 3].map((id) => `anilist:anime:${id}`),
 		start,
 		end,
-		signal,
-	);
+		revision: null,
+		scope: "test",
+	};
+	await ranges.requestRefresh(input, signal);
+	const result = ranges.readMany(input).rows.get("anilist:anime:1");
 	expect(request).toHaveBeenCalledTimes(2);
 	expect(request.mock.calls[0]?.[0]).toContain("mediaId_in:$ids");
 	expect(request.mock.calls[0]?.[1]).toEqual({
@@ -40,8 +46,8 @@ test("AniList queries all watched IDs together and paginates by broadcasts", asy
 		page: 1,
 	});
 	expect(request.mock.calls[1]?.[1].page).toBe(2);
-	expect(result).toEqual([
-		{ ...row, airingAt: start },
-		{ ...row, episode: 3, airingAt: start + 7 * 86400000 },
+	expect(result).toMatchObject([
+		{ episode: 2, airingAt: start },
+		{ episode: 3, airingAt: start + 7 * 86400000 },
 	]);
 });

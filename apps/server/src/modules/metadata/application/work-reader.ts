@@ -1,7 +1,7 @@
 import type {
 	CorrespondenceVerificationOptions,
 	ReferenceRegistry,
-} from "../../../../identity/public.js";
+} from "../../identity/public.js";
 import {
 	type AiringEpisode,
 	type CachedMetadata,

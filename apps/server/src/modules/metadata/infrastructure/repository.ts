@@ -1,10 +1,10 @@
 import type { ExternalWorkReference } from "@anishelf/contracts/references";
-import { workKey } from "@anishelf/contracts/references";
+import { workKey, workReference } from "@anishelf/contracts/references";
 import { and, asc, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
-import type { Store } from "../../../../../platform/database/store.js";
-import type { ProjectLookup } from "../../../../identity/public.js";
+import type { Store } from "../../../platform/database/store.js";
+import type { ProjectLookup } from "../../identity/public.js";
 import { metadataDefaults } from "../defaults.js";
 import type { MetadataTitle } from "../domain/model.js";
 import {
@@ -29,7 +29,12 @@ import {
 export interface MetadataWorkIndex {
 	workSummary(key: string): MetadataWorkRow | undefined;
 	saveSummary(work: WorkSummaryInput, fetchedAt: number): void;
-	saveSummaries(items: readonly WorkSummaryInput[], fetchedAt: number): void;
+	readonly summaries: {
+		readMany(
+			keys: readonly string[],
+		): ReadonlyMap<string, MetadataWorkRow | null>;
+		ingest(items: readonly WorkSummaryInput[], fetchedAt: number): void;
+	};
 }
 
 export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
@@ -81,7 +86,24 @@ export class MetadataRepository implements MetadataStore, MetadataWorkIndex {
 		);
 	}
 
-	saveSummaries(items: readonly WorkSummaryInput[], fetchedAt: number): void {
+	readonly summaries = {
+		readMany: (keys: readonly string[]) =>
+			new Map(keys.map((key) => [key, this.workSummary(key) ?? null])),
+		ingest: (items: readonly WorkSummaryInput[], fetchedAt: number) => {
+			if (!Number.isSafeInteger(fetchedAt) || fetchedAt < 0)
+				throw new RangeError("Invalid summary observation time.");
+			for (const { reference } of items) {
+				const source = workReference(workKey(reference));
+				if (source.provider === "metadata")
+					throw new Error("A source summary requires an external work.");
+			}
+			this.saveSummaries(items, fetchedAt);
+		},
+	};
+	private saveSummaries(
+		items: readonly WorkSummaryInput[],
+		fetchedAt: number,
+	): void {
 		this.cacheStore.transaction((cache) => {
 			for (const work of items)
 				saveWorkSummary(

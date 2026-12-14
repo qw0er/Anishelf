@@ -1,4 +1,4 @@
-import { bannerArtworkVariant } from "../defaults.js";
+import { bannerArtworkVariant } from "./banner.js";
 import type {
 	CachedMetadata,
 	WorkDetails,

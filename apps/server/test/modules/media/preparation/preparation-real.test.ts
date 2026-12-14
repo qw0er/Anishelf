@@ -21,7 +21,6 @@ import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { startBackend } from "../../../../src/app/bootstrap/start-backend.js";
-import { MetadataArtworkCache } from "../../../../src/modules/anime/external-works/metadata/infrastructure/artwork.js";
 import { MediaAssetsApplication } from "../../../../src/modules/media/catalog.js";
 import { MediaInspectionApplication } from "../../../../src/modules/media/inspection/application.js";
 import type { PreparationApplication } from "../../../../src/modules/media/preparation/application/preparation.js";
@@ -32,6 +31,7 @@ import {
 	preparationTaskResponse,
 } from "../../../../src/modules/media/preparation/http/presenters.js";
 import { MediaPlanningApplication } from "../../../../src/modules/media/preparation/planning/application/planning.js";
+import { MetadataArtworkCache } from "../../../../src/modules/metadata/infrastructure/artwork.js";
 import { PlaybackSelectionApplication } from "../../../../src/modules/playback/playback-selection/application/selection.js";
 import { PlaybackApplication } from "../../../../src/modules/playback/progress/application/playback.js";
 import { LibraryIndex } from "../../../../src/modules/resources/library/infrastructure/index.js";

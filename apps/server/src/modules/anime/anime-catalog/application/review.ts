@@ -1,11 +1,8 @@
 import type { IdentificationResult } from "@anishelf/anime-identification";
 import { relativePathParts } from "../../../../platform/paths.js";
 import { DomainError } from "../../../../shared/errors.js";
+import { MetadataError, workTitle } from "../../../metadata/public.js";
 import type { ResourceScope } from "../../../resources/public.js";
-import {
-	MetadataError,
-	workTitle,
-} from "../../external-works/metadata/public.js";
 import { catalogDefaults as policy } from "../defaults.js";
 import { conflict, invalid, text } from "../domain/mapping.js";
 import type {

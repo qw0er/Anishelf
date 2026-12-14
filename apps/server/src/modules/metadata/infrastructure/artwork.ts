@@ -13,11 +13,9 @@ import { fileTypeFromBuffer } from "file-type";
 import { LRUCache } from "lru-cache";
 import type { Logger } from "pino";
 import sharp from "sharp";
-import { abortable } from "../../../../../shared/abortable.js";
-import {
-	bannerArtworkVariant,
-	metadataDefaults as policy,
-} from "../defaults.js";
+import { abortable } from "../../../shared/abortable.js";
+import { metadataDefaults as policy } from "../defaults.js";
+import { artworkBannerWidth, bannerArtworkVariant } from "../domain/banner.js";
 import {
 	type ArtworkAsset,
 	type ArtworkStatus,
@@ -232,7 +230,7 @@ export class MetadataArtworkCache {
 						})
 							.autoOrient()
 							.resize({
-								width: kind === "banner" ? policy.artworkBannerWidth : 600,
+								width: kind === "banner" ? artworkBannerWidth : 600,
 								withoutEnlargement: true,
 							})
 							.webp()

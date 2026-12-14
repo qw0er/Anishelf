@@ -1,22 +1,22 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { EnrichmentCoordinator } from "../../../../src/modules/anime/external-works/metadata/application/enrichment-coordinator.js";
-import { MetadataEpisodes } from "../../../../src/modules/anime/external-works/metadata/application/episodes.js";
-import { MetadataNameEnrichment } from "../../../../src/modules/anime/external-works/metadata/application/name-enrichment.js";
-import { createTitleReader } from "../../../../src/modules/anime/external-works/metadata/application/title-reader.js";
-import { metadataDefaults } from "../../../../src/modules/anime/external-works/metadata/defaults.js";
-import type { CachedMetadata } from "../../../../src/modules/anime/external-works/metadata/domain/model.js";
+import { WorkCorrespondenceService } from "../../../../src/modules/identity/application/work-correspondence.js";
+import { identityDefaults } from "../../../../src/modules/identity/defaults.js";
+import { EnrichmentCoordinator } from "../../../../src/modules/metadata/application/enrichment-coordinator.js";
+import { MetadataEpisodes } from "../../../../src/modules/metadata/application/episodes.js";
+import { MetadataNameEnrichment } from "../../../../src/modules/metadata/application/name-enrichment.js";
+import { createTitleReader } from "../../../../src/modules/metadata/application/title-reader.js";
+import { metadataDefaults } from "../../../../src/modules/metadata/defaults.js";
+import type { CachedMetadata } from "../../../../src/modules/metadata/domain/model.js";
 import type {
 	ProviderCapabilities,
 	SourceEpisode,
 	SourceEpisodeCatalog,
 	WorkDetails,
-} from "../../../../src/modules/anime/external-works/metadata/domain/source-model.js";
+} from "../../../../src/modules/metadata/domain/source-model.js";
 import type {
 	SourceMetadataApi,
 	SupplementPlan,
-} from "../../../../src/modules/anime/external-works/metadata/ports.js";
-import { WorkCorrespondenceService } from "../../../../src/modules/identity/application/work-correspondence.js";
-import { identityDefaults } from "../../../../src/modules/identity/defaults.js";
+} from "../../../../src/modules/metadata/ports.js";
 
 const envelope = <T>(data: T): CachedMetadata<T> => ({
 	data,
