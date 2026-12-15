@@ -11,7 +11,12 @@ function queries(error: Error) {
 	};
 	const library = new AnimeLibraryQueries({
 		catalog: { index: unavailable, cards: vi.fn() },
-		lists: { list: vi.fn(), refreshList: vi.fn() },
+		lists: {
+			assertCurrent: vi.fn(),
+			requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+			readList: vi.fn(),
+			refreshList: vi.fn(),
+		},
 		logger,
 	});
 	const detail = new AnimeQueries(

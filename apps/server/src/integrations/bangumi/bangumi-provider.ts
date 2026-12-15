@@ -5,17 +5,17 @@ import {
 	type TrackingLease,
 	TrackingProviderError,
 	type ViewingStatus,
-} from "../../modules/anime/external-works/tracking/domain/list.js";
+} from "../../modules/tracking/domain/list.js";
 import type {
 	TrackingDesiredState,
 	TrackingRemoteState,
-} from "../../modules/anime/external-works/tracking/domain/operation.js";
+} from "../../modules/tracking/domain/operation.js";
 import type {
 	TrackingAccountProvider,
 	TrackingListProvider,
 	TrackingProgressInspection,
 	TrackingUpdateProvider,
-} from "../../modules/anime/external-works/tracking/ports.js";
+} from "../../modules/tracking/ports.js";
 import { DomainError } from "../../shared/errors.js";
 import { externalId } from "../../shared/external-reference.js";
 import { parseDateMs } from "../../shared/time.js";
@@ -44,7 +44,7 @@ export const bangumiTracking = {
 		maximumProgress: 2147483647,
 		statuses: ["watching", "planned", "completed", "paused", "dropped"],
 	},
-} satisfies import("../../modules/anime/external-works/tracking/domain/model.js").TrackingProviderDescriptor;
+} satisfies import("../../modules/tracking/domain/model.js").TrackingProviderDescriptor;
 
 type Collection = NonNullable<Awaited<ReturnType<BangumiClient["collection"]>>>;
 type Episode = Awaited<ReturnType<BangumiClient["episodes"]>>[number];
@@ -199,7 +199,7 @@ export class BangumiTrackingProvider
 					throw new TrackingProviderError("invalid-response", null);
 				ids.add(subject.id);
 				const titleVariants: NonNullable<
-					import("../../modules/anime/external-works/tracking/domain/list.js").TrackingListEntry["titleVariants"]
+					import("../../modules/tracking/domain/list.js").TrackingListEntry["titleVariants"]
 				> = [];
 				if (subject.name.trim())
 					titleVariants.push({

@@ -21,9 +21,9 @@ import {
 	writeCatalogAssociations,
 	writeCatalogWorks,
 } from "../../../src/modules/anime/anime-catalog/infrastructure/records.js";
-import { writeTrackingOperations } from "../../../src/modules/anime/external-works/tracking/infrastructure/records.js";
 import { writePreparationTasks } from "../../../src/modules/media/preparation/infrastructure/records.js";
 import { writePlaybackCompletions } from "../../../src/modules/playback/progress/infrastructure/records.js";
+import { writeTrackingOperations } from "../../../src/modules/tracking/infrastructure/records.js";
 
 const cleanup: (() => unknown)[] = [];
 afterEach(async () => {

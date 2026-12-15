@@ -84,7 +84,7 @@ test("allows defaults, policy and public contracts, same-module implementation, 
 test("business code cannot hide provider-specific branches behind neutral imports", async () => {
 	await assert.rejects(
 		scan({
-			"apps/server/src/modules/anime/external-works/tracking/application/targets.ts":
+			"apps/server/src/modules/tracking/application/targets.ts":
 				"export const target = (provider: string) => provider === 'anilist';",
 		}),
 		/provider-independent-business/,
@@ -189,8 +189,8 @@ test("identity reads raw evidence and keeps persistence private", async () => {
 		"apps/server/src/modules/identity/domain/rule.ts":
 			'import "../application/check.js";',
 		"apps/server/src/modules/anime/public.ts": "export {};",
-		"apps/server/src/modules/anime/external-works/tracking/ports.ts":
-			'import "../../../metadata/public.js";',
+		"apps/server/src/modules/tracking/ports.ts":
+			'import "../metadata/public.js";',
 		"apps/server/src/modules/metadata/public.ts": "export {};",
 	});
 	for (const name of [
@@ -225,4 +225,22 @@ test("Metadata owns its range reader independently of Library and Tracking", asy
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
 			/retired-metadata-path/,
 		);
+});
+
+test("Tracking keeps membership independent of Catalog and storage implementations", async () => {
+	const rules = await scan({
+		"apps/server/src/modules/tracking/application/list.ts":
+			'import "../../anime/public.js"; import "../infrastructure/list.js";',
+		"apps/server/src/modules/anime/public.ts": "export {};",
+		"apps/server/src/modules/tracking/infrastructure/list.ts": "export {};",
+	});
+	assert.ok(rules.includes("tracking-inner-layers"));
+	assert.ok(rules.includes("tracking-independent-of-consumers"));
+	await assert.rejects(
+		scan({
+			"apps/server/src/modules/anime/external-works/tracking/public.ts":
+				"export {};",
+		}),
+		/retired-tracking-path/,
+	);
 });

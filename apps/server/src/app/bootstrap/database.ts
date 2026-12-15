@@ -30,6 +30,10 @@ import {
 import { createResourcesPersistence } from "../../modules/resources/persistence.js";
 import { createAuthenticationPersistence } from "../../modules/system/persistence.js";
 import type { AuthenticationStore } from "../../modules/system/public.js";
+import {
+	createTrackingPersistence,
+	type TrackingPersistence,
+} from "../../modules/tracking/persistence.js";
 import type { Store } from "../../platform/database/store.js";
 import { storageRules } from "../../platform/storage.js";
 import type { DeepReadonly } from "../../shared/policy.js";
@@ -52,11 +56,11 @@ export class ApplicationDatabase {
 	readonly acquisition: AcquisitionStore;
 	readonly acquisitionDownloads: DownloadStore;
 	readonly authentication: AuthenticationStore;
-	readonly trackingOperations: AnimePersistence["trackingOperations"];
-	readonly localTracking: AnimePersistence["localTracking"];
-	readonly trackingLists: AnimePersistence["trackingLists"];
-	readonly tracking: AnimePersistence["tracking"];
-	readonly trackingBindings: AnimePersistence["trackingBindings"];
+	readonly trackingOperations: TrackingPersistence["trackingOperations"];
+	readonly localTracking: TrackingPersistence["localTracking"];
+	readonly trackingLists: TrackingPersistence["trackingLists"];
+	readonly tracking: TrackingPersistence["tracking"];
+	readonly trackingBindings: TrackingPersistence["trackingBindings"];
 	readonly metadata: ReturnType<typeof createMetadataPersistence>;
 	readonly identity: ReturnType<typeof createReferenceStore>;
 	readonly idMappings: ReturnType<typeof createMappingStore>;
@@ -82,6 +86,7 @@ export class ApplicationDatabase {
 		this.identity = createReferenceStore(store);
 		this.metadata = createMetadataPersistence(this.identity, cache, logger);
 		this.flushMetadataAccess = this.metadata.flushAccess.bind(this.metadata);
+		const tracking = createTrackingPersistence(store, cache);
 		const anime = createAnimePersistence(store, sources, cache, this.metadata);
 		const media = createMediaPersistence(store, sources, cache);
 		const playback = createPlaybackPersistence(
@@ -92,11 +97,11 @@ export class ApplicationDatabase {
 		);
 		this.flushPlaybackProgress = () => playback.playback.flush?.();
 		this.catalog = anime.catalog;
-		this.tracking = anime.tracking;
-		this.localTracking = anime.localTracking;
-		this.trackingBindings = anime.trackingBindings;
-		this.trackingLists = anime.trackingLists;
-		this.trackingOperations = anime.trackingOperations;
+		this.tracking = tracking.tracking;
+		this.localTracking = tracking.localTracking;
+		this.trackingBindings = tracking.trackingBindings;
+		this.trackingLists = tracking.trackingLists;
+		this.trackingOperations = tracking.trackingOperations;
 
 		this.idMappings = createMappingStore(cache);
 		this.playback = playback.playback;

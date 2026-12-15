@@ -27,9 +27,27 @@ module.exports = {
 			to: { path: "^apps/server/src/modules/metadata/(?!domain/)" },
 		},
 		{
+			name: "tracking-inner-layers",
+			severity: "error",
+			from: {
+				path: "^apps/server/src/modules/tracking/(?:application/|domain/|(?:ports|public)\\.ts$)",
+			},
+			to: {
+				path: "^apps/server/src/(?:modules/tracking/(?:infrastructure/|(?:http|create|persistence)\\.ts$)|platform/|transport/)",
+			},
+		},
+		{
+			name: "tracking-independent-of-consumers",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/tracking/" },
+			to: {
+				path: "^apps/server/src/(?:modules/(?!(?:tracking|identity|metadata)/)|app/|queries/|integrations/)",
+			},
+		},
+		{
 			name: "tracking-does-not-import-metadata",
 			severity: "error",
-			from: { path: "^apps/server/src/modules/anime/external-works/tracking/" },
+			from: { path: "^apps/server/src/modules/tracking/" },
 			to: { path: "^apps/server/src/modules/metadata/" },
 		},
 
@@ -206,7 +224,7 @@ module.exports = {
 			name: "anime-applications-use-ports",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/anime/(?:external-works/tracking|anime-library|anime-catalog|identification)/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
+				path: "^apps/server/src/modules/anime/(?:anime-library|anime-catalog|identification)/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
 			},
 			to: {
 				path: "^apps/server/src/modules/anime/(?:external-works/)?(?:[^/]+/infrastructure/|(?:anilist|bangumi)/)",
@@ -304,7 +322,7 @@ module.exports = {
 			name: "backend-module-entry-points",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/(?!(?:identity|metadata)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
+				path: "^apps/server/src/modules/(?!(?:identity|metadata|tracking)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/$1/(?!$2/)[^/]+/",

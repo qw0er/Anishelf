@@ -5,7 +5,7 @@ import type {
 	AiringPageReader,
 	MetadataProvider,
 } from "../../metadata/public.js";
-import type { TrackingProvider } from "./tracking/ports.js";
+import type { TrackingProvider } from "../../tracking/public.js";
 
 /** Self-contained external anime database source bundle. */
 export interface ExternalWorkSource {

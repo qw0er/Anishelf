@@ -1,6 +1,6 @@
 # Anishelf Architecture
 
-Anishelf runs one Node.js backend with six business modules. Both the Web app
+Anishelf runs one Node.js backend with independent business modules. Both the Web app
 and the Electron desktop app share a React UI that talks to the backend over
 HTTP; business modules collaborate through in-process public contracts. SQLite
 stores durable state, and Resources confines access to original media.
@@ -46,7 +46,8 @@ worker script. The packaged Web service caches fingerprinted assets.
 | Media | Actual asset descriptions, inspection, manual preparation, published artifacts and external subtitles | Resources, System, `@anishelf/media-tools` (FFprobe/FFmpeg) |
 | Playback | Viewing intent, actual asset selection, sessions, resume/history, completion observations | Resources, Media; injected Anime observation port |
 | Metadata | Descriptions, snapshots, artwork, titles, episodes and airing coverage | Identity and source adapters |
-| Anime | Identification, Catalog/Review, Tracking and combined Library | Resources, System, Identity, Metadata, `@anishelf/anime-identification` and tracking adapters |
+| Tracking | Accounts, list membership, bindings, viewing commands and synchronization | Identity, tracking adapters and cached description ports |
+| Anime | Identification, Catalog/Review and combined Library | Resources, System, Identity, Metadata, Tracking and `@anishelf/anime-identification` |
 | Acquisition | Watching creation, Sources, Subscriptions, Downloads, TorrentClients | Anime, Resources, Jackett/RSS, qBittorrent |
 
 Module creation and lifecycle stay with each owner. App injects complete modules
@@ -60,7 +61,7 @@ metadata and Tracking (one connected tracking account at a time).
 | Backend root | Responsibility |
 | --- | --- |
 | `app/` | Composition, HTTP setup, staged shutdown |
-| `modules/` | Six business modules and their private implementations |
+| `modules/` | Business modules and their private implementations |
 | `platform/` | SQLite, filesystem/process mechanisms, runtime environment, logging |
 | `transport/` | HTTP security, streaming, errors, shared projections |
 | `shared/` | Small internal concepts without business dependencies |
@@ -381,8 +382,10 @@ shutdown drains the run. Restart clears this transient status; no durable job is
 created and saved Catalog decisions remain authoritative.
 
 Composition binds `modules/metadata/` to the shared source adapters, Identity,
-cache store and HTTP routes. External Works assembles Tracking credentials,
-account state and synchronization workers under `anime/external-works/`.
+cache store and HTTP routes. Composition assembles `modules/tracking/` independently.
+Tracking publishes a complete, generation-checked list before the import workflow
+forwards descriptions to Metadata. Cache misses retain membership and progress.
+Library and entry queries request refresh separately from cached reads.
 Both AniList and
 Bangumi support metadata and Tracking. The active tracking backend is either
 Local or the selected cloud service. Local saves cumulative viewing state in the

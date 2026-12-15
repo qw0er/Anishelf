@@ -38,6 +38,11 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 			const normalizedFile = file.split(sep).join("/");
 			if (
 				relative.endsWith("/modules") &&
+				normalizedFile.startsWith("anime/external-works/tracking/")
+			)
+				throw new Error(`retired-tracking-path: ${normalizedFile}`);
+			if (
+				relative.endsWith("/modules") &&
 				(normalizedFile.startsWith("anime/external-works/metadata/") ||
 					normalizedFile === "anime/anime-library/application/schedule.ts")
 			)

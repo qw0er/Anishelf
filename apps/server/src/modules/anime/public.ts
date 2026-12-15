@@ -2,15 +2,12 @@ export { MetadataError } from "../metadata/public.js";
 export {
 	isActiveViewing,
 	readTrackingEntry,
-} from "./external-works/tracking/public.js";
+} from "../tracking/public.js";
 
 import type { MetadataApi } from "../metadata/public.js";
+import type { TrackingApi, TrackingBindingsApi } from "../tracking/public.js";
 import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";
-import type {
-	TrackingApi,
-	TrackingBindingsApi,
-} from "./external-works/tracking/public.js";
 
 export type {
 	AcquisitionTarget,

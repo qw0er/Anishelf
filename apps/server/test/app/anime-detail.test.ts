@@ -5,9 +5,9 @@ import { expect, test, vi } from "vitest";
 import { registerAnimeDetailRoutes } from "../../src/app/anime-detail.js";
 import { createHttpApp } from "../../src/app/bootstrap/http.js";
 import { AnimeLibraryQueries } from "../../src/modules/anime/anime-library/application/library.js";
-import type { TrackingListSnapshot } from "../../src/modules/anime/external-works/tracking/public.js";
 import { AnimeQueries } from "../../src/modules/anime/queries.js";
 import { MetadataError } from "../../src/modules/metadata/public.js";
+import type { TrackingListSnapshot } from "../../src/modules/tracking/public.js";
 import { DomainError } from "../../src/shared/errors.js";
 import {
 	fixture as catalogFixture,
@@ -111,7 +111,14 @@ test("detail and lightweight status remain independent during a metadata outage"
 			(app) =>
 				registerAnimeDetailRoutes(
 					app,
-					{ queries: f.queries, tracking: { list: f.list } },
+					{
+						queries: f.queries,
+						tracking: {
+							assertCurrent: vi.fn(),
+							requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+							readList: f.list,
+						},
+					},
 					{ subscriptions: discovery, downloads },
 					logger,
 				),
@@ -190,7 +197,12 @@ test("the signed-out wall lists only confirmed works and both detail links read 
 		catalog: f.catalog,
 		identities: metadata.identities,
 		logger,
-		lists: { list, refreshList: vi.fn() },
+		lists: {
+			assertCurrent: vi.fn(),
+			requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+			readList: list,
+			refreshList: vi.fn(),
+		},
 	});
 	const wall = await library.list({ scope: "all", includeTracking: false });
 	expect(wall.items.map((card) => card.localWorkId)).toEqual([workId]);
@@ -234,7 +246,14 @@ test("the signed-out wall lists only confirmed works and both detail links read 
 			(app) =>
 				registerAnimeDetailRoutes(
 					app,
-					{ queries, tracking: { list } },
+					{
+						queries,
+						tracking: {
+							assertCurrent: vi.fn(),
+							requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+							readList: list,
+						},
+					},
 					{ subscriptions: { get: vi.fn() } },
 					logger,
 				),

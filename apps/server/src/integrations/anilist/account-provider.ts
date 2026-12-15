@@ -1,5 +1,5 @@
-import type { TrackingAccount } from "../../modules/anime/external-works/tracking/domain/model.js";
-import type { TrackingAccountProvider } from "../../modules/anime/external-works/tracking/ports.js";
+import type { TrackingAccount } from "../../modules/tracking/domain/model.js";
+import type { TrackingAccountProvider } from "../../modules/tracking/ports.js";
 import { DomainError } from "../../shared/errors.js";
 import { externalId } from "../../shared/external-reference.js";
 import { type AniListAccountApi, AniListError } from "./public.js";

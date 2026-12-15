@@ -23,7 +23,7 @@ These files cannot be regenerated and must survive cache clearing and upgrades.
 | `acquisition-profiles.yaml` | Optional user-defined acquisition/release-selection profiles | `apps/server/src/modules/acquisition/subscriptions/infrastructure/profiles.ts` |
 | `auth.json` | Administrator password hash | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
 | `auth-session.key` | Web session signing key | `apps/server/src/modules/system/authentication/infrastructure/credentials.ts` |
-| `tracking-credentials/<uuid>.json` | AniList / Bangumi tracking credentials referenced by SQLite `tracking_connection` | `apps/server/src/modules/anime/external-works/tracking/infrastructure/credentials.ts` |
+| `tracking-credentials/<uuid>.json` | AniList / Bangumi tracking credentials referenced by SQLite `tracking_connection` | `apps/server/src/modules/tracking/infrastructure/credentials.ts` |
 | `acquisition/jackett.json` | Jackett connection settings, API key, and bundled container bootstrap state (migrates and removes legacy `acquisition/jackett-bootstrap.json`) | `apps/server/src/integrations/jackett/configuration.ts` |
 | `acquisition/qbittorrent.json` | qBittorrent connection settings and credentials | `apps/server/src/integrations/qbittorrent/configuration.ts` |
 | `prepared-media/<sha256>.media` | User-managed prepared/transcoded media copies (excluded from disposable cache) | `apps/server/src/modules/media/artifacts/files.ts` |

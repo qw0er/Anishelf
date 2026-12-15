@@ -158,6 +158,15 @@ The O24 migrations import media inspections into `cache.sqlite`, discard rebuild
 
 ## Tracking Persistence and Submission
 
+The cloud list snapshot holds account-scoped membership and the provider's
+next-episode hints. After generation and mutation checks, Tracking publishes
+the complete list before forwarding source observations to Metadata. A failed
+summary write leaves the new list readable. An incomplete provider response
+leaves the previous list in place. Local saves its fallback title with the
+viewing state and keeps it when a later update has no cached description.
+The membership reader and Watching revision calculation use the account
+snapshot independently of the shared summary index.
+
 ```mermaid
 flowchart LR
     Manual[Manual viewing command] --> Intent[Durable revisioned intent]

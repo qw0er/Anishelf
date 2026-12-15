@@ -1,8 +1,8 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
 import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
-import type { ViewingStatus } from "../../modules/anime/external-works/tracking/domain/list.js";
-import { TrackingProviderError } from "../../modules/anime/external-works/tracking/domain/list.js";
-import type { TrackingProviderDescriptor } from "../../modules/anime/external-works/tracking/domain/model.js";
+import type { ViewingStatus } from "../../modules/tracking/domain/list.js";
+import { TrackingProviderError } from "../../modules/tracking/domain/list.js";
+import type { TrackingProviderDescriptor } from "../../modules/tracking/domain/model.js";
 import {
 	externalId,
 	externalIdParts,

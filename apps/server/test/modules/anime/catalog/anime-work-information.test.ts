@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { workKey } from "@anishelf/contracts/references";
 import Database from "better-sqlite3";
+import pino from "pino";
 import { expect, test } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { createTrackingImport } from "../../../../src/app/workflows/tracking-import.js";
 import type { WorkDetails } from "../../../../src/modules/metadata/domain/source-model.js";
 
 const reference = {
@@ -59,6 +61,10 @@ test("one current summary serves Catalog and every account without changing loca
 	const database = ApplicationDatabase.openMemory();
 	try {
 		const project = { id: database.identity.identify(reference) };
+		const descriptions = createTrackingImport(
+			database.metadata.summaries,
+			pino({ enabled: false }),
+		);
 		const initial = {
 			...details(),
 			titles: [
@@ -79,6 +85,7 @@ test("one current summary serves Catalog and every account without changing loca
 			episodeCount: null,
 			coverUrl: null,
 		};
+		descriptions.ingest([entry], 200);
 		database.trackingLists.replace({
 			accountId: "first",
 			fetchedAt: 200,
@@ -109,7 +116,12 @@ test("one current summary serves Catalog and every account without changing loca
 			episodeCount: 12,
 			revision: 7,
 		});
-		expect(database.trackingLists.read("first")?.entries[0]).toMatchObject({
+		expect(
+			descriptions.project(
+				database.trackingLists.read("first")?.entries ?? [],
+				false,
+			)[0],
+		).toMatchObject({
 			titles: ["Canonical", "Romanized"],
 			progress: 3,
 			episodeCount: 12,
@@ -133,7 +145,12 @@ test("one current summary serves Catalog and every account without changing loca
 			revision: 7,
 			updatedAt: 2,
 		});
-		expect(database.trackingLists.read("second")?.entries[0]).toMatchObject({
+		expect(
+			descriptions.project(
+				database.trackingLists.read("second")?.entries ?? [],
+				false,
+			)[0],
+		).toMatchObject({
 			titles: ["Updated"],
 			progress: 8,
 			episodeCount: 13,

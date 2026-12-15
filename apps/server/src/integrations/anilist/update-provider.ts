@@ -1,7 +1,7 @@
-import type { TrackingLease } from "../../modules/anime/external-works/tracking/domain/list.js";
-import { TrackingProviderError } from "../../modules/anime/external-works/tracking/domain/list.js";
-import type { TrackingDesiredState } from "../../modules/anime/external-works/tracking/domain/operation.js";
-import type { TrackingUpdateProvider } from "../../modules/anime/external-works/tracking/ports.js";
+import type { TrackingLease } from "../../modules/tracking/domain/list.js";
+import { TrackingProviderError } from "../../modules/tracking/domain/list.js";
+import type { TrackingDesiredState } from "../../modules/tracking/domain/operation.js";
+import type { TrackingUpdateProvider } from "../../modules/tracking/ports.js";
 import {
 	aniListId,
 	fromAniListRemote,

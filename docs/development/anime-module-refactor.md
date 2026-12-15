@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c, [P2](#p2-implementation-review) and [P3](#p3-implementation-review) implemented. P4–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review) and [P4](#p4-implementation-review) implemented. P5–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -31,10 +31,10 @@ new providers and a redesign of RSS are outside this plan.
 | --- | --- |
 | [AnimeLibraryQueries.list](../../apps/server/src/modules/anime/anime-library/application/library.ts) joins local and remote records, resolves bindings, schedules title and mapping work, computes resume and playback, sorts and paginates. Schedule flags also select a different playback target and suppress other work. | A calendar change can affect poster ordering, refresh behavior or quick play. |
 | [MetadataAiringRanges](../../apps/server/src/modules/metadata/application/airing-ranges.ts) owns batch coverage and refresh. [MetadataApi.airing](../../apps/server/src/modules/metadata/public.ts) separately serves individual work pages. | Library still chooses eligible keys and the requested window until the Schedule query moves in P6. |
-| [TrackingListRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/list-repository.ts) writes summaries through the Metadata index and skips membership when a summary is absent. [LocalTrackingRepository](../../apps/server/src/modules/anime/external-works/tracking/infrastructure/local-repository.ts) also reads that index. | Metadata eviction can change the apparent cloud list. A missing description must never look like removal from Watching. |
-| [TrackingListReader](../../apps/server/src/modules/anime/external-works/tracking/application/list-cache.ts) can refresh on read. Library reads the list again to guard the account generation across awaits. | A read, a refresh request and a generation check have different costs and should be distinguishable. |
+| [Cloud membership](../../apps/server/src/modules/tracking/infrastructure/list-repository.ts) and [Local entries](../../apps/server/src/modules/tracking/infrastructure/local-repository.ts) read their own state. | Missing descriptions use the saved Local title or canonical work key. |
+| [TrackingListReader](../../apps/server/src/modules/tracking/application/list-cache.ts) separates cached reads and refresh admission. | Library admits stale work on page one and checks generation directly across awaits. |
 | [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
-| [External Works assembly](../../apps/server/src/modules/anime/external-works/create.ts) receives providers and a Metadata factory from composition and assembles Tracking, bindings and viewing commands. [Anime persistence](../../apps/server/src/modules/anime/persistence.ts) passes the summary index to Tracking and Catalog. | Construction, cross-module orchestration and storage dependencies need separate replacements. |
+| [App composition](../../apps/server/src/app/composition/external-works.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog still depends on the Metadata index until P5. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
@@ -521,7 +521,7 @@ removes any Library fields.
 
 ### Fixture evidence
 
-The [300-work fixture](../../apps/server/test/modules/anime/tracking/tracking-list.test.ts)
+The [300-work fixture](../../apps/server/test/modules/tracking/tracking-list.test.ts)
 ran against the baseline and the extracted adapters. It measures in-process
 Library calls with a mocked batch reader, one active source, 50 works per page
 and no broadcasts. Set `ANISHELF_REPORT_BASELINE=1` and run the test with
@@ -616,6 +616,31 @@ One local fixture run took 12.5 ms cold and 6.5 ms warm, excluding network
 latency. The repository checks, backend build and 13 architecture and release
 tests passed. The backend suite passed 1,649 tests with 11 skips. Browser
 end-to-end and live provider checks were not run.
+
+## P4 implementation review
+
+[Tracking](../../apps/server/src/modules/tracking/public.ts) owns Local and cloud
+accounts, bindings, viewing commands, operation replay and membership. The
+[import workflow](../../apps/server/src/app/workflows/tracking-import.ts) forwards
+only source observations with the original fetch time after guarded publication.
+Summary failures leave confirmed membership and progress available. Local keeps
+the last saved title across cache loss. The existing database layout, credentials,
+HTTP routes and client version support still apply.
+
+`readSnapshot` serves confirmed state, including playback command baselines.
+`readList` joins cached descriptions for Library and entry queries.
+`assertCurrent` checks the account generation without reading either store.
+The first Library page and entry reads explicitly admit stale refreshes.
+Watching computes scope and revision from membership before adding labels.
+The [regression fixtures](../../apps/server/test/modules/tracking/tracking-list.test.ts)
+cover missing summaries, failed ingestion, partial provider responses, delayed
+account changes and concurrent mutations.
+
+On Node 26 the backend suite passed 1,650 tests with 10 skips. Repository
+checks, the backend build and the architecture and release suites passed.
+The 300-work fixture still makes six Library calls per collection with one
+cold provider batch and zero additional warm batches. Browser end-to-end and
+live provider checks were not run.
 
 ## Migration and release safety
 

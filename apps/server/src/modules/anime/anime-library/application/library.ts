@@ -16,20 +16,17 @@ import {
 } from "../../../metadata/public.js";
 import type { PlaybackResumeTarget } from "../../../playback/public.js";
 import type {
+	TrackingBindingsApi,
+	TrackingListEntry,
+	TrackingListsApi,
+} from "../../../tracking/public.js";
+import { bindingProvider, isActiveViewing } from "../../../tracking/public.js";
+import type {
 	AnimeCatalogApi,
 	EpisodePlaybackTarget,
 	WorkCard,
 } from "../../anime-catalog/public.js";
 import { isLocalCatalogUnavailable } from "../../catalog-availability.js";
-import type {
-	TrackingBindingsApi,
-	TrackingListEntry,
-	TrackingListsApi,
-} from "../../external-works/tracking/public.js";
-import {
-	bindingProvider,
-	isActiveViewing,
-} from "../../external-works/tracking/public.js";
 import type {
 	AnimeLibraryQuery,
 	LibraryCard,
@@ -103,8 +100,14 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			throw new DomainError("INVALID_REQUEST", "Invalid library page.");
 		let tracking: LibraryResult["tracking"] = null;
 		let entries: TrackingListEntry[] = [];
-		if (query.includeTracking !== false)
-			({ entries, ...tracking } = this.options.lists.list(generation));
+		if (query.includeTracking !== false) {
+			const snapshot = this.options.lists.readList(generation);
+			const { entries: members, ...status } = snapshot;
+			entries = members;
+			if (page === 1)
+				status.refreshing = this.options.lists.requestRefreshIfStale(snapshot);
+			tracking = status;
+		}
 		const reader = this.options.airing;
 		const start = Number(query.scheduleStart);
 		const end = Number(query.scheduleEnd);
@@ -148,7 +151,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			schedule = reader.readMany(request);
 		}
 		const index = await this.localIndex();
-		if (tracking) this.options.lists.list(tracking.generation, false);
+		if (tracking) this.options.lists.assertCurrent(tracking.generation);
 		const tracked = new Map(entries.map((entry) => [entry.mediaId, entry]));
 		const viewingStatus = tracking?.accountId ? query.viewingStatus : undefined;
 		const sort = query.sort ?? "unwatched";
@@ -370,7 +373,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 					items.map((card) => card.reference),
 					preference,
 				);
-		if (tracking) this.options.lists.list(tracking.generation, false);
+		if (tracking) this.options.lists.assertCurrent(tracking.generation);
 		this.options.logger.trace(
 			{
 				event: "anime.library_read",

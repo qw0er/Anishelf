@@ -1,11 +1,18 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
+import type { HttpInstance } from "../../transport/instance.js";
 import type { PlaybackResumeTarget } from "../playback/public.js";
 import type { ResourcesApi } from "../resources/public.js";
 import type { SystemApi } from "../system/public.js";
+import type {
+	TrackingApi,
+	TrackingBindingsApi,
+	TrackingObservationOutcome,
+	TrackingViewingApi,
+} from "../tracking/public.js";
 import { AnimeCatalogApplication } from "./anime-catalog/application/catalog.js";
 import { AnimeLibraryQueries } from "./anime-library/application/library.js";
-import { createExternalWorks } from "./external-works/create.js";
+
 import { registerAnimeHttp } from "./http.js";
 import { createIdentificationMetadata } from "./integration/identification-metadata.js";
 import type { AnimePersistence } from "./persistence.js";
@@ -14,10 +21,44 @@ import { AnimeQueries } from "./queries.js";
 import { AnimeReleaseAssessment } from "./release-assessment/application.js";
 import { AcquisitionIngestion } from "./release-assessment/ingestion.js";
 import { createIdentificationModule } from "./workflows/create-identification.js";
+
+export {
+	type ExternalWorkSource,
+	indexExternalSources,
+} from "./external-works/sources.js";
+
+interface ExternalWorks {
+	tracking: TrackingApi & {
+		accountSignal(): AbortSignal;
+		acquisitionSnapshot: NonNullable<AnimeApi["acquisitionList"]>["snapshot"];
+	};
+	bindings: TrackingBindingsApi;
+	metadata:
+		| (import("../metadata/public.js").MetadataModule & {
+				registerHttp(app: HttpInstance): void;
+		  })
+		| undefined;
+	metadataKeys: string[];
+	defaultSearchProvider(): string;
+	createViewing(
+		catalog: Pick<NonNullable<AnimeApi["catalog"]>, "fileReviews">,
+	): TrackingViewingApi & {
+		capture(fileId: string, sourceVersion: string): Promise<string | null>;
+		submit(
+			context: string,
+			observationId: string,
+		): Promise<TrackingObservationOutcome>;
+	};
+	registerTracking(app: HttpInstance, viewing?: TrackingViewingApi): void;
+	quiesce(): Promise<void>;
+	close(): Promise<void>;
+}
+
 export async function createAnimeModule(options: {
-	sources: Parameters<typeof createExternalWorks>[0]["sources"];
-	createMetadata: Parameters<typeof createExternalWorks>[0]["createMetadata"];
-	createMappings: Parameters<typeof createExternalWorks>[0]["createMappings"];
+	createExternalWorks(options: {
+		system: SystemApi;
+		cacheReady?: boolean;
+	}): Promise<ExternalWorks>;
 	system: SystemApi;
 	resources: ResourcesApi;
 	database: AnimePersistence;
@@ -26,7 +67,12 @@ export async function createAnimeModule(options: {
 	latestResume?: () => Promise<PlaybackResumeTarget | null>;
 }) {
 	const { system, resources: library, database, logger } = options;
-	const externalWorks = await createExternalWorks(options);
+	const externalWorks = await options.createExternalWorks({
+		system,
+		...(options.cacheReady !== undefined
+			? { cacheReady: options.cacheReady }
+			: {}),
+	});
 	const { metadata, tracking, bindings } = externalWorks;
 	const titleDisplayPreference = () =>
 		system.snapshot.settings.titleDisplayPreference ?? "native";
@@ -144,16 +190,16 @@ export async function createAnimeModule(options: {
 		api,
 		metadataKeys: externalWorks.metadataKeys,
 		completionObserver: viewing,
-		registerHttp: (app: import("../../transport/instance.js").HttpInstance) =>
+		registerHttp: (app: import("../../transport/instance.js").HttpInstance) => {
+			externalWorks.registerTracking(app, viewing);
 			registerAnimeHttp(app, {
 				metadata,
 				catalog,
 				identification,
-				tracking,
-				trackingBindings: bindings,
-				viewing,
+
 				library: libraryQueries,
-			}),
+			});
+		},
 		quiesce,
 		close: () =>
 			(closed ??= (async () => {

@@ -17,7 +17,10 @@ import type { HttpInstance } from "../transport/instance.js";
 export function registerAnimeDetailRoutes(
 	app: HttpInstance,
 	anime: Pick<AnimeApi, "queries"> & {
-		tracking: Pick<AnimeApi["tracking"], "list">;
+		tracking: Omit<
+			import("../modules/tracking/public.js").TrackingListsApi,
+			"refreshList"
+		>;
 		trackingBindings?: NonNullable<AnimeApi["trackingBindings"]> | undefined;
 	},
 	acquisition: {

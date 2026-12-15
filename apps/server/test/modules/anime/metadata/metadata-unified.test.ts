@@ -7,6 +7,7 @@ import Database from "better-sqlite3";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
+import { createTrackingImport } from "../../../../src/app/workflows/tracking-import.js";
 import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
 import { AnimeLibraryQueries } from "../../../../src/modules/anime/anime-library/application/library.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
@@ -428,7 +429,7 @@ test.each([false, true])(
 				connection.state,
 				connection.checkedAt,
 			);
-		const operation: import("../../../../src/modules/anime/external-works/tracking/domain/operation.js").TrackingOperation =
+		const operation: import("../../../../src/modules/tracking/domain/operation.js").TrackingOperation =
 			{
 				id: "pending-update",
 				accountId: "anilist:7",
@@ -741,6 +742,11 @@ test("visible Tracking-only posters enrich in the background and share the local
 		episodeCount: 12,
 		coverUrl: null,
 	};
+	const descriptions = createTrackingImport(
+		f.database.metadata.summaries,
+		logger,
+	);
+	descriptions.ingest([originalEntry], 1000);
 	f.database.trackingLists.replace({
 		accountId: "account",
 		fetchedAt: 1000,
@@ -765,11 +771,19 @@ test("visible Tracking-only posters enrich in the background and share the local
 		stale: false,
 		refreshing: false,
 		error: null,
-		entries: f.database.trackingLists.read("account")?.entries ?? [],
+		entries: descriptions.project(
+			f.database.trackingLists.read("account")?.entries ?? [],
+			false,
+		),
 	});
 	const remote = new AnimeLibraryQueries({
 		catalog: undefined,
-		lists: { list, refreshList: async () => list() },
+		lists: {
+			assertCurrent: vi.fn(),
+			requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+			readList: list,
+			refreshList: async () => list(),
+		},
 		titles: f.metadata.libraryTitles,
 		titleDisplayPreference: () => "chinese",
 		logger,
@@ -844,7 +858,12 @@ test("visible Tracking-only posters enrich in the background and share the local
 				}),
 				cards: async () => [],
 			},
-			lists: { list, refreshList: async () => list() },
+			lists: {
+				assertCurrent: vi.fn(),
+				requestRefreshIfStale: (snapshot) => snapshot.refreshing,
+				readList: list,
+				refreshList: async () => list(),
+			},
 			identities: f.metadata.identities,
 			titles: f.metadata.libraryTitles,
 			titleDisplayPreference: () => "chinese",
