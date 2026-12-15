@@ -166,7 +166,13 @@ test("right-click actions preserve the work link and keep playback scoped to the
 		},
 	]);
 	const card = screen.getByRole("link", { name: "Example" });
-	fireEvent.contextMenu(card, { clientX: 100, clientY: 150 });
+	expect(
+		screen.queryByRole("button", { name: "Actions for Example" }),
+	).toBeNull();
+	fireEvent.keyDown(card, { key: "F10", shiftKey: true });
+	fireEvent.contextMenu(card, { button: 0 });
+	expect(screen.queryByRole("menu")).toBeNull();
+	fireEvent.contextMenu(card, { button: 2, clientX: 100, clientY: 150 });
 	const menu = await screen.findByRole("menu");
 	const newTab = within(menu).getByRole("menuitem", {
 		name: "Open in new tab",

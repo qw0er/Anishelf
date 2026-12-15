@@ -546,7 +546,6 @@
 		}
 	},
 	"anime": {
-		"workActions": "Actions for {{title}}",
 		"openWork": "Open work details",
 		"copyWorkLink": "Copy work link",
 		"workLinkCopied": "Work link copied.",

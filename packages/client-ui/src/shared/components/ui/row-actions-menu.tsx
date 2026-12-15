@@ -36,10 +36,12 @@ export function useHasRowMenuTarget() {
 export function RowMenuTarget({
 	as = "li",
 	enabled = true,
+	mouseOnly = false,
 	...props
 }: HTMLAttributes<HTMLElement> & {
 	as?: "li" | "article";
 	enabled?: boolean;
+	mouseOnly?: boolean;
 	ref?: Ref<HTMLElement> | undefined;
 }) {
 	const [anchor, setAnchor] = useState<MenuAnchor>();
@@ -49,6 +51,13 @@ export function RowMenuTarget({
 			props.onContextMenu?.(event);
 			const row = event.currentTarget;
 			if (event.defaultPrevented || preservesNativeMenu(row, event.target))
+				return;
+			if (
+				mouseOnly &&
+				(event.button !== 2 ||
+					("pointerType" in event.nativeEvent &&
+						event.nativeEvent.pointerType !== "mouse"))
+			)
 				return;
 			event.preventDefault();
 			const { clientX: x, clientY: y } = event;
@@ -63,6 +72,7 @@ export function RowMenuTarget({
 			props.onKeyDown?.(event);
 			const target = event.target;
 			if (
+				mouseOnly ||
 				event.defaultPrevented ||
 				!(target instanceof HTMLElement) ||
 				(event.key !== "ContextMenu" &&

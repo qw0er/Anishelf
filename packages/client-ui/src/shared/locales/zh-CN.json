@@ -333,7 +333,6 @@
 		}
 	},
 	"anime": {
-		"workActions": "{{title}}的操作",
 		"openWork": "打开作品详情",
 		"copyWorkLink": "复制作品链接",
 		"workLinkCopied": "已复制作品链接。",

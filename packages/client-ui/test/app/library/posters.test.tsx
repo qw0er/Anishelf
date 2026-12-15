@@ -94,7 +94,7 @@ test("poster library filters local titles, preserves return context and selects 
 		}),
 	).toBe(true);
 	const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-	fireEvent.contextMenu(card);
+	fireEvent.contextMenu(card, { button: 2 });
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Copy work link" }),
 	);

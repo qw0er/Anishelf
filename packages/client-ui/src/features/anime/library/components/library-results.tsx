@@ -9,7 +9,6 @@ import { Artwork } from "../../../../shared/components/artwork.js";
 import { DropdownMenuItem } from "../../../../shared/components/ui/dropdown-menu.js";
 import {
 	RowActionsMenu,
-	RowActionsTrigger,
 	RowMenuTarget,
 } from "../../../../shared/components/ui/row-actions-menu.js";
 import { toast } from "../../../../shared/components/ui/toast.js";
@@ -113,6 +112,7 @@ export function LibraryResults({
 				return (
 					<RowMenuTarget
 						key={work.id}
+						mouseOnly
 						className="poster-card group/card relative min-w-0"
 					>
 						<div className="relative">
@@ -245,48 +245,35 @@ function PosterActions({
 	}
 	return (
 		<>
-			<div className="absolute top-2 right-2 z-10">
-				<RowActionsMenu
-					trigger={
-						<RowActionsTrigger
-							className="size-9 rounded-full bg-black/72 text-white hover:bg-black/85 hover:text-white sm:opacity-0 sm:group-hover/card:opacity-100 sm:group-focus-within/card:opacity-100 pointer-coarse:size-11 pointer-coarse:sm:opacity-100"
-							label={t("anime.workActions", { title: work.displayTitle })}
-						/>
-					}
-				>
-					<DropdownMenuItem render={<Link to={detailHref} />}>
-						{t("anime.openWork")}
+			<RowActionsMenu>
+				<DropdownMenuItem render={<Link to={detailHref} />}>
+					{t("anime.openWork")}
+				</DropdownMenuItem>
+				{showWebLinks && (
+					<DropdownMenuItem
+						render={
+							<Link to={detailHref} target="_blank" rel="noopener noreferrer" />
+						}
+					>
+						<ExternalLink size={16} aria-hidden="true" />
+						{t("actions.openInNewTab")}
 					</DropdownMenuItem>
-					{showWebLinks && (
-						<DropdownMenuItem
-							render={
-								<Link
-									to={detailHref}
-									target="_blank"
-									rel="noopener noreferrer"
-								/>
-							}
-						>
-							<ExternalLink size={16} aria-hidden="true" />
-							{t("actions.openInNewTab")}
-						</DropdownMenuItem>
-					)}
-					{playback && (
-						<DropdownMenuItem
-							render={<Link to={playback.href} state={playback.state} />}
-						>
-							<Play size={16} className="fill-current" aria-hidden="true" />
-							{playback.label}
-						</DropdownMenuItem>
-					)}
-					{showWebLinks && (
-						<DropdownMenuItem onClick={() => void copyWorkLink()}>
-							<Copy size={16} aria-hidden="true" />
-							{t("anime.copyWorkLink")}
-						</DropdownMenuItem>
-					)}
-				</RowActionsMenu>
-			</div>
+				)}
+				{playback && (
+					<DropdownMenuItem
+						render={<Link to={playback.href} state={playback.state} />}
+					>
+						<Play size={16} className="fill-current" aria-hidden="true" />
+						{playback.label}
+					</DropdownMenuItem>
+				)}
+				{showWebLinks && (
+					<DropdownMenuItem onClick={() => void copyWorkLink()}>
+						<Copy size={16} aria-hidden="true" />
+						{t("anime.copyWorkLink")}
+					</DropdownMenuItem>
+				)}
+			</RowActionsMenu>
 			{playback && (
 				<div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 [&>a]:pointer-events-auto">
 					<Tooltip content={playback.label}>
