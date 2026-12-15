@@ -21,8 +21,9 @@ from a browser or desktop client.
   an external player.
 - **Keep track of viewing.** Store viewing status and episode progress on your
   Anishelf server with Local tracking, or connect AniList or Bangumi to
-  synchronize them with your account. Playback history is shared by clients
-  connected to the same server.
+  synchronize them with your account. Browse upcoming broadcasts in the
+  14-day [airing schedule](docs/guide/README.md#airing-schedule). Playback history
+  is shared by clients connected to the same server.
 - **Find and download releases.** Search configured sources, choose release
   preferences, subscribe to works (including selective season-pack downloads) or
   download individual episodes. Connect qBittorrent to follow downloads through

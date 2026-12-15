@@ -16,8 +16,9 @@ the connected account’s Watching entries, including Rewatching where supported
 
 Watching automation appears first in Downloads. Select **Save** to review and
 confirm changes to an enabled setup.
-Use **Subscriptions** in the main navigation for the subscription inventory and
-per-work inclusion or exclusion; work subscription states open structured details. Its activation preview uses the
+Use **Subscriptions** in the main navigation, or under **Manage** on narrow
+screens, for the subscription inventory and per-work inclusion or exclusion.
+Work subscription states open structured details. The activation preview uses the
 current global release profile in **Subscription defaults**. Every automatic
 subscription follows that default, including subscriptions created before an upgrade.
 Changing it re-evaluates unreserved choices without another activation preview;

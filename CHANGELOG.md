@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.3.0
+
+### Added
+
+- Browse a rolling 14-day airing schedule for works in Watching or Rewatching.
+  Times use your local time zone, and available local episodes can be opened
+  directly from the schedule.
+- Add a **Manage** page on narrow screens for subscriptions, files, Review,
+  prepared copies and desktop offline cache.
+
+### Changed
+
+- Simplify navigation around **Browse** and **Manage**, with Schedule available
+  alongside Library and History.
+- Reorganize backend modules and separate Library, Schedule and work detail
+  queries. Update Web, Desktop and Backend together for the new schedule and
+  explicit episode targets in tracking commands.
+- Open Library poster action menus with a right-click. Keep the poster's
+  playback shortcut available when applicable.
+
+### Fixed
+
+- Preserve work details when cross-source titles exceed provider search limits.
+- Verify the intended work and episode when applying viewing updates, including
+  updates through cross-provider bindings.
+
 ## 3.2.1
 
 ### Fixed

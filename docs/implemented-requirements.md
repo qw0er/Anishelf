@@ -180,6 +180,7 @@ qBittorrent is a separate capability (D01–D07).
 | M07 | Preserve multilingual program titles, aliases and descriptions with language tags, original language and locale-independent IDs | Complete | — | Available provider language information and stable local identities; no invented translations | 0.3.0 |
 | M08 | Read per-episode metadata and display episode titles on anime detail pages | Complete | — | [Per-episode metadata](#per-episode-metadata-m08) | 3.2.0 |
 | M09 | Save a title display preference, including available Bangumi Chinese titles | Complete | — | [Title display preference](#title-display-preference-m09) | 1.4.2 |
+| M11 | View upcoming broadcast schedule across currently watching anime | Complete | — | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | 3.3.0 |
 
 #### Delivery Notes (M)
 
@@ -188,6 +189,22 @@ qBittorrent is a separate capability (D01–D07).
 - **M03:** Default poster library, work details, episode/version playback and file-list location from available-version actions. **Release record:** 0.3.0; 1.0.6 (file location).
 - **M05:** Durable metadata/artwork caching, refresh/retry and retained snapshots during outages.
 - **M06:** **Delivered:** Independently selectable AniList/Bangumi search, persisted default source, isolated identities and source-specific Tracking availability. Verified supplemental titles preserve separate source identities. **Release record:** 1.0.6 (partial); 1.4.2 (source-isolated identities; complete).
+
+#### Upcoming Airing Schedule (M11)
+
+Schedule shows announced broadcasts for Watching and Rewatching works over
+14 local calendar days, including today. Entries are grouped by local day and
+show artwork, preferred title, episode, time and available viewing progress.
+Work details retain the return path to Schedule. A matching local episode can
+be opened from the schedule when playback is available.
+
+Supported sources are queried in batches. Next-airing summaries provide a
+fallback while range data is loading or unavailable. Cached and partially
+refreshed results remain visible with freshness indicators, and users can
+request a refresh. Elapsed unconfirmed broadcasts are shown separately under
+**Awaiting confirmation**. Unsupported sources, disconnected tracking and empty
+lists have guidance. Local tracking uses cached metadata, which may be outdated.
+The schedule uses announced times without extrapolating weekly broadcasts.
 
 #### Per-episode Metadata (M08)
 

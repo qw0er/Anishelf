@@ -9,6 +9,7 @@
 | Set release preferences | [Acquisition profiles](acquisition-profiles.md) |
 | Customize preparation output | [Transcode profiles](transcode-profiles.md) |
 | Play files and select subtitles | [Playback](#playback) |
+| Browse upcoming broadcasts | [Airing schedule](#airing-schedule) |
 | Configure Web URL templates and desktop command players | [External players](external-players.md) |
 
 ## First use
@@ -30,16 +31,37 @@ completed iterations.
 
 ## Library actions
 
-Right-click a Library card or a supported row to open its actions. With a
-control inside the card or row focused, press **Shift+F10** or the
-**Context Menu** key. Where a menu button is shown, it opens the same actions.
-These menus are available in Library, episode lists, Files,
-Subscriptions, Prepared copies, and desktop offline cache.
+Right-click a Library poster to open its actions. On supported rows in episode
+lists, Files, Subscriptions, Prepared copies and desktop offline cache, use
+right-click, **Shift+F10**, or the **Context Menu** key. Where a row menu button
+is shown, it opens the same actions. Library posters also show a playback
+shortcut when a saved position can be resumed or rewatched.
 
 Anime details show episode titles when metadata is available for a matching
 regular episode, including aired episodes without local files. For AniList
 works, Anishelf can use Bangumi titles after verifying the work and episode
 numbering. Custom episode labels take priority.
+
+## Navigation
+
+Use **Browse** to open Library, History and Schedule. On narrow screens, open
+**Manage** to reach Subscriptions, Files, Review and Prepared copies. Desktop
+offline cache appears there when available. On wider screens, open Files for
+prepared copies and offline cache. Subscriptions, Files and Review are available
+from the main navigation.
+
+## Airing schedule
+
+Open **Schedule** to see broadcasts for the next 14 days, starting today in
+your local time zone. The schedule includes works in Watching or Rewatching.
+Select a broadcast to open its work details. A play button appears when the
+matching local episode is available.
+
+Use the refresh button to request updated times. Broadcasts whose scheduled
+time has passed can appear under **Awaiting confirmation** until the provider
+confirms them. Cached or partially refreshed times may be outdated. Local
+tracking uses cached metadata; connected providers must supply broadcast times
+for their schedules to be available.
 
 ## Review
 

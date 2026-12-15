@@ -79,13 +79,13 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | ID | Item | Delivery | Status | Details | First release |
 | --- | --- | --- | --- | --- | --- |
 | M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
-| M11 | View upcoming broadcast schedule across currently watching anime | In progress | Planned | [Upcoming airing schedule](#upcoming-airing-schedule-m11) | — |
+| M11 | View upcoming broadcast schedule across currently watching anime | Complete | — | [Upcoming airing schedule](implemented-requirements.md#upcoming-airing-schedule-m11) | 3.3.0 |
 | M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
 | M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
 | M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService` for W13, pending M13 consumers | 3.1.0 |
 | M15 | Change the metadata source of an existing library work | Not started | Optional | [Per-work metadata source changes](#per-work-metadata-source-changes-m15) | — |
 
-See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07) and [per-episode metadata](implemented-requirements.md#per-episode-metadata-m08).
+See the [implemented metadata and provider boundaries](implemented-requirements.md#external-metadata-and-local-catalog-m01m07), [per-episode metadata](implemented-requirements.md#per-episode-metadata-m08) and [upcoming airing schedule](implemented-requirements.md#upcoming-airing-schedule-m11).
 
 #### Anime Discovery (M10)
 
@@ -110,48 +110,6 @@ misrepresenting its freshness. The page must be usable on desktop and narrow scr
 and with keyboard navigation. Validate discovery, filtering, pagination, source
 capability differences, navigation and explicit-action boundaries, including source
 failures and works already present in the user's library or tracking list.
-
-#### Upcoming Airing Schedule (M11)
-
-Provide a dedicated Schedule / Upcoming page so users can see upcoming episode
-broadcasts across all currently watching works in one place without opening each
-anime's detail page individually. Include all works actively being followed in the
-connected tracking list (currently watching) that have announced or upcoming airing
-information, and handle unconnected tracking accounts or empty watching lists with
-clear guidance.
-
-Cover 14 local calendar days including today, ending just before midnight on
-day 15. Include every announced episode in that window. Query supported sources
-in batches across active works, retaining next-episode summaries as a fallback
-while loading or when a batch fails. Never extrapolate a weekly release pattern.
-
-Present upcoming broadcasts in chronological order, grouped by local calendar day
-(such as Today, Tomorrow and subsequent dates) with explicit time-zone context.
-Each entry shows enough information to scan and act on: artwork, the work's
-preferred display title, episode number, scheduled broadcast time and relevant
-status cues (such as viewing progress, active subscription waiting state or local
-playability). Opening an entry navigates to the work's detail page while preserving
-the schedule browsing context; where a scheduled episode is already available
-locally, expose playback without conflating broadcast time with file availability.
-
-Reflect the selected metadata provider's actual airing capabilities rather than
-inventing broadcast times or release dates. Keep airing schedule, viewing progress,
-subscription state and local availability distinct. Separate future scheduled
-broadcasts from already-aired history, unconfirmed entries and stale cached
-snapshots. When the selected provider does not supply exact airing timestamps
-(for example, date-only or unavailable airing schedules), communicate that
-granularity or limitation clearly rather than fabricating clock times.
-
-Populate and refresh schedule data efficiently so opening the page does not trigger
-unbounded per-work provider requests (for example, capturing next-airing summaries
-during tracking-list refreshes and batching schedule refreshes where the provider
-supports it). Support explicit refresh while preserving cached schedule data and
-indicating staleness during provider outages or refresh failures. Provide clear
-loading, empty, unsupported-source and retry states. The page must fit the
-application's adaptive navigation and remain usable on desktop, tablet and narrow
-mobile screens as well as with keyboard navigation. Validate chronological
-grouping, time-zone display, freshness and unconfirmed states, provider capability
-differences, refresh failure recovery and navigation context preservation.
 
 #### Additional Vertical Anime Providers (M12)
 
