@@ -52,13 +52,6 @@ export class TrackingViewingCommands {
 		fileId: string,
 		sourceVersion: string,
 	): Promise<TrackingEpisodeResolution> {
-		return this.resolveEpisode(fileId, sourceVersion);
-	}
-	private async resolveEpisode(
-		fileId: string,
-		sourceVersion: string,
-		options: { allowCrossProvider?: boolean } = {},
-	): Promise<TrackingEpisodeResolution> {
 		const account = this.tracking.status();
 		const [review] = await this.catalog.fileReviews([fileId]);
 		let state: "unmapped" | "ambiguous" | "unsupported" = "unmapped";
@@ -88,7 +81,7 @@ export class TrackingViewingCommands {
 							reference,
 							Number(association.number),
 							this.resolver,
-							options.allowCrossProvider === false ? undefined : this.bindings,
+							this.bindings,
 						);
 						if (result.state === "unavailable")
 							return { state: "unavailable", target: null };
@@ -222,13 +215,9 @@ export class TrackingViewingCommands {
 			input.generation,
 		);
 		if (replay) return replay;
-		// LEGACY_COMPAT(tracking-episode-target): Older clients may submit same-provider commands without a target.
-		const { target } = await this.resolveEpisode(
+		const { target } = await this.resolveTarget(
 			input.fileId,
 			input.sourceVersion,
-			{
-				allowCrossProvider: input.expectedTarget !== undefined,
-			},
 		);
 		const concurrentReplay = this.tracking.replayCommand(
 			input.commandId,
@@ -238,9 +227,8 @@ export class TrackingViewingCommands {
 		if (
 			!target ||
 			target.mappingRevision !== input.mappingRevision ||
-			(input.expectedTarget &&
-				(target.mediaId !== input.expectedTarget.mediaId ||
-					target.episode !== input.expectedTarget.episode)) ||
+			target.mediaId !== input.expectedTarget.mediaId ||
+			target.episode !== input.expectedTarget.episode ||
 			this.tracking.status().generation !== input.generation
 		) {
 			this.logger?.debug(

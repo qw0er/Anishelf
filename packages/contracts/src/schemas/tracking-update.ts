@@ -55,14 +55,12 @@ const TrackingEpisodeTargetSchema = Type.Object({
 export const TrackingEpisodeCommandSchema = Type.Object(
 	{
 		mappingRevision: Type.Integer({ minimum: 1 }),
-		expectedTarget: Type.Optional(
-			Type.Object(
-				{
-					mediaId: Type.String({ minLength: 1 }),
-					episode: Type.Integer({ minimum: 1 }),
-				},
-				{ additionalProperties: false },
-			),
+		expectedTarget: Type.Object(
+			{
+				mediaId: Type.String({ minLength: 1 }),
+				episode: Type.Integer({ minimum: 1 }),
+			},
+			{ additionalProperties: false },
 		),
 		commandId: Type.String({ format: "uuid" }),
 		generation: Type.String({ format: "uuid" }),

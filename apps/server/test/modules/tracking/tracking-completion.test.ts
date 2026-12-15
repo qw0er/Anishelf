@@ -172,15 +172,6 @@ async function fixture(number = "4") {
 	};
 }
 
-// LEGACY_COMPAT(tracking-episode-target): Older clients omit the expected target for same-provider commands.
-test("an older same-provider command can mark the current episode", async () => {
-	const f = await fixture();
-	const { expectedTarget: _, ...command } = f.command();
-	await expect(f.service.mark(command)).resolves.toMatchObject({
-		mediaId: "anilist:anime:9",
-		target: { episode: 4 },
-	});
-});
 test("automatic next episode and player manual marks share absolute intent and submission results", async () => {
 	const f = await fixture();
 	expect(await f.service.submit(await f.capture(), randomUUID())).toMatchObject(
@@ -372,6 +363,27 @@ test("HTTP player commands serialize the real admission and final operation with
 	dispose.push(() => http.close());
 	const headers = { host: "127.0.0.1:3000" };
 	const input = f.command();
+	const { expectedTarget, ...missingTarget } = input;
+	const missing = await http.inject({
+		url: "/api/tracking/episode-commands",
+		method: "POST",
+		headers,
+		payload: missingTarget,
+	});
+	expect(missing.statusCode, missing.body).toBe(400);
+	const stale = await http.inject({
+		url: "/api/tracking/episode-commands",
+		method: "POST",
+		headers,
+		payload: {
+			...input,
+			expectedTarget: {
+				...expectedTarget,
+				episode: expectedTarget.episode + 1,
+			},
+		},
+	});
+	expect(stale.statusCode, stale.body).toBe(409);
 	const first = await http.inject({
 		url: "/api/tracking/episode-commands",
 		method: "POST",

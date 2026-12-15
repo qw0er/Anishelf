@@ -70,7 +70,7 @@ export interface TrackingApi
 
 export interface TrackingEpisodeCommand {
 	mappingRevision: number;
-	expectedTarget?: {
+	expectedTarget: {
 		mediaId: string;
 		episode: number;
 	};

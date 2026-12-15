@@ -751,9 +751,9 @@ passed 13 Web and 3 Desktop scenarios. All 89 frozen title pairs passed offline.
   200 from `/api/health` and shut down. The archive includes the renderer,
   backend process, migrations and bootstrap entry. The Web deployment copies
   the compiled backend and migrations independently.
-- P6 still requires a matched client and server for Schedule. The oldest
-  supported remote client is unspecified, so the registered same-provider
-  episode target fallback remains. P8 adds no compatibility shim.
+- P6 still requires a matched client and server for Schedule. Both Web and
+  Desktop send `expectedTarget` on manual episode commands. The server requires
+  the work ID and episode for same-provider and cross-provider commands.
 - Provider and transfer checks used fixtures. Live accounts, live transfers,
   older remote client pairings, non-Linux packages and a manual review of
   every theme and viewport were not exercised.

@@ -301,9 +301,6 @@ describe("TrackingBindingService", () => {
 			mappingRevision: resolved.target.mappingRevision,
 			action: "mark" as const,
 		};
-		await expect(viewing.mark(command)).rejects.toMatchObject({
-			code: "TRACKING_CONFLICT",
-		});
 		const expectedTarget = {
 			mediaId: resolved.target.mediaId,
 			episode: resolved.target.episode,
