@@ -14,11 +14,18 @@ import test from "node:test";
 import { checkArchitecture } from "./check-architecture.mjs";
 
 test("resource consumers do not interpret directory roots or read the directory table", async () => {
-	for (const module of ["anime", "media", "playback"]) {
-		const directory = new URL(
-			`../apps/server/src/modules/${module}/`,
-			import.meta.url,
-		);
+	for (const module of [
+		"modules/identity",
+		"modules/metadata",
+		"modules/tracking",
+		"modules/catalog",
+		"modules/identification",
+		"modules/media",
+		"modules/playback",
+		"queries",
+		"app/workflows",
+	]) {
+		const directory = new URL(`../apps/server/src/${module}/`, import.meta.url);
 		for (const path of await readdir(directory, { recursive: true })) {
 			if (!path.endsWith(".ts")) continue;
 			const source = await readFile(new URL(path, directory), "utf8");
@@ -229,7 +236,7 @@ test("Metadata owns its range reader independently of Library and Tracking", asy
 	for (const path of ["external-works/metadata/public.ts"])
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
-			/retired-metadata-path/,
+			/retired-backend-path/,
 		);
 });
 
@@ -247,7 +254,7 @@ test("Tracking keeps membership independent of Catalog and storage implementatio
 			"apps/server/src/modules/anime/external-works/tracking/public.ts":
 				"export {};",
 		}),
-		/retired-tracking-path/,
+		/retired-backend-path/,
 	);
 });
 
@@ -275,7 +282,7 @@ test("Catalog and Identification reject storage shortcuts and retired paths", as
 	])
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
-			/retired-catalog-identification-path/,
+			/retired-backend-path/,
 		);
 });
 
@@ -283,7 +290,7 @@ test("retired query paths stay closed", async () => {
 	for (const path of ["anime-library/application/library.ts", "queries.ts"])
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
-			/retired-query-path/,
+			/retired-backend-path/,
 		);
 });
 
@@ -303,7 +310,57 @@ test("workflows use owner APIs and stay outside retired aggregates", async () =>
 	]) {
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/${path}`]: "export {};" }),
-			/retired-workflow-path/,
+			/retired-backend-path/,
 		);
 	}
+});
+
+test("aggregate barrels and embedded provider implementations stay retired", async () => {
+	for (const path of [
+		"anime/index.ts",
+		"external-works/index.ts",
+		"metadata/anilist/client.ts",
+		"tracking/bangumi/sdk.ts",
+		"identity/id-mapping/index.ts",
+		"acquisition/sources/jackett/client.ts",
+		"acquisition/torrent-clients/qbittorrent/client.ts",
+	]) {
+		await assert.rejects(
+			scan({ [`apps/server/src/modules/${path}`]: "export {};" }),
+			/retired-backend-path/,
+		);
+	}
+});
+
+test("dynamic imports, adapter shortcuts and runtime cycles are checked", async () => {
+	const violations = await scan({
+		"apps/server/src/modules/acquisition/create.ts":
+			'void import("../../integrations/jackett/client.js");',
+		"apps/server/src/integrations/jackett/client.ts":
+			'import "../../modules/acquisition/sources/infrastructure/request-gate.js";',
+		"apps/server/src/modules/acquisition/sources/infrastructure/request-gate.ts":
+			"export {};",
+		"packages/anime-identification/src/a.ts": 'import "./b.js";',
+		"packages/anime-identification/src/b.ts": 'import "./a.js";',
+	});
+	for (const rule of [
+		"business-no-integrations",
+		"integration-uses-consumer-contracts",
+		"no-runtime-cycles",
+	])
+		assert.ok(violations.includes(rule), rule);
+});
+
+test("renaming a barrel cannot restore the aggregate API", async () => {
+	await assert.rejects(
+		scan({
+			"apps/server/src/app/composition/works.ts":
+				"export interface AnimeApi {}",
+		}),
+		/retired-backend-facade/,
+	);
+	await assert.rejects(
+		scan({ "apps/server/src/app/composition/external-works.ts": "export {};" }),
+		/retired-backend-path/,
+	);
 });

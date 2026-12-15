@@ -17,7 +17,7 @@ when the feature is scoped, not inferred from delivered implementation details.
 
 ## System structure
 
-![Anishelf system architecture: browser, desktop client, Web proxy, six backend modules and infrastructure](architecture.svg)
+![Anishelf system architecture: browser, desktop client, Web proxy, ten backend modules and infrastructure](architecture.svg)
 
 Backend serves the API and media by default and can run standalone (including
 `--no-web` backend-only deployments). Set `ANISHELF_FRONTEND_DIR` to an
@@ -44,7 +44,8 @@ worker script. The packaged Web service caches fingerprinted assets.
 | System | Authentication, sessions, settings, profiles, build identity and update checks | Platform configuration and persistence |
 | Resources | Roots, filesystem monitoring, atomic index, confined source access | System |
 | Media | Actual asset descriptions, inspection, manual preparation, published artifacts and external subtitles | Resources, System, `@anishelf/media-tools` (FFprobe/FFmpeg) |
-| Playback | Viewing intent, actual asset selection, sessions, resume/history, completion observations | Resources, Media; injected Anime observation port |
+| Playback | Viewing intent, actual asset selection, sessions, resume/history, completion observations | Resources, Media; injected viewing completion observer |
+| Identity | Stable work references, provider correspondence and mapping evidence | Raw provider evidence and offline mappings |
 | Metadata | Descriptions, snapshots, artwork, titles, episodes and airing coverage | Identity and source adapters |
 | Tracking | Accounts, list membership, bindings, viewing commands and synchronization | Identity, tracking adapters and cached description ports |
 | Catalog | Local works, episodes, file versions, Review and confirmed mappings | Resource validation, cached descriptions and snapshot retention |
@@ -76,20 +77,21 @@ metadata and Tracking (one connected tracking account at a time).
 | `create.ts`, `http.ts` | App: construction and HTTP registration |
 | `persistence.ts` | App/database adapters: schemas and storage ports |
 
-Only root entries cross a module boundary, including from app. Public contracts
+Peer modules use root entries. Composition can also bind submodule factories
+and ports. Integrations implement consumer contracts and use neutral domain values. Public contracts
 hide application/repository constructors and protocol adapters. Modules cannot
 import app; platform/shared cannot import modules. Runtime cycles are rejected by
 `npm run architecture:check` and its dependency fixtures.
 
-Submodules with multiple internal collaborators assemble them in their own
-`create.ts` (Metadata, Tracking, Catalog, Identification, Preparation, Subtitles, Library, Sources and TorrentClients).
+Modules with multiple internal collaborators assemble them in their own
+`create.ts` (Metadata, Tracking, Catalog, Identification, Preparation, Subtitles, Sources and TorrentClients).
 These factories receive storage ports, configuration values and collaborator APIs;
 they do not receive an entire parent database or configuration service just to
 extract a field. A single application that already constructs its collaborators
 can be instantiated directly; no forwarding factory is needed.
 
 Parent `create.ts` files select implementations, connect submodules and coordinate
-startup, degradation and shutdown. [Composition](../../apps/server/src/app/composition/anime.ts) binds
+startup, degradation and shutdown. [Composition](../../apps/server/src/app/composition/work-runtime.ts) binds
 cross-module capabilities. The HTTP readiness hook activates recognition,
 mapping sync, tracking recovery, completion replay and acquisition workers.
 [Workflows](../../apps/server/src/app/workflows/) sequence operations across
@@ -271,7 +273,7 @@ flowchart LR
     Patch --> Gate
     Refresh --> Gate
     Gate --> Index[Atomic index publication]
-    Index --> Anime[Anime identification and Catalog]
+    Index --> Identification --> Catalog
     Index --> Cache[Media cache reconciliation]
 ```
 
@@ -324,7 +326,7 @@ receives ordinary identification rather than an identity-preserving source relin
 ## Delivered anime-library workflow
 
 The [backend refactoring plan](anime-module-refactor.md) records the module,
-query and integration boundaries and the remaining verification work.
+query and integration boundaries and verification results.
 
 ```mermaid
 flowchart LR
@@ -341,6 +343,8 @@ flowchart LR
     Tracking --> Schedule
     Metadata --> Schedule
     Metadata --> Detail
+    Identity --> Metadata
+    Identity --> Tracking
     Providers[AniList / Bangumi] <--> Metadata
     Providers <--> Tracking
 ```
@@ -596,7 +600,8 @@ the selected asset and progress session. See [Playback design](playback.md) and
 ## Acquisition
 
 Acquisition owns its Watching, Sources, Subscriptions, Downloads and TorrentClients
-workflows. Anime supplies release assessment and verifies imports. Resources
+workflows. Identification assesses releases. The download ingestion workflow
+coordinates verification and Catalog association. Resources
 supplies confined file access and targeted refresh. Torrent clients own remote transfer
 operations. See [Acquisition design](acquisition.md).
 
@@ -683,8 +688,8 @@ not keep a polling timer. Hidden browser tabs suspend session fallback checks.
 
 ## Lifecycle
 
-App closes Acquisition and Playback, quiesces Anime/Media/Resources producers, then
-closes Anime, Media, Resources and the database. Logging closes after server cleanup.
+App closes Acquisition and Playback, stops identification and media and resource
+producers, then closes the work modules, Media, Resources and the database. Logging closes after server cleanup.
 All cleanup is attempted even when an owner fails.
 
 Within Acquisition: stop Watching creation, drain Downloads, cancel Subscriptions,
@@ -720,8 +725,8 @@ defaults remain defined by source contracts and policy.
 ### Title presentation preference
 
 System configuration owns the persistent `titleDisplayPreference` setting
-(`chinese`, `native`, `english`, `romaji`), defaulting to `native`. Anime reads the
-current setting through assembly callbacks. Metadata applies `displayTitle` after
+(`chinese`, `native`, `english`, `romaji`), defaulting to `native`. Composition supplies the
+current setting through callbacks. Metadata applies `displayTitle` after
 saving immutable snapshots and when reading retained snapshots, so changing a
 presentation preference never changes snapshot identity or provider evidence.
 Chinese requires an explicit source language tag. Missing preferred titles fall
@@ -758,7 +763,7 @@ omitting `provider` uses the persisted default. `GET /api/metadata/providers` li
 registered metadata sources in order, including their display names and Tracking
 availability. Settings and review share this list. The first metadata source is
 the default when no preference is saved. Search, settings updates and startup
-reject unknown metadata keys. Register each adapter in `app/composition/external-works.ts`
+reject unknown metadata keys. Register each adapter in `app/composition/providers.ts`
 with a unique key matching its provider descriptors. Enable `mappingBridge` only
 when the source can safely connect offline ID mappings across datasets. Direct
 matches do not require this flag. MAL and AniDB also serve as dataset bridges.

@@ -1,44 +1,15 @@
 import { lookup } from "node:dns";
 import type { LookupFunction } from "node:net";
-import ipaddr from "ipaddr.js";
 import { Agent, type Dispatcher, errors, request } from "undici";
+import { sourceOriginKey } from "../../../../platform/network/request-keys.js";
+import { sourceRequestObservation } from "../../../../platform/network/request-observation.js";
+import { discardBody } from "../../../../platform/network/response-body.js";
+import { sourceRetryAt } from "../../../../platform/network/retry-after.js";
 import { sourcePolicy as policy, SourceError } from "../domain/model.js";
+import { isPublicAddress, publicSourceUrl } from "../domain/public-url.js";
+import type { SourceRequestBudget } from "../ports.js";
 import type { FeedTransport } from "../rss/ports.js";
-import type { SourceRequestGate } from "./request-gate.js";
-import { sourceOriginKey } from "./request-keys.js";
-import { sourceRequestObservation } from "./request-observation.js";
-import { discardBody } from "./response-body.js";
-import { sourceRetryAt } from "./retry-after.js";
 
-export function isPublicAddress(address: string): boolean {
-	try {
-		return ipaddr.process(address).range() === "unicast";
-	} catch {
-		return false;
-	}
-}
-export function publicSourceUrl(input: string): string {
-	try {
-		if (!input || input.length > 4096 || /[\s\\]/.test(input))
-			throw new Error();
-		const url = new URL(input);
-		const hostname = url.hostname.replace(/^\[|\]$/g, "");
-		if (
-			!["http:", "https:"].includes(url.protocol) ||
-			url.username ||
-			url.password ||
-			url.hash ||
-			(ipaddr.isValid(hostname) && !isPublicAddress(hostname)) ||
-			(!hostname.includes(".") && !ipaddr.isValid(hostname)) ||
-			/\.(?:local|localhost|internal)$/i.test(hostname) ||
-			url.href.length > 4096
-		)
-			throw new Error();
-		return url.href;
-	} catch {
-		throw new SourceError("invalid_url");
-	}
-}
 const publicLookup: LookupFunction = (hostname, options, callback) => {
 	lookup(hostname, { all: true }, (error, addresses) => {
 		if (error) {
@@ -70,7 +41,7 @@ export class PublicSourceTransport implements FeedTransport {
 	private readonly agent: Dispatcher;
 	constructor(
 		dispatcher?: Dispatcher,
-		readonly requestGate?: SourceRequestGate,
+		readonly requestGate?: SourceRequestBudget,
 	) {
 		this.agent =
 			dispatcher ??

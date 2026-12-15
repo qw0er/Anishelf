@@ -3,9 +3,9 @@ import { MockAgent } from "undici";
 import { expect, test, vi } from "vitest";
 import {
 	isPublicAddress,
-	PublicSourceTransport,
 	publicSourceUrl,
-} from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
+} from "../../../../src/modules/acquisition/sources/domain/public-url.js";
+import { PublicSourceTransport } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import { parseRss } from "../../../../src/modules/acquisition/sources/rss/parser.js";
 import {
 	assessor,

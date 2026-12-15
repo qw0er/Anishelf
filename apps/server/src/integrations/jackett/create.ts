@@ -3,7 +3,10 @@ import {
 	SourceError,
 	sourcePolicy,
 } from "../../modules/acquisition/sources/domain/model.js";
-import type { SourceRequestGate } from "../../modules/acquisition/sources/infrastructure/request-gate.js";
+import type {
+	PublicTorrentReader,
+	SourceRequestBudget,
+} from "../../modules/acquisition/sources/ports.js";
 import type { SourceConnectorApi } from "../../modules/acquisition/sources/public.js";
 import { BundledJackett } from "./bundled.js";
 import { JackettClient } from "./client.js";
@@ -18,7 +21,8 @@ export function minimumIntervalForKey(key: string) {
 }
 export async function createJackett(
 	options: { dataDir: string; bundledConfigFile?: string; logger: Logger },
-	gate: SourceRequestGate,
+	gate: SourceRequestBudget,
+	createPublicReader: () => PublicTorrentReader,
 ) {
 	const connection = new JackettConnection(
 		new JackettConfigurationFile(options.dataDir),
@@ -32,6 +36,7 @@ export async function createJackett(
 					configuration.generation,
 					options.logger,
 					gate,
+					createPublicReader(),
 				),
 				{ logger: options.logger },
 			);

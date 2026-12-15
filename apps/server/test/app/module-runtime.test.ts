@@ -5,7 +5,7 @@ import { MediaTools } from "@anishelf/media-tools";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../src/app/bootstrap/database.js";
-import { createWorkRuntime } from "../../src/app/composition/anime.js";
+import { createWorkRuntime } from "../../src/app/composition/work-runtime.js";
 import { IdMappingSyncService } from "../../src/integrations/id-mapping/application/sync.js";
 import { AnimeCatalogApplication } from "../../src/modules/catalog/application/catalog.js";
 import { createMediaModule } from "../../src/modules/media/create.js";

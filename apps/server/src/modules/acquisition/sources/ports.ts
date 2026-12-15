@@ -35,3 +35,21 @@ export interface SourceSearch {
 	}>;
 }
 export type SourceConnection = SourceSearch & SourceContentReader;
+
+/** Public redirects must share the same origin and indexer admission budgets. */
+export interface SourceRequestBudget {
+	runMany<T>(
+		keys: readonly string[],
+		signal: AbortSignal,
+		operation: () => Promise<T>,
+	): Promise<T>;
+}
+export interface PublicTorrentReader {
+	read(
+		input: string,
+		signal: AbortSignal,
+		keys: readonly string[],
+		budget: SourceRequestBudget,
+	): Promise<Uint8Array<ArrayBuffer>>;
+	close(): Promise<void>;
+}

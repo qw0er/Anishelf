@@ -2,15 +2,15 @@ import type { Logger } from "pino";
 import { Agent, type Dispatcher, request } from "undici";
 import type { ReleaseDownload } from "../../modules/acquisition/sources/domain/download.js";
 import { SourceError } from "../../modules/acquisition/sources/domain/model.js";
-import {
-	PublicSourceTransport,
-	publicSourceUrl,
-} from "../../modules/acquisition/sources/infrastructure/public-transport.js";
-import type { SourceRequestGate } from "../../modules/acquisition/sources/infrastructure/request-gate.js";
-import { sourceOriginKey } from "../../modules/acquisition/sources/infrastructure/request-keys.js";
-import { sourceRequestObservation } from "../../modules/acquisition/sources/infrastructure/request-observation.js";
-import { discardBody } from "../../modules/acquisition/sources/infrastructure/response-body.js";
-import { sourceRetryAt } from "../../modules/acquisition/sources/infrastructure/retry-after.js";
+import { publicSourceUrl } from "../../modules/acquisition/sources/domain/public-url.js";
+import type {
+	PublicTorrentReader,
+	SourceRequestBudget,
+} from "../../modules/acquisition/sources/ports.js";
+import { sourceOriginKey } from "../../platform/network/request-keys.js";
+import { sourceRequestObservation } from "../../platform/network/request-observation.js";
+import { discardBody } from "../../platform/network/response-body.js";
+import { sourceRetryAt } from "../../platform/network/retry-after.js";
 import { JackettIndexerHealth } from "./indexer-health.js";
 import type { TorrentRead } from "./model.js";
 import { jackettPolicy } from "./policy.js";
@@ -28,24 +28,22 @@ export class JackettTransport {
 	readonly base: string;
 	private readonly agent: Dispatcher;
 	private readonly indexerHealth: JackettIndexerHealth;
-	private readonly publicTransport: PublicSourceTransport;
+
 	private readonly shutdown = new AbortController();
 	constructor(
 		url: string,
 		private readonly apiKey: string,
 		readonly generation: string,
 		private readonly logger: Logger,
-		private readonly requestGate: SourceRequestGate,
+		private readonly requestGate: SourceRequestBudget,
+		private readonly publicTransport: PublicTorrentReader,
 		dispatcher?: Dispatcher,
-		publicTransport?: PublicSourceTransport,
 	) {
 		this.base = jackettUrl(url);
 		this.indexerHealth = new JackettIndexerHealth(logger);
 		this.agent =
 			dispatcher ??
 			new Agent({ connections: 2, maxResponseSize: 10 * 1024 * 1024 });
-		this.publicTransport =
-			publicTransport ?? new PublicSourceTransport(undefined, requestGate);
 	}
 	private requestKeys(indexer: string | null): string[] {
 		return [

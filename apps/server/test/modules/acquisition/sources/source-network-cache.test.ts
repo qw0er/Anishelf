@@ -11,13 +11,13 @@ import {
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
 import { PublicSourceTransport } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import { SourceRequestGate } from "../../../../src/modules/acquisition/sources/infrastructure/request-gate.js";
-import { sourceOriginKey } from "../../../../src/modules/acquisition/sources/infrastructure/request-keys.js";
-import { sourceRetryAt } from "../../../../src/modules/acquisition/sources/infrastructure/retry-after.js";
 import type {
 	SourceDownload,
 	SourceLifecycleStore,
 } from "../../../../src/modules/acquisition/sources/infrastructure/store.js";
 import type { SourceContentReader } from "../../../../src/modules/acquisition/sources/ports.js";
+import { sourceOriginKey } from "../../../../src/platform/network/request-keys.js";
+import { sourceRetryAt } from "../../../../src/platform/network/retry-after.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -108,6 +108,7 @@ test("Jackett torrent rate limits cool down search and other indexers on the sam
 		"g",
 		logger,
 		gate,
+		new PublicSourceTransport(),
 		agent,
 	);
 	cleanup.push(() => transport.close());
@@ -142,8 +143,8 @@ test("public Jackett torrent redirects preserve connection cooldown ownership", 
 		"g",
 		logger,
 		gate,
-		privateAgent,
 		publicTransport,
+		privateAgent,
 	);
 	cleanup.push(() => transport.close());
 	privateAgent
@@ -183,8 +184,8 @@ test("Jackett applies per-hop budgets to an injected public transport without ne
 		"g",
 		logger,
 		gate,
-		privateAgent,
 		publicTransport,
+		privateAgent,
 	);
 	cleanup.push(() => transport.close());
 	gate.cooldown(
@@ -224,6 +225,7 @@ test("Torznab HTTP 200 throttle responses stop already queued requests before ad
 		"g",
 		logger,
 		gate,
+		new PublicSourceTransport(),
 		agent,
 	);
 	cleanup.push(() => transport.close());
@@ -253,6 +255,7 @@ test.each(["login", "config"])(
 			"g",
 			logger,
 			gate,
+			new PublicSourceTransport(),
 			agent,
 		);
 		cleanup.push(() => transport.close());

@@ -7,7 +7,7 @@ import {
 	type SourceEntry,
 	SourceError,
 } from "../../modules/acquisition/sources/domain/model.js";
-import { sourceRequestObservation } from "../../modules/acquisition/sources/infrastructure/request-observation.js";
+import { sourceRequestObservation } from "../../platform/network/request-observation.js";
 import { readHistory } from "./history.js";
 import type { JackettCapabilities, SearchCoverage } from "./model.js";
 import { jackettPolicy } from "./policy.js";

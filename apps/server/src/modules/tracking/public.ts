@@ -177,15 +177,15 @@ export interface TrackingBindingsApi {
 	): Promise<TrackingBindingInspection>;
 }
 
-export {
-	ExactTrackingTargets,
-	resolveTrackingEpisode,
-} from "./application/targets.js";
 export type {
 	TrackingEpisodeTarget,
 	TrackingOperation,
 	TrackingRemoteState,
 } from "./domain/operation.js";
+export {
+	ExactTrackingTargets,
+	resolveTrackingEpisode,
+} from "./policy.js";
 export type {
 	TrackingDescriptions,
 	TrackingProvider,

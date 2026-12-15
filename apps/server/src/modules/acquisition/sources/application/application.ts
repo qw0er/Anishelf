@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
+import { sourceRequestObservation } from "../../../../platform/network/request-observation.js";
 import type { SourceRead } from "../domain/adapter.js";
 import { SourceError } from "../domain/model.js";
 import type { SourceReference } from "../domain/reference.js";
 import { SourceEvidence } from "../infrastructure/evidence.js";
 import { PublicSourceTransport } from "../infrastructure/public-transport.js";
-import { sourceRequestObservation } from "../infrastructure/request-observation.js";
 import type { SourceLifecycleStore } from "../infrastructure/store.js";
 import type { SourceConnection } from "../ports.js";
 import type {

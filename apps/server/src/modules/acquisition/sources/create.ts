@@ -3,22 +3,27 @@ import { DomainError } from "../../../shared/errors.js";
 import { SourcesApplication } from "./application/application.js";
 import type { SourceTorrentTransport } from "./application/content.js";
 import { SourceError, sourcePolicy } from "./domain/model.js";
+import { publicSourceUrl } from "./domain/public-url.js";
 import { registerSourceRoutes } from "./http/routes.js";
-import {
-	PublicSourceTransport,
-	publicSourceUrl,
-} from "./infrastructure/public-transport.js";
+import { PublicSourceTransport } from "./infrastructure/public-transport.js";
 import { SourceRequestGate } from "./infrastructure/request-gate.js";
 import type { SourceLifecycleStore } from "./infrastructure/store.js";
 import type { SourcesRuntime } from "./integration.js";
-import type { SourceConnection } from "./ports.js";
+import type {
+	PublicTorrentReader,
+	SourceConnection,
+	SourceRequestBudget,
+} from "./ports.js";
 import type { SourceConnectorApi, SourcesApi } from "./public.js";
 import { parseRss } from "./rss/parser.js";
 import type { FeedTransport, SourceStore } from "./rss/ports.js";
 
 export interface SourcesModuleOptions {
 	minimumIntervalForKey: (key: string) => number;
-	connect: (gate: SourceRequestGate) => Promise<{
+	connect: (
+		gate: SourceRequestBudget,
+		createPublicReader: () => PublicTorrentReader,
+	) => Promise<{
 		connection: SourceConnection;
 		connector: SourceConnectorApi;
 		close(): Promise<void>;
@@ -68,7 +73,10 @@ export async function createSourcesModule(options: SourcesModuleOptions) {
 			logger: options.logger,
 		},
 	);
-	const adapter = await options.connect(gate);
+	const adapter = await options.connect(
+		gate,
+		() => new PublicSourceTransport(undefined, gate),
+	);
 	const application = new SourcesApplication({
 		store: options.store,
 		rss: {

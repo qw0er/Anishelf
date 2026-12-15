@@ -13,7 +13,7 @@ import { registerSystemHttp } from "../../modules/system/http.js";
 import type { SystemApi } from "../../modules/system/public.js";
 
 import { createAcquisitionModule } from "../composition/acquisition.js";
-import { createWorkRuntime } from "../composition/anime.js";
+import { createWorkRuntime } from "../composition/work-runtime.js";
 import { closeModules } from "../lifecycle.js";
 import type { ApplicationDatabase } from "./database.js";
 import { createHttpApp } from "./http.js";

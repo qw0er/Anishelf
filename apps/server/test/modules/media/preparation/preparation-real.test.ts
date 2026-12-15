@@ -44,7 +44,7 @@ import { createHttpApp } from "../../../support/http.js";
 import { createLibraryModule } from "../../../support/library.js";
 import { expectMediaDuration } from "../../../support/media.js";
 import { settingsStore } from "../../../support/settings-store.js";
-import { png } from "../../anime/metadata/support/metadata-fixture.js";
+import { png } from "../../metadata/support/metadata-fixture.js";
 
 const run = promisify(execFile);
 function required<T>(value: T | null | undefined): T {

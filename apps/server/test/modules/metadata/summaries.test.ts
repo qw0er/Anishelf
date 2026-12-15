@@ -3,7 +3,7 @@ import {
 	reference,
 	setup,
 	setupTestLifecycle,
-} from "../anime/metadata/support/metadata-fixture.js";
+} from "./support/metadata-fixture.js";
 
 setupTestLifecycle();
 

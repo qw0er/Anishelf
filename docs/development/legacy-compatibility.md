@@ -31,7 +31,7 @@ This document tracks backwards-compatibility shims, one-off migrations, and pers
 | `metadata-name-evidence` | Metadata | `apps/server/src/modules/metadata/domain/project-document.ts`, `apps/server/src/modules/metadata/infrastructure/repository.ts` | Normalizes legacy single-peer `ProjectDocument.nameEvidence` cache entries into `CollaborationEvidence[]` when reading cached snapshots from `cache.sqlite`, while writing only `evidences`. | Remove after existing `cache.sqlite` project detail snapshots have naturally expired or been rewritten under `evidences`. |
 | `desktop-cache-index` | Desktop | `apps/desktop/src/main/offline-cache/store.ts` | Retains `STRICT` table definition and `rowid` ordering when opening older offline cache SQLite indexes. | Review on next major offline cache index format change. |
 | `web-external-players-key` | Client UI | `packages/client-ui/src/shared/storage-keys.ts`, `packages/client-ui/src/features/settings/web-external-players.ts` | Reads custom external players from `anishelf.external-players.v1`, writes them to `anishelf:external-players:v1`, and removes the old key. | Remove after sufficient releases for browser clients to have migrated local storage. |
-| `tracking-episode-target` | Tracking API | `apps/server/src/modules/tracking/application/viewing.ts` | Accepts same-provider episode commands without an explicit target from older clients. Cross-provider commands require the expected work and episode. | Require the expected target once supported Web and Desktop clients always send it. |
+| `tracking-episode-target` | Tracking API | `apps/server/src/app/workflows/viewing-completion.ts` | Accepts same-provider episode commands without an explicit target from older clients. Cross-provider commands require the expected work and episode. | Require the expected target once supported Web and Desktop clients always send it. |
 
 ## Persistent legacy domain states & schema history
 
@@ -39,7 +39,7 @@ These items represent historical data semantics or schema history rather than re
 
 - **Drizzle SQL migrations** (`apps/server/migrations/0000_*.sql` – `0036_*.sql`): Incremental relational schema and data backfills. Only compact/squash at a major baseline reset.
 - **Catalog `decisionOrigin: "legacy"`** (`packages/contracts/src/schemas/anime-catalog.ts`, `apps/server/src/modules/catalog/`): Marks historical review decisions recorded before `decision_origin` was tracked.
-- **Release assessment `candidateId: "legacy"`** (`apps/server/src/modules/anime/release-assessment/ingestion.ts`): Fallback provenance receipt when associating acquisitions that lack provenance metadata.
+- **Release assessment `candidateId: "legacy"`** (`apps/server/src/app/workflows/download-ingestion.ts`): Fallback provenance receipt when associating acquisitions that lack provenance metadata.
 
 ## Explicitly rejected legacy formats
 

@@ -59,7 +59,7 @@ algorithm; preserve all known negatives and unresolved boundaries.
 
 ```sh
 node --import tsx scripts/manual-tests/title-enrichment-corpus.mjs summary
-npm run test --workspace @anishelf/backend -- test/modules/anime/metadata/title-corpus.test.ts
+node --import tsx scripts/manual-tests/title-enrichment-corpus.mjs test
 ```
 
 Normal tests never contact either website. Dataset labels remain independent of

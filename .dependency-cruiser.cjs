@@ -1,4 +1,4 @@
-const modulePath = "apps/server/src/modules/[^/]+/(?:external-works/)?[^/]+/";
+const modulePath = "apps/server/src/modules/(?:[^/]+/[^/]+/|[^/]+/)";
 const implementation = `${modulePath}(?:(?:application|infrastructure|http)(?:/|\\.ts$)|files\\.ts$)`;
 module.exports = {
 	forbidden: [
@@ -118,7 +118,7 @@ module.exports = {
 			to: {
 				path: "^apps/server/src/modules/",
 				pathNot:
-					"/(?:public|ports)\\.ts$|/domain/|/anime/external-works/sources\\.ts$|/acquisition/sources/infrastructure/(?:public-transport|request-(?:gate|keys|observation)|response-body|retry-after)\\.ts$",
+					"^apps/server/src/modules/(?:metadata|tracking|identity|acquisition/(?:sources|torrent-clients))/(?:domain/|(?:public|ports)\\.ts$)",
 			},
 		},
 		{
@@ -161,6 +161,12 @@ module.exports = {
 			},
 		},
 		{
+			name: "query-helpers-do-not-import-pages",
+			severity: "error",
+			from: { path: "^apps/server/src/queries/[^/]+\\.ts$" },
+			to: { path: "^apps/server/src/queries/[^/]+/" },
+		},
+		{
 			name: "only-composition-selects-integrations",
 			severity: "error",
 			from: { path: "^apps/server/src/app/(?!composition/)" },
@@ -194,21 +200,11 @@ module.exports = {
 			},
 		},
 		{
-			name: "torrent-connection-uses-configuration-port",
-			severity: "error",
-			from: {
-				path: "^apps/server/src/modules/acquisition/torrent-clients/(?:application/|domain/|ports\\.ts$)",
-			},
-			to: {
-				path: "^apps/server/src/modules/acquisition/torrent-clients/qbittorrent/",
-			},
-		},
-		{
 			name: "downloads-do-not-import-downloader-adapters",
 			severity: "error",
 			from: { path: "^apps/server/src/modules/acquisition/downloads/" },
 			to: {
-				path: "^apps/server/src/modules/acquisition/torrent-clients/qbittorrent/|(?:^|/)node_modules/@ctrl/qbittorrent/",
+				path: "^apps/server/src/integrations/qbittorrent/|(?:^|/)node_modules/@ctrl/qbittorrent/",
 			},
 		},
 		{
@@ -218,7 +214,7 @@ module.exports = {
 			to: {
 				path: "^apps/server/src/modules/acquisition/sources/",
 				pathNot:
-					"^apps/server/src/modules/acquisition/sources/(?:public|persistence|create|integration)\\.ts$",
+					"^apps/server/src/modules/acquisition/sources/(?:public|persistence|create)\\.ts$",
 			},
 		},
 		{
@@ -228,7 +224,7 @@ module.exports = {
 				path: "^apps/server/src/modules/acquisition/sources/(?:domain/|public\\.ts$|integration\\.ts$|infrastructure/store\\.ts$)",
 			},
 			to: {
-				path: "^apps/server/src/modules/acquisition/sources/(?:rss|jackett)/",
+				path: "^apps/server/src/modules/acquisition/sources/rss/",
 			},
 		},
 		{
@@ -256,26 +252,6 @@ module.exports = {
 			},
 		},
 		{
-			name: "anime-applications-use-ports",
-			severity: "error",
-			from: {
-				path: "^apps/server/src/queries/library/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
-			},
-			to: {
-				path: "^apps/server/src/modules/anime/(?:external-works/)?(?:[^/]+/infrastructure/|(?:anilist|bangumi)/)",
-			},
-		},
-		{
-			name: "provider-protocol-does-not-import-business",
-			severity: "error",
-			from: {
-				path: "^apps/server/src/modules/anime/external-works/(anilist|bangumi)/",
-			},
-			to: {
-				path: "^apps/server/src/modules/anime/(?:external-works/(?!$1/)[^/]+/|(?!(?:external-works)/)[^/]+/)",
-			},
-		},
-		{
 			name: "configuration-application-does-not-project-http",
 			severity: "error",
 			from: {
@@ -287,7 +263,7 @@ module.exports = {
 			name: "no-unresolved-source-imports",
 			severity: "error",
 			from: {
-				path: "^(?:apps/(?:server|web|desktop)|packages/(?:contracts|client-core|client-ui|media-tools))/src",
+				path: "^(?:apps/(?:server|web|desktop)|packages/(?:contracts|client-core|client-ui|media-tools|anime-identification))/src",
 			},
 			to: {
 				couldNotResolve: true,
@@ -299,7 +275,7 @@ module.exports = {
 			name: "no-runtime-cycles",
 			severity: "error",
 			from: {
-				path: "^(?:apps/(?:server|web|desktop)|packages/(?:contracts|client-core|client-ui|media-tools))/src",
+				path: "^(?:apps/(?:server|web|desktop)|packages/(?:contracts|client-core|client-ui|media-tools|anime-identification))/src",
 			},
 			to: { circular: true, viaOnly: { dependencyTypesNot: ["type-only"] } },
 		},
@@ -315,19 +291,23 @@ module.exports = {
 			name: "platform-does-not-import-business",
 			severity: "error",
 			from: { path: "^apps/server/src/platform/" },
-			to: { path: "^apps/server/src/(modules|app|transport)/" },
+			to: {
+				path: "^apps/server/src/(modules|app|queries|integrations|transport)/",
+			},
 		},
 		{
 			name: "shared-does-not-import-business",
 			severity: "error",
 			from: { path: "^apps/server/src/shared/" },
-			to: { path: "^apps/server/src/(modules|app|platform|transport)/" },
+			to: {
+				path: "^apps/server/src/(modules|app|queries|integrations|platform|transport)/",
+			},
 		},
 		{
 			name: "modules-do-not-import-app",
 			severity: "error",
-			from: { path: `^${modulePath}` },
-			to: { path: "^apps/server/src/app/" },
+			from: { path: "^apps/server/src/modules/" },
+			to: { path: "^apps/server/src/(?:app|queries)/" },
 		},
 		{
 			name: "domain-does-not-import-implementation",
@@ -351,18 +331,17 @@ module.exports = {
 			name: "public-and-policy-do-not-load-implementation",
 			severity: "error",
 			from: { path: `^${modulePath}(?:public|policy|defaults|ports)\\.ts$` },
-			to: { path: `^${implementation}` },
+			to: { path: `^${implementation}`, dependencyTypesNot: ["type-only"] },
 		},
 		{
 			name: "backend-module-entry-points",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/(?!(?:identity|metadata|tracking|catalog|identification)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
+				path: "^apps/server/src/modules/(?!(?:identity|metadata|tracking|catalog|identification)/)([^/]+)/([^/]+)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/$1/(?!$2/)[^/]+/",
-				pathNot:
-					"(?:public|policy|defaults|persistence|create)\\.ts$|^apps/server/src/modules/acquisition/sources/integration\\.ts$",
+				pathNot: "(?:public|policy|defaults|persistence|create)\\.ts$",
 			},
 		},
 		{
@@ -370,7 +349,7 @@ module.exports = {
 			severity: "error",
 			from: { path: "^apps/server/src/modules/[^/]+/public\\.ts$" },
 			to: {
-				path: "^apps/server/src/modules/[^/]+/(?:integration/|workflows/create-[^/]+\\.ts$|create\\.ts$|http\\.ts$|persistence\\.ts$)|^apps/server/src/modules/[^/]+/(?:external-works/)?[^/]+/(?:create\\.ts$|application(?:/|\\.ts$)|infrastructure/|http/)",
+				path: "^apps/server/src/modules/[^/]+/(?:create\\.ts$|http\\.ts$|persistence\\.ts$)|^apps/server/src/modules/[^/]+/[^/]+/(?:create\\.ts$|application(?:/|\\.ts$)|infrastructure/|http/)",
 			},
 		},
 
@@ -380,7 +359,8 @@ module.exports = {
 			from: { path: "^apps/server/src/modules/([^/]+)/" },
 			to: {
 				path: "^apps/server/src/modules/(?!$1/)[^/]+/",
-				pathNot: "^apps/server/src/modules/[^/]+/(?:public|persistence)\\.ts$",
+				pathNot:
+					"^apps/server/src/modules/(?:[^/]+/public|resources/persistence)\\.ts$",
 			},
 		},
 		{
@@ -411,10 +391,10 @@ module.exports = {
 			from: {
 				path: "^apps/server/src/modules/",
 				pathNot:
-					"^apps/server/src/modules/[^/]+/(?:create|http|persistence)\\.ts$|^apps/server/src/modules/[^/]+/(?:integration/|workflows/create-[^/]+\\.ts$|(?:external-works/)?[^/]+/create\\.ts$)",
+					"^apps/server/src/modules/[^/]+/(?:create|http|persistence)\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/create\\.ts$",
 			},
 			to: {
-				path: "^apps/server/src/modules/[^/]+/(?:(?:create|http)\\.ts$|(?:external-works/)?[^/]+/create\\.ts$|integration/|workflows/create-[^/]+\\.ts$)",
+				path: "^apps/server/src/modules/[^/]+/(?:(?:create|http)\\.ts$|[^/]+/create\\.ts$)",
 			},
 		},
 
@@ -440,7 +420,7 @@ module.exports = {
 			from: {
 				path: "^apps/server/src/",
 				pathNot:
-					"^apps/server/src/app/|^apps/server/src/modules/[^/]+/(?:create|persistence)\\.ts$|^apps/server/src/modules/[^/]+/(?:integration/|workflows/create-[^/]+\\.ts$|(?:external-works/)?[^/]+/create\\.ts$)|^apps/server/src/modules/catalog/infrastructure/(?:schema|repository)\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/infrastructure/(?:schema|repository|records)\\.ts$",
+					"^apps/server/src/app/|^apps/server/src/modules/[^/]+/(?:create|persistence)\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/create\\.ts$|^apps/server/src/modules/catalog/infrastructure/(?:schema|repository)\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/infrastructure/(?:schema|repository|records)\\.ts$",
 			},
 			to: {
 				path: "^apps/server/src/modules/[^/]+/persistence\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/persistence\\.ts$",

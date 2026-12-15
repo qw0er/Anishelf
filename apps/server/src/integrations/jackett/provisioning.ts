@@ -1,7 +1,7 @@
 import { SourceError } from "../../modules/acquisition/sources/domain/model.js";
-import type { SourceRequestGate } from "../../modules/acquisition/sources/infrastructure/request-gate.js";
-import { sourceOriginKey } from "../../modules/acquisition/sources/infrastructure/request-keys.js";
-import { sourceRetryAt } from "../../modules/acquisition/sources/infrastructure/retry-after.js";
+import type { SourceRequestBudget } from "../../modules/acquisition/sources/ports.js";
+import { sourceOriginKey } from "../../platform/network/request-keys.js";
+import { sourceRetryAt } from "../../platform/network/retry-after.js";
 import { jackettConnectionKey } from "./request-keys.js";
 import { jackettUrl } from "./validation.js";
 
@@ -12,7 +12,7 @@ export async function provisionPublicSite(options: {
 	guard: () => void;
 	beforeWrite: () => Promise<void>;
 	request?: typeof fetch;
-	gate?: SourceRequestGate;
+	gate?: SourceRequestBudget;
 }) {
 	const request = options.request ?? fetch;
 	const base = jackettUrl(options.url);

@@ -6,6 +6,7 @@ import { Check } from "typebox/value";
 import { MockAgent } from "undici";
 import { JackettClient } from "../../src/integrations/jackett/client.js";
 import { JackettTransport } from "../../src/integrations/jackett/transport.js";
+import { PublicSourceTransport } from "../../src/modules/acquisition/sources/infrastructure/public-transport.js";
 import { SourceRequestGate } from "../../src/modules/acquisition/sources/infrastructure/request-gate.js";
 import { acquisitionSearchTitles } from "../../src/modules/identification/release-assessment/search-titles.js";
 
@@ -119,6 +120,7 @@ export async function evaluateDiscoveryCorpus(corpus: Corpus) {
 			"fixture",
 			pino({ level: "silent" }),
 			new SourceRequestGate(0),
+			new PublicSourceTransport(),
 			agent,
 		);
 		const client = new JackettClient(transport);

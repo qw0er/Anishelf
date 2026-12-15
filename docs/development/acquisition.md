@@ -4,7 +4,10 @@
 
 The [backend refactoring plan](anime-module-refactor.md#jackett-and-qbittorrent-migration-contracts)
 records the extraction of Jackett and qBittorrent into `integrations/`.
-The layout below describes the current implementation.
+[Composition](../../apps/server/src/app/composition/sources.ts) passes the
+Sources request budget and a public torrent reader factory to Jackett. Each
+connection closes its own reader. Redirects share origin and indexer limits
+with the original request. Shared HTTP helpers live in `platform/network/`.
 
 ## Acquisition business ownership
 
@@ -22,8 +25,10 @@ The layout below describes the current implementation.
 flowchart LR
     Watching[Watching opt-in] -->|create missing| Sub[Subscriptions]
     Manual[Manual subscribe] --> Sub
-    Sub -->|discover / collect| Sources[Sources: RSS and Jackett]
-    Sources -->|release evidence| Select[Anime assessment and profile selection]
+    Sub -->|discover / collect| Sources[Sources]
+    Sources -->|search| Jackett[Jackett adapter]
+    Sources -->|release evidence| Assess[Identification]
+    Assess --> Select[Acquisition profile selection]
     Select -->|atomic source/candidate publication| Sub
     Sub -->|selection and accepted permission| Downloads[Downloads]
     Sources -->|opaque content reference| Downloads
@@ -31,7 +36,7 @@ flowchart LR
     Clients --> QB[qBittorrent adapter]
     QB -->|normalized task and files| Downloads
     Downloads -->|completed files| Verify[Resources verification]
-    Verify --> Ingest[Anime ingestion and association]
+    Verify --> Ingest[Download ingestion and Catalog association]
     Ingest --> Library[Local Library or Review]
 ```
 
@@ -40,7 +45,7 @@ flowchart LR
 `torrent-clients/public.ts` owns `TorrentClient`, `TorrentConnection` and the
 provider-neutral task/file/submission/probe models from `torrent-clients/domain/model.ts`.
 Downloads imports only this public contract. TorrentClients never imports Downloads,
-Subscriptions, Sources, Anime or Resources. Its `ownerKey` is opaque; it knows nothing
+Subscriptions, Sources, Identification, Catalog or Resources. Its `ownerKey` is opaque; it knows nothing
 about subscription permissions, episode reservations or download intent state.
 
 `app/composition/torrent-clients.ts` selects the provider and binds its configuration
@@ -64,7 +69,7 @@ Shared pure release ranking preserves subscription wait periods; one-off discove
 queries all configured sites for exactly one episode, bypasses waiting and rejects
 suspected season packs. Missing or unavailable releases stop until an explicit
 retry. Configuration revisions fence new submissions, while uncertain submissions
-reconcile their accepted identity. `downloads/transfers/` is isolated from Anime,
+reconcile their accepted identity. `downloads/transfers/` is isolated from Identification, Catalog,
 Resources and Subscriptions and manages torrent submission, reconciliation and
 selective file transfers. Downloads retains planning, admission, reservations,
 episode claims, uncertain submission recovery, completion policy
@@ -90,7 +95,7 @@ configured downloader supports metadata preview and add-time file priorities
 - **Independent file import:** `ManifestDownloadIngestion` verifies and imports
   each planned video file and its sidecars independently once completed,
   rechecking downloader generation, ownership, selection currency and local file
-  size/version before handing off to Anime ingestion.
+  size/version before handing off to the download ingestion workflow.
 
 Single-video and season-pack imports both reuse the work, episode and release
 accepted at submission time after verifying task ownership and file version;
@@ -234,7 +239,7 @@ and reuse without logging credentials or private locators.
 | Own | Adapter-verified `ownerKey` identifies the durable intent; a matching hash alone is insufficient |
 | Reconcile | Unknown submissions are queried before action; absence does not cause automatic resend |
 | Observe | Outages mean stale status; external pauses/removals require respecting user actions |
-| Import | Require safe completed files, targeted Resources refresh, matching size/version and Anime verification |
+| Import | Require safe completed files, targeted Resources refresh, matching size/version and verified Catalog association |
 | Retry | Import retry never resubmits or transcodes; revision/command checks fence late results |
 
 Task submission, transfer and import states remain separate. A global destination

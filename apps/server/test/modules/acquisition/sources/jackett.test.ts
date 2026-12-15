@@ -48,6 +48,7 @@ function wire(options: { now?: () => number; logger?: typeof logger } = {}) {
 		"generation",
 		logger,
 		new SourceRequestGate(0),
+		new PublicSourceTransport(),
 		agent,
 	);
 	cleanup.push(() => transport.close());
@@ -460,8 +461,8 @@ test("public torrent redirects use RSS transport without Jackett credentials", a
 		"generation",
 		logger,
 		new SourceRequestGate(0),
-		agent,
 		new PublicSourceTransport(publicAgent),
+		agent,
 	);
 	cleanup.push(() => transport.close());
 	const desc = transport.download(
@@ -538,6 +539,7 @@ test("private config survives restart; generations fence stale queries and unifi
 					generation,
 					logger,
 					new SourceRequestGate(0),
+					new PublicSourceTransport(),
 					f.agent,
 				),
 			);
@@ -696,6 +698,7 @@ test("generation rotation cancels a request waiting for indexer spacing", async 
 					configuration.generation,
 					logger,
 					gate,
+					new PublicSourceTransport(),
 					f.agent,
 				),
 			),
@@ -867,6 +870,7 @@ test("error and redirect responses release their bodies without an unhandled str
 		"generation",
 		pino({ level: "warn" }, { write: (line) => logs.push(JSON.parse(line)) }),
 		new SourceRequestGate(0),
+		new PublicSourceTransport(),
 	);
 	cleanup.push(() => transport.close());
 	const search = (q: string) =>
@@ -927,6 +931,7 @@ test.each([undefined, "continue"] as const)(
 							config.generation,
 							logger,
 							new SourceRequestGate(0),
+							new PublicSourceTransport(),
 							f.agent,
 						),
 					),

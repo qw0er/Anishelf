@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { Agent, request } from "undici";
 import { afterEach, expect, test } from "vitest";
-import { discardBody } from "../../src/modules/acquisition/sources/infrastructure/response-body.js";
+import { discardBody } from "../../src/platform/network/response-body.js";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {

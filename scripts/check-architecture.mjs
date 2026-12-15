@@ -20,6 +20,7 @@ const sourceRoots = [
 export async function checkArchitecture(baseDir = process.cwd()) {
 	for (const relative of [
 		"apps/server/src/modules",
+		"apps/server/src/app/composition",
 		"apps/server/src/queries",
 		"apps/server/src/app/workflows",
 		"packages/anime-identification/src",
@@ -34,55 +35,37 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 			throw error;
 		}
 		for (const file of files) {
-			if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
 			const normalizedFile = file.split(sep).join("/");
 			if (
 				relative.endsWith("/modules") &&
-				/^(?:anime\/(?:workflows\/|release-assessment\/ingestion\.ts$|integration\/identification-metadata\.ts$|(?:create|public|http)\.ts$)|tracking\/application\/viewing\.ts$)/.test(
+				/^(?:anime(?:\/|\.ts$|$)|tracking\/application\/viewing\.ts$)|(?:^|\/)(?:external-works|anilist|bangumi|id-mapping|jackett|qbittorrent)(?:\/|\.ts$|$)/i.test(
 					normalizedFile,
 				)
 			)
-				throw new Error(`retired-workflow-path: ${normalizedFile}`);
+				throw new Error(`retired-backend-path: ${normalizedFile}`);
+			if (!file.endsWith(".ts") && !file.endsWith(".tsx")) continue;
+			const source = await readFile(join(directory, file), "utf8");
 			if (
-				relative.endsWith("/modules") &&
-				/^anime\/(?:anime-catalog\/|identification\/|catalog-availability\.ts$|release-assessment\/(?!ingestion\.ts$))/.test(
-					normalizedFile,
-				)
+				relative.startsWith("apps/server/") &&
+				/\b(?:AnimeApi|createAnimeModule|createExternalWorks)\b/.test(source)
 			)
-				throw new Error(
-					`retired-catalog-identification-path: ${normalizedFile}`,
-				);
-			if (
-				relative.endsWith("/modules") &&
-				(normalizedFile.startsWith("anime/anime-library/") ||
-					normalizedFile === "anime/queries.ts")
-			)
-				throw new Error(`retired-query-path: ${normalizedFile}`);
-			if (
-				relative.endsWith("/modules") &&
-				normalizedFile.startsWith("anime/external-works/tracking/")
-			)
-				throw new Error(`retired-tracking-path: ${normalizedFile}`);
-			if (
-				relative.endsWith("/modules") &&
-				normalizedFile.startsWith("anime/external-works/metadata/")
-			)
-				throw new Error(`retired-metadata-path: ${normalizedFile}`);
+				throw new Error(`retired-backend-facade: ${relative}/${file}`);
+			if (relative.endsWith("/composition")) {
+				if (/^(?:anime|external-works)\.ts$/.test(normalizedFile))
+					throw new Error(`retired-backend-path: ${normalizedFile}`);
+				continue;
+			}
 			if (
 				relative.endsWith("/modules") &&
 				!/^acquisition\/(?:sources\/|torrent-clients\/)?(?:ports|public)\.ts$/.test(
 					normalizedFile,
 				) &&
-				!/^(?:anime\/external-works\/(?:tracking|metadata)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|release-assessment\/|(?:ports|public|policy|defaults)\.ts$)/.test(
+				!/^(?:identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|release-assessment\/|(?:ports|public|policy|defaults)\.ts$)/.test(
 					normalizedFile,
 				)
 			)
 				continue;
-			if (
-				/\b(?:anilist|bangumi|qbittorrent|jackett)\w*/i.test(
-					await readFile(join(directory, file), "utf8"),
-				)
-			)
+			if (/\b(?:anilist|bangumi|qbittorrent|jackett)\w*/i.test(source))
 				throw new Error(
 					`provider-independent-business: ${relative}/${file} contains provider-specific code`,
 				);

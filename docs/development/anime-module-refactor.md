@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review), [P5](#p5-implementation-review), [P6](#p6-implementation-review) and [P7](#p7-implementation-review) implemented. P8 remains open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review), [P5](#p5-implementation-review), [P6](#p6-implementation-review), [P7](#p7-implementation-review) and [P8](#p8-implementation-review) implemented. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -13,9 +13,9 @@ the initial design at `8e902f4b` with updated links for delivered changes. See t
 
 ## Why change the boundaries
 
-The current parent groups product behavior by subject and data origin. Local
+The former parent grouped product behavior by subject and data origin. Local
 tracking, permanent identity, cached descriptions and provider protocols have
-different lifetimes and failure modes. Their shared parent makes it easy to
+different lifetimes and failure modes. Their shared parent made it easy to
 inject a whole subsystem where one capability would suffice.
 
 Keep one deployable backend. Preserve existing public routes, client navigation,
@@ -34,7 +34,7 @@ new providers and a redesign of RSS are outside this plan.
 | [Cloud membership](../../apps/server/src/modules/tracking/infrastructure/list-repository.ts) and [Local entries](../../apps/server/src/modules/tracking/infrastructure/local-repository.ts) read their own state. | Missing descriptions use the saved Local title or canonical work key. |
 | [TrackingListReader](../../apps/server/src/modules/tracking/application/list-cache.ts) separates cached reads and refresh admission. | Library admits stale work on page one and checks generation directly across awaits. |
 | [Schedule](../../packages/client-ui/src/features/anime/schedule/queries.ts) reads one window before [grouping broadcasts](../../packages/client-ui/src/features/anime/schedule/schedule.ts). | The request count is independent of Library pagination. |
-| [App composition](../../apps/server/src/app/composition/external-works.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog reads cached descriptions through a bulk port and retains snapshot evidence through explicit capabilities. |
+| [App composition](../../apps/server/src/app/composition/providers.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog reads cached descriptions through a bulk port and retains snapshot evidence through explicit capabilities. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
@@ -506,12 +506,16 @@ embedded server ships with Desktop. No older minimum version is specified in
 retirement window. Establish the oldest supported remote pairing before P6
 removes any Library fields.
 
-### Runtime inventory
+### Runtime inventory at P1
+
+This table records the original migration baseline. P6 replaced the Library
+calendar flags with dedicated Schedule routes. P7 moved ownership of shutdown
+and registration into composition. Links point to the current owners.
 
 | Boundary | Calls, state and lifecycle |
 | --- | --- |
 | Entry points | [Server bootstrap](../../apps/server/src/app/bootstrap/server.ts) binds the same modules for the server and local Desktop. The auth CLI enters through `app/bootstrap/auth-cli.ts` without creating providers. The Bangumi generator and Knip use the relocated OpenAPI files. |
-| P1a | [Work sources](../../apps/server/src/app/composition/anime.ts) creates one client per provider. Metadata, Tracking and range reads register separately through `external-works/sources.ts`. Protocol adapters use the consumer ports and domain types. External Works owns shutdown, including failed registration and Tracking startup. |
+| P1a | [Work providers](../../apps/server/src/app/composition/providers.ts) creates one client per provider. Metadata, Tracking and range reads register separately through the [registry](../../apps/server/src/app/composition/work-source-registry.ts). Protocol adapters use the consumer ports and domain types. External Works owns shutdown, including failed registration and Tracking startup. |
 | Query routes | `/api/anime/library` still handles Schedule flags. Detail retains `/api/anime/details/{local,works,metadata}/…` and `/api/anime/status/:key`. The Metadata, Catalog and Tracking registrars keep their routes. No client navigation or shared contract changed. |
 | P1b | [Source composition](../../apps/server/src/app/composition/sources.ts) injects Jackett into the shared request gate. RSS and public redirects reuse the validated public transport. Sources owns polling, cursors, retry and publication. Jackett owns the Torznab client, page cache, provisioning and connection. `/api/acquisition/sources` retains the connector settings and test routes. |
 | P1c | [Acquisition composition](../../apps/server/src/app/composition/acquisition.ts) registers `/api/acquisition/qbittorrent` and passes only normalized downloader operations and lifecycle to Acquisition. The SDK and credentials stay with qBittorrent. Generation checks and draining stay in TorrentClients. Downloads owns submission, reconciliation and import. |
@@ -563,7 +567,7 @@ exports the same Drizzle table instance as [Identity persistence](../../apps/ser
 The table name, indexes, UUIDs and provider keys are unchanged. No data migration,
 wire change or compatibility shim was needed.
 
-[Composition](../../apps/server/src/app/composition/anime.ts) binds the
+[Composition](../../apps/server/src/app/composition/work-runtime.ts) binds the
 [dataset adapter](../../apps/server/src/integrations/id-mapping/create.ts)
 to Identity's edge lookup. The adapter handles downloads, parsing, cache writes
 and shutdown. An unavailable cache disables both reads and synchronization.
@@ -580,7 +584,7 @@ port. P4 will separate membership from cached descriptions.
 
 [Registry tests](../../apps/server/test/modules/identity/registry.test.ts) cover
 table identity, round trips, separate source namespaces and disabled datasets.
-[Correspondence tests](../../apps/server/test/modules/anime/metadata/offline-correspondence.test.ts)
+[Correspondence tests](../../apps/server/test/modules/metadata/offline-correspondence.test.ts)
 cover raw projection, reverse verification, episode alignment and fallback.
 The architecture suite rejects Identity dependencies on peer business modules
 and direct imports between Tracking and Metadata.
@@ -692,7 +696,7 @@ and explicit refresh starts a second batch.
 
 ## P7 implementation review
 
-[Composition](../../apps/server/src/app/composition/anime.ts) binds Catalog,
+[Composition](../../apps/server/src/app/composition/work-runtime.ts) binds Catalog,
 Tracking, Metadata, Identification and the three queries. The server passes
 file reviews and a completion observer to Playback, and supplies Watching,
 release assessment and ingestion to Acquisition. Work Detail receives only the
@@ -716,8 +720,43 @@ a newer generation finishes first. The lifecycle fixtures cover partial startup,
 repeated activation and close, late imports and restart recovery.
 
 The provider registry moved into composition with its callers to avoid retaining
-a factory solely for its exports. P8 still covers the final dependency audit,
+a factory solely for its exports. P8 covers the final dependency audit,
 packaging, deployment checks and documentation cleanup.
+
+## P8 implementation review
+
+The former aggregate directories and embedded downloader and indexer adapters
+are gone. [Composition](../../apps/server/src/app/composition/work-runtime.ts)
+binds the owners and page queries. [Provider registration](../../apps/server/src/app/composition/providers.ts)
+owns the shared clients. Jackett receives the Sources request budget and public
+reader factory through ports. Tests now live with their business owner, app
+composition or protocol adapter. The backend build clears its output before
+compilation so removed modules cannot survive in a deployment.
+
+Architecture fixtures reject aggregate paths and factories, embedded providers,
+adapter access to private infrastructure, dynamic imports across forbidden
+boundaries and runtime cycles. The source graph, Biome, Knip, workspace type
+checks, deployment tests, workspace tests and builds passed on Linux. The backend
+suite passed 1,656 tests with 10 skips. Client UI passed 436 tests. Playwright
+passed 13 Web and 3 Desktop scenarios. All 89 frozen title pairs passed offline.
+
+- For 300 active works each collection made one Schedule request and zero
+  Library requests. Cold, warm and explicit refresh added one, zero and one
+  upstream batches respectively. P1 needed six Library pages per collection.
+- Drizzle Kit validated the migration history and found no schema diff against
+  a copy of the journal and snapshots. The registry upgrade fixture preserved
+  UUIDs. No durable migration or provider credential format changed.
+- The compiled backend, Desktop staging bundle and Linux x64 unpacked Electron
+  archive reopened the same disposable state in sequence. Each returned HTTP
+  200 from `/api/health` and shut down. The archive includes the renderer,
+  backend process, migrations and bootstrap entry. The Web deployment copies
+  the compiled backend and migrations independently.
+- P6 still requires a matched client and server for Schedule. The oldest
+  supported remote client is unspecified, so the registered same-provider
+  episode target fallback remains. P8 adds no compatibility shim.
+- Provider and transfer checks used fixtures. Live accounts, live transfers,
+  older remote client pairings, non-Linux packages and a manual review of
+  every theme and viewport were not exercised.
 
 ## Migration and release safety
 
@@ -760,9 +799,8 @@ packaging, deployment checks and documentation cleanup.
 
 Update [dependency-cruiser rules](../../.dependency-cruiser.cjs), the
 [architecture scanner](../../scripts/check-architecture.mjs) and its
-[fixtures](../../scripts/architecture.test.mjs) in every move. The current
-provider scan includes an explicit anime directory and skips missing paths.
-Prove the new roots are scanned with negative fixtures for each migrated layer.
+[fixtures](../../scripts/architecture.test.mjs) in every move. The scanner checks the peer modules, queries, workflows and shared client
+feature. Maintain negative fixtures for each migrated layer.
 Reject business imports of concrete integrations, provider-specific types in
 neutral ports, peer repository access, query-to-query imports, and client
 Schedule imports of Library queries. Detect cycles and accidental aggregate

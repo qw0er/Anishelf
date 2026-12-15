@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import type { FeedRecord } from "../domain/model.js";
 import type { SourceRequestGate } from "../infrastructure/request-gate.js";
+import type { SourceRequestBudget } from "../ports.js";
 
 export interface SourceStore {
 	feed(id: string): FeedRecord | null;
@@ -15,7 +16,7 @@ interface FeedResponse {
 
 export interface FeedTransport {
 	/** Admission is owned by the transport, including redirected requests. */
-	readonly requestGate?: SourceRequestGate | undefined;
+	readonly requestGate?: SourceRequestBudget | undefined;
 	fetch(
 		url: string,
 		validators: { etag: string | null; lastModified: string | null },

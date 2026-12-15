@@ -4,7 +4,7 @@ import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { JackettConnection } from "../../../../src/integrations/jackett/connection.js";
 import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
 import { SourceError } from "../../../../src/modules/acquisition/sources/domain/model.js";
-import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
+import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/domain/public-url.js";
 import type { SourceInput } from "../../../../src/modules/acquisition/sources/public.js";
 import { parseRss } from "../../../../src/modules/acquisition/sources/rss/parser.js";
 import type { FeedTransport } from "../../../../src/modules/acquisition/sources/rss/ports.js";

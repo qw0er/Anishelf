@@ -2,7 +2,7 @@ import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { SourcesApplication } from "../../../../src/modules/acquisition/sources/application/application.js";
-import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/infrastructure/public-transport.js";
+import { publicSourceUrl } from "../../../../src/modules/acquisition/sources/domain/public-url.js";
 import type {
 	FeedRecord,
 	SourceStore,

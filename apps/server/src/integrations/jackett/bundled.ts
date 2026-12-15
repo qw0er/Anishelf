@@ -5,7 +5,7 @@ import type { Logger } from "pino";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
 import { SourceError } from "../../modules/acquisition/sources/domain/model.js";
-import type { SourceRequestGate } from "../../modules/acquisition/sources/infrastructure/request-gate.js";
+import type { SourceRequestBudget } from "../../modules/acquisition/sources/ports.js";
 import {
 	type BootstrapState,
 	JackettBootstrapStateFile,
@@ -37,7 +37,7 @@ interface BundledOptions {
 	/** Fixed service address in production; injectable for isolated acceptance tests. */
 	url?: string;
 	request?: typeof fetch;
-	gate?: SourceRequestGate;
+	gate?: SourceRequestBudget;
 }
 /** A single background worker owns native credential import and first-run setup. */
 export class BundledJackett {

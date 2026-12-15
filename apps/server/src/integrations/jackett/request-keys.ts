@@ -1,4 +1,4 @@
-import { budgetKey } from "../../modules/acquisition/sources/infrastructure/request-keys.js";
+import { budgetKey } from "../../platform/network/request-keys.js";
 export function jackettConnectionKey(base: string): string {
 	return budgetKey("jackett", base);
 }

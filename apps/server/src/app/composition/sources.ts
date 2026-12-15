@@ -15,6 +15,7 @@ export function createSourcesModule(
 	return createSources({
 		...options,
 		minimumIntervalForKey,
-		connect: (gate) => createJackett(options, gate),
+		connect: (gate, createPublicReader) =>
+			createJackett(options, gate, createPublicReader),
 	});
 }
