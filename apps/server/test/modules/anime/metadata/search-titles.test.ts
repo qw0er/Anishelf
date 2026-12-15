@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { acquisitionSearchTitles } from "../../../../src/modules/anime/release-assessment/search-titles.js";
+import { acquisitionSearchTitles } from "../../../../src/modules/identification/release-assessment/search-titles.js";
 import type { WorkDetails } from "../../../../src/modules/metadata/public.js";
 
 test("selects romaji, English, native and Chinese rather than the first four aliases", () => {

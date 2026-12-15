@@ -47,7 +47,9 @@ worker script. The packaged Web service caches fingerprinted assets.
 | Playback | Viewing intent, actual asset selection, sessions, resume/history, completion observations | Resources, Media; injected Anime observation port |
 | Metadata | Descriptions, snapshots, artwork, titles, episodes and airing coverage | Identity and source adapters |
 | Tracking | Accounts, list membership, bindings, viewing commands and synchronization | Identity, tracking adapters and cached description ports |
-| Anime | Identification, Catalog/Review and combined Library | Resources, System, Identity, Metadata, Tracking and `@anishelf/anime-identification` |
+| Catalog | Local works, episodes, file versions, Review and confirmed mappings | Resource validation, cached descriptions and snapshot retention |
+| Identification | Recognition evidence, matching proposals and release assessment | Validated source identities, Metadata search and detail reads, episode availability and `@anishelf/anime-identification` |
+| Anime | Combined Library, detail and cross-module workflows | Resources, System, Identity, Metadata, Tracking, Catalog and Identification |
 | Acquisition | Watching creation, Sources, Subscriptions, Downloads, TorrentClients | Anime, Resources, Jackett/RSS, qBittorrent |
 
 Module creation and lifecycle stay with each owner. App injects complete modules
@@ -78,7 +80,7 @@ import app; platform/shared cannot import modules. Runtime cycles are rejected b
 `npm run architecture:check` and its dependency fixtures.
 
 Submodules with multiple internal collaborators assemble them in their own
-`create.ts` (Metadata, Tracking, Identification, Preparation, Subtitles, Library, Sources and TorrentClients).
+`create.ts` (Metadata, Tracking, Catalog, Identification, Preparation, Subtitles, Library, Sources and TorrentClients).
 These factories receive storage ports, configuration values and collaborator APIs;
 they do not receive an entire parent database or configuration service just to
 extract a field. A single application that already constructs its collaborators
@@ -337,7 +339,7 @@ flowchart LR
 | Owner | Boundary |
 | --- | --- |
 | Identification workspace | Stateless name parsing, work matching, episode proposals and release evidence |
-| Identification application | Validated resource paths, metadata search and local recognition batches |
+| Identification application | Validated resource paths, metadata search, recognition batches, release title and file evidence |
 | Metadata | Shared current work descriptions, provider cache, immutable evidence, artwork and refresh |
 | Catalog | Local work/episode identity, confirmed associations, manual decisions and Review |
 | Tracking | Account credentials, confirmed list cache, viewing intent, submission/conflicts |
@@ -401,6 +403,17 @@ account. List and operation accountId fields carry that scope for standalone
 backends. The provider descriptor declares target identity, delivery mode,
 refresh, binding and Watching support. Library, detail and playback use the
 same source identity policy.
+
+[Catalog](../../apps/server/src/modules/catalog/public.ts) reads linked work
+descriptions in one batch before filtering, sorting and pagination. The index
+uses the same root-scoped query for membership and availability. Playback
+selection for a specific broadcast requires one matching episode and preserves
+all its available versions. Library chooses the next unwatched episode separately.
+
+[Identification](../../apps/server/src/modules/identification/public.ts) computes
+recognition fingerprints and release evidence. Acquisition selects releases
+and authorizes downloads. The automatic identification workflow publishes
+proposals to Catalog, which owns review revisions and committed associations.
 
 Directory identification fingerprints persist in Catalog alongside saved
 recognition evidence so unchanged directories reuse prior identification results

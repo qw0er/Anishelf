@@ -5,7 +5,8 @@ import { DomainError } from "../../shared/errors.js";
 import { freeze } from "../../shared/policy.js";
 
 import { registerProfileYamlRoutes } from "../../transport/profile-yaml.js";
-import type { AnimeApi, ReleaseAssessmentApi } from "../anime/public.js";
+import type { AnimeApi } from "../anime/public.js";
+import type { ReleaseAssessmentApi } from "../identification/public.js";
 import type { AcquisitionResources } from "../resources/public.js";
 import { createDownloadsModule } from "./downloads/application/application.js";
 import type { DownloadStore } from "./downloads/public.js";

@@ -1,19 +1,25 @@
 import { IdentificationStatusSchema } from "@anishelf/contracts/schemas/anime-catalog";
 import type { HttpInstance } from "../../transport/instance.js";
+import type { AnimeCatalogApi } from "../catalog/public.js";
 import type { MetadataModule } from "../metadata/public.js";
-import { registerCatalogRoutes } from "./anime-catalog/http/catalog.js";
-import type { AnimeCatalogApi } from "./anime-catalog/public.js";
 import { registerAnimeLibraryRoutes } from "./anime-library/http/library.js";
 import type { AnimeLibraryApi } from "./anime-library/public.js";
+
+interface CatalogIdentification {
+	reidentify(fileId: string): Promise<void>;
+	reidentifyPending(): void;
+	getStatus(): import("@anishelf/contracts/http").IdentificationStatusResponse;
+}
 export function registerAnimeHttp(
 	app: HttpInstance,
 	owners: {
 		library: AnimeLibraryApi;
-		identification?: {
-			reidentify(fileId: string): Promise<void>;
-			reidentifyPending(): void;
-			getStatus(): import("@anishelf/contracts/http").IdentificationStatusResponse;
-		};
+		identification?: CatalogIdentification;
+		registerCatalogRoutes(
+			app: HttpInstance,
+			catalog: AnimeCatalogApi,
+			identification?: CatalogIdentification,
+		): void;
 		metadata:
 			| (Pick<MetadataModule, "cachedArtworkId"> & {
 					registerHttp(app: HttpInstance): void;
@@ -35,5 +41,5 @@ export function registerAnimeHttp(
 	registerAnimeLibraryRoutes(app, owners.library, metadata);
 	metadata?.registerHttp(app);
 	if (owners.catalog)
-		registerCatalogRoutes(app, owners.catalog, owners.identification);
+		owners.registerCatalogRoutes(app, owners.catalog, owners.identification);
 }

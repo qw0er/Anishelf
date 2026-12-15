@@ -5,11 +5,11 @@ import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { AnimeCatalogApplication } from "../../../../src/modules/anime/anime-catalog/application/catalog.js";
-import type { CatalogMetadata } from "../../../../src/modules/anime/anime-catalog/ports.js";
-import { AnimeReleaseAssessment } from "../../../../src/modules/anime/release-assessment/application.js";
 import { AcquisitionIngestion } from "../../../../src/modules/anime/release-assessment/ingestion.js";
 import { AutomaticIdentificationCoordinator } from "../../../../src/modules/anime/workflows/automatic-identification.js";
+import { AnimeCatalogApplication } from "../../../../src/modules/catalog/application/catalog.js";
+import type { CatalogMetadata } from "../../../../src/modules/catalog/ports.js";
+import { AnimeReleaseAssessment } from "../../../../src/modules/identification/release-assessment/application.js";
 import type {
 	CachedMetadata,
 	WorkDetails,

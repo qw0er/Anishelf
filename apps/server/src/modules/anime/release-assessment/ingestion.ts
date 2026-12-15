@@ -7,15 +7,12 @@ import {
 } from "@anishelf/anime-identification";
 import { workReference } from "@anishelf/contracts/references";
 import { DomainError } from "../../../shared/errors.js";
+import type { AnimeCatalogApi, CatalogMetadata } from "../../catalog/public.js";
 import type { IdentityReader } from "../../identity/public.js";
 import type {
 	ResourceAccessApi,
 	SourceIdentity,
 } from "../../resources/public.js";
-import type {
-	AnimeCatalogApi,
-	CatalogMetadata,
-} from "../anime-catalog/public.js";
 import type {
 	AcceptedAcquisitionTarget,
 	AcquisitionCommitGuard,

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { AnimeReleaseAssessment } from "../../../../src/modules/anime/release-assessment/application.js";
+import { AnimeReleaseAssessment } from "../../../../src/modules/identification/release-assessment/application.js";
 import {
 	media,
 	setup,

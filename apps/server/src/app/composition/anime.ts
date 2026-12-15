@@ -3,6 +3,12 @@ import { createAniListSource } from "../../integrations/anilist/create.js";
 import { createBangumiSource } from "../../integrations/bangumi/create.js";
 import { createMappingAdapter } from "../../integrations/id-mapping/create.js";
 import type { IdMappingStore } from "../../integrations/id-mapping/ports.js";
+import { createCatalogModule } from "../../modules/catalog/create.js";
+import { registerCatalogRoutes } from "../../modules/catalog/http.js";
+import {
+	createIdentificationApplication,
+	createReleaseAssessment,
+} from "../../modules/identification/create.js";
 import {
 	createIdentityModule,
 	createOfflineCandidates,
@@ -31,6 +37,10 @@ export function createWorkSources(
 	},
 ) {
 	return {
+		createCatalogModule,
+		registerCatalogRoutes,
+		createIdentificationApplication,
+		createReleaseAssessment,
 		createExternalWorks: (
 			options: Pick<
 				Parameters<typeof createExternalWorks>[0],

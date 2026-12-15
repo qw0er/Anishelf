@@ -38,6 +38,15 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 			const normalizedFile = file.split(sep).join("/");
 			if (
 				relative.endsWith("/modules") &&
+				/^anime\/(?:anime-catalog\/|identification\/|catalog-availability\.ts$|release-assessment\/(?!ingestion\.ts$))/.test(
+					normalizedFile,
+				)
+			)
+				throw new Error(
+					`retired-catalog-identification-path: ${normalizedFile}`,
+				);
+			if (
+				relative.endsWith("/modules") &&
 				normalizedFile.startsWith("anime/external-works/tracking/")
 			)
 				throw new Error(`retired-tracking-path: ${normalizedFile}`);
@@ -52,7 +61,7 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 				!/^acquisition\/(?:sources\/|torrent-clients\/)?(?:ports|public)\.ts$/.test(
 					normalizedFile,
 				) &&
-				!/^(?:anime\/(?:external-works\/(?:tracking|metadata)|anime-library|anime-catalog|identification)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|(?:ports|public|policy|defaults)\.ts$)/.test(
+				!/^(?:anime\/(?:external-works\/(?:tracking|metadata)|anime-library)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|release-assessment\/|(?:ports|public|policy|defaults)\.ts$)/.test(
 					normalizedFile,
 				)
 			)

@@ -1,9 +1,11 @@
 import type { IdentificationResult } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
+import type { AnimeCatalogApi } from "../../catalog/public.js";
+import type {
+	IdentificationApi,
+	IdentificationMetadata,
+} from "../../identification/public.js";
 import type { LibraryApi, ResourceAccessApi } from "../../resources/public.js";
-import type { AnimeCatalogApi } from "../anime-catalog/public.js";
-import { createIdentificationApplication } from "../identification/create.js";
-import type { IdentificationMetadata } from "../identification/public.js";
 import { AutomaticIdentificationCoordinator } from "./automatic-identification.js";
 
 /** Recognition needs neither database availability nor an HTTP entry point. */
@@ -13,6 +15,9 @@ export function createIdentificationModule(options: {
 	logger: Logger;
 	metadataContext?: () => string;
 	metadata?: IdentificationMetadata;
+	createIdentificationApplication(
+		metadata?: IdentificationMetadata,
+	): IdentificationApi;
 	catalog?: Pick<AnimeCatalogApi, "reviews" | "review"> &
 		Partial<
 			Pick<AnimeCatalogApi, "reusableAcquisitions" | "reusableIdentification">
@@ -25,7 +30,9 @@ export function createIdentificationModule(options: {
 		identificationFingerprints?: ReadonlyMap<string, string>,
 	) => void | Promise<void>;
 }): AutomaticIdentificationCoordinator {
-	const identification = createIdentificationApplication(options.metadata);
+	const identification = options.createIdentificationApplication(
+		options.metadata,
+	);
 	const coordinator = new AutomaticIdentificationCoordinator({
 		library: options.library,
 		sources: options.sources,

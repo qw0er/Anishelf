@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
-import type { AnimeApi, ReleaseAssessmentApi } from "../../../anime/public.js";
+import type { AnimeApi } from "../../../anime/public.js";
+import type { ReleaseAssessmentApi } from "../../../identification/public.js";
 import type { AcquisitionResources } from "../../../resources/public.js";
 import type { ManifestPreview } from "../../manifest-preview.js";
 import type { ReleaseEvidence, SourcesApi } from "../../sources/public.js";

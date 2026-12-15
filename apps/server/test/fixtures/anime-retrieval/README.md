@@ -7,7 +7,7 @@ small regression library, not an exhaustive provider database.
 ```sh
 node --import tsx scripts/manual-tests/anime-retrieval-corpus.mts summary
 node --import tsx scripts/manual-tests/anime-retrieval-corpus.mts test
-npm run test --workspace @anishelf/backend -- test/modules/anime/identification/retrieval-corpus.test.ts
+npm run test --workspace @anishelf/backend -- test/modules/identification/retrieval-corpus.test.ts
 ```
 
 The same `identificationSearchQueries` function is used by production

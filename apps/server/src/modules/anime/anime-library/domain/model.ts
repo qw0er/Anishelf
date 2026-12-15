@@ -1,12 +1,12 @@
 import type {
-	TrackingListSnapshot,
-	ViewingStatus,
-} from "../../../tracking/public.js";
-import type {
 	CatalogQuery,
 	LocalWork,
 	WorkCard,
-} from "../../anime-catalog/public.js";
+} from "../../../catalog/public.js";
+import type {
+	TrackingListSnapshot,
+	ViewingStatus,
+} from "../../../tracking/public.js";
 export interface AnimeLibraryQuery extends Omit<CatalogQuery, "sort"> {
 	sort?: "title" | "recent" | "updated" | "unwatched";
 	scope?: "local" | "all";

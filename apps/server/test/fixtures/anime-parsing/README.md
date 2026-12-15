@@ -12,7 +12,7 @@ From the repository root:
 ```sh
 node --import tsx scripts/manual-tests/anime-parsing-corpus.mts summary
 node --import tsx scripts/manual-tests/anime-parsing-corpus.mts test > /tmp/anishelf-parsing-report.json
-npm run test --workspace @anishelf/backend -- test/modules/anime/identification/parsing-corpus.test.ts test/modules/anime/identification/parsing-labels.test.ts
+npm run test --workspace @anishelf/backend -- test/modules/identification/parsing-corpus.test.ts test/modules/identification/parsing-labels.test.ts
 ```
 
 `test` is the default command. It writes JSON to stdout and structured logs to

@@ -26,7 +26,7 @@ import {
 	type WorkSummaryInput,
 } from "./works.js";
 
-export interface MetadataWorkIndex {
+interface MetadataWorkIndex {
 	workSummary(key: string): MetadataWorkRow | undefined;
 	saveSummary(work: WorkSummaryInput, fetchedAt: number): void;
 	readonly summaries: {

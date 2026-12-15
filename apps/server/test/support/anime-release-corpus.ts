@@ -5,11 +5,11 @@ import {
 } from "@anishelf/anime-identification";
 import { type Static, Type } from "typebox";
 import { Check } from "typebox/value";
-import { AnimeReleaseAssessment } from "../../src/modules/anime/release-assessment/application.js";
+import { AnimeReleaseAssessment } from "../../src/modules/identification/release-assessment/application.js";
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../../src/modules/anime/release-assessment/public.js";
+} from "../../src/modules/identification/release-assessment/public.js";
 import { candidateSchema } from "./anime-identification-evidence.js";
 import { fixtureIdentities } from "./metadata-identities.js";
 

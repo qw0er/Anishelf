@@ -5,7 +5,7 @@ import type {
 } from "@anishelf/contracts/http";
 import { DomainError } from "../../../../shared/errors.js";
 import { fingerprint } from "../../../../shared/fingerprint.js";
-import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { AcquisitionTarget } from "../../../identification/public.js";
 import {
 	acquisitionProfileFingerprint,
 	builtinAcquisitionProfiles,

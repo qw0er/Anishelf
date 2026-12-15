@@ -3,6 +3,33 @@ const implementation = `${modulePath}(?:(?:application|infrastructure|http)(?:/|
 module.exports = {
 	forbidden: [
 		{
+			name: "catalog-independent-of-consumers",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/catalog/" },
+			to: {
+				path: "^apps/server/src/(?:modules/(?!(?:catalog|resources|metadata|identity)/)|modules/metadata/persistence|app/|queries/|integrations/)",
+			},
+		},
+		{
+			name: "identification-only-reads-evidence",
+			severity: "error",
+			from: { path: "^apps/server/src/modules/identification/" },
+			to: {
+				path: "^apps/server/src/(?:modules/(?!(?:identification|resources|metadata|identity)/)|modules/[^/]+/persistence|app/|queries/|integrations/)",
+			},
+		},
+		{
+			name: "catalog-identification-inner-layers",
+			severity: "error",
+			from: {
+				path: "^apps/server/src/modules/(catalog|identification)/(?:application/|domain/|release-assessment/|(?:ports|public)\\.ts$)",
+			},
+			to: {
+				path: "^apps/server/src/(?:modules/$1/(?:infrastructure/|http/|(?:create|persistence|http)\\.ts$)|platform/(?!paths\\.ts$)|transport/)",
+			},
+		},
+
+		{
 			name: "metadata-independent-of-consumers",
 			severity: "error",
 			from: { path: "^apps/server/src/modules/metadata/" },
@@ -224,7 +251,7 @@ module.exports = {
 			name: "anime-applications-use-ports",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/anime/(?:anime-library|anime-catalog|identification)/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
+				path: "^apps/server/src/modules/anime/anime-library/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
 			},
 			to: {
 				path: "^apps/server/src/modules/anime/(?:external-works/)?(?:[^/]+/infrastructure/|(?:anilist|bangumi)/)",
@@ -322,7 +349,7 @@ module.exports = {
 			name: "backend-module-entry-points",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/(?!(?:identity|metadata|tracking)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
+				path: "^apps/server/src/modules/(?!(?:identity|metadata|tracking|catalog|identification)/)([^/]+)/(?!integration/|workflows/)([^/]+)/",
 			},
 			to: {
 				path: "^apps/server/src/modules/$1/(?!$2/)[^/]+/",
@@ -405,7 +432,7 @@ module.exports = {
 			from: {
 				path: "^apps/server/src/",
 				pathNot:
-					"^apps/server/src/app/|^apps/server/src/modules/[^/]+/(?:create|persistence)\\.ts$|^apps/server/src/modules/[^/]+/(?:integration/|workflows/create-[^/]+\\.ts$|(?:external-works/)?[^/]+/create\\.ts$)|^apps/server/src/modules/[^/]+/[^/]+/infrastructure/(?:schema|repository|records)\\.ts$",
+					"^apps/server/src/app/|^apps/server/src/modules/[^/]+/(?:create|persistence)\\.ts$|^apps/server/src/modules/[^/]+/(?:integration/|workflows/create-[^/]+\\.ts$|(?:external-works/)?[^/]+/create\\.ts$)|^apps/server/src/modules/catalog/infrastructure/(?:schema|repository)\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/infrastructure/(?:schema|repository|records)\\.ts$",
 			},
 			to: {
 				path: "^apps/server/src/modules/[^/]+/persistence\\.ts$|^apps/server/src/modules/[^/]+/[^/]+/persistence\\.ts$",

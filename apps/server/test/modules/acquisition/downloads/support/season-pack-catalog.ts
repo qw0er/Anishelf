@@ -1,9 +1,9 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import { vi } from "vitest";
-import { AnimeCatalogApplication } from "../../../../../src/modules/anime/anime-catalog/application/catalog.js";
-import type { CatalogMetadata } from "../../../../../src/modules/anime/anime-catalog/public.js";
 import type { AcquisitionTarget } from "../../../../../src/modules/anime/public.js";
 import { AcquisitionIngestion } from "../../../../../src/modules/anime/release-assessment/ingestion.js";
+import { AnimeCatalogApplication } from "../../../../../src/modules/catalog/application/catalog.js";
+import type { CatalogMetadata } from "../../../../../src/modules/catalog/public.js";
 import type {
 	ResourceAccessApi,
 	SourceIdentity,

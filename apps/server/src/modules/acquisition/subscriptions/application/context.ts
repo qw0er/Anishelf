@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
 import type { ProfileCatalogIssue } from "../../../../shared/profile-issue.js";
-import type { ReleaseAssessmentApi } from "../../../anime/public.js";
+import type { ReleaseAssessmentApi } from "../../../identification/public.js";
 import type { ManifestPreview } from "../../manifest-preview.js";
 import type { SourcesApi } from "../../sources/public.js";
 import type { TorrentTask } from "../../torrent-clients/public.js";

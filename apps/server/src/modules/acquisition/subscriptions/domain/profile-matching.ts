@@ -1,4 +1,4 @@
-import type { ReleaseAttributes } from "../../../anime/public.js";
+import type { ReleaseAttributes } from "../../../identification/public.js";
 import type { ReleaseConditions } from "./profiles.js";
 
 const normalize = (value: string) =>

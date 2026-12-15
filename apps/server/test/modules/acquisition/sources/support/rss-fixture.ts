@@ -8,7 +8,7 @@ import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.j
 import { createAcquisitionModule } from "../../../../../src/app/composition/acquisition.js";
 import type { FeedTransport } from "../../../../../src/modules/acquisition/sources/rss/ports.js";
 import type { AcquisitionTarget } from "../../../../../src/modules/anime/public.js";
-import { AnimeReleaseAssessment } from "../../../../../src/modules/anime/release-assessment/application.js";
+import { AnimeReleaseAssessment } from "../../../../../src/modules/identification/release-assessment/application.js";
 import { fixtureIdentities } from "../../../../support/metadata-identities.js";
 
 export const cleanup: (() => Promise<unknown>)[] = [];

@@ -1,5 +1,5 @@
 import { workCandidate } from "@anishelf/anime-identification";
-import type { IdentificationMetadata } from "../identification/public.js";
+import type { IdentificationMetadata } from "../../identification/public.js";
 export function createIdentificationMetadata(
 	metadata: Pick<import("../../metadata/public.js").MetadataApi, "search">,
 ): IdentificationMetadata {

@@ -4,6 +4,13 @@ import {
 } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
 import { DomainError } from "../../../shared/errors.js";
+import type { AnimeCatalogApi, ReviewItem } from "../../catalog/public.js";
+import type { IdentificationApi } from "../../identification/public.js";
+import {
+	identificationFingerprint,
+	identificationWorkflowDefaults,
+	sourcesNeedingIdentification,
+} from "../../identification/public.js";
 import type {
 	FileInfo,
 	LibraryApi,
@@ -11,14 +18,6 @@ import type {
 	ResourceAccessApi,
 	SourceIdentity,
 } from "../../resources/public.js";
-import type { AnimeCatalogApi, ReviewItem } from "../anime-catalog/public.js";
-import { identificationWorkflowDefaults } from "../identification/defaults.js";
-import type { IdentificationApi } from "../identification/public.js";
-
-import {
-	identificationFingerprint,
-	sourcesNeedingIdentification,
-} from "./identification-evidence.js";
 
 interface DirectoryResult {
 	fingerprint: string;

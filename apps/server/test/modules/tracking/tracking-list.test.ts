@@ -9,10 +9,10 @@ import { createTrackingImport } from "../../../src/app/workflows/tracking-import
 import { AniListListProvider } from "../../../src/integrations/anilist/list-provider.js";
 import { aniListTracking } from "../../../src/integrations/anilist/provider-mapping.js";
 import { AniListError } from "../../../src/integrations/anilist/public.js";
-import type { AnimeCatalogApi } from "../../../src/modules/anime/anime-catalog/public.js";
 import { AnimeLibraryQueries } from "../../../src/modules/anime/anime-library/application/library.js";
 import type { LocalIndex } from "../../../src/modules/anime/anime-library/domain/model.js";
 import { registerAnimeLibraryRoutes } from "../../../src/modules/anime/anime-library/http/library.js";
+import type { AnimeCatalogApi } from "../../../src/modules/catalog/public.js";
 import { MetadataAiringRanges } from "../../../src/modules/metadata/application/airing-ranges.js";
 import { TrackingListReader } from "../../../src/modules/tracking/application/list-cache.js";
 import { createTrackingModule } from "../../../src/modules/tracking/create.js";

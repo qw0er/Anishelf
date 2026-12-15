@@ -1,4 +1,4 @@
-import type { AcquisitionReview } from "../../../anime/public.js";
+import type { AcquisitionReview } from "../../../catalog/public.js";
 import type {
 	FileSourceIdentity,
 	SourceIdentity,

@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review) and [P4](#p4-implementation-review) implemented. P5–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review) and [P5](#p5-implementation-review) implemented. P6–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -34,7 +34,7 @@ new providers and a redesign of RSS are outside this plan.
 | [Cloud membership](../../apps/server/src/modules/tracking/infrastructure/list-repository.ts) and [Local entries](../../apps/server/src/modules/tracking/infrastructure/local-repository.ts) read their own state. | Missing descriptions use the saved Local title or canonical work key. |
 | [TrackingListReader](../../apps/server/src/modules/tracking/application/list-cache.ts) separates cached reads and refresh admission. | Library admits stale work on page one and checks generation directly across awaits. |
 | [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
-| [App composition](../../apps/server/src/app/composition/external-works.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog still depends on the Metadata index until P5. |
+| [App composition](../../apps/server/src/app/composition/external-works.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog reads cached descriptions through a bulk port and retains snapshot evidence through explicit capabilities. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
@@ -641,6 +641,34 @@ checks, the backend build and the architecture and release suites passed.
 The 300-work fixture still makes six Library calls per collection with one
 cold provider batch and zero additional warm batches. Browser end-to-end and
 live provider checks were not run.
+
+## P5 implementation review
+
+[Catalog](../../apps/server/src/modules/catalog/public.ts) owns local identity,
+episodes, versions, Review and confirmed acquisition associations. Database
+startup opens [Catalog persistence](../../apps/server/src/modules/catalog/persistence.ts)
+directly. The same schema objects and identifiers remain in use. The store
+reads descriptions by canonical project key in one batch and keeps works with
+missing summaries. Snapshot reads, retention and release use the Catalog
+evidence port. [Exact episode lookup](../../apps/server/src/modules/catalog/domain/availability.ts)
+rejects ambiguous matches and preserves version choices independently of
+Library's next-unwatched policy.
+
+[Identification](../../apps/server/src/modules/identification/public.ts) owns
+validated source analysis, fingerprints, matching and release evidence.
+Acquisition retains profile matching, selection and download authorization.
+The existing automatic recognition coordinator and verified ingestion workflow
+continue to guard publication and association until P7. The public HTTP
+contracts, client compatibility and database layout are unchanged.
+
+Repository checks, architecture and release fixtures and the backend build
+passed. The Node 26 backend suite passed 1,651 tests with 10 skips. After
+batching selected card reads, 124 focused tests passed across 14 files.
+The [Catalog fixture](../../apps/server/test/modules/catalog/queries.test.ts)
+recorded one summary batch for the three-work index and one for three cards
+requested in reverse order. The 300-work calendar fixture retains six Library
+pages per collection, one cold upstream batch and zero warm requests.
+Browser end-to-end and live provider checks were not run.
 
 ## Migration and release safety
 

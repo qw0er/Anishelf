@@ -1,4 +1,4 @@
-import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { AcquisitionTarget } from "../../../identification/public.js";
 import type { SourceSnapshot } from "../../sources/public.js";
 import {
 	airingMetadataInterval,

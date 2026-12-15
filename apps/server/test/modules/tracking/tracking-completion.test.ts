@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../src/app/bootstrap/database.js";
 import { aniListTracking } from "../../../src/integrations/anilist/provider-mapping.js";
-import type { ReviewItem } from "../../../src/modules/anime/anime-catalog/public.js";
+import type { ReviewItem } from "../../../src/modules/catalog/public.js";
 import { TrackingUpdates } from "../../../src/modules/tracking/application/updates.js";
 import { TrackingViewingCommands } from "../../../src/modules/tracking/application/viewing.js";
 import type { TrackingStatus } from "../../../src/modules/tracking/domain/model.js";

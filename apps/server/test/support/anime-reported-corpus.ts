@@ -3,9 +3,9 @@ import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import {
 	automaticBlockers,
 	automaticProposal,
-} from "../../src/modules/anime/anime-catalog/domain/admission.js";
-import type { ReviewRecord } from "../../src/modules/anime/anime-catalog/domain/model.js";
-import { IdentificationApplication } from "../../src/modules/anime/identification/application/identification.js";
+} from "../../src/modules/catalog/domain/admission.js";
+import type { ReviewRecord } from "../../src/modules/catalog/domain/model.js";
+import { IdentificationApplication } from "../../src/modules/identification/application/identification.js";
 import type { ReportedCorpus } from "./anime-reported-cases.js";
 
 export async function evaluateReportedCorpus(corpus: ReportedCorpus) {

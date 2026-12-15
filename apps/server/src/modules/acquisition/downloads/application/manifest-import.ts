@@ -1,6 +1,6 @@
 import { posix } from "node:path";
 import { DomainError } from "../../../../shared/errors.js";
-import type { AcquisitionReview } from "../../../anime/public.js";
+import type { AcquisitionReview } from "../../../catalog/public.js";
 import type { TorrentFile } from "../../torrent-clients/public.js";
 import { downloadDefaults } from "../defaults.js";
 import {

@@ -1,5 +1,5 @@
 import { abortable } from "../../../../shared/abortable.js";
-import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { AcquisitionTarget } from "../../../identification/public.js";
 import type { ManifestPreviewCandidate } from "../../manifest-preview.js";
 import type { selectCandidates } from "../../release-selection.js";
 import {

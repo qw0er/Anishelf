@@ -14,7 +14,7 @@ import {
 	confirm,
 	details,
 	setupTestLifecycle,
-} from "../modules/anime/catalog/support/anime-catalog-fixture.js";
+} from "../modules/catalog/support/anime-catalog-fixture.js";
 import { fixtureIdentities } from "../support/metadata-identities.js";
 
 setupTestLifecycle();

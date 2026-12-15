@@ -1,6 +1,11 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
 import type { HttpInstance } from "../../transport/instance.js";
+import type { AnimeCatalogApi, CatalogOptions } from "../catalog/public.js";
+import type {
+	ReleaseAssessmentApi,
+	ReleaseAvailability,
+} from "../identification/public.js";
 import type { PlaybackResumeTarget } from "../playback/public.js";
 import type { ResourcesApi } from "../resources/public.js";
 import type { SystemApi } from "../system/public.js";
@@ -10,15 +15,11 @@ import type {
 	TrackingObservationOutcome,
 	TrackingViewingApi,
 } from "../tracking/public.js";
-import { AnimeCatalogApplication } from "./anime-catalog/application/catalog.js";
 import { AnimeLibraryQueries } from "./anime-library/application/library.js";
-
 import { registerAnimeHttp } from "./http.js";
 import { createIdentificationMetadata } from "./integration/identification-metadata.js";
-import type { AnimePersistence } from "./persistence.js";
 import type { AnimeApi } from "./public.js";
 import { AnimeQueries } from "./queries.js";
-import { AnimeReleaseAssessment } from "./release-assessment/application.js";
 import { AcquisitionIngestion } from "./release-assessment/ingestion.js";
 import { createIdentificationModule } from "./workflows/create-identification.js";
 
@@ -61,7 +62,22 @@ export async function createAnimeModule(options: {
 	}): Promise<ExternalWorks>;
 	system: SystemApi;
 	resources: ResourcesApi;
-	database: AnimePersistence;
+	database: { catalog: CatalogOptions["store"] };
+	createCatalogModule(
+		options: CatalogOptions,
+	): AnimeCatalogApi & { quiesce(): Promise<void> };
+	registerCatalogRoutes: Parameters<
+		typeof registerAnimeHttp
+	>[1]["registerCatalogRoutes"];
+	createIdentificationApplication: Parameters<
+		typeof createIdentificationModule
+	>[0]["createIdentificationApplication"];
+	createReleaseAssessment(
+		metadata: Pick<import("../metadata/public.js").MetadataApi, "get">,
+		availability: ReleaseAvailability | undefined,
+		identities: import("../identity/public.js").IdentityReader,
+		logger: Logger,
+	): ReleaseAssessmentApi;
 	logger: Logger;
 	cacheReady?: boolean;
 	latestResume?: () => Promise<PlaybackResumeTarget | null>;
@@ -77,7 +93,7 @@ export async function createAnimeModule(options: {
 	const titleDisplayPreference = () =>
 		system.snapshot.settings.titleDisplayPreference ?? "native";
 	const catalog = metadata
-		? new AnimeCatalogApplication({
+		? options.createCatalogModule({
 				store: database.catalog,
 				titleDisplayPreference,
 				metadata,
@@ -102,6 +118,7 @@ export async function createAnimeModule(options: {
 			: {}),
 	});
 	const identification = createIdentificationModule({
+		createIdentificationApplication: options.createIdentificationApplication,
 		metadataContext: externalWorks.defaultSearchProvider,
 		library,
 		sources: library.sources,
@@ -115,8 +132,7 @@ export async function createAnimeModule(options: {
 			: {}),
 	});
 	const assessment = metadata
-		? new AnimeReleaseAssessment(
-				new AnitomyIdentificationParser(),
+		? options.createReleaseAssessment(
 				metadata,
 				catalog,
 				metadata.identities,
@@ -193,6 +209,7 @@ export async function createAnimeModule(options: {
 		registerHttp: (app: import("../../transport/instance.js").HttpInstance) => {
 			externalWorks.registerTracking(app, viewing);
 			registerAnimeHttp(app, {
+				registerCatalogRoutes: options.registerCatalogRoutes,
 				metadata,
 				catalog,
 				identification,

@@ -16,7 +16,7 @@ import {
 	BangumiClient,
 	BangumiError,
 } from "../../../src/integrations/bangumi/public.js";
-import type { ReviewItem } from "../../../src/modules/anime/anime-catalog/public.js";
+import type { ReviewItem } from "../../../src/modules/catalog/public.js";
 import { TrackingViewingCommands } from "../../../src/modules/tracking/application/viewing.js";
 import { createTrackingModule } from "../../../src/modules/tracking/create.js";
 import { fixtureIdentities } from "../../support/metadata-identities.js";

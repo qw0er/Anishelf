@@ -1,4 +1,4 @@
-import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { AcquisitionTarget } from "../../../identification/public.js";
 import type { Subscription } from "./model.js";
 
 /** Only verified local episodes cover the saved subscription range. */

@@ -2,7 +2,7 @@ import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
 	ReleaseAttributes,
-} from "../anime/public.js";
+} from "../identification/public.js";
 import type {
 	ManifestPreview,
 	ManifestPreviewCandidate,

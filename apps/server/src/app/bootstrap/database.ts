@@ -12,10 +12,7 @@ import {
 	createDownloadPersistence,
 	type DownloadStore,
 } from "../../modules/acquisition/persistence.js";
-import {
-	type AnimePersistence,
-	createAnimePersistence,
-} from "../../modules/anime/persistence.js";
+import { createCatalogPersistence } from "../../modules/catalog/persistence.js";
 import { createReferenceStore } from "../../modules/identity/persistence.js";
 import {
 	createMediaPersistence,
@@ -64,7 +61,7 @@ export class ApplicationDatabase {
 	readonly metadata: ReturnType<typeof createMetadataPersistence>;
 	readonly identity: ReturnType<typeof createReferenceStore>;
 	readonly idMappings: ReturnType<typeof createMappingStore>;
-	readonly catalog: AnimePersistence["catalog"];
+	readonly catalog: ReturnType<typeof createCatalogPersistence>;
 	readonly playback: PlaybackPersistence["playback"];
 	readonly inspections: MediaPersistence["inspections"];
 	readonly preparation: MediaPersistence["preparation"];
@@ -87,7 +84,12 @@ export class ApplicationDatabase {
 		this.metadata = createMetadataPersistence(this.identity, cache, logger);
 		this.flushMetadataAccess = this.metadata.flushAccess.bind(this.metadata);
 		const tracking = createTrackingPersistence(store, cache);
-		const anime = createAnimePersistence(store, sources, cache, this.metadata);
+		this.catalog = createCatalogPersistence(
+			store,
+			sources,
+			cache,
+			this.metadata.summaries,
+		);
 		const media = createMediaPersistence(store, sources, cache);
 		const playback = createPlaybackPersistence(
 			store,
@@ -96,7 +98,7 @@ export class ApplicationDatabase {
 			logger,
 		);
 		this.flushPlaybackProgress = () => playback.playback.flush?.();
-		this.catalog = anime.catalog;
+
 		this.tracking = tracking.tracking;
 		this.localTracking = tracking.localTracking;
 		this.trackingBindings = tracking.trackingBindings;

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AcquisitionTarget } from "../../../anime/public.js";
+import type { AcquisitionTarget } from "../../../identification/public.js";
 import { coverageChoices } from "../../coverage-planning.js";
 import type { Candidate, Subscription } from "../../subscriptions/public.js";
 import {

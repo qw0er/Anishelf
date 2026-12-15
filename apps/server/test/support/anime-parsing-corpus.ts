@@ -3,7 +3,7 @@ import type { ExtractionEvidence } from "@anishelf/anime-identification";
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import { type Static, Type } from "typebox";
 import { Check } from "typebox/value";
-import { identificationSourcePath } from "../../src/modules/anime/identification/application/source-path.js";
+import { identificationSourcePath } from "../../src/modules/identification/application/source-path.js";
 import { evidenceSchema } from "./anime-identification-evidence.js";
 import {
 	parsingFields as fields,

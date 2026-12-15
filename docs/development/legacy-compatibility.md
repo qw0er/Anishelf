@@ -38,7 +38,7 @@ This document tracks backwards-compatibility shims, one-off migrations, and pers
 These items represent historical data semantics or schema history rather than removable transition shims:
 
 - **Drizzle SQL migrations** (`apps/server/migrations/0000_*.sql` – `0036_*.sql`): Incremental relational schema and data backfills. Only compact/squash at a major baseline reset.
-- **Catalog `decisionOrigin: "legacy"`** (`packages/contracts/src/schemas/anime-catalog.ts`, `apps/server/src/modules/anime/anime-catalog/`): Marks historical review decisions recorded before `decision_origin` was tracked.
+- **Catalog `decisionOrigin: "legacy"`** (`packages/contracts/src/schemas/anime-catalog.ts`, `apps/server/src/modules/catalog/`): Marks historical review decisions recorded before `decision_origin` was tracked.
 - **Release assessment `candidateId: "legacy"`** (`apps/server/src/modules/anime/release-assessment/ingestion.ts`): Fallback provenance receipt when associating acquisitions that lack provenance metadata.
 
 ## Explicitly rejected legacy formats

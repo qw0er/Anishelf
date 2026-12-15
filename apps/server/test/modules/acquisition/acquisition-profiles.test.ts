@@ -17,7 +17,7 @@ import {
 	parseAcquisitionProfiles,
 } from "../../../src/modules/acquisition/subscriptions/infrastructure/profiles.js";
 import type { AcquisitionTarget } from "../../../src/modules/anime/public.js";
-import { AnimeReleaseAssessment } from "../../../src/modules/anime/release-assessment/application.js";
+import { AnimeReleaseAssessment } from "../../../src/modules/identification/release-assessment/application.js";
 import { fixtureIdentities } from "../../support/metadata-identities.js";
 
 const target: AcquisitionTarget = {

@@ -244,3 +244,31 @@ test("Tracking keeps membership independent of Catalog and storage implementatio
 		/retired-tracking-path/,
 	);
 });
+
+test("Catalog and Identification reject storage shortcuts and retired paths", async () => {
+	const rules = await scan({
+		"apps/server/src/modules/catalog/infrastructure/repository.ts":
+			'import "../../metadata/persistence.js";',
+		"apps/server/src/modules/metadata/persistence.ts": "export {};",
+		"apps/server/src/modules/identification/release-assessment/application.ts":
+			'import "../../catalog/public.js";',
+		"apps/server/src/modules/catalog/public.ts": "export {};",
+		"apps/server/src/modules/catalog/application/query.ts":
+			'import "../infrastructure/repository.js";',
+	});
+	for (const rule of [
+		"catalog-independent-of-consumers",
+		"identification-only-reads-evidence",
+		"catalog-identification-inner-layers",
+	])
+		assert.ok(rules.includes(rule), rule);
+	for (const path of [
+		"anime-catalog/public.ts",
+		"identification/create.ts",
+		"release-assessment/application.ts",
+	])
+		await assert.rejects(
+			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
+			/retired-catalog-identification-path/,
+		);
+});

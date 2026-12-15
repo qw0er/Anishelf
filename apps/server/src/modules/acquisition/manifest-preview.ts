@@ -5,7 +5,7 @@ import { abortable } from "../../shared/abortable.js";
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../anime/public.js";
+} from "../identification/public.js";
 import { relativeDownloadPath } from "./downloads/domain/paths.js";
 import { inspectTorrentContent } from "./downloads/infrastructure/torrent.js";
 import { DownloadError } from "./downloads/public.js";

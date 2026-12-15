@@ -4,7 +4,7 @@ import { matchVideoSidecars } from "../../../../shared/video-sidecars.js";
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../../../anime/public.js";
+} from "../../../identification/public.js";
 import type { TorrentManifest } from "../../torrent-clients/public.js";
 
 export type ManualVideo = Extract<

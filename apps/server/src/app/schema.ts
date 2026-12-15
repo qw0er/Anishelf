@@ -1,5 +1,5 @@
 export * from "../modules/acquisition/persistence.js";
-export * from "../modules/anime/persistence.js";
+export * from "../modules/catalog/persistence.js";
 export { metadataReferences } from "../modules/identity/persistence.js";
 export * from "../modules/media/persistence.js";
 export * from "../modules/playback/persistence.js";

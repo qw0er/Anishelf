@@ -1,7 +1,7 @@
 import type { Logger } from "pino";
 import { createHttpApp as createProtocolHttpApp } from "../../src/app/bootstrap/http.js";
-import { registerCatalogRoutes } from "../../src/modules/anime/anime-catalog/http/catalog.js";
-import type { AnimeCatalogApi } from "../../src/modules/anime/anime-catalog/public.js";
+import { registerCatalogRoutes } from "../../src/modules/catalog/http/catalog.js";
+import type { AnimeCatalogApi } from "../../src/modules/catalog/public.js";
 import type { MediaInspectionApplication } from "../../src/modules/media/inspection/application.js";
 import type { PreparationApplication } from "../../src/modules/media/preparation/application/preparation.js";
 import { registerPreparationRoutes } from "../../src/modules/media/preparation/http/preparation.js";

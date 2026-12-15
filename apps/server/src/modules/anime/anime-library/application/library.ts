@@ -5,6 +5,15 @@ import {
 } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
+import type {
+	AnimeCatalogApi,
+	EpisodePlaybackTarget,
+	WorkCard,
+} from "../../../catalog/public.js";
+import {
+	exactEpisodeTarget,
+	isLocalCatalogUnavailable,
+} from "../../../catalog/public.js";
 import type { IdentityReader } from "../../../identity/public.js";
 import {
 	type AiringRanges,
@@ -21,12 +30,6 @@ import type {
 	TrackingListsApi,
 } from "../../../tracking/public.js";
 import { bindingProvider, isActiveViewing } from "../../../tracking/public.js";
-import type {
-	AnimeCatalogApi,
-	EpisodePlaybackTarget,
-	WorkCard,
-} from "../../anime-catalog/public.js";
-import { isLocalCatalogUnavailable } from "../../catalog-availability.js";
 import type {
 	AnimeLibraryQuery,
 	LibraryCard,
@@ -528,7 +531,7 @@ function localCard(card: LibraryCard, work: WorkCard | undefined): LibraryCard {
 					broadcasts: card.broadcasts.map((row) => ({
 						...row,
 						nextPlayback: nextPlayback(
-							targets.find((target) => Number(target.number) === row.episode),
+							exactEpisodeTarget(targets, row.episode),
 						),
 					})),
 				}
@@ -541,9 +544,7 @@ function localCard(card: LibraryCard, work: WorkCard | undefined): LibraryCard {
 		metadataStale: work.metadataStale,
 		nextPlayback: nextPlayback(
 			card.airing
-				? targets.find(
-						(target) => Number(target.number) === card.airing?.episode,
-					)
+				? exactEpisodeTarget(targets, card.airing.episode)
 				: unwatched[0],
 		),
 	};

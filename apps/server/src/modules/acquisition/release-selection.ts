@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../anime/public.js";
+} from "../identification/public.js";
 import type { SourceSnapshot } from "./sources/public.js";
 import type { Candidate, Subscription } from "./subscriptions/domain/model.js";
 import { matchesRelease } from "./subscriptions/domain/profile-matching.js";
