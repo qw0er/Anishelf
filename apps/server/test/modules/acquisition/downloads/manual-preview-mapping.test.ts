@@ -3,7 +3,7 @@ import { mapManualPreview } from "../../../../src/modules/acquisition/downloads/
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../../../../src/modules/anime/public.js";
+} from "../../../../src/modules/identification/public.js";
 
 const target: AcquisitionTarget = {
 	searchTitles: ["Series"],

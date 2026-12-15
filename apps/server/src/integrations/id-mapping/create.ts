@@ -11,7 +11,7 @@ export function createMappingAdapter(options: {
 	store: IdMappingStore;
 	logger: Logger;
 	cacheReady?: boolean | undefined;
-	syncEnabled?: boolean | undefined;
+
 	fetch?: typeof fetch | undefined;
 }) {
 	if (options.cacheReady === false) {
@@ -19,7 +19,7 @@ export function createMappingAdapter(options: {
 			{ event: "id_mapping.cache_unavailable" },
 			"Offline mapping cache unavailable. Skipping dataset reads and synchronization.",
 		);
-		return { findEdges: () => [], close: async () => {} };
+		return { findEdges: () => [], start: () => {}, close: async () => {} };
 	}
 	const datasets: readonly IdMappingDatasetDefinition[] = [
 		{
@@ -41,11 +41,8 @@ export function createMappingAdapter(options: {
 		...(options.fetch ? { fetch: options.fetch } : {}),
 	});
 
-	if (options.syncEnabled !== false) {
-		sync.start();
-	}
-
 	return {
+		start: () => sync.start(),
 		findEdges: options.store.findEdges.bind(options.store),
 		close: () => sync.close(),
 	};

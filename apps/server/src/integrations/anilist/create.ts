@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import type { ExternalWorkSource } from "../../modules/anime/external-works/sources.js";
+
 import { AniListAccountProvider } from "./account-provider.js";
 import { AniListAccountClient } from "./infrastructure/account-client.js";
 import { AniListListsClient } from "./infrastructure/lists-client.js";
@@ -30,7 +30,7 @@ export function createAniListMetadata(client: AniListClient) {
 	};
 }
 
-export function createAniListSource(logger: Logger): ExternalWorkSource {
+export function createAniListSource(logger: Logger) {
 	const client = new AniListWrapper({ logger });
 	return {
 		key: "anilist",

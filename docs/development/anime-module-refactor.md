@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review), [P5](#p5-implementation-review) and [P6](#p6-implementation-review) implemented. P7–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review), [P5](#p5-implementation-review), [P6](#p6-implementation-review) and [P7](#p7-implementation-review) implemented. P8 remains open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -689,6 +689,35 @@ because the old Library calendar parameters and response fields were removed.
 The 300-work HTTP fixture registers only Schedule. Each collection uses one
 request, the initial read starts one upstream batch, the warm read reuses it
 and explicit refresh starts a second batch.
+
+## P7 implementation review
+
+[Composition](../../apps/server/src/app/composition/anime.ts) binds Catalog,
+Tracking, Metadata, Identification and the three queries. The server passes
+file reviews and a completion observer to Playback, and supplies Watching,
+release assessment and ingestion to Acquisition. Work Detail receives only the
+status readers it needs. The former `AnimeApi` and injected module factories
+have no remaining consumers. Database construction and schema discovery already
+use owner exports. This phase changes no durable schema or HTTP contract.
+
+[Automatic identification](../../apps/server/src/app/workflows/automatic-identification.ts),
+[tracking import](../../apps/server/src/app/workflows/tracking-import.ts),
+[viewing completion](../../apps/server/src/app/workflows/viewing-completion.ts)
+and [download ingestion](../../apps/server/src/app/workflows/download-ingestion.ts)
+coordinate the owners. Tracking still commits membership and progress. Catalog
+still validates and commits associations. Download ingestion checks cancellation
+again after source resolution.
+
+The HTTP readiness hook starts mapping sync, tracking recovery, recognition,
+completion replay and acquisition workers. Partial assembly unwinds registered
+resources in reverse order. Shutdown drains Acquisition and Playback before
+releasing the owners they call. Tracking waits for replaced requests even when
+a newer generation finishes first. The lifecycle fixtures cover partial startup,
+repeated activation and close, late imports and restart recovery.
+
+The provider registry moved into composition with its callers to avoid retaining
+a factory solely for its exports. P8 still covers the final dependency audit,
+packaging, deployment checks and documentation cleanup.
 
 ## Migration and release safety
 

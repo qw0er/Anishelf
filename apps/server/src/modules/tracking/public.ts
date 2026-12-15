@@ -176,4 +176,19 @@ export interface TrackingBindingsApi {
 		options?: { signal?: AbortSignal | undefined },
 	): Promise<TrackingBindingInspection>;
 }
-export type { TrackingDescriptions, TrackingProvider } from "./ports.js";
+
+export {
+	ExactTrackingTargets,
+	resolveTrackingEpisode,
+} from "./application/targets.js";
+export type {
+	TrackingEpisodeTarget,
+	TrackingOperation,
+	TrackingRemoteState,
+} from "./domain/operation.js";
+export type {
+	TrackingDescriptions,
+	TrackingProvider,
+	TrackingTargetResolver,
+	ViewingCatalog,
+} from "./ports.js";

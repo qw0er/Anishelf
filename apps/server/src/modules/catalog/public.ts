@@ -106,4 +106,3 @@ export {
 	exactEpisodeTarget,
 	isLocalCatalogUnavailable,
 } from "./domain/availability.js";
-export type { CatalogOptions } from "./ports.js";

@@ -69,6 +69,7 @@ test("an unavailable mapping cache cannot start a sync or manufacture a peer", a
 		},
 	});
 	try {
+		adapter.start();
 		const candidates = createOfflineCandidates(adapter, []);
 		expect(
 			candidates.lookup({ provider: "first", id: "42" }, "second"),

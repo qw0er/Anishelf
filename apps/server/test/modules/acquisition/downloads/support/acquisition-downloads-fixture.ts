@@ -8,16 +8,18 @@ import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.j
 import { createAcquisitionModule } from "../../../../../src/app/composition/acquisition.js";
 import { createSourcesModule } from "../../../../../src/app/composition/sources.js";
 import { createDownloadsModule } from "../../../../../src/modules/acquisition/downloads/application/application.js";
-import type { TorrentReader } from "../../../../../src/modules/acquisition/downloads/public.js";
+import type {
+	DownloadIngestion,
+	TorrentReader,
+} from "../../../../../src/modules/acquisition/downloads/public.js";
 import type { ManifestPreview } from "../../../../../src/modules/acquisition/manifest-preview.js";
 import { SourceContent } from "../../../../../src/modules/acquisition/sources/application/content.js";
 import { SubscriptionsApplication } from "../../../../../src/modules/acquisition/subscriptions/application/application.js";
 import type { TorrentClient } from "../../../../../src/modules/acquisition/torrent-clients/public.js";
 import type {
 	AcquisitionTarget,
-	AnimeApi,
 	ReleaseAssessmentApi,
-} from "../../../../../src/modules/anime/public.js";
+} from "../../../../../src/modules/identification/public.js";
 
 export function fixturePath(path: string): string {
 	return join(parse(tmpdir()).root, path);
@@ -154,11 +156,9 @@ export async function fixture(
 	};
 	const ingestion = {
 		available: vi.fn(async () => true),
-		ingest: vi.fn<NonNullable<AnimeApi["ingestion"]>["ingest"]>(
-			async () => "available",
-		),
+		ingest: vi.fn<DownloadIngestion["ingest"]>(async () => "available"),
 		reviewAcquisition: vi.fn<
-			NonNullable<NonNullable<AnimeApi["ingestion"]>["reviewAcquisition"]>
+			NonNullable<DownloadIngestion["reviewAcquisition"]>
 		>(async () => null),
 	};
 	const transport = {

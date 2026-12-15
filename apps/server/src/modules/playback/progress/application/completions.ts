@@ -17,9 +17,7 @@ export class PlaybackCompletions {
 		>,
 		private readonly observer: PlaybackCompletionObserver,
 		private readonly logger: Logger,
-	) {
-		void this.flush();
-	}
+	) {}
 	async flush(): Promise<void> {
 		if (this.closed) return;
 		this.requested = true;

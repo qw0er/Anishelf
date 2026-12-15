@@ -3,7 +3,7 @@ import { selectWithCoverage } from "../../../src/modules/acquisition/coverage-pl
 import type { ManifestPreviewCandidate } from "../../../src/modules/acquisition/manifest-preview.js";
 import type { ReleaseEvidence } from "../../../src/modules/acquisition/sources/public.js";
 import { builtinAcquisitionProfiles } from "../../../src/modules/acquisition/subscriptions/domain/profiles.js";
-import type { AcquisitionTarget } from "../../../src/modules/anime/public.js";
+import type { AcquisitionTarget } from "../../../src/modules/identification/public.js";
 import {
 	frierenSeasonPackFixture,
 	loadReleaseCorpus,

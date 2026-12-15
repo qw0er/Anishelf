@@ -49,8 +49,8 @@ worker script. The packaged Web service caches fingerprinted assets.
 | Tracking | Accounts, list membership, bindings, viewing commands and synchronization | Identity, tracking adapters and cached description ports |
 | Catalog | Local works, episodes, file versions, Review and confirmed mappings | Resource validation, cached descriptions and snapshot retention |
 | Identification | Recognition evidence, matching proposals and release assessment | Validated source identities, Metadata search and detail reads, episode availability and `@anishelf/anime-identification` |
-| Anime | Combined Library, detail and cross-module workflows | Resources, System, Identity, Metadata, Tracking, Catalog and Identification |
-| Acquisition | Watching creation, Sources, Subscriptions, Downloads, TorrentClients | Anime, Resources, Jackett/RSS, qBittorrent |
+| Queries | Library, Schedule, Work Detail and lightweight status | Public read capabilities from Catalog, Tracking, Metadata, Identity, Playback and Acquisition |
+| Acquisition | Watching creation, Sources, Subscriptions, Downloads, TorrentClients | Watching list, release assessment, ingestion, Resources, source and torrent ports |
 
 Module creation and lifecycle stay with each owner. App injects complete modules
 and coordinates shutdown; HTTP handlers validate/project requests and delegate to
@@ -62,7 +62,9 @@ metadata and Tracking (one connected tracking account at a time).
 
 | Backend root | Responsibility |
 | --- | --- |
-| `app/` | Composition, HTTP setup, staged shutdown |
+| `app/` | Composition, HTTP setup, cross-module workflows and staged shutdown |
+| `queries/` | Independent Library, Schedule and Work Detail projections |
+| `integrations/` | Provider protocols, adapters and transport lifetimes |
 | `modules/` | Business modules and their private implementations |
 | `platform/` | SQLite, filesystem/process mechanisms, runtime environment, logging |
 | `transport/` | HTTP security, streaming, errors, shared projections |
@@ -87,8 +89,11 @@ extract a field. A single application that already constructs its collaborators
 can be instantiated directly; no forwarding factory is needed.
 
 Parent `create.ts` files select implementations, connect submodules and coordinate
-startup, degradation and shutdown. Cross-submodule translations live in
-`integration/`; automatic identification publication is an Anime workflow.
+startup, degradation and shutdown. [Composition](../../apps/server/src/app/composition/anime.ts) binds
+cross-module capabilities. The HTTP readiness hook activates recognition,
+mapping sync, tracking recovery, completion replay and acquisition workers.
+[Workflows](../../apps/server/src/app/workflows/) sequence operations across
+owners. Each owner guards its own durable writes.
 Business code cannot import construction entries or integration adapters, including
 through type-only dependencies. Public contracts remain separate from factories.
 Public capability objects select existing bound methods or bind a method once;
@@ -318,9 +323,8 @@ receives ordinary identification rather than an identity-preserving source relin
 
 ## Delivered anime-library workflow
 
-The [backend refactoring plan](anime-module-refactor.md) describes the planned
-retirement of both anime aggregate layers, independent business modules and
-queries, and the extraction of Identity and the AniList, Bangumi, ID mapping, Jackett and qBittorrent adapters.
+The [backend refactoring plan](anime-module-refactor.md) records the module,
+query and integration boundaries and the remaining verification work.
 
 ```mermaid
 flowchart LR
@@ -330,8 +334,13 @@ flowchart LR
     Decision -->|yes| Catalog[Catalog]
     Decision -->|ambiguous| Review[Review preview and confirmation]
     Review --> Catalog
-    Catalog --> Library[Combined Library and work detail]
+    Catalog --> Library
+    Catalog --> Detail[Work Detail]
+    Catalog --> Schedule
     Tracking[Tracking list] --> Library
+    Tracking --> Schedule
+    Metadata --> Schedule
+    Metadata --> Detail
     Providers[AniList / Bangumi] <--> Metadata
     Providers <--> Tracking
 ```
@@ -749,7 +758,7 @@ omitting `provider` uses the persisted default. `GET /api/metadata/providers` li
 registered metadata sources in order, including their display names and Tracking
 availability. Settings and review share this list. The first metadata source is
 the default when no preference is saved. Search, settings updates and startup
-reject unknown metadata keys. Register each adapter in `app/composition/anime.ts`
+reject unknown metadata keys. Register each adapter in `app/composition/external-works.ts`
 with a unique key matching its provider descriptors. Enable `mappingBridge` only
 when the source can safely connect offline ID mappings across datasets. Direct
 matches do not require this flag. MAL and AniDB also serve as dataset bridges.

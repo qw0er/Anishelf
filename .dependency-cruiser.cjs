@@ -145,6 +145,14 @@ module.exports = {
 			},
 		},
 		{
+			name: "workflow-owner-boundaries",
+			severity: "error",
+			from: { path: "^apps/server/src/app/workflows/" },
+			to: {
+				path: "^apps/server/src/(?:queries/|app/(?:composition|bootstrap)/|modules/(?![^/]+/public\\.ts$))",
+			},
+		},
+		{
 			name: "query-isolation",
 			severity: "error",
 			from: { path: "^apps/server/src/queries/([^/]+)/" },
@@ -182,7 +190,7 @@ module.exports = {
 			severity: "error",
 			from: { path: "^apps/server/src/modules/acquisition/torrent-clients/" },
 			to: {
-				path: "^apps/server/src/modules/acquisition/(?:downloads|subscriptions|watching|sources)/|^apps/server/src/modules/(?:anime|resources)/",
+				path: "^apps/server/src/modules/acquisition/(?:downloads|subscriptions|watching|sources)/|^apps/server/src/modules/(?:catalog|identification|metadata|tracking|identity|resources)/",
 			},
 		},
 		{
@@ -234,7 +242,7 @@ module.exports = {
 			severity: "error",
 			from: { path: "^apps/server/src/modules/acquisition/sources/" },
 			to: {
-				path: "^apps/server/src/modules/acquisition/(?:subscriptions|downloads|watching|torrent-clients)/|^apps/server/src/modules/(?:anime|resources)/",
+				path: "^apps/server/src/modules/acquisition/(?:subscriptions|downloads|watching|torrent-clients)/|^apps/server/src/modules/(?:catalog|identification|metadata|tracking|identity|resources)/",
 			},
 		},
 		{
@@ -244,7 +252,7 @@ module.exports = {
 				path: "^apps/server/src/modules/acquisition/downloads/transfers/",
 			},
 			to: {
-				path: "^apps/server/src/modules/(?:anime|resources)/|^apps/server/src/modules/acquisition/(?:subscriptions)/",
+				path: "^apps/server/src/modules/(?:catalog|identification|metadata|tracking|identity|resources)/|^apps/server/src/modules/acquisition/(?:subscriptions)/",
 			},
 		},
 		{

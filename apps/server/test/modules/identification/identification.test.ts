@@ -16,10 +16,10 @@ import {
 import { parse } from "anitomy-ng";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
-import { AutomaticIdentificationCoordinator } from "../../../src/modules/anime/workflows/automatic-identification.js";
-import { createIdentificationModule } from "../../../src/modules/anime/workflows/create-identification.js";
+import { createIdentificationModule } from "../../../src/app/composition/automatic-identification.js";
+import { AutomaticIdentificationCoordinator } from "../../../src/app/workflows/automatic-identification.js";
 import { IdentificationApplication } from "../../../src/modules/identification/application/identification.js";
-import { createIdentificationApplication } from "../../../src/modules/identification/create.js";
+
 import type {
 	IdentificationApi,
 	IdentificationMetadata,
@@ -515,11 +515,11 @@ test("assembly catches an already published startup scan and needs no database",
 	await f.library.startScan();
 	await f.library.waitForCompletion();
 	const automatic = createIdentificationModule({
-		createIdentificationApplication,
 		library: f.library,
 		sources: f.library.sources,
 		logger,
 	});
+	automatic.start();
 	cleanups.push(() => automatic.close());
 	await automatic.waitForCompletion();
 	expect(automatic.getResults()).toHaveLength(1);

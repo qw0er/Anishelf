@@ -9,22 +9,24 @@ import type { Logger } from "pino";
 import { Type } from "typebox";
 import type { AcquisitionApi } from "../../modules/acquisition/public.js";
 import {
-	type AnimeApi,
 	readTrackingEntry,
-} from "../../modules/anime/public.js";
+	type TrackingBindingsApi,
+} from "../../modules/tracking/public.js";
 import { DomainError } from "../../shared/errors.js";
 import { sendRevalidatedJson } from "../../transport/cache.js";
 import type { HttpInstance } from "../../transport/instance.js";
+import type { WorkDetailQuery } from "./description.js";
 
-/** The application is the only read owner that combines Anime and Acquisition. */
+/** Status polling reads only tracking and acquisition summaries. */
 export function registerAnimeDetailRoutes(
 	app: HttpInstance,
-	anime: Pick<AnimeApi, "queries"> & {
+	anime: {
+		queries: WorkDetailQuery;
 		tracking: Omit<
 			import("../../modules/tracking/public.js").TrackingListsApi,
 			"refreshList"
 		>;
-		trackingBindings?: NonNullable<AnimeApi["trackingBindings"]> | undefined;
+		trackingBindings?: Pick<TrackingBindingsApi, "resolve"> | undefined;
 	},
 	acquisition: {
 		subscriptions: Pick<AcquisitionApi["subscriptions"], "get">;
@@ -32,7 +34,7 @@ export function registerAnimeDetailRoutes(
 	},
 	logger: Logger,
 ): void {
-	const read = async (input: Parameters<AnimeApi["queries"]["detail"]>[0]) => {
+	const read = async (input: Parameters<WorkDetailQuery["detail"]>[0]) => {
 		const detail = await anime.queries.detail(input);
 		const key = workKey(detail.reference);
 		const local = detail.local;

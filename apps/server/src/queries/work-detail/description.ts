@@ -1,6 +1,6 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
-import type { AnimeApi, AnimeDetail } from "../../modules/anime/public.js";
+
 import type {
 	AnimeCatalogApi,
 	CatalogMetadata as MetadataApi,
@@ -11,9 +11,27 @@ import type { WorkReference } from "../../modules/metadata/public.js";
 import { MetadataError, workTitle } from "../../modules/metadata/public.js";
 import { DomainError } from "../../shared/errors.js";
 
-/** Anime-only reads; cross-module acquisition composition belongs to app. */
-type Queries = AnimeApi["queries"];
-export class AnimeQueries implements Queries {
+/** Descriptive reads are independent of viewing and download status. */
+export interface AnimeDetail {
+	reference: import("@anishelf/contracts/references").ExternalWorkReference;
+	displayTitle: string;
+	metadata:
+		| import("../../modules/metadata/public.js").CachedMetadata<
+				import("../../modules/metadata/public.js").WorkDetails
+		  >
+		| null;
+	metadataError:
+		| import("../../modules/metadata/public.js").MetadataFailure
+		| null;
+	local: import("../../modules/catalog/public.js").LocalWorkDetail | null;
+}
+
+export interface WorkDetailQuery {
+	detail(
+		input: { localWorkId: string } | { key: string } | { metadataId: string },
+	): Promise<AnimeDetail>;
+}
+export class AnimeQueries implements WorkDetailQuery {
 	constructor(
 		private readonly catalog:
 			| Pick<AnimeCatalogApi, "getLocalWorkDetail" | "findLocalWork">
@@ -24,7 +42,9 @@ export class AnimeQueries implements Queries {
 		private readonly titleDisplayPreference: () => import("../../modules/metadata/public.js").TitleDisplayPreference = () =>
 			"native",
 	) {}
-	async detail(input: Parameters<Queries["detail"]>[0]): Promise<AnimeDetail> {
+	async detail(
+		input: Parameters<WorkDetailQuery["detail"]>[0],
+	): Promise<AnimeDetail> {
 		const project = "metadataId" in input ? { id: input.metadataId } : null;
 		const external = project
 			? this.identities?.externalReference(project)

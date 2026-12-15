@@ -6,6 +6,7 @@ import type { TrackingListReader } from "./list-cache.js";
 import type { TrackingUpdates } from "./updates.js";
 /** Module boundary: account commands and list reads expose no internal credential access. */
 export class TrackingModule implements TrackingApi {
+	private started = false;
 	readonly status: TrackingApi["status"];
 	readonly accountSignal: TrackingAccountApplication["accountSignal"];
 	readonly preview: TrackingApi["preview"];
@@ -64,6 +65,11 @@ export class TrackingModule implements TrackingApi {
 		this.retryOperation = updates.retryOperation.bind(updates);
 		this.resolveOperation = updates.resolveOperation.bind(updates);
 	}
+	start() {
+		if (this.started) return;
+		this.started = true;
+		this.updates.connectionChanged();
+	}
 	async confirm(
 		sessionId: string,
 		candidateId: string,
@@ -98,8 +104,9 @@ export class TrackingModule implements TrackingApi {
 		}
 	}
 	async close(): Promise<void> {
-		await this.updates.close();
-		await this.lists.close();
-		await this.accounts.close();
+		await using cleanup = new AsyncDisposableStack();
+		cleanup.defer(() => this.accounts.close());
+		cleanup.defer(() => this.lists.close());
+		cleanup.defer(() => this.updates.close());
 	}
 }

@@ -1,11 +1,11 @@
 import { MetadataProviderKeySchema } from "@anishelf/contracts/schemas/common";
 import { Check } from "typebox/value";
-import { DomainError } from "../../../shared/errors.js";
 import type {
 	AiringPageReader,
 	MetadataProvider,
-} from "../../metadata/public.js";
-import type { TrackingProvider } from "../../tracking/public.js";
+} from "../../modules/metadata/public.js";
+import type { TrackingProvider } from "../../modules/tracking/public.js";
+import { DomainError } from "../../shared/errors.js";
 
 /** Self-contained external anime database source bundle. */
 export interface ExternalWorkSource {

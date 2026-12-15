@@ -3,7 +3,7 @@ import {
 	airingPolicy,
 	scheduleAiring,
 } from "../../../../src/modules/acquisition/subscriptions/domain/airing-schedule.js";
-import type { AcquisitionTarget } from "../../../../src/modules/anime/public.js";
+import type { AcquisitionTarget } from "../../../../src/modules/identification/public.js";
 
 const now = Date.UTC(2026, 10, 1, 5, 30);
 function target(

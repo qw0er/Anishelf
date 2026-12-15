@@ -5,8 +5,8 @@ import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import pino from "pino";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { AcquisitionIngestion } from "../../../../src/modules/anime/release-assessment/ingestion.js";
-import { AutomaticIdentificationCoordinator } from "../../../../src/modules/anime/workflows/automatic-identification.js";
+import { AutomaticIdentificationCoordinator } from "../../../../src/app/workflows/automatic-identification.js";
+import { AcquisitionIngestion } from "../../../../src/app/workflows/download-ingestion.js";
 import { AnimeCatalogApplication } from "../../../../src/modules/catalog/application/catalog.js";
 import type { CatalogMetadata } from "../../../../src/modules/catalog/ports.js";
 import { AnimeReleaseAssessment } from "../../../../src/modules/identification/release-assessment/application.js";
@@ -546,4 +546,30 @@ test("a manually changed decision during acquisition preview is fenced", async (
 	expect((await f.catalog.source(identity.fileId)).associations).toHaveLength(
 		0,
 	);
+});
+
+test("shutdown while resolving a verified file prevents late catalog publication", async () => {
+	const f = await fixture();
+	const file = await f.file();
+	const controller = new AbortController();
+	const publish = vi.spyOn(f.catalog, "associateAcquisition");
+	const resolve = f.library.sources.resolveSource.bind(f.library.sources);
+	const sources = {
+		resolveSource: async (...args: Parameters<typeof resolve>) => {
+			const result = await resolve(...args);
+			controller.abort();
+			return result;
+		},
+	};
+	const ingestion = new AcquisitionIngestion(
+		f.metadata,
+		fixtureIdentities(),
+		f.parser,
+		f.catalog,
+		sources,
+	);
+	await expect(
+		ingestion.ingest("fixture:anime:1", 3, file, controller.signal),
+	).rejects.toMatchObject({ name: "AbortError" });
+	expect(publish).not.toHaveBeenCalled();
 });

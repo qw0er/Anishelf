@@ -5,11 +5,10 @@ import { DomainError } from "../../shared/errors.js";
 import { freeze } from "../../shared/policy.js";
 
 import { registerProfileYamlRoutes } from "../../transport/profile-yaml.js";
-import type { AnimeApi } from "../anime/public.js";
 import type { ReleaseAssessmentApi } from "../identification/public.js";
 import type { AcquisitionResources } from "../resources/public.js";
 import { createDownloadsModule } from "./downloads/application/application.js";
-import type { DownloadStore } from "./downloads/public.js";
+import type { DownloadIngestion, DownloadStore } from "./downloads/public.js";
 import { registerAcquisitionHttp } from "./http.js";
 import { ManifestPreview } from "./manifest-preview.js";
 import type { AcquisitionStore } from "./persistence.js";
@@ -43,10 +42,10 @@ export async function createAcquisitionModule(options: {
 	store: AcquisitionStore;
 	downloadStore: DownloadStore;
 	resources?: AcquisitionResources;
-	ingestion?: NonNullable<AnimeApi["ingestion"]>;
+	ingestion?: DownloadIngestion;
 	anime?: ReleaseAssessmentApi;
 	now?: () => number;
-	autoStart?: boolean;
+
 	defaultAcquisitionProfileId?: () => string | undefined;
 	onSettingsChanged?: (listener: () => void) => () => void;
 }) {
@@ -171,14 +170,6 @@ export async function createAcquisitionModule(options: {
 		logger: options.logger,
 		...(options.now ? { now: options.now } : {}),
 	});
-	const unsubscribe = options.onSettingsChanged?.(() => {
-		const next =
-			options.defaultAcquisitionProfileId?.() ?? defaultAcquisitionProfileId;
-		if (next === defaultProfile) return;
-		defaultProfile = next;
-		profileRevision++;
-		subscriptions.defaultProfileChanged();
-	});
 	const profileYaml = new ProfileYamlEditor({
 		path: join(options.dataDir, acquisitionProfilesFilename),
 		filename: acquisitionProfilesFilename,
@@ -234,8 +225,19 @@ export async function createAcquisitionModule(options: {
 					...(options.now ? { now: options.now } : {}),
 				})
 			: undefined;
-	if (options.autoStart !== false) {
-		watching.start();
+	const unsubscribe = options.onSettingsChanged?.(() => {
+		const next =
+			options.defaultAcquisitionProfileId?.() ?? defaultAcquisitionProfileId;
+		if (next === defaultProfile) return;
+		defaultProfile = next;
+		profileRevision++;
+		subscriptions.defaultProfileChanged();
+	});
+	let started = false;
+	const start = () => {
+		if (started || closing) return;
+		started = true;
+		watching?.start();
 		subscriptions.start();
 		sources.runtime.start(
 			() => subscriptions.activeSourceIds(),
@@ -243,7 +245,7 @@ export async function createAcquisitionModule(options: {
 			(source) => subscriptions.sourceNextCheckAt(source),
 		);
 		downloads?.runtime.start();
-	}
+	};
 	const api: AcquisitionApi = {
 		watching,
 		sources: sources.api,
@@ -265,6 +267,7 @@ export async function createAcquisitionModule(options: {
 	};
 	let closing: Promise<void> | undefined;
 	return {
+		start,
 		api,
 		registerHttp: (app: Parameters<typeof registerAcquisitionHttp>[0]) => {
 			registerProfileYamlRoutes(
@@ -276,15 +279,22 @@ export async function createAcquisitionModule(options: {
 		},
 		close: () => {
 			closing ??= (async () => {
-				unsubscribe?.();
-				watching?.stop();
-				manifestPreview?.close();
-				await downloads?.runtime.close();
-				const closingSubscriptions = subscriptions.close();
-				await sources.runtime.close();
-				await closingSubscriptions;
-				await watching?.close();
-				await torrentClients.runtime.close();
+				await using cleanup = new AsyncDisposableStack();
+				cleanup.defer(() => torrentClients.runtime.close());
+				cleanup.defer(() => watching?.close());
+				cleanup.defer(async () => {
+					// Abort subscription requests before releasing the source transport they use.
+					const pending = subscriptions.close();
+					try {
+						await sources.runtime.close();
+					} finally {
+						await pending;
+					}
+				});
+				cleanup.defer(() => downloads?.runtime.close());
+				cleanup.defer(() => manifestPreview?.close());
+				cleanup.defer(() => watching?.stop());
+				cleanup.defer(() => unsubscribe?.());
 			})();
 			return closing;
 		},

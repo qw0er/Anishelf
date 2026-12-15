@@ -1,7 +1,7 @@
 /** Stop producers before consumers release shared resources; attempt all cleanup. */
 export async function closeModules(owners: {
 	acquisition?: { close(): Promise<void> };
-	anime?: { quiesce(): Promise<void>; close(): Promise<void> };
+	works?: { quiesce(): Promise<void>; close(): Promise<void> };
 	media?: { quiesce(): Promise<void>; close(): Promise<void> };
 	resources?: { quiesce(): Promise<void>; close(): Promise<void> };
 	playback?: { close(): void | Promise<void> };
@@ -11,10 +11,10 @@ export async function closeModules(owners: {
 	for (const operation of [
 		...(owners.acquisition ? [() => owners.acquisition?.close()] : []),
 		() => owners.playback?.close(),
-		() => owners.anime?.quiesce(),
+		() => owners.works?.quiesce(),
 		() => owners.media?.quiesce(),
 		() => owners.resources?.quiesce(),
-		() => owners.anime?.close(),
+		() => owners.works?.close(),
 		() => owners.media?.close(),
 		() => owners.resources?.close(),
 		() => owners.database?.close(),

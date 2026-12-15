@@ -1,5 +1,5 @@
 import type { Logger } from "pino";
-import type { ExternalWorkSource } from "../../modules/anime/external-works/sources.js";
+
 import {
 	BangumiTrackingProvider,
 	bangumiTracking,
@@ -7,7 +7,7 @@ import {
 import { BangumiProvider } from "./metadata.js";
 import { BangumiClient } from "./public.js";
 
-export function createBangumiSource(logger: Logger): ExternalWorkSource {
+export function createBangumiSource(logger: Logger) {
 	const client = new BangumiClient({ logger });
 	const tracking = new BangumiTrackingProvider(client);
 	return {
@@ -22,7 +22,7 @@ export function createBangumiSource(logger: Logger): ExternalWorkSource {
 			accountProvider: tracking,
 			listProvider: tracking,
 			updateProvider: tracking,
-			supportsMovie: (mediaId, signal) =>
+			supportsMovie: (mediaId: string, signal: AbortSignal) =>
 				tracking.supportsMovie(mediaId, signal),
 		},
 		close: () => client.close(),

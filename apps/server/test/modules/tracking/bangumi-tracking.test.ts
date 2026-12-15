@@ -7,6 +7,7 @@ import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../src/app/bootstrap/database.js";
 import { createTrackingImport } from "../../../src/app/workflows/tracking-import.js";
+import { TrackingViewingCommands } from "../../../src/app/workflows/viewing-completion.js";
 import { aniListTracking } from "../../../src/integrations/anilist/provider-mapping.js";
 import {
 	BangumiTrackingProvider,
@@ -17,7 +18,6 @@ import {
 	BangumiError,
 } from "../../../src/integrations/bangumi/public.js";
 import type { ReviewItem } from "../../../src/modules/catalog/public.js";
-import { TrackingViewingCommands } from "../../../src/modules/tracking/application/viewing.js";
 import { createTrackingModule } from "../../../src/modules/tracking/create.js";
 import { fixtureIdentities } from "../../support/metadata-identities.js";
 import { openMigrationDatabase } from "../../support/migration-database.js";

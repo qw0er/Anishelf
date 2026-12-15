@@ -12,7 +12,7 @@ import { SubscriptionsApplication } from "../../../../src/modules/acquisition/su
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../../../../src/modules/anime/public.js";
+} from "../../../../src/modules/identification/public.js";
 import {
 	frierenSeasonPackFixture,
 	loadReleaseCorpus,

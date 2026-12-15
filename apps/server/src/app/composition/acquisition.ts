@@ -13,10 +13,11 @@ type AcquisitionOptions = Omit<
 	Pick<
 		Parameters<typeof createSourcesModule>[0],
 		"transport" | "torrentTransport"
-	> & { bundledSourcesConfigFile?: string };
+	> & { bundledSourcesConfigFile?: string; autoStart?: boolean };
 
 export async function createAcquisitionModule(options: AcquisitionOptions) {
 	const {
+		autoStart = true,
 		bundledSourcesConfigFile,
 		transport,
 		torrentTransport,
@@ -33,6 +34,7 @@ export async function createAcquisitionModule(options: AcquisitionOptions) {
 		...(suggestedApiUrl ? { suggestedApiUrl } : {}),
 		...(bundledConnectionFile ? { bundledConnectionFile } : {}),
 	});
+	let module: Awaited<ReturnType<typeof createAcquisition>> | undefined;
 	let sources: Awaited<ReturnType<typeof createSourcesModule>> | undefined;
 	try {
 		sources = await createSourcesModule({
@@ -46,7 +48,7 @@ export async function createAcquisitionModule(options: AcquisitionOptions) {
 			...(torrentTransport ? { torrentTransport } : {}),
 			...(now ? { now } : {}),
 		});
-		const module = await createAcquisition({
+		const acquired = await createAcquisition({
 			...business,
 			torrentClients: {
 				api: torrentClients.api,
@@ -54,12 +56,14 @@ export async function createAcquisitionModule(options: AcquisitionOptions) {
 			},
 			sources,
 		});
+		module = acquired;
+		if (autoStart) acquired.start();
 		return {
-			...module,
+			...acquired,
 			connection: torrentClients.connection,
-			registerHttp(app: Parameters<typeof module.registerHttp>[0]) {
+			registerHttp(app: Parameters<typeof acquired.registerHttp>[0]) {
 				torrentClients.registerHttp(app);
-				module.registerHttp(app);
+				acquired.registerHttp(app);
 			},
 		};
 	} catch (error) {
@@ -67,10 +71,12 @@ export async function createAcquisitionModule(options: AcquisitionOptions) {
 			{ event: "acquisition.initialization_failed" },
 			"Closing acquisition adapters after startup failure.",
 		);
-		await Promise.allSettled([
-			sources?.runtime.close(),
-			torrentClients.runtime.close(),
-		]);
+		if (module) await module.close();
+		else
+			await Promise.allSettled([
+				sources?.runtime.close(),
+				torrentClients.runtime.close(),
+			]);
 		throw error;
 	}
 }

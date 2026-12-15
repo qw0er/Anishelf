@@ -138,6 +138,8 @@ export async function createTrackingModule(
 		credentials,
 		...(logger ? { logger } : {}),
 	});
+	await using startup = new AsyncDisposableStack();
+	startup.defer(() => accounts.close());
 	await credentials.initialize(options.store.get()?.credentialId ?? null);
 	await accounts.initialize();
 	const sourceFor = (accountId: string) => {
@@ -155,6 +157,7 @@ export async function createTrackingModule(
 		},
 		...(logger ? { logger } : {}),
 	});
+	startup.defer(() => lists.close());
 	const cloud = new CloudTrackingBackend(lists, options.operationStore);
 	const backends = new Map<string, TrackingBackend>();
 	for (const key of providers.keys()) backends.set(key, cloud);
@@ -200,13 +203,15 @@ export async function createTrackingModule(
 		},
 		"Tracking account, list and update services configured.",
 	);
-	return new TrackingModule(
+	const module = new TrackingModule(
 		accounts,
 		lists,
 		updates,
 		backend,
 		options.descriptions,
 	);
+	startup.move();
+	return module;
 }
 
 export function createTrackingBindings(
@@ -214,4 +219,3 @@ export function createTrackingBindings(
 ): TrackingBindingService {
 	return new TrackingBindingService(options);
 }
-export { TrackingViewingCommands } from "./application/viewing.js";

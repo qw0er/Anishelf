@@ -38,6 +38,13 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 			const normalizedFile = file.split(sep).join("/");
 			if (
 				relative.endsWith("/modules") &&
+				/^(?:anime\/(?:workflows\/|release-assessment\/ingestion\.ts$|integration\/identification-metadata\.ts$|(?:create|public|http)\.ts$)|tracking\/application\/viewing\.ts$)/.test(
+					normalizedFile,
+				)
+			)
+				throw new Error(`retired-workflow-path: ${normalizedFile}`);
+			if (
+				relative.endsWith("/modules") &&
 				/^anime\/(?:anime-catalog\/|identification\/|catalog-availability\.ts$|release-assessment\/(?!ingestion\.ts$))/.test(
 					normalizedFile,
 				)

@@ -1,6 +1,6 @@
 import type { MediaTools } from "@anishelf/media-tools";
 import type { Logger } from "pino";
-import { createAnimeModule } from "../../modules/anime/create.js";
+
 import { createMediaModule } from "../../modules/media/create.js";
 import { createPlaybackModule } from "../../modules/playback/create.js";
 import type {
@@ -11,9 +11,9 @@ import { createResourcesModule } from "../../modules/resources/create.js";
 import { createAuthenticationModule } from "../../modules/system/create.js";
 import { registerSystemHttp } from "../../modules/system/http.js";
 import type { SystemApi } from "../../modules/system/public.js";
-import { registerAnimeDetailRoutes } from "../../queries/work-detail/http.js";
+
 import { createAcquisitionModule } from "../composition/acquisition.js";
-import { createWorkSources } from "../composition/anime.js";
+import { createWorkRuntime } from "../composition/anime.js";
 import { closeModules } from "../lifecycle.js";
 import type { ApplicationDatabase } from "./database.js";
 import { createHttpApp } from "./http.js";
@@ -55,8 +55,7 @@ export async function createServer(
 			logger,
 		});
 		owners.media = media;
-		const anime = await createAnimeModule({
-			...createWorkSources(logger, database),
+		const works = await createWorkRuntime({
 			system,
 			cacheReady,
 			resources: resources.api,
@@ -65,18 +64,16 @@ export async function createServer(
 			latestResume: (): Promise<PlaybackResumeTarget | null> =>
 				playback.api.latestResume(),
 		});
-		owners.anime = anime;
+		owners.works = works;
 		const playback = createPlaybackModule({
-			completionObserver: anime.completionObserver,
+			completionObserver: works.completionObserver,
 			historyContext: {
 				async resolveAnime(fileIds) {
 					const result = new Map<string, HistoryAnimeInfo>();
-					if (!anime.api.catalog) return result;
+					if (!works.fileReviews) return result;
 					const unique = [...new Set(fileIds)];
 					for (let i = 0; i < unique.length; i += 100) {
-						const reviews = await anime.api.catalog.fileReviews(
-							unique.slice(i, i + 100),
-						);
+						const reviews = await works.fileReviews(unique.slice(i, i + 100));
 						for (const review of reviews) {
 							const association = review.associations[0];
 							if (!association) continue;
@@ -101,9 +98,8 @@ export async function createServer(
 		});
 		owners.playback = playback;
 		const acquisition = await createAcquisitionModule({
-			...(anime.api.acquisitionList
-				? { watching: anime.api.acquisitionList }
-				: {}),
+			...works.acquisition,
+			autoStart: false,
 			...(system.deployment.bundledJackettConfigFile
 				? {
 						bundledSourcesConfigFile:
@@ -122,7 +118,6 @@ export async function createServer(
 			...(resources.api.acquisition
 				? { resources: resources.api.acquisition }
 				: {}),
-			...(anime.api.ingestion ? { ingestion: anime.api.ingestion } : {}),
 			...(system.deployment.bundledQbittorrentConnectionFile
 				? {
 						bundledConnectionFile:
@@ -132,7 +127,6 @@ export async function createServer(
 			...(system.deployment.qbittorrentApiUrl
 				? { suggestedApiUrl: system.deployment.qbittorrentApiUrl }
 				: {}),
-			...(anime.api.acquisition ? { anime: anime.api.acquisition } : {}),
 		});
 		owners.acquisition = acquisition;
 		const app = createHttpApp({
@@ -147,14 +141,12 @@ export async function createServer(
 				: {}),
 			registrations: [
 				(app) =>
-					registerSystemHttp(app, system, resources.api, anime.metadataKeys),
+					registerSystemHttp(app, system, resources.api, works.metadataKeys),
 				resources.registerHttp,
 				media.registerHttp,
 				playback.registerHttp,
-				anime.registerHttp,
+				(app) => works.registerHttp(app, acquisition.api),
 				acquisition.registerHttp,
-				(app) =>
-					registerAnimeDetailRoutes(app, anime.api, acquisition.api, logger),
 			],
 			closeDependencies: () => closeModules(owners),
 		});
@@ -165,6 +157,15 @@ export async function createServer(
 				);
 				authentication.initialPassword = undefined;
 			});
+		app.addHook("onReady", async () => {
+			works.start();
+			playback.start();
+			acquisition.start();
+			logger.debug(
+				{ event: "application.workflows_started" },
+				"Workflows activated after route registration.",
+			);
+		});
 		return app;
 	} catch (error) {
 		try {

@@ -4,11 +4,11 @@ import { dirname, join } from "node:path";
 import pino from "pino";
 import { afterEach, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
-import { createIdentificationMetadata } from "../../../../src/modules/anime/integration/identification-metadata.js";
-import { createIdentificationModule } from "../../../../src/modules/anime/workflows/create-identification.js";
+import { createIdentificationModule } from "../../../../src/app/composition/automatic-identification.js";
+import { createIdentificationMetadata } from "../../../../src/app/composition/identification-metadata.js";
 import { AnimeCatalogApplication } from "../../../../src/modules/catalog/application/catalog.js";
 import type { MappingSelection } from "../../../../src/modules/catalog/public.js";
-import { createIdentificationApplication } from "../../../../src/modules/identification/create.js";
+
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { SourceMetadataApplication as MetadataApplication } from "../../../../src/modules/metadata/application/source-metadata.js";
 import { createMetadataApplication as createPublicMetadata } from "../../../../src/modules/metadata/create.js";
@@ -152,13 +152,13 @@ export async function fixture(
 	}
 	let catalog = makeCatalog();
 	const automatic = createIdentificationModule({
-		createIdentificationApplication,
 		library,
 		sources: library.sources,
 		logger,
 		onPublication: (results, scopeIds, signal, fileIds) =>
 			catalog.publish(results, scopeIds, signal, fileIds),
 	});
+	automatic.start();
 	cleanups.push(async () => {
 		await automatic.close();
 		await catalog.quiesce();
@@ -264,7 +264,6 @@ export async function enableAutomatic(f: Awaited<ReturnType<typeof fixture>>) {
 		searchSpy.mockRestore();
 	});
 	const automatic = createIdentificationModule({
-		createIdentificationApplication,
 		library: f.library,
 		sources: f.library.sources,
 		logger,
@@ -278,6 +277,7 @@ export async function enableAutomatic(f: Awaited<ReturnType<typeof fixture>>) {
 		catalog: f.catalog,
 		onPublication: (...args) => f.catalog.publish(...args),
 	});
+	automatic.start();
 	cleanups.push(() => automatic.close());
 	await automatic.waitForCompletion();
 	return automatic;

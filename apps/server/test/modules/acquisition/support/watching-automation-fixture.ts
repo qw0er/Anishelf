@@ -13,7 +13,7 @@ import type { WatchingSnapshot } from "../../../../src/modules/acquisition/watch
 import type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,
-} from "../../../../src/modules/anime/public.js";
+} from "../../../../src/modules/identification/public.js";
 
 export const cleanup: (() => unknown)[] = [];
 

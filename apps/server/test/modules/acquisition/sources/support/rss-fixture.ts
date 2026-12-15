@@ -7,7 +7,7 @@ import { afterEach, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../../src/app/bootstrap/database.js";
 import { createAcquisitionModule } from "../../../../../src/app/composition/acquisition.js";
 import type { FeedTransport } from "../../../../../src/modules/acquisition/sources/rss/ports.js";
-import type { AcquisitionTarget } from "../../../../../src/modules/anime/public.js";
+import type { AcquisitionTarget } from "../../../../../src/modules/identification/public.js";
 import { AnimeReleaseAssessment } from "../../../../../src/modules/identification/release-assessment/application.js";
 import { fixtureIdentities } from "../../../../support/metadata-identities.js";
 

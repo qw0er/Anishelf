@@ -27,7 +27,7 @@ export function createHttpApp(options: {
 	metadata?: MetadataApi;
 	catalog?: AnimeCatalogApi;
 	identification?: Pick<
-		import("../../src/modules/anime/workflows/automatic-identification.js").AutomaticIdentificationCoordinator,
+		import("../../src/app/workflows/automatic-identification.js").AutomaticIdentificationCoordinator,
 		"reidentify" | "reidentifyPending" | "getStatus"
 	>;
 	playbackSelection?: PlaybackSelectionApi;

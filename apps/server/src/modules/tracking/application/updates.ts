@@ -51,9 +51,7 @@ export class TrackingUpdates {
 	private active: Promise<void> | undefined;
 	private requested = false;
 	private timer: ReturnType<typeof setTimeout> | undefined;
-	constructor(private readonly options: Options) {
-		this.wake();
-	}
+	constructor(private readonly options: Options) {}
 	connectionChanged(): void {
 		this.wake();
 	}

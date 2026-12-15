@@ -58,6 +58,7 @@ export function createPlaybackModule(options: {
 		api,
 		registerHttp: (app: import("../../transport/instance.js").HttpInstance) =>
 			registerPlaybackHttp(app, playback, selection),
+		start: playback.start.bind(playback),
 		close: playback.close.bind(playback),
 	};
 }

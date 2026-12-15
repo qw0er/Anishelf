@@ -298,6 +298,7 @@ async function observing() {
 			submit,
 		},
 	});
+	playback.start();
 	return submit;
 }
 test("reaching 87 percent after 30 seconds creates one durable observation, without coverage or probing", async () => {
@@ -434,6 +435,10 @@ test("stale sequences cannot add observations and admission failure recovers aft
 			submit,
 		},
 	});
+	await Promise.resolve();
+	expect(submit).toHaveBeenCalledTimes(1);
+	playback.start();
+	playback.start();
 	await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
 	await vi.waitFor(() => expect(database.playback.completions()).toEqual([]));
 	expect(submit).toHaveBeenLastCalledWith(

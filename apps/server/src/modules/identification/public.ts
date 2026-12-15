@@ -18,7 +18,7 @@ export {
 	identificationFingerprint,
 	sourcesNeedingIdentification,
 } from "./domain/evidence.js";
-export type { ReleaseAvailability } from "./ports.js";
+
 export type {
 	AcquisitionTarget,
 	ReleaseAssessmentApi,

@@ -99,7 +99,14 @@ test("business code cannot hide provider-specific branches behind neutral import
 });
 
 test("download transfer stage excludes business collaborators", async () => {
-	for (const target of ["anime", "resources"]) {
+	for (const target of [
+		"catalog",
+		"identification",
+		"metadata",
+		"tracking",
+		"identity",
+		"resources",
+	]) {
 		const violations = await scan({
 			"apps/server/src/modules/acquisition/downloads/transfers/service.ts": `import type { Value } from '../../../${target}/public.js'; export type { Value };`,
 			[`apps/server/src/modules/${target}/public.ts`]:
@@ -186,11 +193,11 @@ test("neutral acquisition contracts exclude provider configuration types", async
 test("identity reads raw evidence and keeps persistence private", async () => {
 	const rules = await scan({
 		"apps/server/src/modules/identity/application/check.ts":
-			'import "../../anime/public.js"; import "../infrastructure/store.js";',
+			'import "../../consumer/public.js"; import "../infrastructure/store.js";',
 		"apps/server/src/modules/identity/infrastructure/store.ts": "export {};",
 		"apps/server/src/modules/identity/domain/rule.ts":
 			'import "../application/check.js";',
-		"apps/server/src/modules/anime/public.ts": "export {};",
+		"apps/server/src/modules/consumer/public.ts": "export {};",
 		"apps/server/src/modules/tracking/ports.ts":
 			'import "../metadata/public.js";',
 		"apps/server/src/modules/metadata/public.ts": "export {};",
@@ -207,11 +214,11 @@ test("identity reads raw evidence and keeps persistence private", async () => {
 test("Metadata owns its range reader independently of Library and Tracking", async () => {
 	const rules = await scan({
 		"apps/server/src/modules/metadata/application/airing.ts":
-			'import "../../anime/public.js";import "../infrastructure/cache.js";',
+			'import "../../consumer/public.js";import "../infrastructure/cache.js";',
 		"apps/server/src/modules/metadata/domain/rule.ts":
 			'import "../application/airing.js";',
 		"apps/server/src/modules/metadata/infrastructure/cache.ts": "export {};",
-		"apps/server/src/modules/anime/public.ts": "export {};",
+		"apps/server/src/modules/consumer/public.ts": "export {};",
 	});
 	for (const name of [
 		"metadata-independent-of-consumers",
@@ -229,8 +236,8 @@ test("Metadata owns its range reader independently of Library and Tracking", asy
 test("Tracking keeps membership independent of Catalog and storage implementations", async () => {
 	const rules = await scan({
 		"apps/server/src/modules/tracking/application/list.ts":
-			'import "../../anime/public.js"; import "../infrastructure/list.js";',
-		"apps/server/src/modules/anime/public.ts": "export {};",
+			'import "../../consumer/public.js"; import "../infrastructure/list.js";',
+		"apps/server/src/modules/consumer/public.ts": "export {};",
 		"apps/server/src/modules/tracking/infrastructure/list.ts": "export {};",
 	});
 	assert.ok(rules.includes("tracking-inner-layers"));
@@ -278,4 +285,25 @@ test("retired query paths stay closed", async () => {
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
 			/retired-query-path/,
 		);
+});
+
+test("workflows use owner APIs and stay outside retired aggregates", async () => {
+	const violations = await scan({
+		"apps/server/src/app/workflows/import.ts":
+			'import "../../modules/catalog/create.js";',
+		"apps/server/src/modules/catalog/create.ts": "export {};",
+	});
+	assert.ok(violations.includes("workflow-owner-boundaries"));
+	for (const path of [
+		"anime/public.ts",
+		"anime/workflows/automatic-identification.ts",
+		"anime/integration/identification-metadata.ts",
+		"anime/release-assessment/ingestion.ts",
+		"tracking/application/viewing.ts",
+	]) {
+		await assert.rejects(
+			scan({ [`apps/server/src/modules/${path}`]: "export {};" }),
+			/retired-workflow-path/,
+		);
+	}
 });

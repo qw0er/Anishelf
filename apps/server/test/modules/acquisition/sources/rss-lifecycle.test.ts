@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { createAcquisitionModule } from "../../../../src/app/composition/acquisition.js";
-import type { AcquisitionTarget } from "../../../../src/modules/anime/public.js";
+import type { AcquisitionTarget } from "../../../../src/modules/identification/public.js";
 import {
 	cleanup,
 	feed,

@@ -31,7 +31,7 @@ export type OneOffAuthorization =
 	| { mode: "manual"; batchId?: string };
 export interface DownloadIntent {
 	acceptedTarget?:
-		| import("../../../anime/public.js").AcceptedAcquisitionTarget
+		| import("../../../catalog/public.js").AcceptedAcquisitionTarget
 		| null;
 	id: string;
 	transferId?: string;

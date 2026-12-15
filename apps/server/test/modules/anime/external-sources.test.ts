@@ -1,11 +1,11 @@
 import pino from "pino";
 import { expect, test } from "vitest";
-import { createAniListSource } from "../../../src/integrations/anilist/create.js";
-import { createBangumiSource } from "../../../src/integrations/bangumi/create.js";
 import {
 	indexCapabilities,
 	indexExternalSources,
-} from "../../../src/modules/anime/external-works/sources.js";
+} from "../../../src/app/composition/work-source-registry.js";
+import { createAniListSource } from "../../../src/integrations/anilist/create.js";
+import { createBangumiSource } from "../../../src/integrations/bangumi/create.js";
 
 test("metadata defaults, tracking and bridge eligibility follow independent registrations", async () => {
 	const logger = pino({ enabled: false });

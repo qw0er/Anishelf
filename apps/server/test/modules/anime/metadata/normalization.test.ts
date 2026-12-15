@@ -1,6 +1,6 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import { expect, test } from "vitest";
-import { createIdentificationMetadata } from "../../../../src/modules/anime/integration/identification-metadata.js";
+import { createIdentificationMetadata } from "../../../../src/app/composition/identification-metadata.js";
 import { IdentificationApplication } from "../../../../src/modules/identification/application/identification.js";
 import { airedEpisodeCount } from "../../../../src/modules/metadata/public.js";
 import { createHttpApp } from "../../../support/http.js";

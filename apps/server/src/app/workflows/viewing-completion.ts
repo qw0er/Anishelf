@@ -1,22 +1,23 @@
 import { trackingScopeId } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
-import { DomainError } from "../../../shared/errors.js";
-import type { IdentityReader } from "../../identity/public.js";
-
-import type {
-	TrackingEpisodeTarget,
-	TrackingOperation,
-	TrackingRemoteState,
-} from "../domain/operation.js";
-import type { TrackingTargetResolver, ViewingCatalog } from "../ports.js";
+import type { IdentityReader } from "../../modules/identity/public.js";
 import type {
 	TrackingApi,
 	TrackingBindingsApi,
 	TrackingEpisodeCommand,
 	TrackingEpisodeResolution,
+	TrackingEpisodeTarget,
 	TrackingObservationOutcome,
-} from "../public.js";
-import { ExactTrackingTargets, resolveTrackingEpisode } from "./targets.js";
+	TrackingOperation,
+	TrackingRemoteState,
+	TrackingTargetResolver,
+	ViewingCatalog,
+} from "../../modules/tracking/public.js";
+import {
+	ExactTrackingTargets,
+	resolveTrackingEpisode,
+} from "../../modules/tracking/public.js";
+import { DomainError } from "../../shared/errors.js";
 
 interface ObservationContext extends TrackingEpisodeTarget {
 	version: 2;

@@ -1,5 +1,5 @@
 import type { ApiErrorResponse } from "@anishelf/contracts/http";
-import { MetadataError } from "../modules/anime/public.js";
+import { MetadataError } from "../modules/metadata/public.js";
 import { DomainError, type ErrorCode } from "../shared/errors.js";
 
 const domainErrors: Record<ErrorCode, { status: number; message: string }> = {

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Logger } from "pino";
 import { DomainError } from "../../../../shared/errors.js";
-import type { AnimeApi } from "../../../anime/public.js";
 import type { ReleaseAssessmentApi } from "../../../identification/public.js";
 import type { AcquisitionResources } from "../../../resources/public.js";
 import type { ManifestPreview } from "../../manifest-preview.js";
@@ -19,7 +18,11 @@ import type {
 	EpisodeFilePlan,
 	VerifiedDownloadFiles,
 } from "../domain/model.js";
-import type { DownloadStore, TorrentReader } from "../ports.js";
+import type {
+	DownloadIngestion,
+	DownloadStore,
+	TorrentReader,
+} from "../ports.js";
 
 export function conflict(): never {
 	throw new DomainError(
@@ -67,7 +70,7 @@ export interface DownloadApplicationOptions extends DownloadOptions {
 	resources: AcquisitionResources;
 	anime: ReleaseAssessmentApi;
 	manifestPreview?: Pick<ManifestPreview, "preview">;
-	ingestion: NonNullable<AnimeApi["ingestion"]>;
+	ingestion: DownloadIngestion;
 }
 export type DownloadApplicationContext =
 	DownloadContext<DownloadApplicationOptions>;

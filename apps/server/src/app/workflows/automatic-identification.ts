@@ -3,21 +3,24 @@ import {
 	identificationDefaults,
 } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
-import { DomainError } from "../../../shared/errors.js";
-import type { AnimeCatalogApi, ReviewItem } from "../../catalog/public.js";
-import type { IdentificationApi } from "../../identification/public.js";
+import type {
+	AnimeCatalogApi,
+	ReviewItem,
+} from "../../modules/catalog/public.js";
+import type { IdentificationApi } from "../../modules/identification/public.js";
 import {
 	identificationFingerprint,
 	identificationWorkflowDefaults,
 	sourcesNeedingIdentification,
-} from "../../identification/public.js";
+} from "../../modules/identification/public.js";
 import type {
 	FileInfo,
 	LibraryApi,
 	LibraryChange,
 	ResourceAccessApi,
 	SourceIdentity,
-} from "../../resources/public.js";
+} from "../../modules/resources/public.js";
+import { DomainError } from "../../shared/errors.js";
 
 interface DirectoryResult {
 	fingerprint: string;

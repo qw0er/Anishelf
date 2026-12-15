@@ -3,7 +3,7 @@ import { workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
 import { abortable } from "../../../../shared/abortable.js";
 import { DomainError } from "../../../../shared/errors.js";
-import { isActiveViewing } from "../../../anime/public.js";
+import { isActiveViewing } from "../../../tracking/public.js";
 import type { SourcesApi } from "../../sources/public.js";
 import type {
 	SaveSubscriptionInput,

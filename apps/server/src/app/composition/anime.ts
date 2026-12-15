@@ -1,88 +1,188 @@
-import type { Logger } from "pino";
-import { createAniListSource } from "../../integrations/anilist/create.js";
-import { createBangumiSource } from "../../integrations/bangumi/create.js";
-import { createMappingAdapter } from "../../integrations/id-mapping/create.js";
-import type { IdMappingStore } from "../../integrations/id-mapping/ports.js";
+import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
+import { IdentificationStatusSchema } from "@anishelf/contracts/schemas/anime-catalog";
+
 import { createCatalogModule } from "../../modules/catalog/create.js";
 import { registerCatalogRoutes } from "../../modules/catalog/http.js";
-import {
-	createIdentificationApplication,
-	createReleaseAssessment,
-} from "../../modules/identification/create.js";
-import {
-	createIdentityModule,
-	createOfflineCandidates,
-} from "../../modules/identity/create.js";
-import type { ReferenceStore } from "../../modules/identity/public.js";
-import { createMetadataModule } from "../../modules/metadata/create.js";
+import { createReleaseAssessment } from "../../modules/identification/create.js";
 import { registerMetadataRoutes } from "../../modules/metadata/http.js";
-import type {
-	MetadataModule,
-	MetadataRegistration,
-} from "../../modules/metadata/public.js";
+import type { PlaybackResumeTarget } from "../../modules/playback/public.js";
+import type { ResourcesApi } from "../../modules/resources/public.js";
+import { registerTrackingHttp } from "../../modules/tracking/http.js";
+import { AnimeLibraryQueries } from "../../queries/library/application/library.js";
+import { registerAnimeLibraryRoutes } from "../../queries/library/http/library.js";
+import { registerScheduleRoutes } from "../../queries/schedule/http.js";
+import { ScheduleQueries } from "../../queries/schedule/query.js";
+import { AnimeQueries } from "../../queries/work-detail/description.js";
+import { registerAnimeDetailRoutes } from "../../queries/work-detail/http.js";
 import type { HttpInstance } from "../../transport/instance.js";
-import {
-	createTrackingImport,
-	type TrackingSummaryIndex,
-} from "../workflows/tracking-import.js";
+import type { ApplicationDatabase } from "../bootstrap/database.js";
+import { AcquisitionIngestion } from "../workflows/download-ingestion.js";
+import { createIdentificationModule } from "./automatic-identification.js";
 import { createExternalWorks } from "./external-works.js";
-export function createWorkSources(
-	logger: Logger,
-	database: import("../../modules/tracking/ports.js").TrackingPersistence & {
-		identity: ReferenceStore;
-		idMappings: IdMappingStore;
-		metadata: Parameters<typeof createMetadataModule>[0]["store"] & {
-			summaries: TrackingSummaryIndex;
-		};
+import { createIdentificationMetadata } from "./identification-metadata.js";
+
+export async function createWorkRuntime(
+	options: Parameters<typeof createExternalWorks>[0] & {
+		resources: ResourcesApi;
+		database: Pick<ApplicationDatabase, "catalog">;
+		latestResume?: () => Promise<PlaybackResumeTarget | null>;
 	},
 ) {
-	return {
-		createCatalogModule,
-		registerCatalogRoutes,
-		createIdentificationApplication,
-		createReleaseAssessment,
-		createExternalWorks: (
-			options: Pick<
-				Parameters<typeof createExternalWorks>[0],
-				"system" | "cacheReady"
-			>,
-		) =>
-			createExternalWorks({
-				...options,
-				database,
+	const { system, resources: library, database, logger } = options;
+	// Until ownership transfers to the server, unwind partial assembly in reverse order.
+	await using resources = new AsyncDisposableStack();
+	await using workers = new AsyncDisposableStack();
+	const externalWorks = await createExternalWorks(options, workers, resources);
+	const { metadata, tracking, bindings } = externalWorks;
+	const titleDisplayPreference = () =>
+		system.snapshot.settings.titleDisplayPreference ?? "native";
+	const catalog = metadata
+		? createCatalogModule({
+				store: database.catalog,
+				titleDisplayPreference,
+				metadata,
+				sources: library.sources,
 				logger,
-				descriptions: createTrackingImport(database.metadata.summaries, logger),
-				sources: [createAniListSource(logger), createBangumiSource(logger)],
-				async createMetadata(
-					options: MetadataRegistration,
-				): Promise<MetadataModule & { registerHttp(app: HttpInstance): void }> {
-					const metadata = await createMetadataModule({
-						...options,
-						store: database.metadata,
-						logger,
-						bindIdentity: createIdentityModule(database.identity, logger),
-					});
-					return {
-						...metadata,
-						registerHttp: (app: HttpInstance) =>
-							registerMetadataRoutes(app, metadata),
-					};
+			})
+		: undefined;
+	if (catalog) {
+		resources.defer(() => catalog.close());
+		workers.defer(() => catalog.quiesce());
+	}
+	const projection = {
+		catalog,
+		lists: tracking,
+		bindings,
+		titleDisplayPreference,
+		logger,
+		...(metadata
+			? { identities: metadata.identities, titles: metadata.libraryTitles }
+			: {}),
+	};
+	const libraryQueries = new AnimeLibraryQueries({
+		...projection,
+		...(catalog && options.latestResume
+			? { resume: { latest: options.latestResume, source: catalog.source } }
+			: {}),
+	});
+	const schedule = new ScheduleQueries({
+		...projection,
+		assertRevision: (epoch) => library.sources.assertAccessRevision(epoch),
+		...(metadata
+			? {
+					artwork: metadata,
+					airing: metadata.ranges,
+					scopeSignal: tracking.accountSignal,
+				}
+			: {}),
+	});
+	const identification = createIdentificationModule({
+		metadataContext: externalWorks.defaultSearchProvider,
+		library,
+		sources: library.sources,
+		logger,
+		...(metadata ? { metadata: createIdentificationMetadata(metadata) } : {}),
+		...(catalog
+			? {
+					onPublication: catalog.publish,
+					catalog,
+				}
+			: {}),
+	});
+	workers.defer(() => identification.close());
+	const assessment = metadata
+		? createReleaseAssessment(metadata, catalog, metadata.identities, logger)
+		: undefined;
+	const queries = new AnimeQueries(
+		catalog,
+		metadata,
+		logger,
+		metadata?.identities,
+		titleDisplayPreference,
+	);
+	const viewing = catalog ? externalWorks.createViewing(catalog) : undefined;
+	const acquisition = {
+		watching: {
+			snapshot: tracking.acquisitionSnapshot,
+			refresh: async () => {
+				await tracking.refreshList();
+				return tracking.acquisitionSnapshot();
+			},
+		},
+		...(assessment && catalog && metadata
+			? {
+					ingestion: new AcquisitionIngestion(
+						metadata,
+						metadata.identities,
+						new AnitomyIdentificationParser(),
+						catalog,
+						library.sources,
+					),
+				}
+			: {}),
+		...(assessment ? { anime: assessment } : {}),
+	};
+	const unsubscribeDeleted = catalog
+		? library.onResourcesDeleted?.(({ scopeId, fileIds }) => {
+				catalog.purgeDeletedFiles(scopeId, fileIds);
+			})
+		: undefined;
+
+	if (unsubscribeDeleted) workers.defer(unsubscribeDeleted);
+	const active = workers.move();
+	const owned = resources.move();
+	let started = false;
+	let stopped: Promise<void> | undefined;
+	let closed: Promise<void> | undefined;
+	const quiesce = () => (stopped ??= active.disposeAsync());
+	return {
+		acquisition,
+		fileReviews: catalog?.fileReviews,
+		completionObserver: viewing,
+		metadataKeys: externalWorks.metadataKeys,
+		start() {
+			if (started || stopped) return;
+			started = true;
+			externalWorks.startMappings();
+			tracking.start();
+			identification.start();
+		},
+		registerHttp(
+			app: HttpInstance,
+			activity: Parameters<typeof registerAnimeDetailRoutes>[2],
+		) {
+			registerTrackingHttp(app, {
+				tracking,
+				trackingBindings: bindings,
+				viewing,
+			});
+			registerScheduleRoutes(app, schedule);
+			registerAnimeLibraryRoutes(app, libraryQueries, metadata);
+			registerAnimeDetailRoutes(
+				app,
+				{ queries, tracking, trackingBindings: bindings },
+				activity,
+				logger,
+			);
+			if (metadata) registerMetadataRoutes(app, metadata);
+			if (catalog) registerCatalogRoutes(app, catalog, identification);
+			app.get(
+				"/api/anime/identification",
+				{ schema: { response: { 200: IdentificationStatusSchema } } },
+				async (_request, reply) => {
+					reply.header("Cache-Control", "no-store");
+					return identification.getStatus();
 				},
-				createMappings(
-					bridgeProviders: readonly string[],
-					cacheReady?: boolean,
-				) {
-					const adapter = createMappingAdapter({
-						store: database.idMappings,
-						logger,
-						cacheReady,
-					});
-					const resolver = createOfflineCandidates(adapter, bridgeProviders);
-					return {
-						lookup: resolver.lookup.bind(resolver),
-						close: adapter.close,
-					};
-				},
-			}),
+			);
+		},
+		quiesce,
+		close: () =>
+			(closed ??= (async () => {
+				try {
+					await quiesce();
+				} finally {
+					await owned.disposeAsync();
+				}
+			})()),
 	};
 }

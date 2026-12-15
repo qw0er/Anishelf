@@ -34,6 +34,8 @@ export class TrackingListReader {
 		string,
 		{ code: string; retryAt: number | null }
 	>();
+	// A replaced provider may still be unwinding after the next generation starts.
+	private readonly pending = new Set<Active>();
 	private active: Active | undefined;
 	private stopped = false;
 	private mutationRevision = 0;
@@ -114,8 +116,10 @@ export class TrackingListReader {
 			task: Promise.resolve(),
 		};
 		this.active = active;
+		this.pending.add(active);
 		active.task = this.fetch(status.generation, controller, trigger).finally(
 			() => {
+				this.pending.delete(active);
 				if (this.active === active) this.active = undefined;
 			},
 		);
@@ -284,8 +288,14 @@ export class TrackingListReader {
 	}
 	async close() {
 		this.stopped = true;
-		this.active?.controller.abort();
-		await this.active?.task;
+		const pending = [...this.pending];
+		for (const request of pending) request.controller.abort();
+		if (pending.length)
+			this.logger?.debug(
+				{ event: "tracking.list_refresh_draining", count: pending.length },
+				"Draining current and replaced tracking refreshes.",
+			);
+		await Promise.allSettled(pending.map((request) => request.task));
 		this.failures.clear();
 	}
 }

@@ -71,8 +71,8 @@ async function fixture(persistent = false) {
 		},
 	);
 	const confirmed = vi.fn();
-	const construct = () =>
-		new TrackingUpdates({
+	const construct = () => {
+		const updates = new TrackingUpdates({
 			backend: () => database.trackingOperations,
 			access,
 			provider: { get, save },
@@ -81,6 +81,9 @@ async function fixture(persistent = false) {
 			random: () => 0,
 			confirmed,
 		});
+		updates.connectionChanged();
+		return updates;
+	};
 	let worker = construct();
 	disposals.push(() => worker.close());
 	const input = (

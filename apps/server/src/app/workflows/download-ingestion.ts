@@ -6,36 +6,45 @@ import {
 	releaseFilenameMatchesEpisode,
 } from "@anishelf/anime-identification";
 import { workReference } from "@anishelf/contracts/references";
-import { DomainError } from "../../../shared/errors.js";
-import type { AnimeCatalogApi, CatalogMetadata } from "../../catalog/public.js";
-import type { IdentityReader } from "../../identity/public.js";
-import type {
-	ResourceAccessApi,
-	SourceIdentity,
-} from "../../resources/public.js";
 import type {
 	AcceptedAcquisitionTarget,
 	AcquisitionCommitGuard,
 	AcquisitionProvenance,
-} from "../public.js";
+	AnimeCatalogApi,
+	CatalogMetadata,
+} from "../../modules/catalog/public.js";
+import type { IdentityReader } from "../../modules/identity/public.js";
+import type {
+	ResourceAccessApi,
+	SourceIdentity,
+} from "../../modules/resources/public.js";
+import { DomainError } from "../../shared/errors.js";
 
 export class AcquisitionIngestion {
 	constructor(
-		private readonly metadata: CatalogMetadata,
+		private readonly metadata: Pick<
+			CatalogMetadata,
+			"current" | "get" | "snapshot" | "retain" | "release"
+		>,
 		private readonly identities: IdentityReader,
 		private readonly parser: ReleaseParser,
-		private readonly catalog: AnimeCatalogApi,
-		private readonly sources: ResourceAccessApi,
+		private readonly catalog: Pick<
+			AnimeCatalogApi,
+			"reviewAcquisition" | "associateAcquisition"
+		>,
+		private readonly sources: Pick<ResourceAccessApi, "resolveSource">,
 	) {}
 	async captureTarget(
 		key: string,
 		episode: number,
 		signal: AbortSignal,
 	): Promise<AcceptedAcquisitionTarget> {
+		signal.throwIfAborted();
 		const reference = this.identities.referenceForExternal(workReference(key));
 		const metadata =
 			this.metadata.current(reference) ??
 			(await this.metadata.get(reference, { signal }));
+		signal.throwIfAborted();
 		if (!Number.isSafeInteger(episode) || episode < 1 || episode > 10000)
 			throw new DomainError(
 				"INVALID_REQUEST",
@@ -77,6 +86,7 @@ export class AcquisitionIngestion {
 		provenance?: AcquisitionProvenance,
 		guard?: AcquisitionCommitGuard,
 	): Promise<"available" | "review"> {
+		signal.throwIfAborted();
 		const target =
 			provenance?.target ?? (await this.captureTarget(key, episode, signal));
 		if (target.workKey !== key || target.episode !== episode)
@@ -88,6 +98,7 @@ export class AcquisitionIngestion {
 			identity.fileId,
 			identity.sourceVersion,
 		);
+		signal.throwIfAborted();
 		if (
 			current.identity.scopeId !== identity.scopeId ||
 			current.identity.relativePath !== identity.relativePath

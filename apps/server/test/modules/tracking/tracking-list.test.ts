@@ -1454,3 +1454,21 @@ test.each([
 		}
 	},
 );
+
+test("shutdown drains a replaced credential's late import even after its successor completes", async () => {
+	const f = readerFixture();
+	const prior = Promise.withResolvers<TrackingListEntry[]>();
+	f.read.mockImplementationOnce(() => prior.promise);
+	const stale = f.reader.refresh("first").catch((error: unknown) => error);
+	await vi.waitFor(() => expect(f.read).toHaveBeenCalledTimes(1));
+	f.status.generation = "second";
+	await f.reader.refresh("second");
+	const closed = vi.fn();
+	const closing = f.reader.close().then(closed);
+	await new Promise((resolve) => setImmediate(resolve));
+	expect(closed).not.toHaveBeenCalled();
+	prior.resolve([item(2)]);
+	await Promise.all([closing, stale]);
+	expect(f.cache.get("anilist:7")?.entries).toEqual([item()]);
+	expect(closed).toHaveBeenCalledTimes(1);
+});

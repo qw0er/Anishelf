@@ -1,64 +1,64 @@
 import type { Logger } from "pino";
+import { createAniListSource } from "../../integrations/anilist/create.js";
+import { createBangumiSource } from "../../integrations/bangumi/create.js";
+import { createMappingAdapter } from "../../integrations/id-mapping/create.js";
+import type { AnimeCatalogApi } from "../../modules/catalog/public.js";
 import {
-	type ExternalWorkSource,
-	indexExternalSources,
-} from "../../modules/anime/create.js";
-import type { AnimeApi } from "../../modules/anime/public.js";
-import type { OfflineCandidates } from "../../modules/identity/public.js";
-import type {
-	MetadataModule,
-	MetadataRegistration,
-} from "../../modules/metadata/public.js";
+	createIdentityModule,
+	createOfflineCandidates,
+} from "../../modules/identity/create.js";
+import { createMetadataModule } from "../../modules/metadata/create.js";
 import type { SystemApi } from "../../modules/system/public.js";
 import {
 	createTrackingBindings,
 	createTrackingModule,
-	TrackingViewingCommands,
 } from "../../modules/tracking/create.js";
-import { registerTrackingHttp } from "../../modules/tracking/http.js";
-
-export async function createExternalWorks(options: {
-	sources: readonly ExternalWorkSource[];
-	createMetadata: (options: MetadataRegistration) => Promise<
-		MetadataModule & {
-			registerHttp(
-				app: import("../../transport/instance.js").HttpInstance,
-			): void;
-		}
-	>;
-	createMappings: (
-		bridgeProviders: readonly string[],
-		cacheReady?: boolean,
-	) => OfflineCandidates;
-	descriptions: import("../../modules/tracking/ports.js").TrackingDescriptions;
-	system: SystemApi;
-	database: import("../../modules/tracking/ports.js").TrackingPersistence;
-	logger: Logger;
-	cacheReady?: boolean;
-}) {
+import type { ApplicationDatabase } from "../bootstrap/database.js";
+import { createTrackingImport } from "../workflows/tracking-import.js";
+import { TrackingViewingCommands } from "../workflows/viewing-completion.js";
+import { indexExternalSources } from "./work-source-registry.js";
+export async function createExternalWorks(
+	options: {
+		system: SystemApi;
+		logger: Logger;
+		cacheReady?: boolean;
+		database: Pick<
+			ApplicationDatabase,
+			| "identity"
+			| "metadata"
+			| "tracking"
+			| "trackingLists"
+			| "trackingOperations"
+			| "trackingBindings"
+			| "localTracking"
+			| "idMappings"
+		>;
+	},
+	workers: AsyncDisposableStack,
+	resources: AsyncDisposableStack,
+) {
 	const { system, database, logger } = options;
-	const sources = options.sources;
-	let registry: ReturnType<typeof indexExternalSources>;
-	let tracking: Awaited<ReturnType<typeof createTrackingModule>>;
-	try {
-		registry = indexExternalSources(
-			sources,
-			system.snapshot.settings.defaultMetadataProvider,
-		);
-		tracking = await createTrackingModule({
-			dataDir: system.deployment.dataDir,
-			store: database.tracking,
-			listStore: database.trackingLists,
-			descriptions: options.descriptions,
-			operationStore: database.trackingOperations,
-			localStore: database.localTracking,
-			providers: registry.trackingProviders,
-			logger,
-		});
-	} catch (err) {
-		await Promise.all(sources.map((source) => source.close()));
-		throw err;
-	}
+	const sources = [createAniListSource, createBangumiSource].map((create) => {
+		const source = create(logger);
+		resources.defer(() => source.close());
+		return source;
+	});
+	const registry = indexExternalSources(
+		sources,
+		system.snapshot.settings.defaultMetadataProvider,
+	);
+	const tracking = await createTrackingModule({
+		dataDir: system.deployment.dataDir,
+		store: database.tracking,
+		listStore: database.trackingLists,
+		descriptions: createTrackingImport(database.metadata.summaries, logger),
+		operationStore: database.trackingOperations,
+		localStore: database.localTracking,
+		providers: registry.trackingProviders,
+		logger,
+	});
+
+	workers.defer(() => tracking.close());
 	const {
 		metadataSources,
 		metadataKeys,
@@ -82,10 +82,21 @@ export async function createExternalWorks(options: {
 	const trackingByKey = new Map(
 		trackingProviders.map((provider) => [provider.descriptor.key, provider]),
 	);
-	const idMapping = options.createMappings(bridgeProviders, options.cacheReady);
-	let metadata: Awaited<ReturnType<typeof options.createMetadata>> | undefined;
+
+	const adapter = createMappingAdapter({
+		store: database.idMappings,
+		logger,
+		cacheReady: options.cacheReady,
+	});
+	workers.defer(() => adapter.close());
+	const resolver = createOfflineCandidates(adapter, bridgeProviders);
+	const idMapping = { lookup: resolver.lookup.bind(resolver) };
+	let metadata: Awaited<ReturnType<typeof createMetadataModule>> | undefined;
 	try {
-		metadata = await options.createMetadata({
+		const module = await createMetadataModule({
+			store: database.metadata,
+			logger,
+			bindIdentity: createIdentityModule(database.identity, logger),
 			dataDir: system.deployment.dataDir,
 			artworkDir: system.deployment.artworkDir,
 			artworkDisabled: options.cacheReady === false,
@@ -99,6 +110,8 @@ export async function createExternalWorks(options: {
 			defaultSearchProvider,
 			offlineMappings: idMapping,
 		});
+		metadata = module;
+		resources.defer(() => module.close());
 	} catch (err) {
 		logger.warn(
 			{ event: "metadata.unavailable", err },
@@ -114,25 +127,12 @@ export async function createExternalWorks(options: {
 		targetMetadata: metadata?.targetMetadata,
 		logger,
 	});
-	let stopped: Promise<void> | undefined;
-	const quiesce = () => (stopped ??= tracking.close());
+
 	return {
-		quiesce,
-		registerTracking(
-			app: import("../../transport/instance.js").HttpInstance,
-			viewing?: import("../../modules/tracking/public.js").TrackingViewingApi,
-		) {
-			registerTrackingHttp(app, {
-				tracking,
-				trackingBindings: bindings,
-				viewing,
-			});
-		},
+		startMappings: adapter.start,
 		metadataKeys,
 		defaultSearchProvider,
-		createViewing: (
-			catalog: Pick<NonNullable<AnimeApi["catalog"]>, "fileReviews">,
-		) =>
+		createViewing: (catalog: Pick<AnimeCatalogApi, "fileReviews">) =>
 			new TrackingViewingCommands(
 				catalog,
 				tracking,
@@ -144,7 +144,13 @@ export async function createExternalWorks(options: {
 						? trackingByKey.get(providerKey)?.supportsMovie
 						: undefined;
 					return check
-						? check(mediaId, AbortSignal.timeout(30_000))
+						? check(
+								mediaId,
+								AbortSignal.any([
+									tracking.accountSignal(),
+									AbortSignal.timeout(30_000),
+								]),
+							)
 						: Promise.resolve(false);
 				},
 				bindings,
@@ -152,11 +158,5 @@ export async function createExternalWorks(options: {
 		metadata,
 		tracking,
 		bindings,
-		close: async () => {
-			await quiesce();
-			await idMapping.close();
-			await metadata?.close();
-			await Promise.all(sources.map((source) => source.close()));
-		},
 	};
 }

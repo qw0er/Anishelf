@@ -31,6 +31,7 @@ interface PlaybackSessionState {
 export class PlaybackApplication implements PlaybackApi {
 	private readonly sessions = new Map<string, PlaybackSessionState>();
 	private closed = false;
+	private started = false;
 	private readonly completionsWorker: PlaybackCompletions | undefined;
 	private readonly logger: Logger;
 	private readonly policy: DeepReadonly<PlaybackPolicy>;
@@ -223,6 +224,11 @@ export class PlaybackApplication implements PlaybackApi {
 				"Playback session released.",
 			);
 		}
+	}
+	start() {
+		if (this.started || this.closed) return;
+		this.started = true;
+		void this.completionsWorker?.flush();
 	}
 	async close(): Promise<void> {
 		this.closed = true;

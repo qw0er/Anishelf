@@ -42,13 +42,6 @@ export type BindIdentity = (
 	identities: ReferenceRegistry;
 	correspondence: WorkCorrespondenceService;
 };
-export type OfflineCandidates = {
-	lookup(
-		source: { provider: string; id: string },
-		targetProvider: string,
-	): import("./domain/mapping.js").OfflineMappingResult;
-	close(): Promise<void>;
-};
 export type {
 	MetadataTitle as IdentityTitle,
 	WorkReference,

@@ -5,8 +5,9 @@ import { MediaTools } from "@anishelf/media-tools";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../src/app/bootstrap/database.js";
-import { createWorkSources } from "../../src/app/composition/anime.js";
-import { createAnimeModule } from "../../src/modules/anime/create.js";
+import { createWorkRuntime } from "../../src/app/composition/anime.js";
+import { IdMappingSyncService } from "../../src/integrations/id-mapping/application/sync.js";
+import { AnimeCatalogApplication } from "../../src/modules/catalog/application/catalog.js";
 import { createMediaModule } from "../../src/modules/media/create.js";
 import { mediaProcessingPolicy } from "../../src/modules/media/preparation/execution/policy.js";
 import { createPlaybackModule } from "../../src/modules/playback/create.js";
@@ -14,6 +15,7 @@ import { createResourcesModule } from "../../src/modules/resources/create.js";
 import { libraryPolicy } from "../../src/modules/resources/library/policy.js";
 import { resourceRootId } from "../../src/modules/resources/resource-access/domain/identity.js";
 import { createSystemModule } from "../../src/modules/system/create.js";
+import { TrackingModule } from "../../src/modules/tracking/application/tracking.js";
 
 test("large modules expose capability objects and quiesce without destroying shared sources", async () => {
 	const directory = await mkdtemp(join(tmpdir(), "anishelf-module-runtime-"));
@@ -68,8 +70,7 @@ test("large modules expose capability objects and quiesce without destroying sha
 		database,
 		logger,
 	});
-	const anime = await createAnimeModule({
-		...createWorkSources(logger, database),
+	const works = await createWorkRuntime({
 		system: system.api,
 		resources: resources.api,
 		database,
@@ -81,24 +82,26 @@ test("large modules expose capability objects and quiesce without destroying sha
 		expect(system.api.snapshot).not.toHaveProperty("policy");
 		expect(Object.getPrototypeOf(resources.api.sources)).toBe(Object.prototype);
 		expect(resources.api.sources).not.toHaveProperty("invalidateRoot");
-		expect(anime.api.catalog).toBeDefined();
-		expect(anime.api.catalog).not.toHaveProperty("publish");
-		expect(anime.api.catalog).not.toHaveProperty("close");
+		expect(works.fileReviews).toBeDefined();
+		expect(works).not.toHaveProperty("api");
+		const subscribe = vi.spyOn(resources.api, "onSnapshotChanged");
+		works.start();
+		works.start();
+		expect(subscribe).toHaveBeenCalledTimes(1);
+		subscribe.mockRestore();
 		// Public capabilities remain usable when passed directly to another owner.
 		const { getStatus } = resources.api;
 		const { getScope, assertAccessRevision } = resources.api.sources;
 		const { history } = playback.api;
-		const { reviews } = anime.api.catalog as NonNullable<
-			typeof anime.api.catalog
-		>;
+		const { fileReviews } = works;
 		await getStatus();
 		assertAccessRevision(resources.api.sources.accessRevision);
 		expect((await getScope()).ids).toEqual([
 			resourceRootId(await realpath(root)),
 		]);
 		expect((await history()).items).toEqual([]);
-		expect((await reviews()).items).toEqual([]);
-		await anime.quiesce();
+		expect(await fileReviews?.([])).toEqual([]);
+		await works.quiesce();
 		await Promise.all([media.quiesce(), media.quiesce()]);
 		await resources.quiesce();
 		expect((await resources.api.sources.getScope()).ids).toEqual([
@@ -106,7 +109,7 @@ test("large modules expose capability objects and quiesce without destroying sha
 		]);
 	} finally {
 		playback.close();
-		await anime.close();
+		await Promise.all([works.close(), works.close()]);
 		await Promise.all([media.close(), media.close()]);
 		await resources.close();
 		database.close();
@@ -122,14 +125,14 @@ test("app waits for producers and releases every owner even if one shutdown fail
 		release = resolve;
 	});
 	const stopping = closeModules({
-		anime: {
+		works: {
 			quiesce: async () => {
 				events.push("recognition stopping");
 				await pending;
 				events.push("recognition stopped");
 			},
 			close: async () => {
-				events.push("anime closed");
+				events.push("works closed");
 			},
 		},
 		media: {
@@ -168,4 +171,40 @@ test("app waits for producers and releases every owner even if one shutdown fail
 		events.indexOf("scans stopped"),
 	);
 	expect(events.at(-1)).toBe("database closed");
+});
+
+test("failed work assembly unwinds tracking, mapping and catalog before activation", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "anishelf-assembly-"));
+	const logger = pino({ enabled: false });
+	const system = await createSystemModule({ ANISHELF_DATA_DIR: directory });
+	const database = ApplicationDatabase.openMemory();
+	const resources = await createResourcesModule({ system: system.api, logger });
+	const tracking = vi.spyOn(TrackingModule.prototype, "close");
+	const mapping = vi.spyOn(IdMappingSyncService.prototype, "close");
+	const start = vi.spyOn(IdMappingSyncService.prototype, "start");
+	const catalog = vi.spyOn(AnimeCatalogApplication.prototype, "close");
+	try {
+		await expect(
+			createWorkRuntime({
+				system: system.api,
+				logger,
+				database,
+				resources: {
+					...resources.api,
+					onResourcesDeleted() {
+						throw new Error("subscription failed");
+					},
+				},
+			}),
+		).rejects.toThrow("subscription failed");
+		expect(start).not.toHaveBeenCalled();
+		expect(tracking).toHaveBeenCalledTimes(1);
+		expect(mapping).toHaveBeenCalledTimes(1);
+		expect(catalog).toHaveBeenCalledTimes(1);
+	} finally {
+		vi.restoreAllMocks();
+		await resources.close();
+		database.close();
+		await rm(directory, { recursive: true, force: true });
+	}
 });

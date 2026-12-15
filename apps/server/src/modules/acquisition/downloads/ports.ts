@@ -1,3 +1,10 @@
+import type {
+	AcceptedAcquisitionTarget,
+	AcquisitionCommitGuard,
+	AcquisitionProvenance,
+	AcquisitionReview,
+} from "../../catalog/public.js";
+import type { SourceIdentity } from "../../resources/public.js";
 import type { DownloadContent } from "../sources/public.js";
 import type {
 	TorrentClient,
@@ -139,4 +146,26 @@ export interface CompletedDownload {
 		isCurrent(): boolean;
 	};
 	verify(): Promise<boolean>;
+}
+
+export interface DownloadIngestion {
+	captureTarget?(
+		key: string,
+		episode: number,
+		signal: AbortSignal,
+	): Promise<AcceptedAcquisitionTarget>;
+	retainTarget?(target: AcceptedAcquisitionTarget, intentId: string): void;
+	releaseTarget?(target: AcceptedAcquisitionTarget, intentId: string): void;
+	reviewAcquisition?(
+		identity: SourceIdentity,
+		target: AcceptedAcquisitionTarget,
+	): Promise<AcquisitionReview | null>;
+	ingest(
+		key: string,
+		episode: number,
+		identity: SourceIdentity,
+		signal: AbortSignal,
+		provenance?: AcquisitionProvenance,
+		guard?: AcquisitionCommitGuard,
+	): Promise<"available" | "review">;
 }
