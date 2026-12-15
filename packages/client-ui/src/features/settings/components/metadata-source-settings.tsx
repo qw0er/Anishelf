@@ -29,6 +29,7 @@ export function MetadataSourceSettings() {
 				predicate: (query) =>
 					[
 						"anime-library",
+						"anime-schedule",
 						"anime-detail",
 						"catalog",
 						"metadata-search",

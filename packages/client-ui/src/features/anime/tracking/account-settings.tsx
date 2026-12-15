@@ -37,7 +37,10 @@ import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
 
-import { animeLibraryQueryKey } from "../shared/query-keys.js";
+import {
+	animeLibraryQueryKey,
+	animeScheduleQueryKey,
+} from "../shared/query-keys.js";
 import { clearTrackingOperationNotices } from "./operations.js";
 import { accountQuery, selectTrackingBackend } from "./queries.js";
 
@@ -135,9 +138,11 @@ export function TrackingAccountSettings() {
 				);
 			} else result = await request("/api/tracking/account/check", "POST");
 			await client.cancelQueries({ queryKey: ["tracking"] });
+			await client.cancelQueries({ queryKey: animeScheduleQueryKey });
 			await client.cancelQueries({ queryKey: animeLibraryQueryKey });
 			await client.cancelQueries({ queryKey: ["anime-status"] });
 			client.removeQueries({ queryKey: ["anime-status"] });
+			client.removeQueries({ queryKey: animeScheduleQueryKey });
 			client.removeQueries({ queryKey: animeLibraryQueryKey });
 			client.removeQueries({
 				queryKey: ["tracking"],

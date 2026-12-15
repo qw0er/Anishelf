@@ -43,7 +43,11 @@ export interface AiringRanges {
 		failed: boolean;
 		fetchedAt?: number;
 	};
-	requestRefresh(request: AiringRequest, signal: AbortSignal): Promise<void>;
+	requestRefresh(
+		request: AiringRequest,
+		signal: AbortSignal,
+		force?: boolean,
+	): Promise<void>;
 }
 
 /** Reconcile a caller's hint without writing private data into the range cache. */

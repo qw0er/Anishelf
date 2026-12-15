@@ -121,6 +121,8 @@ test("new business roots reject embedded provider decisions", async () => {
 		"modules/catalog/domain",
 		"modules/identification/domain",
 		"queries/schedule",
+		"queries/library",
+		"queries/work-detail",
 		"app/workflows",
 	]) {
 		await assert.rejects(
@@ -217,10 +219,7 @@ test("Metadata owns its range reader independently of Library and Tracking", asy
 		"metadata-domain-is-independent",
 	])
 		assert.ok(rules.includes(name), name);
-	for (const path of [
-		"external-works/metadata/public.ts",
-		"anime-library/application/schedule.ts",
-	])
+	for (const path of ["external-works/metadata/public.ts"])
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
 			/retired-metadata-path/,
@@ -270,5 +269,13 @@ test("Catalog and Identification reject storage shortcuts and retired paths", as
 		await assert.rejects(
 			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
 			/retired-catalog-identification-path/,
+		);
+});
+
+test("retired query paths stay closed", async () => {
+	for (const path of ["anime-library/application/library.ts", "queries.ts"])
+		await assert.rejects(
+			scan({ [`apps/server/src/modules/anime/${path}`]: "export {};" }),
+			/retired-query-path/,
 		);
 });

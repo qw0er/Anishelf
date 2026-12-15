@@ -6,6 +6,14 @@ import { trackingBindings } from "./schema.js";
 export class TrackingBindingRepository implements TrackingBindingStore {
 	constructor(private readonly store: Store) {}
 
+	forProvider(provider: string) {
+		const rows = this.store
+			.select()
+			.from(trackingBindings)
+			.where(eq(trackingBindings.targetProvider, provider))
+			.all();
+		return new Map(rows.map((row) => [row.sourceKey, row]));
+	}
 	get(sourceKey: string, targetProvider: string): TrackingBindingRecord | null {
 		const row = this.store
 			.select()

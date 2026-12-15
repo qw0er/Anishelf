@@ -1,7 +1,7 @@
 import pino from "pino";
 import { expect, test, vi } from "vitest";
-import { AnimeLibraryQueries } from "../../../src/modules/anime/anime-library/application/library.js";
-import { AnimeQueries } from "../../../src/modules/anime/queries.js";
+import { AnimeLibraryQueries } from "../../../src/queries/library/application/library.js";
+import { AnimeQueries } from "../../../src/queries/work-detail/description.js";
 import { DomainError } from "../../../src/shared/errors.js";
 
 function queries(error: Error) {

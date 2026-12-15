@@ -534,7 +534,7 @@ snapshot, artwork, title and airing lifecycles. Metadata and Tracking consume
 scoped Identity capabilities and have no direct imports of one another.
 Composition supplies shared clients through provider ports.
 
-The Library query selects active keys and supplies the account generation,
+The [Schedule query](../../apps/server/src/queries/schedule/query.ts) selects active keys and supplies the account generation,
 window and cancellation signal. Metadata coalesces range refreshes and
 publishes each source atomically. Cached reads never start a batch. Successful
 ranges stay fresh for 15 minutes. Failed refreshes preserve the last complete
@@ -543,7 +543,7 @@ detail pages have independent cache entries.
 
 ### Local work detail query naming
 
-App's [detail adapter](../../apps/server/src/app/anime-detail.ts) exposes descriptive work
+The [Work Detail adapter](../../apps/server/src/queries/work-detail/http.ts) exposes descriptive work
 details separately from `/api/anime/status/:key`, which combines cached Tracking,
 subscription summaries and download counts. Status reads do not load metadata or
 download task pages. Activity and candidate diagnostics load when opened. Local IDs become authoritative
@@ -556,7 +556,7 @@ The Library can read confirmed Catalog works while account lookup is pending or
 unavailable, or when the user has disconnected Tracking. This read skips the
 Tracking list and viewing filters. An account-scoped read adds viewing state and
 the selected list entries. Descriptive detail reads use Catalog and Metadata
-directly. Account changes clear status and Library queries and retain cached
+directly. Account changes clear status, Schedule and Library queries and retain cached
 work descriptions. Ordinary page refresh preserves playback sessions and
 versioned compatibility caches.
 

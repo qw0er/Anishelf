@@ -149,7 +149,7 @@ module.exports = {
 			severity: "error",
 			from: { path: "^apps/server/src/queries/([^/]+)/" },
 			to: {
-				path: "^apps/server/src/(?:queries/(?!$1/)|modules/.+/(?:infrastructure|application)/|app/)",
+				path: "^apps/server/src/(?:queries/(?!$1/|presentation\\.ts$)|modules/.+/(?:infrastructure|application)/|app/)",
 			},
 		},
 		{
@@ -251,7 +251,7 @@ module.exports = {
 			name: "anime-applications-use-ports",
 			severity: "error",
 			from: {
-				path: "^apps/server/src/modules/anime/anime-library/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
+				path: "^apps/server/src/queries/library/(?:application/|domain/|ports\\.ts$|public\\.ts$)",
 			},
 			to: {
 				path: "^apps/server/src/modules/anime/(?:external-works/)?(?:[^/]+/infrastructure/|(?:anilist|bangumi)/)",
@@ -599,10 +599,10 @@ module.exports = {
 			name: "web-anime-feature-entry-points",
 			severity: "error",
 			from: {
-				path: "^packages/client-ui/src/features/anime/(catalog|metadata|review|library|tracking)/",
+				path: "^packages/client-ui/src/features/anime/(catalog|metadata|review|library|schedule|tracking)/",
 			},
 			to: {
-				path: "^packages/client-ui/src/features/anime/(?!$1/)(catalog|metadata|review|library|tracking)/",
+				path: "^packages/client-ui/src/features/anime/(?!$1/)(catalog|metadata|review|library|schedule|tracking)/",
 				pathNot: "public\\.ts$",
 			},
 		},
@@ -617,7 +617,7 @@ module.exports = {
 			severity: "error",
 			from: { path: "^packages/client-ui/src/features/anime/metadata/" },
 			to: {
-				path: "^packages/client-ui/src/features/anime/(catalog|review|library|tracking)/",
+				path: "^packages/client-ui/src/features/anime/(catalog|review|library|schedule|tracking)/",
 			},
 		},
 		{

@@ -145,6 +145,10 @@ export interface TrackingBindingInspection {
 }
 
 export interface TrackingBindingsApi {
+	resolveMany(
+		keys: readonly string[],
+		targetProvider: string,
+	): ReadonlyMap<string, TrackingBindingSummary>;
 	resolveSync(
 		sourceKey: string,
 		targetProvider?: string,

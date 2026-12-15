@@ -11,7 +11,7 @@ import { createResourcesModule } from "../../modules/resources/create.js";
 import { createAuthenticationModule } from "../../modules/system/create.js";
 import { registerSystemHttp } from "../../modules/system/http.js";
 import type { SystemApi } from "../../modules/system/public.js";
-import { registerAnimeDetailRoutes } from "../anime-detail.js";
+import { registerAnimeDetailRoutes } from "../../queries/work-detail/http.js";
 import { createAcquisitionModule } from "../composition/acquisition.js";
 import { createWorkSources } from "../composition/anime.js";
 import { closeModules } from "../lifecycle.js";

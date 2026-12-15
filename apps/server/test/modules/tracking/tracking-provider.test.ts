@@ -9,7 +9,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../src/app/bootstrap/database.js";
 import { createHttpApp } from "../../../src/app/bootstrap/http.js";
 import { createTrackingImport } from "../../../src/app/workflows/tracking-import.js";
-import { AnimeLibraryQueries } from "../../../src/modules/anime/anime-library/application/library.js";
 import type { ReviewItem } from "../../../src/modules/catalog/public.js";
 import { TrackingViewingCommands } from "../../../src/modules/tracking/application/viewing.js";
 import { createTrackingModule } from "../../../src/modules/tracking/create.js";
@@ -23,6 +22,7 @@ import type {
 	TrackingListProvider,
 	TrackingUpdateProvider,
 } from "../../../src/modules/tracking/ports.js";
+import { AnimeLibraryQueries } from "../../../src/queries/library/application/library.js";
 import {
 	externalId,
 	externalIdParts,

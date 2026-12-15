@@ -9,6 +9,7 @@ import type { Logger } from "pino";
 import { DomainError } from "../../../shared/errors.js";
 import type { TrackingStatus } from "../domain/model.js";
 import type {
+	TrackingBindingRecord,
 	TrackingBindingStore,
 	TrackingCorrespondencePort,
 	TrackingOfflineCandidatePort,
@@ -96,8 +97,30 @@ export class TrackingBindingService implements TrackingBindingsApi {
 		sourceKey: string,
 		targetProvider?: string,
 	): TrackingBindingSummary {
-		const sourceRef = parseSourceReference(sourceKey);
 		const provider = this.bindingProvider(targetProvider);
+		return this.project(sourceKey, provider, () =>
+			this.options.store.get(sourceKey, provider),
+		);
+	}
+	resolveMany(keys: readonly string[], targetProvider: string) {
+		const provider = this.bindingProvider(targetProvider);
+		let manual: ReadonlyMap<string, TrackingBindingRecord> | undefined;
+		return new Map(
+			keys.map((key) => [
+				key,
+				this.project(key, provider, () => {
+					manual ??= this.options.store.forProvider(provider);
+					return manual.get(key) ?? null;
+				}),
+			]),
+		);
+	}
+	private project(
+		sourceKey: string,
+		provider: string,
+		readManual: () => TrackingBindingRecord | null,
+	): TrackingBindingSummary {
+		const sourceRef = parseSourceReference(sourceKey);
 		if (sourceRef.provider === provider) {
 			return {
 				mode: "same-provider",
@@ -109,7 +132,7 @@ export class TrackingBindingService implements TrackingBindingsApi {
 			};
 		}
 
-		const manual = this.options.store.get(sourceKey, provider);
+		const manual = readManual();
 		if (manual) {
 			return {
 				mode: "manual",

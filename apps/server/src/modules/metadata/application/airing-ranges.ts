@@ -111,7 +111,11 @@ export class MetadataAiringRanges implements AiringRanges {
 			...(fetchedAt !== undefined ? { fetchedAt } : {}),
 		};
 	}
-	async requestRefresh(request: AiringRequest, signal: AbortSignal) {
+	async requestRefresh(
+		request: AiringRequest,
+		signal: AbortSignal,
+		force = false,
+	) {
 		if (signal.aborted || this.lifetime.signal.aborted) return;
 		const now = Date.now();
 		const tasks: Promise<void>[] = [];
@@ -124,7 +128,7 @@ export class MetadataAiringRanges implements AiringRanges {
 				tasks.push(entry.pending);
 				continue;
 			}
-			if (entry && fresh(entry, request, now)) {
+			if (!force && entry && fresh(entry, request, now)) {
 				this.logger?.debug(
 					{
 						event: "metadata.airing_range_hit",

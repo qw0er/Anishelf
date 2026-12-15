@@ -1,9 +1,11 @@
 import { IdentificationStatusSchema } from "@anishelf/contracts/schemas/anime-catalog";
+import { registerAnimeLibraryRoutes } from "../../queries/library/http/library.js";
+import type { AnimeLibraryApi } from "../../queries/library/public.js";
+import { registerScheduleRoutes } from "../../queries/schedule/http.js";
+import type { ScheduleQueries } from "../../queries/schedule/query.js";
 import type { HttpInstance } from "../../transport/instance.js";
 import type { AnimeCatalogApi } from "../catalog/public.js";
 import type { MetadataModule } from "../metadata/public.js";
-import { registerAnimeLibraryRoutes } from "./anime-library/http/library.js";
-import type { AnimeLibraryApi } from "./anime-library/public.js";
 
 interface CatalogIdentification {
 	reidentify(fileId: string): Promise<void>;
@@ -14,6 +16,7 @@ export function registerAnimeHttp(
 	app: HttpInstance,
 	owners: {
 		library: AnimeLibraryApi;
+		schedule: ScheduleQueries;
 		identification?: CatalogIdentification;
 		registerCatalogRoutes(
 			app: HttpInstance,
@@ -38,6 +41,7 @@ export function registerAnimeHttp(
 			},
 		);
 	const metadata = owners.metadata;
+	registerScheduleRoutes(app, owners.schedule);
 	registerAnimeLibraryRoutes(app, owners.library, metadata);
 	metadata?.registerHttp(app);
 	if (owners.catalog)

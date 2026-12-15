@@ -2,6 +2,7 @@ export * from "./acquisition.ts";
 export * from "./anime-catalog.ts";
 export * from "./anime-detail.ts";
 export * from "./anime-library.ts";
+export * from "./anime-schedule.ts";
 export * from "./authentication.ts";
 export * from "./common.ts";
 export * from "./library.ts";

@@ -7,18 +7,21 @@ import { MetadataReferenceParamsSchema } from "@anishelf/contracts/schemas/metad
 
 import type { Logger } from "pino";
 import { Type } from "typebox";
-import type { AcquisitionApi } from "../modules/acquisition/public.js";
-import { type AnimeApi, readTrackingEntry } from "../modules/anime/public.js";
-import { DomainError } from "../shared/errors.js";
-import { sendRevalidatedJson } from "../transport/cache.js";
-import type { HttpInstance } from "../transport/instance.js";
+import type { AcquisitionApi } from "../../modules/acquisition/public.js";
+import {
+	type AnimeApi,
+	readTrackingEntry,
+} from "../../modules/anime/public.js";
+import { DomainError } from "../../shared/errors.js";
+import { sendRevalidatedJson } from "../../transport/cache.js";
+import type { HttpInstance } from "../../transport/instance.js";
 
 /** The application is the only read owner that combines Anime and Acquisition. */
 export function registerAnimeDetailRoutes(
 	app: HttpInstance,
 	anime: Pick<AnimeApi, "queries"> & {
 		tracking: Omit<
-			import("../modules/tracking/public.js").TrackingListsApi,
+			import("../../modules/tracking/public.js").TrackingListsApi,
 			"refreshList"
 		>;
 		trackingBindings?: NonNullable<AnimeApi["trackingBindings"]> | undefined;

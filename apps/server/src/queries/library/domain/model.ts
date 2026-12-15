@@ -2,17 +2,14 @@ import type {
 	CatalogQuery,
 	LocalWork,
 	WorkCard,
-} from "../../../catalog/public.js";
+} from "../../../modules/catalog/public.js";
 import type {
 	TrackingListSnapshot,
 	ViewingStatus,
-} from "../../../tracking/public.js";
+} from "../../../modules/tracking/public.js";
 export interface AnimeLibraryQuery extends Omit<CatalogQuery, "sort"> {
 	sort?: "title" | "recent" | "updated" | "unwatched";
 	scope?: "local" | "all";
-	schedule?: "true";
-	scheduleStart?: string;
-	scheduleEnd?: string;
 	includeTracking?: boolean;
 	viewingStatus?: ViewingStatus | "untracked";
 }
@@ -32,13 +29,6 @@ export interface LibraryResumeTarget {
 	positionMs: number;
 }
 export interface LibraryCard {
-	broadcasts?: {
-		episode: number;
-		airingAt: number;
-		fetchedAt: number;
-		nextPlayback: LibraryPlaybackTarget | null;
-	}[];
-	airing?: { episode: number; airingAt: number; fetchedAt: number };
 	viewingAvailability: "unknown" | "unsupported" | "tracked" | "untracked";
 	availableUnwatchedEpisodes?: number | null;
 	nextPlayback: LibraryPlaybackTarget | null;
@@ -66,10 +56,6 @@ export interface LibraryCard {
 	} | null;
 }
 export interface LibraryResult {
-	scheduleSupported?: boolean;
-	scheduleRefreshing?: boolean;
-	scheduleFailed?: boolean;
-	scheduleFetchedAt?: number;
 	titlesRefreshing?: boolean;
 	items: LibraryCard[];
 	page: number;

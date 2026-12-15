@@ -153,6 +153,18 @@ describe("TrackingBindingService", () => {
 			targetTitle: "Title 99999",
 			episodeOffset: 24,
 		});
+		expect(
+			service
+				.resolveMany(
+					["bangumi:anime:400602", "anilist:anime:154587"],
+					"anilist",
+				)
+				.get("bangumi:anime:400602"),
+		).toMatchObject({
+			mode: "manual",
+			episodeOffset: 24,
+			targetMediaId: "anilist:anime:99999",
+		});
 		expect(saved.recommendations).toHaveLength(1);
 		expect(saved.recommendations[0]?.mediaId).toBe("anilist:anime:154587");
 

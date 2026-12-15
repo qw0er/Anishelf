@@ -183,6 +183,7 @@ export type TrackingPreviewResponse = Static<
 	typeof schemas.TrackingPreviewSchema
 >;
 
+export type AnimeScheduleResponse = Static<typeof schemas.AnimeScheduleSchema>;
 export type AnimeLibraryResponse = Static<typeof schemas.AnimeLibrarySchema>;
 export type TrackingListResponse = Static<typeof schemas.TrackingListSchema>;
 export type TrackingEntryResponse = Static<typeof schemas.TrackingEntrySchema>;

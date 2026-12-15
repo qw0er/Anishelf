@@ -2,12 +2,12 @@ import { workKey } from "@anishelf/contracts/references";
 import { cloudTrackingCapabilities } from "@anishelf/contracts/tracking";
 import pino from "pino";
 import { expect, test, vi } from "vitest";
-import { registerAnimeDetailRoutes } from "../../src/app/anime-detail.js";
 import { createHttpApp } from "../../src/app/bootstrap/http.js";
-import { AnimeLibraryQueries } from "../../src/modules/anime/anime-library/application/library.js";
-import { AnimeQueries } from "../../src/modules/anime/queries.js";
 import { MetadataError } from "../../src/modules/metadata/public.js";
 import type { TrackingListSnapshot } from "../../src/modules/tracking/public.js";
+import { AnimeLibraryQueries } from "../../src/queries/library/application/library.js";
+import { AnimeQueries } from "../../src/queries/work-detail/description.js";
+import { registerAnimeDetailRoutes } from "../../src/queries/work-detail/http.js";
 import { DomainError } from "../../src/shared/errors.js";
 import {
 	fixture as catalogFixture,

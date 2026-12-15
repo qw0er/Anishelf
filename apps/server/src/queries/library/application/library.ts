@@ -4,32 +4,30 @@ import {
 	sourceEpisodeProgress,
 } from "@anishelf/contracts/tracking";
 import type { Logger } from "pino";
-import { DomainError } from "../../../../shared/errors.js";
 import type {
 	AnimeCatalogApi,
-	EpisodePlaybackTarget,
 	WorkCard,
-} from "../../../catalog/public.js";
+} from "../../../modules/catalog/public.js";
+import { isLocalCatalogUnavailable } from "../../../modules/catalog/public.js";
+import type { IdentityReader } from "../../../modules/identity/public.js";
 import {
-	exactEpisodeTarget,
-	isLocalCatalogUnavailable,
-} from "../../../catalog/public.js";
-import type { IdentityReader } from "../../../identity/public.js";
-import {
-	type AiringRanges,
 	type MetadataLibraryTitlesApi,
 	type MetadataTitle,
-	resolveBroadcasts,
 	type TitleDisplayPreference,
 	workTitle,
-} from "../../../metadata/public.js";
-import type { PlaybackResumeTarget } from "../../../playback/public.js";
+} from "../../../modules/metadata/public.js";
+import type { PlaybackResumeTarget } from "../../../modules/playback/public.js";
 import type {
 	TrackingBindingsApi,
 	TrackingListEntry,
 	TrackingListsApi,
-} from "../../../tracking/public.js";
-import { bindingProvider, isActiveViewing } from "../../../tracking/public.js";
+} from "../../../modules/tracking/public.js";
+import {
+	bindingProvider,
+	isActiveViewing,
+} from "../../../modules/tracking/public.js";
+import { DomainError } from "../../../shared/errors.js";
+import { nextPlayback } from "../../presentation.js";
 import type {
 	AnimeLibraryQuery,
 	LibraryCard,
@@ -49,8 +47,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				source: AnimeCatalogApi["source"];
 			};
 			lists: TrackingListsApi;
-			airing?: AiringRanges;
-			scopeSignal?: () => AbortSignal;
 			bindings?: Pick<TrackingBindingsApi, "resolveSync" | "warm">;
 			logger: Logger;
 			identities?: IdentityReader;
@@ -62,34 +58,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 		query: AnimeLibraryQuery = {},
 		generation?: string,
 	): Promise<LibraryResult> {
-		function broadcast(
-			entry: TrackingListEntry | undefined,
-			offset = 0,
-			total?: number | null,
-		) {
-			if (!query.schedule || !entry) return {};
-			const next = entry.nextAiringEpisode;
-			const fetchedAt = entry.airingFetchedAt ?? tracking?.fetchedAt;
-			const { broadcasts, airing } = resolveBroadcasts(
-				schedule?.rows.get(entry.mediaId),
-				schedule?.coverage.get(workReference(entry.mediaId).provider)
-					?.fetchedAt,
-				next && fetchedAt != null ? { ...next, fetchedAt } : undefined,
-				{ start, end },
-			);
-			if (broadcasts)
-				return {
-					broadcasts: broadcasts.flatMap((row) => {
-						const episode = row.episode - offset;
-						if (episode < 1 || (total && episode > total)) return [];
-						return [{ ...row, episode, nextPlayback: null }];
-					}),
-				};
-			if (!airing) return {};
-			const episode = airing.episode - offset;
-			if (episode < 1 || (total && episode > total)) return {};
-			return { airing: { ...airing, episode } };
-		}
 		const page = query.page ?? 1;
 		const perPage = query.perPage ?? 24;
 		if (
@@ -110,48 +78,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			if (page === 1)
 				status.refreshing = this.options.lists.requestRefreshIfStale(snapshot);
 			tracking = status;
-		}
-		const reader = this.options.airing;
-		const start = Number(query.scheduleStart);
-		const end = Number(query.scheduleEnd);
-		const windowed =
-			query.schedule &&
-			(query.scheduleStart !== undefined || query.scheduleEnd !== undefined);
-		const hour = 3600000;
-		if (
-			windowed &&
-			(!Number.isSafeInteger(start) ||
-				!Number.isSafeInteger(end) ||
-				Math.abs(Date.now() - start) > 27 * hour ||
-				start % 60000 !== 0 ||
-				end % 60000 !== 0 ||
-				Math.abs(end - start - 14 * 24 * hour) > 3 * hour)
-		)
-			throw new DomainError("INVALID_REQUEST", "Invalid schedule window.");
-		let schedule: ReturnType<AiringRanges["readMany"]> | undefined;
-		if (windowed && tracking?.accountId && reader) {
-			const request = {
-				keys: entries
-					.filter((entry) => isActiveViewing(entry.status))
-					.map((entry) => entry.mediaId),
-				scope: JSON.stringify([tracking.accountId, tracking.generation]),
-				revision: tracking.provider.capabilities.supportsRefresh
-					? tracking.fetchedAt
-					: (tracking.refreshRevision ?? null),
-				start,
-				end,
-			};
-			if (
-				page === 1 &&
-				tracking.state === "connected" &&
-				!tracking.refreshing
-			) {
-				void reader.requestRefresh(
-					request,
-					this.options.scopeSignal?.() ?? new AbortController().signal,
-				);
-			}
-			schedule = reader.readMany(request);
 		}
 		const index = await this.localIndex();
 		if (tracking) this.options.lists.assertCurrent(tracking.generation);
@@ -198,7 +124,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			]);
 			addedAt.set(work.id, work.createdAt);
 			cards.set(key, {
-				...broadcast(viewing, binding?.episodeOffset, work.episodeCount),
 				id: work.id,
 				localWorkId: work.id,
 				reference,
@@ -233,11 +158,7 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				),
 			});
 		}
-		if (
-			!query.schedule &&
-			unmappedCrossProviderKeys.length > 0 &&
-			tracking?.accountId
-		) {
+		if (unmappedCrossProviderKeys.length > 0 && tracking?.accountId) {
 			this.options.bindings?.warm(
 				unmappedCrossProviderKeys,
 				tracking.provider.key,
@@ -260,7 +181,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 				searchEvidence.set(key, entry.titles);
 				addedAt.set(entry.mediaId, entry.updatedAt ?? tracking.fetchedAt ?? 0);
 				cards.set(key, {
-					...broadcast(entry),
 					id: entry.mediaId,
 					localWorkId: null,
 					reference: workReference(entry.mediaId),
@@ -370,17 +290,14 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			if (resume?.workId === card.id) item.resumePlayback = resume.target;
 			return item;
 		});
-		const titlesRefreshing = query.schedule
-			? undefined
-			: this.options.titles?.request(
-					items.map((card) => card.reference),
-					preference,
-				);
+		const titlesRefreshing = this.options.titles?.request(
+			items.map((card) => card.reference),
+			preference,
+		);
 		if (tracking) this.options.lists.assertCurrent(tracking.generation);
 		this.options.logger.trace(
 			{
 				event: "anime.library_read",
-				schedule: Boolean(query.schedule),
 				titlesRefreshing: titlesRefreshing ?? false,
 				titleDisplayPreference: preference,
 				viewingStatus: viewingStatus ?? null,
@@ -401,27 +318,6 @@ export class AnimeLibraryQueries implements AnimeLibraryApi {
 			"Anime library projection read.",
 		);
 		return {
-			...(windowed && tracking && reader
-				? {
-						scheduleSupported: tracking.provider.capabilities.supportsRefresh
-							? reader.supports(tracking.provider.key)
-							: Boolean(
-									schedule &&
-										[...schedule.coverage.values()].some(
-											(item) => item.state !== "unsupported",
-										),
-								),
-					}
-				: {}),
-			...(schedule
-				? {
-						scheduleRefreshing: schedule.refreshing,
-						scheduleFailed: schedule.failed,
-						...(schedule.fetchedAt
-							? { scheduleFetchedAt: schedule.fetchedAt }
-							: {}),
-					}
-				: {}),
 			...(titlesRefreshing === undefined ? {} : { titlesRefreshing }),
 			items,
 			page,
@@ -526,41 +422,12 @@ function localCard(card: LibraryCard, work: WorkCard | undefined): LibraryCard {
 			: targets.filter((target) => Number(target.number) > progress);
 	return {
 		...card,
-		...(card.broadcasts
-			? {
-					broadcasts: card.broadcasts.map((row) => ({
-						...row,
-						nextPlayback: nextPlayback(
-							exactEpisodeTarget(targets, row.episode),
-						),
-					})),
-				}
-			: {}),
 		availableEpisodes: work.availableEpisodes,
 		availableUnwatchedEpisodes: progress === null ? null : unwatched.length,
 		availableRegularEpisodes: work.availableRegularEpisodes,
 		hasCover: work.hasCover,
 		coverVersion: work.coverVersion,
 		metadataStale: work.metadataStale,
-		nextPlayback: nextPlayback(
-			card.airing
-				? exactEpisodeTarget(targets, card.airing.episode)
-				: unwatched[0],
-		),
-	};
-}
-function nextPlayback(
-	target: EpisodePlaybackTarget | undefined,
-): LibraryCard["nextPlayback"] {
-	if (!target) return null;
-	const versions = target.versions;
-	if (versions.length === 0) return null;
-	const only = versions.length === 1 ? versions[0] : undefined;
-	return {
-		episodeId: target.episodeId,
-		episodeNumber: target.number,
-		versionCount: versions.length,
-		fileId: only?.fileId ?? null,
-		sourceVersion: only?.sourceVersion ?? null,
+		nextPlayback: nextPlayback(unwatched[0]),
 	};
 }

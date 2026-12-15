@@ -9,9 +9,6 @@ import { createTrackingImport } from "../../../src/app/workflows/tracking-import
 import { AniListListProvider } from "../../../src/integrations/anilist/list-provider.js";
 import { aniListTracking } from "../../../src/integrations/anilist/provider-mapping.js";
 import { AniListError } from "../../../src/integrations/anilist/public.js";
-import { AnimeLibraryQueries } from "../../../src/modules/anime/anime-library/application/library.js";
-import type { LocalIndex } from "../../../src/modules/anime/anime-library/domain/model.js";
-import { registerAnimeLibraryRoutes } from "../../../src/modules/anime/anime-library/http/library.js";
 import type { AnimeCatalogApi } from "../../../src/modules/catalog/public.js";
 import { MetadataAiringRanges } from "../../../src/modules/metadata/application/airing-ranges.js";
 import { TrackingListReader } from "../../../src/modules/tracking/application/list-cache.js";
@@ -25,6 +22,11 @@ import type {
 import { TrackingProviderError } from "../../../src/modules/tracking/domain/list.js";
 import type { TrackingStatus } from "../../../src/modules/tracking/domain/model.js";
 import type { TrackingListStore } from "../../../src/modules/tracking/ports.js";
+import { AnimeLibraryQueries } from "../../../src/queries/library/application/library.js";
+import type { LocalIndex } from "../../../src/queries/library/domain/model.js";
+import { registerAnimeLibraryRoutes } from "../../../src/queries/library/http/library.js";
+import { registerScheduleRoutes } from "../../../src/queries/schedule/http.js";
+import { ScheduleQueries } from "../../../src/queries/schedule/query.js";
 import {
 	AniListListsClient,
 	createAniListTracking,
@@ -1150,6 +1152,16 @@ test("Tracking-only posters read supplemental Chinese titles from the current pr
 	}
 });
 
+function scheduleQuery(start: number) {
+	const end = new Date(start);
+	end.setDate(end.getDate() + 14);
+	return {
+		scheduleStart: String(start),
+		scheduleEnd: String(end.getTime()),
+		timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		generation: "first",
+	};
+}
 test("schedule projects the batched next broadcast and matches the exact local episode", async () => {
 	const entry = raw();
 	const request = vi.fn().mockResolvedValue(
@@ -1158,7 +1170,10 @@ test("schedule projects the batched next broadcast and matches the exact local e
 				...entry,
 				media: {
 					...entry.media,
-					nextAiringEpisode: { episode: 7, airingAt: 1800000000 },
+					nextAiringEpisode: {
+						episode: 7,
+						airingAt: Math.floor(Date.now() / 1000),
+					},
 				},
 			},
 		]),
@@ -1184,32 +1199,42 @@ test("schedule projects the batched next broadcast and matches the exact local e
 			],
 		},
 	]);
-	const result = await f.app.list({
-		schedule: "true",
-		viewingStatus: "watching",
-		scope: "all",
-		sort: "title",
+	const assertRevision = vi.fn();
+	const schedule = new ScheduleQueries({
+		assertRevision,
+		catalog: { index: async () => f.index, cards: f.cards },
+		identities: fixtureIdentities("anilist"),
+		logger: pino({ enabled: false }),
+		lists: {
+			readList: () => f.snapshot,
+			assertCurrent: vi.fn(),
+			requestRefreshIfStale: () => false,
+			refreshList: async () => f.snapshot,
+		},
 	});
-	expect(result.items[0]).toMatchObject({
-		airing: { episode: 7, airingAt: 1800000000000, fetchedAt: 1000 },
+	const result = await schedule.read(
+		scheduleQuery(new Date().setHours(0, 0, 0, 0)),
+	);
+	expect(result.rows[0]).toMatchObject({
+		episode: 7,
+		fetchedAt: 1000,
 		nextPlayback: { fileId: "file7" },
 	});
+	expect(assertRevision).toHaveBeenCalledWith(f.index.epoch);
+	assertRevision.mockImplementationOnce(() => {
+		throw new Error("root changed");
+	});
+	await expect(
+		schedule.read(scheduleQuery(new Date().setHours(0, 0, 0, 0))),
+	).rejects.toThrow("root changed");
 	expect((await f.app.list()).items[0]?.nextPlayback?.fileId).toBe("file4");
 });
 
-test("two-week schedule shares one batch across library pages, maps playback and retains the last good batch", async () => {
+test("two-week schedule shares one batch across reads, maps playback and retains the last good batch", async () => {
 	const { snapshot, index, cards } = projection();
 	const start = new Date().setHours(0, 0, 0, 0);
-	const end = start + 14 * 86400000;
-	const query = {
-		schedule: "true",
-		scheduleStart: String(start),
-		scheduleEnd: String(end),
-		scope: "all",
-		viewingStatus: "watching",
-		sort: "title",
-		perPage: 1,
-	} as const;
+	const query = scheduleQuery(start);
+	const end = Number(query.scheduleEnd);
 	snapshot.entries = [
 		{
 			...item(),
@@ -1239,7 +1264,8 @@ test("two-week schedule shares one batch across library pages, maps playback and
 			{ mediaId: item().mediaId, episode: 5, airingAt: start + 8 * 86400000 },
 		])
 		.mockRejectedValueOnce(new Error("offline"));
-	const app = new AnimeLibraryQueries({
+	const app = new ScheduleQueries({
+		assertRevision: vi.fn(),
 		catalog: { index: async () => index, cards },
 		identities: fixtureIdentities("anilist"),
 		logger: pino({ enabled: false }),
@@ -1262,14 +1288,11 @@ test("two-week schedule shares one batch across library pages, maps playback and
 			]),
 		),
 	});
-	expect((await app.list()).scheduleRefreshing).toBeUndefined();
-	await app.list({ ...query, page: 2 });
-	expect(batch).not.toHaveBeenCalled();
-	const initial = await app.list(query);
+	const initial = await app.read(query);
 	expect(initial.scheduleRefreshing).toBe(true);
-	expect(initial.items[0]?.airing?.episode).toBe(4);
-	await app.list({ ...query, page: 2 });
-	const full = await app.list(query);
+	expect(initial.rows[0]?.episode).toBe(4);
+	await app.read(query);
+	const full = await app.read(query);
 	expect(batch).toHaveBeenCalledTimes(1);
 	expect(batch).toHaveBeenCalledWith(
 		"anilist",
@@ -1277,26 +1300,33 @@ test("two-week schedule shares one batch across library pages, maps playback and
 		start,
 		end,
 	);
-	expect(full.items[0]?.broadcasts).toMatchObject([
+	expect(full.rows).toMatchObject([
 		{ episode: 4, nextPlayback: null },
 		{ episode: 5, nextPlayback: { fileId: "file5" } },
 	]);
 	snapshot.fetchedAt = 2000;
-	expect((await app.list(query)).scheduleRefreshing).toBe(true);
-	const failed = await app.list(query);
+	expect((await app.read(query)).scheduleRefreshing).toBe(true);
+	const failed = await app.read(query);
 	expect(failed.scheduleFailed).toBe(true);
-	expect(failed.items[0]?.broadcasts).toEqual(full.items[0]?.broadcasts);
+	expect(failed.rows).toEqual(full.rows);
 	expect(batch).toHaveBeenCalledTimes(2);
 	await expect(
-		app.list({ ...query, scheduleEnd: String(end + 86400000) }),
+		app.read({ ...query, scheduleEnd: String(end + 86400000) }),
 	).rejects.toThrow("Invalid schedule window");
 });
 
-test("300 active works share one schedule batch across cold and warm Library collections", async () => {
+test("300 active works share one schedule batch across cold and warm reads", async () => {
 	const { snapshot } = projection();
 	snapshot.entries = Array.from({ length: 300 }, (_, i) => item(i + 1));
-	const batch = vi.fn().mockResolvedValue([]);
-	const app = new AnimeLibraryQueries({
+	const start = new Date().setHours(0, 0, 0, 0);
+	snapshot.generation = "00000000-0000-4000-8000-000000000001";
+	const batch = vi
+		.fn()
+		.mockResolvedValue([
+			{ mediaId: item().mediaId, episode: 5, airingAt: start + 86400000 },
+		]);
+	const app = new ScheduleQueries({
+		assertRevision: vi.fn(),
 		catalog: undefined,
 		identities: fixtureIdentities("anilist"),
 		logger: pino({ enabled: false }),
@@ -1319,29 +1349,108 @@ test("300 active works share one schedule batch across cold and warm Library col
 			]),
 		),
 	});
-	const start = new Date().setHours(0, 0, 0, 0);
-	for (const pass of ["cold", "warm"]) {
-		const began = performance.now();
-		let count = 0;
-		for (let page = 1; page <= 6; page++) {
-			const result = await app.list({
-				schedule: "true",
-				scheduleStart: String(start),
-				scheduleEnd: String(start + 14 * 86400000),
-				scope: "all",
-				viewingStatus: "watching",
-				sort: "title",
-				perPage: 50,
-				page,
+	const http = createHttpApp({
+		config: { host: "127.0.0.1", port: 3000 },
+		logger: pino({ enabled: false }),
+		registrations: [(server) => registerScheduleRoutes(server, app)],
+		closeDependencies: async () => {},
+	});
+	const headers = { host: "127.0.0.1:3000" };
+	const params = new URLSearchParams({
+		...scheduleQuery(start),
+		generation: snapshot.generation,
+	});
+	try {
+		for (const pass of ["cold", "warm"]) {
+			const began = performance.now();
+			const response = await http.inject({
+				url: `/api/anime/schedule?${params}`,
+				headers,
 			});
-			count += result.items.length;
-			if (pass === "warm" || page > 1)
-				expect(result.scheduleRefreshing).toBeFalsy();
+			expect(response.statusCode, response.body).toBe(200);
+			const result = response.json();
+			if (pass === "warm") {
+				expect(result.rows).toHaveLength(1);
+				expect(result.works[result.rows[0].workKey].localWorkId).toBeNull();
+			}
+			const count = result.activeCount;
+			if (pass === "warm") expect(result.scheduleRefreshing).toBeFalsy();
+			if (process.env.ANISHELF_REPORT_BASELINE)
+				console.info({ pass, durationMs: performance.now() - began });
+			expect(count).toBe(300);
+			expect(batch).toHaveBeenCalledTimes(1);
+			expect(batch.mock.calls[0]?.[1]).toHaveLength(300);
 		}
-		if (process.env.ANISHELF_REPORT_BASELINE)
-			console.info({ pass, durationMs: performance.now() - began });
-		expect(count).toBe(300);
-		expect(batch).toHaveBeenCalledTimes(1);
-		expect(batch.mock.calls[0]?.[1]).toHaveLength(300);
+		const response = await http.inject({
+			method: "POST",
+			url: `/api/anime/schedule/refresh?${params}`,
+			headers: { ...headers, origin: "http://127.0.0.1:3000" },
+		});
+		expect(response.statusCode, response.body).toBe(200);
+		expect(batch).toHaveBeenCalledTimes(2);
+	} finally {
+		await http.close();
 	}
 });
+
+test.each([
+	["2026-03-02T05:00:00Z", 335],
+	["2026-10-26T04:00:00Z", 337],
+] as const)(
+	"schedule accepts client midnight across DST starting %s",
+	async (iso, hours) => {
+		const start = Date.parse(iso);
+		const { snapshot } = projection();
+		snapshot.entries = [
+			{ ...item(), nextAiringEpisode: { episode: 25, airingAt: start } },
+		];
+		const query = {
+			timeZone: "America/New_York",
+			generation: snapshot.generation,
+			scheduleStart: String(start),
+			scheduleEnd: String(start + hours * 3600000),
+		};
+		const { index, cards } = projection();
+		const schedule = new ScheduleQueries({
+			assertRevision: vi.fn(),
+			catalog: { index: async () => index, cards },
+			identities: fixtureIdentities("bangumi"),
+			bindings: {
+				resolveMany: (keys) =>
+					new Map(
+						keys.map((key) => [
+							key,
+							{
+								mode: "manual",
+								sourceKey: key,
+								targetProvider: "anilist",
+								targetMediaId: item().mediaId,
+								targetTitle: null,
+								episodeOffset: 24,
+							},
+						]),
+					),
+			},
+			logger: pino({ enabled: false }),
+			lists: {
+				assertCurrent: vi.fn(),
+				requestRefreshIfStale: () => false,
+				readList: () => snapshot,
+				refreshList: async () => snapshot,
+			},
+		});
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			vi.setSystemTime(start + 3600000);
+			const result = await schedule.read(query);
+			expect(result.rows).toMatchObject([
+				{ episode: 1, sourceEpisode: 25, airingAt: start, nextPlayback: null },
+			]);
+			await expect(
+				schedule.read({ ...query, scheduleEnd: String(start + 336 * 3600000) }),
+			).rejects.toThrow("Invalid schedule window");
+		} finally {
+			vi.useRealTimers();
+		}
+	},
+);

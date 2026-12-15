@@ -4,10 +4,10 @@ export {
 	readTrackingEntry,
 } from "../tracking/public.js";
 
+import type { AnimeLibraryApi } from "../../queries/library/public.js";
 import type { AnimeCatalogApi } from "../catalog/public.js";
 import type { MetadataApi } from "../metadata/public.js";
 import type { TrackingApi, TrackingBindingsApi } from "../tracking/public.js";
-import type { AnimeLibraryApi } from "./anime-library/public.js";
 
 export type {
 	AcquisitionTarget,

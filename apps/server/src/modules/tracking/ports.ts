@@ -121,6 +121,7 @@ export interface TrackingBindingRecord {
 }
 
 export interface TrackingBindingStore {
+	forProvider(provider: string): ReadonlyMap<string, TrackingBindingRecord>;
 	get(sourceKey: string, targetProvider: string): TrackingBindingRecord | null;
 	save(record: TrackingBindingRecord): void;
 	remove(sourceKey: string, targetProvider: string): boolean;

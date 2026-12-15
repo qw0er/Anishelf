@@ -9,12 +9,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { ApplicationDatabase } from "../../../../src/app/bootstrap/database.js";
 import { createTrackingImport } from "../../../../src/app/workflows/tracking-import.js";
 import { aniListTracking } from "../../../../src/integrations/anilist/provider-mapping.js";
-import { AnimeLibraryQueries } from "../../../../src/modules/anime/anime-library/application/library.js";
 import { createIdentityModule } from "../../../../src/modules/identity/create.js";
 import { createMetadataModule } from "../../../../src/modules/metadata/create.js";
 import type { WorkDetails } from "../../../../src/modules/metadata/domain/source-model.js";
 import type { MetadataProvider } from "../../../../src/modules/metadata/ports.js";
 import { MetadataError } from "../../../../src/modules/metadata/public.js";
+import { AnimeLibraryQueries } from "../../../../src/queries/library/application/library.js";
 import { createHttpApp } from "../../../support/http.js";
 import { openMigrationDatabase } from "../../../support/migration-database.js";
 

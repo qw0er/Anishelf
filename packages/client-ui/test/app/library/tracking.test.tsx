@@ -319,15 +319,15 @@ test("schedule groups local days, separates unconfirmed times and keeps the sche
 	tomorrow.setDate(tomorrow.getDate() + 1);
 	tomorrow.setHours(0, 0, 0, 0);
 	const at = tomorrow.getTime();
-	const work = animeFixture().work;
-	function broadcast(id: string, airingAt: number, fetchedAt = now) {
+	const works = ["Midnight", "Later", "Next day", "Expired", "Aired"];
+	function row(workKey: string, airingAt: number, fetchedAt = now) {
 		return {
-			...work,
-			id,
-			displayTitle: id,
-			localWorkId: id,
-			airing: { episode: 7, airingAt, fetchedAt },
-			viewing: { progress: 3, status: "watching" },
+			workKey,
+			episode: 7,
+			airingAt,
+			fetchedAt,
+			confirmed: airingAt <= fetchedAt,
+			nextPlayback: null,
 		};
 	}
 	fetcher.mockImplementation(async (input, init) => {
@@ -339,20 +339,25 @@ test("schedule groups local days, separates unconfirmed times and keeps the sche
 				generation: "fixture",
 				state: "connected",
 			});
-		if (path.startsWith("/api/anime/library?")) {
+		if (path.startsWith("/api/anime/schedule?")) {
 			const params = new URL(path, "http://localhost").searchParams;
-			expect(params.get("schedule")).toBe("true");
-			expect(params.get("viewingStatus")).toBe("watching");
+			expect(params.get("generation")).toBe("fixture");
+			expect(params.has("page")).toBe(false);
 			return json({
-				items: [
-					broadcast("Later", at + 3600000),
-					broadcast("Midnight", at),
-					broadcast("Expired", now - 3000, now - 6000),
-					broadcast("Aired", now - 5000),
-					broadcast("Next day", at + 36 * 3600000),
+				activeCount: works.length,
+				works: Object.fromEntries(
+					works.map((id) => [
+						id,
+						{ id, displayTitle: id, localWorkId: id, progress: 3 },
+					]),
+				),
+				rows: [
+					row("Aired", now - 5000),
+					row("Expired", now - 3000, now - 6000),
+					row("Midnight", at),
+					row("Later", at + 3600000),
+					row("Next day", at + 36 * 3600000),
 				],
-				total: 5,
-				perPage: 50,
 				tracking: {
 					accountId: "anilist:7",
 					provider: trackingProvider,
@@ -413,11 +418,11 @@ test("schedule with no announced broadcasts offers the library inside its empty 
 	fetcher.mockImplementation(async (input, init) => {
 		const path = String(input);
 		if (path === "/api/tracking/account") return json(account);
-		if (path.startsWith("/api/anime/library?"))
+		if (path.startsWith("/api/anime/schedule?"))
 			return json({
-				items: [animeFixture().work],
-				total: 1,
-				perPage: 50,
+				activeCount: 1,
+				works: {},
+				rows: [],
 				tracking: {
 					...account,
 					accountId: account.account.id,
@@ -447,6 +452,7 @@ test("schedule includes repeated broadcasts through day fourteen and excludes th
 	const end = new Date(start);
 	end.setDate(end.getDate() + 14);
 	const episode = (episode: number, airingAt: number) => ({
+		workKey: "local",
 		episode,
 		airingAt,
 		fetchedAt: now,
@@ -461,24 +467,20 @@ test("schedule includes repeated broadcasts through day fourteen and excludes th
 	fetcher.mockImplementation(async (input, init) => {
 		const path = String(input);
 		if (path === "/api/tracking/account") return json(account);
-		if (path.startsWith("/api/anime/library?")) {
+		if (path.startsWith("/api/anime/schedule?")) {
 			const params = new URL(path, "http://localhost").searchParams;
 			expect(params.get("scheduleStart")).toBe(String(start.getTime()));
 			expect(params.get("scheduleEnd")).toBe(String(end.getTime()));
 			return json({
-				items: [
-					{
-						...animeFixture().work,
-						localWorkId: "local",
-						broadcasts: [
-							episode(9, end.getTime()),
-							episode(8, end.getTime() - 1000),
-							episode(7, now + 86400000),
-						],
-					},
+				activeCount: 1,
+				works: {
+					local: { ...animeFixture().work, localWorkId: "local", progress: 2 },
+				},
+				rows: [
+					episode(7, now + 86400000),
+					episode(8, end.getTime() - 1000),
+					episode(9, end.getTime()),
 				],
-				total: 1,
-				perPage: 50,
 				tracking: {
 					...account,
 					accountId: account.account.id,

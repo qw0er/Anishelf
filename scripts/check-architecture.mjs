@@ -47,13 +47,18 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 				);
 			if (
 				relative.endsWith("/modules") &&
+				(normalizedFile.startsWith("anime/anime-library/") ||
+					normalizedFile === "anime/queries.ts")
+			)
+				throw new Error(`retired-query-path: ${normalizedFile}`);
+			if (
+				relative.endsWith("/modules") &&
 				normalizedFile.startsWith("anime/external-works/tracking/")
 			)
 				throw new Error(`retired-tracking-path: ${normalizedFile}`);
 			if (
 				relative.endsWith("/modules") &&
-				(normalizedFile.startsWith("anime/external-works/metadata/") ||
-					normalizedFile === "anime/anime-library/application/schedule.ts")
+				normalizedFile.startsWith("anime/external-works/metadata/")
 			)
 				throw new Error(`retired-metadata-path: ${normalizedFile}`);
 			if (
@@ -61,7 +66,7 @@ export async function checkArchitecture(baseDir = process.cwd()) {
 				!/^acquisition\/(?:sources\/|torrent-clients\/)?(?:ports|public)\.ts$/.test(
 					normalizedFile,
 				) &&
-				!/^(?:anime\/(?:external-works\/(?:tracking|metadata)|anime-library)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|release-assessment\/|(?:ports|public|policy|defaults)\.ts$)/.test(
+				!/^(?:anime\/external-works\/(?:tracking|metadata)|identity|tracking|metadata|catalog|identification)\/(?:application\/|domain\/|release-assessment\/|(?:ports|public|policy|defaults)\.ts$)/.test(
 					normalizedFile,
 				)
 			)

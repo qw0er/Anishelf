@@ -5,7 +5,7 @@
 Work Detail and Schedule into independent queries. Put AniList, Bangumi, offline
 mapping adapters, Jackett and qBittorrent under `apps/server/src/integrations/`.
 
-**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review) and [P5](#p5-implementation-review) implemented. P6–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
+**Status** — P0, P1a–P1c, [P2](#p2-implementation-review), [P3](#p3-implementation-review), [P4](#p4-implementation-review), [P5](#p5-implementation-review) and [P6](#p6-implementation-review) implemented. P7–P8 remain open. See the [P0 and P1 review](#p0-and-p1-implementation-review).
 This document supersedes the earlier Schedule-first plan. Source links describe
 the initial design at `8e902f4b` with updated links for delivered changes. See the
 [current architecture](architecture.md#delivered-anime-library-workflow),
@@ -29,16 +29,16 @@ new providers and a redesign of RSS are outside this plan.
 
 | Evidence in the current tree | Consequence |
 | --- | --- |
-| [AnimeLibraryQueries.list](../../apps/server/src/modules/anime/anime-library/application/library.ts) joins local and remote records, resolves bindings, schedules title and mapping work, computes resume and playback, sorts and paginates. Schedule flags also select a different playback target and suppress other work. | A calendar change can affect poster ordering, refresh behavior or quick play. |
-| [MetadataAiringRanges](../../apps/server/src/modules/metadata/application/airing-ranges.ts) owns batch coverage and refresh. [MetadataApi.airing](../../apps/server/src/modules/metadata/public.ts) separately serves individual work pages. | Library still chooses eligible keys and the requested window until the Schedule query moves in P6. |
+| [AnimeLibraryQueries.list](../../apps/server/src/queries/library/application/library.ts) joins local and remote records, resolves bindings, schedules title and mapping work, computes resume and playback, sorts and paginates. | Calendar reads no longer trigger resume lookup, sorting or warm-up. |
+| [MetadataAiringRanges](../../apps/server/src/modules/metadata/application/airing-ranges.ts) owns batch coverage and refresh. [MetadataApi.airing](../../apps/server/src/modules/metadata/public.ts) separately serves individual work pages. | Schedule chooses eligible keys and the requested window. |
 | [Cloud membership](../../apps/server/src/modules/tracking/infrastructure/list-repository.ts) and [Local entries](../../apps/server/src/modules/tracking/infrastructure/local-repository.ts) read their own state. | Missing descriptions use the saved Local title or canonical work key. |
 | [TrackingListReader](../../apps/server/src/modules/tracking/application/list-cache.ts) separates cached reads and refresh admission. | Library admits stale work on page one and checks generation directly across awaits. |
-| [Client Library queries](../../packages/client-ui/src/features/anime/library/queries.ts) collect every 50-work page and check snapshot consistency before [grouping broadcasts](../../packages/client-ui/src/features/anime/library/schedule.ts). | With 300 active works the client issues six Library requests per collection, even when very few episodes air. The existing upstream request is already batched. |
+| [Schedule](../../packages/client-ui/src/features/anime/schedule/queries.ts) reads one window before [grouping broadcasts](../../packages/client-ui/src/features/anime/schedule/schedule.ts). | The request count is independent of Library pagination. |
 | [App composition](../../apps/server/src/app/composition/external-works.ts) constructs Tracking and binds viewing commands. [Database startup](../../apps/server/src/app/bootstrap/database.ts) opens Tracking separately. | Catalog reads cached descriptions through a bulk port and retains snapshot evidence through explicit capabilities. |
 | [Sources ports](../../apps/server/src/modules/acquisition/sources/ports.ts) now isolate [Jackett](../../apps/server/src/integrations/jackett/create.ts). | P1b moved connection setup, query identity and content resolution behind the ports. Sources retains evidence and resumable publication. |
 | [Torrent client contracts](../../apps/server/src/modules/acquisition/torrent-clients/public.ts) now exclude private downloader configuration. | P1c moved provider selection and settings routes into [composition](../../apps/server/src/app/composition/torrent-clients.ts). |
 
-The [detail query](../../apps/server/src/modules/anime/queries.ts) already reads
+The [detail query](../../apps/server/src/queries/work-detail/description.ts) already reads
 Catalog and Metadata independently. Preserve this behavior. Older statements in
 the architecture overview about cross-source support require review against
 current binding and enrichment behavior.
@@ -321,7 +321,7 @@ and binding warm-up explicitly under the existing budgets.
 
 Detail retains its single-work metadata, historical airing pages and separate
 status query. Share title selection, identity translation and episode mapping
-where semantics match. Move the existing [detail adapter](../../apps/server/src/app/anime-detail.ts)
+where semantics match. Move the existing [detail adapter](../../apps/server/src/queries/work-detail/http.ts)
 into the Work Detail query boundary and preserve its route variants. Do not make status polling reload
 descriptions or download diagnostics.
 
@@ -669,6 +669,26 @@ recorded one summary batch for the three-work index and one for three cards
 requested in reverse order. The 300-work calendar fixture retains six Library
 pages per collection, one cold upstream batch and zero warm requests.
 Browser end-to-end and live provider checks were not run.
+
+## P6 implementation review
+
+[Schedule](../../apps/server/src/queries/schedule/query.ts) serves
+`GET /api/anime/schedule` and `POST /api/anime/schedule/refresh`. Both accept
+`generation`, `timeZone`, `scheduleStart` and `scheduleEnd` as query parameters.
+The server verifies both local midnights, joins active entries with cached
+airing evidence, projects episode offsets and checks the resource revision and
+account generation before returning a work dictionary and ordered rows.
+Explicit refresh reuses in-flight batches and respects provider cooldowns.
+
+The shared Web and Desktop client uses a separate account-scoped query.
+Library retains poster filters, pagination, resume priority and title and
+binding warm-up. Work Detail keeps all three description routes and a
+lightweight status route. Deploy matching client and server versions together
+because the old Library calendar parameters and response fields were removed.
+
+The 300-work HTTP fixture registers only Schedule. Each collection uses one
+request, the initial read starts one upstream batch, the warm read reuses it
+and explicit refresh starts a second batch.
 
 ## Migration and release safety
 

@@ -1,15 +1,15 @@
 import { workKey, workReference } from "@anishelf/contracts/references";
 import type { Logger } from "pino";
-import { DomainError } from "../../shared/errors.js";
+import type { AnimeApi, AnimeDetail } from "../../modules/anime/public.js";
 import type {
 	AnimeCatalogApi,
 	CatalogMetadata as MetadataApi,
-} from "../catalog/public.js";
-import { isLocalCatalogUnavailable } from "../catalog/public.js";
-import type { IdentityReader } from "../identity/public.js";
-import type { WorkReference } from "../metadata/public.js";
-import { MetadataError, workTitle } from "../metadata/public.js";
-import type { AnimeApi, AnimeDetail } from "./public.js";
+} from "../../modules/catalog/public.js";
+import { isLocalCatalogUnavailable } from "../../modules/catalog/public.js";
+import type { IdentityReader } from "../../modules/identity/public.js";
+import type { WorkReference } from "../../modules/metadata/public.js";
+import { MetadataError, workTitle } from "../../modules/metadata/public.js";
+import { DomainError } from "../../shared/errors.js";
 
 /** Anime-only reads; cross-module acquisition composition belongs to app. */
 type Queries = AnimeApi["queries"];
@@ -21,7 +21,7 @@ export class AnimeQueries implements Queries {
 		private readonly metadata: Pick<MetadataApi, "get"> | undefined,
 		private readonly logger: Logger,
 		private readonly identities?: IdentityReader,
-		private readonly titleDisplayPreference: () => import("../metadata/public.js").TitleDisplayPreference = () =>
+		private readonly titleDisplayPreference: () => import("../../modules/metadata/public.js").TitleDisplayPreference = () =>
 			"native",
 	) {}
 	async detail(input: Parameters<Queries["detail"]>[0]): Promise<AnimeDetail> {

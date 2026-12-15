@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+export const animeScheduleQueryKey = ["anime-schedule"] as const;
 export const animeLibraryQueryKey = ["anime-library"] as const;
 export function invalidateAnimeQueries(
 	client: QueryClient,
@@ -12,12 +13,14 @@ export function invalidateAnimeQueries(
 				? [
 						["anime-status"],
 						animeLibraryQueryKey,
+						animeScheduleQueryKey,
 						["tracking", "entry"],
 						["tracking", "operations"],
 					]
 				: [
 						["anime-detail"],
 						animeLibraryQueryKey,
+						animeScheduleQueryKey,
 						["catalog"],
 						["metadata-detail"],
 						["metadata-relations"],

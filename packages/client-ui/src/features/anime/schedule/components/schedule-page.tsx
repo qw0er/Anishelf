@@ -17,8 +17,8 @@ import { Card, CardContent } from "../../../../shared/components/ui/card.js";
 import { LoadingState } from "../../../../shared/components/ui/loading-state.js";
 import { RefreshButton } from "../../../../shared/components/ui/refresh-button.js";
 import { animePlayerPath } from "../../../../shared/navigation.js";
+import { useSchedule } from "../queries.js";
 import { type Broadcast, scheduleDays, scheduleWindow } from "../schedule.js";
-import { useLibraryData } from "../use-library-data.js";
 
 function BroadcastList({
 	items,
@@ -93,9 +93,9 @@ function BroadcastList({
 									<span className="font-medium text-foreground">
 										{t("schedule.episode", { episode })}
 									</span>
-									{work.viewing && (
+									{work.progress != null && (
 										<span>
-											{t("schedule.progress", { count: work.viewing.progress })}
+											{t("schedule.progress", { count: work.progress })}
 										</span>
 									)}
 								</span>
@@ -127,17 +127,7 @@ export function SchedulePage() {
 		const timer = setInterval(() => setNow(Date.now()), 30000);
 		return () => clearInterval(timer);
 	}, []);
-	const query = useLibraryData(
-		{
-			scope: "all",
-			sort: "title",
-			viewingStatus: "watching",
-			schedule: "true",
-			...scheduleWindow(now),
-			page: 1,
-		},
-		true,
-	);
+	const query = useSchedule(scheduleWindow(now));
 	const {
 		account,
 		accountError,
@@ -149,7 +139,7 @@ export function SchedulePage() {
 		isFetching,
 	} = query;
 	const snapshot = data?.tracking;
-	const { days, pending } = scheduleDays(data?.items ?? [], now);
+	const { days, pending } = scheduleDays(data, now);
 	const date = new Intl.DateTimeFormat(i18n.language, {
 		month: "long",
 		day: "numeric",
@@ -204,10 +194,7 @@ export function SchedulePage() {
 			if (failure)
 				return <LoadFailure message={t("schedule.failed")} {...failure} />;
 		}
-		if (
-			(failed && snapshot?.fetchedAt == null) ||
-			(data?.scheduleFailed && !data.scheduleRefreshing)
-		)
+		if ((failed && !busy) || (data?.scheduleFailed && !data.scheduleRefreshing))
 			return (
 				<LoadFailure
 					message={t("schedule.failed")}
@@ -227,7 +214,7 @@ export function SchedulePage() {
 				icon={<CalendarDays size={24} />}
 				title={t("schedule.emptyTitle")}
 				description={t(
-					data?.items.length ? "schedule.empty" : "schedule.watching",
+					data?.activeCount ? "schedule.empty" : "schedule.watching",
 				)}
 				actions={
 					<Link className={buttonStyles("outline")} to="/">

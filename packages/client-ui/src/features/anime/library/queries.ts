@@ -30,23 +30,6 @@ export const animeLibraryQuery = (
 				const result = await getAnimeLibrary(filters, identity?.generation, {
 					signal: boundedSignal(signal),
 				});
-				if (filters.schedule && result.tracking?.accountId) {
-					const pages = Math.ceil(result.total / result.perPage);
-					for (let page = 2; page <= pages; page++) {
-						const more = await getAnimeLibrary(
-							{ ...filters, page },
-							identity?.generation,
-							{ signal: boundedSignal(signal) },
-						);
-						if (
-							more.tracking?.generation !== result.tracking.generation ||
-							(result.tracking.provider.capabilities.supportsRefresh &&
-								more.tracking?.fetchedAt !== result.tracking.fetchedAt)
-						)
-							throw new Error("Schedule changed during pagination.");
-						result.items.push(...more.items);
-					}
-				}
 				signal.throwIfAborted();
 				if (result.tracking) reportTrackingRefresh(client, result.tracking);
 				return result;
@@ -81,7 +64,6 @@ export const animeLibraryQuery = (
 		gcTime: 15 * 60_000,
 		refetchOnWindowFocus: true,
 		refetchInterval: (query) =>
-			query.state.data?.scheduleRefreshing ||
 			query.state.data?.tracking?.refreshing ||
 			query.state.data?.titlesRefreshing
 				? 1500

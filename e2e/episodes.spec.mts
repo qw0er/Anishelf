@@ -66,6 +66,20 @@ test("selects Local without a token and edits a work without media files", async
 	await expect(editor.getByText("Current: 2 episodes · Paused")).toBeVisible();
 	await page.reload();
 	await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+	const libraryRequests: string[] = [];
+	await page.route("**/api/anime/library?*", (route) => {
+		libraryRequests.push(route.request().url());
+		return route.abort();
+	});
+	const calendar = page.waitForResponse((response) =>
+		response.url().includes("/api/anime/schedule?"),
+	);
+	await page.goto("/schedule");
+	expect((await calendar).status()).toBe(200);
+	await expect(
+		page.getByRole("heading", { name: "No upcoming broadcasts" }),
+	).toBeVisible();
+	expect(libraryRequests).toEqual([]);
 });
 
 async function connectTracking(page: Page, origin: string) {

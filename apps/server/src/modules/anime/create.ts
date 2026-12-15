@@ -1,5 +1,8 @@
 import { AnitomyIdentificationParser } from "@anishelf/anime-identification";
 import type { Logger } from "pino";
+import { AnimeLibraryQueries } from "../../queries/library/application/library.js";
+import { ScheduleQueries } from "../../queries/schedule/query.js";
+import { AnimeQueries } from "../../queries/work-detail/description.js";
 import type { HttpInstance } from "../../transport/instance.js";
 import type { AnimeCatalogApi, CatalogOptions } from "../catalog/public.js";
 import type {
@@ -15,11 +18,9 @@ import type {
 	TrackingObservationOutcome,
 	TrackingViewingApi,
 } from "../tracking/public.js";
-import { AnimeLibraryQueries } from "./anime-library/application/library.js";
 import { registerAnimeHttp } from "./http.js";
 import { createIdentificationMetadata } from "./integration/identification-metadata.js";
 import type { AnimeApi } from "./public.js";
-import { AnimeQueries } from "./queries.js";
 import { AcquisitionIngestion } from "./release-assessment/ingestion.js";
 import { createIdentificationModule } from "./workflows/create-identification.js";
 
@@ -101,20 +102,31 @@ export async function createAnimeModule(options: {
 				logger,
 			})
 		: undefined;
-	const libraryQueries = new AnimeLibraryQueries({
+	const projection = {
 		catalog,
-		...(catalog && options.latestResume
-			? { resume: { latest: options.latestResume, source: catalog.source } }
-			: {}),
 		lists: tracking,
-		...(metadata
-			? { airing: metadata.ranges, scopeSignal: tracking.accountSignal }
-			: {}),
 		bindings,
 		titleDisplayPreference,
 		logger,
 		...(metadata
 			? { identities: metadata.identities, titles: metadata.libraryTitles }
+			: {}),
+	};
+	const libraryQueries = new AnimeLibraryQueries({
+		...projection,
+		...(catalog && options.latestResume
+			? { resume: { latest: options.latestResume, source: catalog.source } }
+			: {}),
+	});
+	const schedule = new ScheduleQueries({
+		...projection,
+		assertRevision: (epoch) => library.sources.assertAccessRevision(epoch),
+		...(metadata
+			? {
+					artwork: metadata,
+					airing: metadata.ranges,
+					scopeSignal: tracking.accountSignal,
+				}
 			: {}),
 	});
 	const identification = createIdentificationModule({
@@ -209,6 +221,7 @@ export async function createAnimeModule(options: {
 		registerHttp: (app: import("../../transport/instance.js").HttpInstance) => {
 			externalWorks.registerTracking(app, viewing);
 			registerAnimeHttp(app, {
+				schedule,
 				registerCatalogRoutes: options.registerCatalogRoutes,
 				metadata,
 				catalog,
