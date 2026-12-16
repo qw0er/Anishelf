@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.1
+
+### Fixed
+
+- Update `libmedia-react-player` to `1.7.4` to fix touch controls after rotation,
+  high-bit-depth WebGL rendering and recovery from interrupted HTTP playback.
+
 ## 3.3.0
 
 ### Added
