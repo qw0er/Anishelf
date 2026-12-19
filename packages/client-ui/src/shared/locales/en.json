@@ -850,7 +850,11 @@
 	},
 	"trackingAccount": {
 		"malCopied": "Redirect URL copied",
-		"malHelp": "Register a personal app of type Other. Copy the exact redirect URL below into MyAnimeList. Use HTTPS or localhost. For manual return, enter the URL of a trusted hosted copy of the callback page.",
+		"malReauthorize": "Reauthorize",
+		"malSetup": "Personal application",
+		"malHelp": "Choose other as the app type, copy the exact redirect URL below, then enter your Client ID.",
+		"malRedirectHelp": "About the redirect URL",
+		"malRedirectHint": "Use HTTPS or localhost. For manual return, enter the address of a trusted copy of the callback page.",
 		"malRegister": "Register a MyAnimeList app",
 		"malResult": "Waiting for authorization. If the browser does not return automatically, paste the result here.",
 		"malFailed": "Authorization failed. Check the redirect URL and try again within five minutes.",

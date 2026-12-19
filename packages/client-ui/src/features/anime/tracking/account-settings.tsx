@@ -80,6 +80,16 @@ export function TrackingAccountSettings() {
 			selected.key === current?.savedCloudProviderKey,
 	);
 	const authorization = selected?.authorization;
+	const [editingGeneration, setEditingGeneration] = useState<string | null>(
+		null,
+	);
+	const connectedOAuth =
+		authorization?.kind === "oauth2" &&
+		current?.state === "connected" &&
+		current.account &&
+		current.provider.key === selected?.key;
+	const editing = editingGeneration === current?.generation;
+	const recommend = !selectedStandalone && !connectedOAuth;
 	const showCredential =
 		authorization?.kind === "credential" && !savedCloudSelected;
 	const localName = t("trackingAccount.localName");
@@ -239,13 +249,12 @@ export function TrackingAccountSettings() {
 							id="tracking-service-provider"
 							aria-label={t("trackingAccount.service")}
 							aria-describedby={
-								selectedStandalone
-									? undefined
-									: "tracking-service-recommendation"
+								!recommend ? undefined : "tracking-service-recommendation"
 							}
 							value={selected.key}
 							disabled={busy || pendingSwitch !== null}
 							onChange={(event) => {
+								setEditingGeneration(null);
 								setSelectedProviderKey(event.target.value);
 								setCredential("");
 							}}
@@ -258,7 +267,7 @@ export function TrackingAccountSettings() {
 								</NativeSelectOption>
 							))}
 						</NativeSelect>
-						{!selectedStandalone && (
+						{recommend && (
 							<p
 								id="tracking-service-recommendation"
 								className="text-sm font-normal text-muted-foreground"
@@ -268,17 +277,19 @@ export function TrackingAccountSettings() {
 						)}
 					</label>
 				)}
-				{authorization?.kind === "oauth2" && !savedCloudSelected && (
-					<MalAuthorization
-						key={current?.generation}
-						registration={authorization.url}
-						busy={busy || pendingSwitch !== null}
-						connect={(grant) => {
-							oauthGrant.current = grant;
-							command.mutate("connect");
-						}}
-					/>
-				)}
+				{authorization?.kind === "oauth2" &&
+					!savedCloudSelected &&
+					(!connectedOAuth || editing) && (
+						<MalAuthorization
+							key={current?.generation}
+							registration={authorization.url}
+							busy={busy || pendingSwitch !== null}
+							connect={(grant) => {
+								oauthGrant.current = grant;
+								command.mutate("connect");
+							}}
+						/>
+					)}
 				{selected && showCredential && (
 					<form
 						id="tracking-credential-form"
@@ -361,6 +372,21 @@ export function TrackingAccountSettings() {
 							disabled={busy}
 							onClick={() => command.mutate("check")}
 							aria-busy={command.isPending && command.variables === "check"}
+						/>
+					)}
+					{connectedOAuth && (
+						<ActionButton
+							variant="outline"
+							disabled={busy || pendingSwitch !== null}
+							aria-expanded={editing}
+							label={
+								editing
+									? t("actions.cancel")
+									: t("trackingAccount.malReauthorize")
+							}
+							onClick={() =>
+								setEditingGeneration(editing ? null : current.generation)
+							}
 						/>
 					)}
 					{selected && showCredential && authorization.url && (

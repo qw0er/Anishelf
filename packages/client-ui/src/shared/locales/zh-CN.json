@@ -834,7 +834,11 @@
 	},
 	"trackingAccount": {
 		"malCopied": "已复制回调地址",
-		"malHelp": "注册个人应用，类型选择 other，将下方回调地址原样填入 MyAnimeList。请使用 HTTPS 或本机地址。如需手动回传，请填写自己信任的静态回调页面地址。",
+		"malReauthorize": "重新授权",
+		"malSetup": "个人应用",
+		"malHelp": "应用类型选 other，完整复制下方回调地址，注册后填入 Client ID。",
+		"malRedirectHelp": "回调地址说明",
+		"malRedirectHint": "请使用 HTTPS 或本机地址。手动回传时，请填写可信的静态回调页面地址。",
 		"malRegister": "注册 MyAnimeList 应用",
 		"malResult": "正在等待授权。若浏览器未自动回传，请将授权结果粘贴到这里。",
 		"malFailed": "授权失败。请检查回调地址并在五分钟内完成授权。",

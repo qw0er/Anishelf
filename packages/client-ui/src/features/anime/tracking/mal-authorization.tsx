@@ -1,8 +1,10 @@
+import { Check, Copy, ExternalLink } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getClientRuntime } from "../../../shared/api/connection.js";
+import { ActionLink } from "../../../shared/components/ui/action-button.js";
 import { Button } from "../../../shared/components/ui/button.js";
-import { ExternalLink } from "../../../shared/components/ui/external-link.js";
+import { FieldHelp } from "../../../shared/components/ui/field-help.js";
 import { Input } from "../../../shared/components/ui/input.js";
 
 function nonce() {
@@ -147,39 +149,68 @@ export function MalAuthorization({
 	}
 	return (
 		<div className="space-y-3 text-sm">
-			<p className="text-muted-foreground">{t("trackingAccount.malHelp")}</p>
-			<ExternalLink className="underline" href={registration}>
-				{t("trackingAccount.malRegister")}
-			</ExternalLink>
-			<label htmlFor="mal-redirect" className="block space-y-1">
-				App Redirect URL
-				<Input
-					id="mal-redirect"
-					type="url"
-					value={redirectUri}
-					onChange={(event) => {
-						setCopied(false);
-						setRedirect(event.target.value.trim());
-					}}
-					disabled={busy || waiting}
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<span className="font-medium">{t("trackingAccount.malSetup")}</span>
+				<ActionLink
+					icon={ExternalLink}
+					variant="outline"
+					href={registration}
+					target="_blank"
+					rel="noreferrer"
+					label={t("trackingAccount.malRegister")}
 				/>
-			</label>
-			<Button
-				variant="outline"
-				type="button"
-				disabled={!redirectUri}
-				onClick={async () => {
-					try {
-						await platform.copyText(redirectUri);
-						setCopied(true);
-					} catch {
-						document.getElementById("mal-redirect")?.focus();
-					}
-				}}
-			>
-				{copied ? t("trackingAccount.malCopied") : t("actions.copy")}
-			</Button>
-			<label htmlFor="mal-client" className="block space-y-1">
+			</div>
+			<p className="text-muted-foreground">{t("trackingAccount.malHelp")}</p>
+			<div className="space-y-1">
+				<div className="flex items-center gap-1">
+					<label htmlFor="mal-redirect" className="font-medium">
+						App Redirect URL
+					</label>
+					<FieldHelp
+						label={t("trackingAccount.malRedirectHelp")}
+						help={t("trackingAccount.malRedirectHint")}
+					/>
+				</div>
+				<div className="flex items-center gap-2">
+					<Input
+						id="mal-redirect"
+						className="min-w-0 flex-1"
+						type="url"
+						value={redirectUri}
+						onChange={(event) => {
+							setCopied(false);
+							setRedirect(event.target.value.trim());
+						}}
+						disabled={busy || waiting}
+					/>
+					<Button
+						size="icon"
+						className="shrink-0"
+						aria-label={
+							copied ? t("trackingAccount.malCopied") : t("actions.copy")
+						}
+						title={copied ? t("trackingAccount.malCopied") : t("actions.copy")}
+						variant="outline"
+						type="button"
+						disabled={!redirectUri}
+						onClick={async () => {
+							try {
+								await platform.copyText(redirectUri);
+								setCopied(true);
+							} catch {
+								document.getElementById("mal-redirect")?.focus();
+							}
+						}}
+					>
+						{copied ? (
+							<Check aria-hidden="true" />
+						) : (
+							<Copy aria-hidden="true" />
+						)}
+					</Button>
+				</div>
+			</div>
+			<label htmlFor="mal-client" className="block space-y-1 font-medium">
 				Client ID
 				<Input
 					id="mal-client"

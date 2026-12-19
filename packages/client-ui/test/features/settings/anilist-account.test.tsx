@@ -421,3 +421,32 @@ test("selects Local and resumes a saved cloud account without credential fields"
 		"anilist",
 	]);
 });
+
+test("connected MyAnimeList hides registration until reauthorization", async () => {
+	const provider = {
+		...trackingProvider,
+		key: "mal",
+		name: "MyAnimeList",
+		authorization: { kind: "oauth2", url: "https://myanimelist.net/apiconfig" },
+	};
+	fetcher.mockImplementation(async () =>
+		json({
+			...connected,
+			provider,
+			providers: [trackingProvider, provider],
+			account: { name: "Test", id: "mal:7" },
+		}),
+	);
+	render(<TrackingAccountSettings />);
+	const toggle = await screen.findByRole("button", { name: "Reauthorize" });
+	expect(screen.queryByLabelText("Client ID")).toBeNull();
+	fireEvent.click(toggle);
+	expect(
+		screen
+			.getByRole("link", { name: "Register a MyAnimeList app" })
+			.getAttribute("href"),
+	).toBe(provider.authorization.url);
+	expect(screen.getByLabelText("Client ID")).toBeTruthy();
+	fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+	expect(screen.queryByLabelText("Client ID")).toBeNull();
+});
