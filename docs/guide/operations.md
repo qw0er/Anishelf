@@ -45,6 +45,7 @@ templates for container wiring.
 | `ANISHELF_CACHE_DIR` | OS user cache directory or `/var/cache/anishelf` for containers and Linux system services | Dedicated disposable cache directory. Stop Backend before clearing it. |
 | `ANISHELF_DATA_DIR` | OS user data directory; `/var/lib/anishelf` for a Linux systemd system service in `system.slice` | Persistent app state |
 | `ANISHELF_INITIAL_RESOURCE_ROOTS` | Unset | Up to 64 media paths separated by the host path delimiter. Initializes missing settings only. |
+| `ANISHELF_JIKAN_BASE_URL` | `https://api.jikan.moe/v4` | Optional Jikan v4 endpoint for MyAnimeList metadata |
 | `ANISHELF_QBITTORRENT_API_URL` | Unset | API form hint; does not save credentials or connect |
 | `ANISHELF_BUNDLED_QBITTORRENT_CONNECTION_FILE` | Unset | Initial deployment credentials; manual connection/disconnect takes precedence |
 | `ANISHELF_BUNDLED_JACKETT_CONFIG_FILE` | Unset | Read-only native Jackett config for bundled connection import |
@@ -210,3 +211,30 @@ ASS/SSA tracks and their attached fonts from the selected file and renders them
 with JASSUB. Preparation is manual.
 See [manual preparation](manual-preparation.md). The default Matroska profile preserves
 subtitles, fonts and chapters.
+
+## MyAnimeList
+
+MyAnimeList metadata uses the unofficial Jikan v4 service. Searches and work IDs
+go to the configured Jikan endpoint. Local tracking works without an account.
+Public results can lag behind MAL and do not predict precise airing times.
+
+For cloud tracking, select MyAnimeList in tracking settings. Register a personal
+[MyAnimeList application](https://myanimelist.net/apiconfig) of type **other**.
+Use the exact App Redirect URL shown in settings and enter the issued Client ID
+in Anishelf. Authorize in the browser and confirm any account switch. No client
+secret is needed. Anishelf sends the authorization grant to the connected
+Anishelf backend, which exchanges it directly with MAL and stores the client ID
+and tokens in its private tracking credential directory. Use a trusted backend
+and HTTPS for remote access. Protect backups and exclude callback query strings
+from reverse proxy access logs.
+
+- Web uses `/mal-callback.html` on the current HTTPS origin or localhost.
+  Keep the settings tab open in the same browser profile.
+- Desktop listens on `http://127.0.0.1:38471/mal-callback.html` during authorization.
+- If a direct callback is unavailable, host the two files `mal-callback.html`
+  and `mal-callback.js` from the Web build together on a trusted HTTPS origin.
+  Enter the same page URL in MAL and Anishelf, then paste the returned result
+  into settings within five minutes. Never share this result.
+
+Anishelf renews expiring tokens on access. Reconnect after a revoked or expired
+grant. Disconnecting removes local credentials. Revoke access on MAL separately.

@@ -91,8 +91,11 @@ function initialRoots(env: Environment): string[] | undefined {
 	);
 }
 
-function qbittorrentApiUrl(env: Environment): string | undefined {
-	const value = env.ANISHELF_QBITTORRENT_API_URL;
+function serviceUrl(
+	env: Environment,
+	key: "ANISHELF_QBITTORRENT_API_URL" | "ANISHELF_JIKAN_BASE_URL",
+): string | undefined {
+	const value = env[key];
 	if (value === undefined || !value.trim()) return undefined;
 	try {
 		const trimmed = value.trim();
@@ -117,7 +120,7 @@ function qbittorrentApiUrl(env: Environment): string | undefined {
 		// Keep credential-bearing input out of diagnostics.
 	}
 	invalid(
-		"ANISHELF_QBITTORRENT_API_URL must be an absolute HTTP(S) URL without credentials, query or fragment.",
+		`${key} must be an absolute HTTP(S) URL without credentials, query or fragment.`,
 	);
 }
 
@@ -263,7 +266,8 @@ export function parseDeploymentConfig(
 		invalid("ANISHELF_LOG_DESTINATION must be 'stdout', 'file', or 'both'.");
 	}
 	const resourceInitializers = initialRoots(env);
-	const apiUrl = qbittorrentApiUrl(env);
+	const apiUrl = serviceUrl(env, "ANISHELF_QBITTORRENT_API_URL");
+	const jikanBaseUrl = serviceUrl(env, "ANISHELF_JIKAN_BASE_URL")?.slice(0, -1);
 	const mediaTools = {
 		ffmpegPath:
 			env.ANISHELF_FFMPEG_PATH === undefined
@@ -299,6 +303,7 @@ export function parseDeploymentConfig(
 		...(resourceInitializers === undefined
 			? {}
 			: { initialResourceRoots: resourceInitializers }),
+		...(jikanBaseUrl ? { jikanBaseUrl } : {}),
 		...(apiUrl === undefined ? {} : { qbittorrentApiUrl: apiUrl }),
 		...(env.ANISHELF_BUNDLED_QBITTORRENT_CONNECTION_FILE === undefined
 			? {}

@@ -2,6 +2,7 @@ import type { Logger } from "pino";
 import { createAniListSource } from "../../integrations/anilist/create.js";
 import { createBangumiSource } from "../../integrations/bangumi/create.js";
 import { createMappingAdapter } from "../../integrations/id-mapping/create.js";
+import { createMalSource } from "../../integrations/myanimelist/create.js";
 import type { AnimeCatalogApi } from "../../modules/catalog/public.js";
 import {
 	createIdentityModule,
@@ -38,11 +39,14 @@ export async function createWorkProviders(
 	resources: AsyncDisposableStack,
 ) {
 	const { system, database, logger } = options;
-	const sources = [createAniListSource, createBangumiSource].map((create) => {
-		const source = create(logger);
+	const sources = [
+		createAniListSource(logger),
+		createBangumiSource(logger),
+		createMalSource(logger, system.deployment.jikanBaseUrl),
+	];
+	for (const source of sources) {
 		resources.defer(() => source.close());
-		return source;
-	});
+	}
 	const registry = indexExternalSources(
 		sources,
 		system.snapshot.settings.defaultMetadataProvider,

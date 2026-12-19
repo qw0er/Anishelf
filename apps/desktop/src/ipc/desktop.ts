@@ -87,6 +87,8 @@ export interface DesktopBridge {
 	clearDeviceToken(origin: string): Promise<void>;
 	copyText(text: string): Promise<void>;
 	chooseDirectory(): Promise<string | null>;
+	cancelMal?(state: string): Promise<void>;
+	authorizeMal?(url: string): Promise<string>;
 	openExternal(url: string): Promise<void>;
 	downloadFile(url: string, filename: string, id?: string): Promise<boolean>;
 	onDownloadProgress(

@@ -80,7 +80,7 @@ Preserve each rule's source confirmations and applicable context, explain its ef
 | --- | --- | --- | --- | --- | --- |
 | M10 | Discover anime beyond the user's library | Not started | Deferred | [Anime discovery](#anime-discovery-m10) | — |
 | M11 | View upcoming broadcast schedule across currently watching anime | Complete | — | [Upcoming airing schedule](implemented-requirements.md#upcoming-airing-schedule-m11) | 3.3.0 |
-| M12 | Expand vertical anime metadata and tracking providers | Not started | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | — |
+| M12 | Expand vertical anime metadata and tracking providers | Partial | Planned | [Additional vertical anime providers](#additional-vertical-anime-providers-m12) | Unreleased |
 | M13 | Add supplemental metadata and media enrichment sources | Not started | Planned | [Supplemental metadata sources](#supplemental-metadata-sources-m13) | — |
 | M14 | Optimize cross-database correspondence with offline ID mapping datasets | Partial | Planned | [Cross-database ID mapping](#cross-database-id-mapping-m14); `anibridge-mappings` and `BangumiExtLinker` integrated into `WorkCorrespondenceService` for W13, pending M13 consumers | 3.1.0 |
 | M15 | Change the metadata source of an existing library work | Not started | Optional | [Per-work metadata source changes](#per-work-metadata-source-changes-m15) | — |
@@ -112,6 +112,8 @@ capability differences, navigation and explicit-action boundaries, including sou
 failures and works already present in the user's library or tracking list.
 
 #### Additional Vertical Anime Providers (M12)
+
+MyAnimeList now uses Jikan for public metadata and the official API for optional cloud tracking. Live authorization and public API availability still need verification. Additional providers remain unevaluated.
 
 Expand support for single-season vertical anime databases beyond AniList and Bangumi—prioritizing MyAnimeList (MAL) for broader international tracking coverage, while evaluating other vertical databases (such as AniDB or Kitsu) selectively according to API constraints, rate limits and community value.
 

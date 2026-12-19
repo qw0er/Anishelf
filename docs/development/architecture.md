@@ -56,7 +56,7 @@ worker script. The packaged Web service caches fingerprinted assets.
 Module creation and lifecycle stay with each owner. App injects complete modules
 and coordinates shutdown; HTTP handlers validate/project requests and delegate to
 applications. Backend reads originals and exposes confirmed move/delete commands
-through Resources; qBittorrent writes downloads. Both AniList and Bangumi supply
+through Resources; qBittorrent writes downloads. AniList, Bangumi and MyAnimeList supply
 metadata and Tracking (one connected tracking account at a time).
 
 ## Source organization and dependency boundaries
@@ -345,7 +345,7 @@ flowchart LR
     Metadata --> Detail
     Identity --> Metadata
     Identity --> Tracking
-    Providers[AniList / Bangumi] <--> Metadata
+    Providers[AniList / Bangumi / MyAnimeList] <--> Metadata
     Providers <--> Tracking
 ```
 
@@ -357,7 +357,7 @@ flowchart LR
 | Catalog | Local work/episode identity, confirmed associations, manual decisions and Review |
 | Tracking | Account credentials, confirmed list cache, viewing intent, submission/conflicts |
 | Anime Library | Read-only join of Catalog and Tracking with filtering/pagination |
-| Provider protocols | AniList and Bangumi typed clients, response validation, shared pacing and cancellation |
+| Provider protocols | AniList, Bangumi, Jikan and MyAnimeList clients, response validation, shared pacing and cancellation |
 
 The private `@anishelf/anime-identification` workspace consumes names, paths and
 candidate metadata supplied by its callers. Local recognition and release
@@ -401,8 +401,12 @@ cache store and HTTP routes. Composition assembles `modules/tracking/` independe
 Tracking publishes a complete, generation-checked list before the import workflow
 forwards descriptions to Metadata. Cache misses retain membership and progress.
 Library and entry queries request refresh separately from cached reads.
-Both AniList and
-Bangumi support metadata and Tracking. The active tracking backend is either
+MyAnimeList uses a single `mal` identity across Jikan metadata and official
+OAuth tracking. The client validates the returned state before submitting the
+PKCE grant for a session-bound account preview. The backend exchanges the grant,
+loads the viewer and publishes the credential only on confirmation. Concurrent
+reads share token renewal. A new credential file replaces the stored reference
+without changing the account generation. The active tracking backend is either
 Local or the selected cloud service. Local saves cumulative viewing state in the
 durable database using the work's source identity. Backend selection has its own
 generation so a switch can invalidate pending requests while retaining the saved

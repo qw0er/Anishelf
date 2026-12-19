@@ -67,6 +67,12 @@ export class TrackingAuthorizations {
 		this.candidates.delete(sessionId);
 		this.validations.set(sessionId, id);
 		try {
+			if (provider.exchange)
+				credential = await provider.exchange(
+					credential,
+					this.connection.accountSignal(),
+				);
+			this.connection.assertCurrent(generation);
 			const account = await provider.viewer(
 				credential,
 				this.connection.accountSignal(),

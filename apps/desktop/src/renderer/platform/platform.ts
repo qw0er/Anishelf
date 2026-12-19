@@ -82,6 +82,8 @@ export async function createDesktopPlatform(
 		...(options.canChooseDirectories
 			? { chooseDirectory: () => desktop.chooseDirectory() }
 			: {}),
+		...(desktop.cancelMal ? { cancelMal: desktop.cancelMal } : {}),
+		...(desktop.authorizeMal ? { authorizeMal: desktop.authorizeMal } : {}),
 		openExternal(url) {
 			void desktop.openExternal(url).catch(() => {
 				console.warn("platform.external_link_failed");

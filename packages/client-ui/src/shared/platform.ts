@@ -114,6 +114,8 @@ export interface ClientPlatform {
 	};
 	onPreferenceChange(key: string, callback: () => void): () => void;
 	externalPlayers: ExternalPlayerHost;
+	cancelMal?(state: string): Promise<void>;
+	authorizeMal?(url: string): Promise<string>;
 	openExternal(url: string): void;
 	copyText(text: string): Promise<void>;
 	/** Host-native directory picker for paths on the host machine. */

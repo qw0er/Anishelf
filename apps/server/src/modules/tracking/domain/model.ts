@@ -54,6 +54,7 @@ export interface TrackingProviderDescriptor {
 	key: string;
 	name: string;
 	authorization:
+		| { kind: "oauth2"; url: string }
 		| {
 				kind: "credential";
 				label: string;

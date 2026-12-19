@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anishelf · MyAnimeList</title>
+<style>
+  :root { color-scheme: light dark; font: 1rem/1.55 system-ui, sans-serif; }
+  main { max-width: 32rem; margin: 12vh auto; padding: 1rem; }
+  h1 { font-size: 1.4rem; }
+  input, button { font: inherit; padding: .55rem .8rem; border-radius: .5rem; }
+  input { box-sizing: border-box; width: 100%; border: 1px solid GrayText; }
+  button { margin-top: 1rem; cursor: pointer; }
+  button:disabled, input:placeholder-shown { display: none; }
+</style>
+<script defer src="./mal-callback.js"></script>
+</head>
+<body>
+<main>
+<h1>MyAnimeList authorization</h1>
+<p id="message">Return to Anishelf. If the connection did not finish, copy this result into the tracking settings. Keep it private.</p>
+<input type="password" placeholder=" " readonly aria-label="Authorization result">
+<button type="button">Copy result</button>
+</main>
+</body>
+</html>

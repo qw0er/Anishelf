@@ -849,6 +849,11 @@
 		"acquisitionFilenameHint": "Filename evidence differs or is incomplete; the verified download target takes precedence."
 	},
 	"trackingAccount": {
+		"malCopied": "Redirect URL copied",
+		"malHelp": "Register a personal app of type Other. Copy the exact redirect URL below into MyAnimeList. Use HTTPS or localhost. For manual return, enter the URL of a trusted hosted copy of the callback page.",
+		"malRegister": "Register a MyAnimeList app",
+		"malResult": "Waiting for authorization. If the browser does not return automatically, paste the result here.",
+		"malFailed": "Authorization failed. Check the redirect URL and try again within five minutes.",
 		"personalToken": "Personal access token",
 		"personalTokenInstructions": "Create a personal access token in {{provider}}, then paste it here.",
 		"createToken": "Create {{provider}} token",
@@ -1788,6 +1793,7 @@
 		"connect": "Connect your tracking account",
 		"names": {
 			"anilist": "AniList",
+			"mal": "MyAnimeList",
 			"bangumi": "Bangumi"
 		},
 		"titlePreference": "Title display preference",

@@ -94,6 +94,8 @@ export interface TrackingProvider {
 	supportsMovie?(mediaId: string, signal: AbortSignal): Promise<boolean>;
 }
 export interface TrackingAccountProvider {
+	exchange?(credential: string, signal: AbortSignal): Promise<string>;
+	refresh?(credential: string, signal: AbortSignal): Promise<string>;
 	viewer(credential: string, signal: AbortSignal): Promise<TrackingAccount>;
 }
 export interface TrackingListProvider {

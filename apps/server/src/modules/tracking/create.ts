@@ -75,6 +75,7 @@ export function createTrackingAccounts(
 	let authorizations: TrackingAuthorizations;
 	const connection = new TrackingConnectionState({
 		authorization: { provider: defaultProvider.descriptor },
+		providerFor,
 		...(options.providers.length > 1
 			? {
 					providers: options.providers.map(({ descriptor }) => descriptor),
@@ -93,12 +94,7 @@ export function createTrackingAccounts(
 		options.now ?? Date.now,
 		logger,
 	);
-	const checks = new TrackingConnectionCheck(
-		connection,
-		options.credentials,
-		providerFor,
-		logger,
-	);
+	const checks = new TrackingConnectionCheck(connection, providerFor, logger);
 	const diagnostics = new TrackingDiagnostics(connection, logger);
 	return new TrackingAccountApplication({
 		connection,

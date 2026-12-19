@@ -1,14 +1,13 @@
 import type { Logger } from "pino";
 import { DomainError } from "../../../shared/errors.js";
 import type { TrackingStatus } from "../domain/model.js";
-import type { TrackingAccountProvider, TrackingCredentials } from "../ports.js";
+import type { TrackingAccountProvider } from "../ports.js";
 import type { TrackingConnectionState } from "./connection.js";
 
 export class TrackingConnectionCheck {
 	private checkSequence = 0;
 	constructor(
 		private readonly connection: TrackingConnectionState,
-		private readonly credentials: TrackingCredentials,
 		private readonly providerFor: (
 			key: string,
 		) => TrackingAccountProvider | undefined,
@@ -25,7 +24,7 @@ export class TrackingConnectionCheck {
 		const sequence = ++this.checkSequence;
 		if (!connection.account) return this.connection.status();
 		try {
-			const credential = await this.credentials.read(connection);
+			const credential = await this.connection.currentCredential(connection);
 			this.connection.assertCurrent(generation);
 			if (!provider)
 				throw new DomainError(

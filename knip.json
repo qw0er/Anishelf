@@ -7,6 +7,7 @@
 				"scripts/manual-tests/*"
 			]
 		},
+		"apps/web": { "entry": ["public/mal-callback.js"] },
 		"apps/server": {
 			"ignoreIssues": {
 				"src/integrations/bangumi/openapi.gen.ts": ["types"]

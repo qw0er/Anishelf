@@ -10,6 +10,7 @@ export interface DeploymentConfig extends StorageLayout {
 	trustedProxies?: readonly string[];
 	initialResourceRoots?: string[];
 	qbittorrentApiUrl?: string;
+	jikanBaseUrl?: string;
 	bundledQbittorrentConnectionFile?: string;
 	bundledJackettConfigFile?: string;
 	frontendDir?: string;

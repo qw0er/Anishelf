@@ -416,3 +416,16 @@ test("configures executable overrides independently", () => {
 		parseDeploymentConfig({ ANISHELF_FFPROBE_PATH: ffprobePath }).mediaTools,
 	).toEqual({ ffmpegPath: "ffmpeg", ffprobePath });
 });
+
+test("accepts a self-hosted Jikan v4 endpoint without embedded credentials", () => {
+	expect(
+		parseDeploymentConfig({
+			ANISHELF_JIKAN_BASE_URL: "https://example.org/rest/v4/",
+		}).jikanBaseUrl,
+	).toBe("https://example.org/rest/v4");
+	expect(() =>
+		parseDeploymentConfig({
+			ANISHELF_JIKAN_BASE_URL: "https://name:secret@example.org/",
+		}),
+	).toThrow("ANISHELF_JIKAN_BASE_URL");
+});

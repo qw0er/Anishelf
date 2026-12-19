@@ -119,7 +119,11 @@ number of episodes watched. You can mark an episode watched from the player.
 When you finish an untracked work's first eligible episode, review the prompt
 to choose whether to start tracking it.
 
-For a cloud service, paste its access token and connect. While Local is active,
+For AniList or Bangumi, paste the access token and connect. For MyAnimeList,
+follow the [personal app setup](operations.md#myanimelist) and authorize in your
+browser. MyAnimeList metadata and local tracking require no registration.
+
+While Local is active,
 the saved cloud connection is suspended. Select it and choose **Resume** to
 use it again. Both services keep their own records. Cloud Watching automation
 pauses while Local is active. To resume it, confirm the Watching setup after

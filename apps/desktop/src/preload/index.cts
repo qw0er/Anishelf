@@ -77,6 +77,8 @@ const desktop: DesktopBridge = {
 		ipcRenderer.invoke("desktop:clear-device-token", origin),
 	copyText: (text) => ipcRenderer.invoke("desktop:copy-text", text),
 	chooseDirectory: () => ipcRenderer.invoke("desktop:choose-directory"),
+	cancelMal: (state) => ipcRenderer.invoke("desktop:cancel-mal", state),
+	authorizeMal: (url) => ipcRenderer.invoke("desktop:authorize-mal", url),
 	openExternal: (url) => ipcRenderer.invoke("desktop:open-external", url),
 	downloadFile: (url, filename, id) =>
 		ipcRenderer.invoke("desktop:download-file", url, filename, id),

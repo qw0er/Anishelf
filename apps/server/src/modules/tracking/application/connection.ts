@@ -10,7 +10,11 @@ import type {
 	TrackingConnection,
 	TrackingStatus,
 } from "../domain/model.js";
-import type { TrackingCredentials, TrackingStore } from "../ports.js";
+import type {
+	TrackingAccountProvider,
+	TrackingCredentials,
+	TrackingStore,
+} from "../ports.js";
 import {
 	backendStatus,
 	type StandaloneBackend,
@@ -18,6 +22,7 @@ import {
 } from "./backend-selection.js";
 
 export interface TrackingConnectionOptions {
+	providerFor?(key: string): TrackingAccountProvider | undefined;
 	authorization: TrackingAuthorization;
 	providers?: readonly TrackingAuthorization["provider"][];
 	standalone?: StandaloneBackend;
@@ -30,6 +35,7 @@ export interface TrackingConnectionOptions {
 export class TrackingConnectionState {
 	private readonly logger: Logger | undefined;
 	private connection: TrackingConnection;
+	private reading?: { generation: string; value: Promise<string> };
 	private connectivity: TrackingStatus["connectivity"] = "unknown";
 	private readonly lifetime = new AbortController();
 	private accountLifetime = new AbortController();
@@ -173,6 +179,66 @@ export class TrackingConnectionState {
 			);
 		}
 	}
+	currentCredential(connection: TrackingConnection) {
+		const generation = this.activeGeneration(connection);
+		const provider = this.options.providerFor?.(this.descriptor().key);
+		if (!provider?.refresh) return this.options.credentials.read(connection);
+		if (this.reading?.generation === generation) return this.reading.value;
+		const value = this.renew(
+			connection,
+			generation,
+			provider.refresh.bind(provider),
+		).finally(() => {
+			if (this.reading?.value === value) delete this.reading;
+		});
+		this.reading = { generation, value };
+		return value;
+	}
+	private async renew(
+		connection: TrackingConnection,
+		generation: string,
+		refresh: NonNullable<TrackingAccountProvider["refresh"]>,
+	) {
+		const signal = this.accountSignal();
+		const previous = connection.credentialId;
+		const raw = await this.options.credentials.read(connection);
+		this.assertCurrent(generation);
+		const updated = await refresh(raw, signal);
+		this.assertCurrent(generation);
+		if (raw === updated) return raw;
+		const credentialId = randomUUID();
+		try {
+			await this.options.credentials.write(
+				{ ...connection, credentialId },
+				updated,
+			);
+			this.assertCurrent(generation);
+			const next = { ...this.connection, credentialId };
+			this.options.store.save(next);
+			this.connection = next;
+		} catch (error) {
+			await this.removeCredential(credentialId, "rollback").catch(
+				() => undefined,
+			);
+			if (error instanceof DomainError) throw error;
+			throw new DomainError(
+				"TRACKING_UNAVAILABLE",
+				"Could not save refreshed credentials.",
+			);
+		}
+		if (previous)
+			await this.removeCredential(previous, "replacement").catch(
+				() => undefined,
+			);
+		this.logger?.info(
+			{
+				event: "tracking.credential_refreshed",
+				provider: connection.providerKey,
+			},
+			"Tracking credential refreshed.",
+		);
+		return updated;
+	}
 	/** Internal account capability, supplied only to the list reader by composition. */
 	async acquire(): Promise<TrackingLease> {
 		this.assertOpen();
@@ -190,7 +256,7 @@ export class TrackingConnectionState {
 			this.lifetime.signal,
 			this.accountLifetime.signal,
 		]);
-		const credential = await this.options.credentials.read(connection);
+		const credential = await this.currentCredential(connection);
 		const generation = this.activeGeneration(connection);
 		this.assertGeneration(generation);
 		signal.throwIfAborted();
@@ -345,7 +411,7 @@ export class TrackingConnectionState {
 	checked(connection: TrackingConnection, account: TrackingAccount): void {
 		this.assertGeneration(this.activeGeneration(connection));
 		const next: TrackingConnection = {
-			...connection,
+			...this.connection,
 			account,
 			state: "connected",
 			checkedAt: this.now(),
@@ -355,10 +421,11 @@ export class TrackingConnectionState {
 		this.connectivity = "available";
 	}
 	checkFailed(connection: TrackingConnection, unauthorized: boolean): void {
+		this.assertGeneration(this.activeGeneration(connection));
 		this.connectivity = "unavailable";
 		if (unauthorized) {
 			const next: TrackingConnection = {
-				...connection,
+				...this.connection,
 				state: "authorization-required",
 				checkedAt: this.now(),
 			};

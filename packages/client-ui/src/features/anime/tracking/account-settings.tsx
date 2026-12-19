@@ -36,11 +36,11 @@ import {
 import { StatusBadge } from "../../../shared/components/ui/status-badge.js";
 import { toast } from "../../../shared/components/ui/toast.js";
 import { useRefreshError } from "../../../shared/hooks/use-refresh-error.js";
-
 import {
 	animeLibraryQueryKey,
 	animeScheduleQueryKey,
 } from "../shared/query-keys.js";
+import { MalAuthorization } from "./mal-authorization.js";
 import { clearTrackingOperationNotices } from "./operations.js";
 import { accountQuery, selectTrackingBackend } from "./queries.js";
 
@@ -52,6 +52,7 @@ export function TrackingAccountSettings() {
 		null,
 	);
 	const [credential, setCredential] = useState("");
+	const oauthGrant = useRef("");
 	const credentialInput = useRef<HTMLInputElement>(null);
 	const [pendingSwitch, setPendingSwitch] = useState<{
 		candidate: TrackingPreviewResponse;
@@ -90,12 +91,14 @@ export function TrackingAccountSettings() {
 			let candidate = pendingSwitch?.candidate;
 			if (operation === "connect") {
 				if (!selected) return;
+				const secret = oauthGrant.current || credential.trim();
+				oauthGrant.current = "";
 				candidate = await request<TrackingPreviewResponse>(
 					"/api/tracking/account/preview",
 					"POST",
 					{},
 					{
-						credential: credential.trim(),
+						credential: secret,
 						...(current?.providers ? { providerKey: selected.key } : {}),
 					},
 				);
@@ -264,6 +267,17 @@ export function TrackingAccountSettings() {
 							</p>
 						)}
 					</label>
+				)}
+				{authorization?.kind === "oauth2" && !savedCloudSelected && (
+					<MalAuthorization
+						key={current?.generation}
+						registration={authorization.url}
+						busy={busy || pendingSwitch !== null}
+						connect={(grant) => {
+							oauthGrant.current = grant;
+							command.mutate("connect");
+						}}
+					/>
 				)}
 				{selected && showCredential && (
 					<form

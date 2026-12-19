@@ -3,6 +3,7 @@ export const TrackingProviderSchema = Type.Object({
 	key: Type.String({ minLength: 1 }),
 	name: Type.String(),
 	authorization: Type.Union([
+		Type.Object({ kind: Type.Literal("oauth2"), url: Type.String() }),
 		Type.Object({
 			kind: Type.Literal("credential"),
 			label: Type.String(),

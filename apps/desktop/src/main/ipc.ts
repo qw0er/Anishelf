@@ -8,6 +8,7 @@ import type {
 	ExternalPlayerListResponse,
 	ServerSignInResult,
 } from "../ipc/desktop.js";
+import { authorizeMal, cancelMal } from "./native/mal.js";
 
 /**
  * Main-process handlers. Unlike the preload-facing DesktopBridge, these receive
@@ -134,6 +135,8 @@ export function registerDesktopIpc(
 		handle("desktop:choose-directory", (sender) =>
 			handlers.chooseDirectory(sender),
 		);
+		handle("desktop:authorize-mal", authorizeMal);
+		handle("desktop:cancel-mal", cancelMal);
 		handle("desktop:open-external", (_, url: string) =>
 			handlers.openExternal(url),
 		);

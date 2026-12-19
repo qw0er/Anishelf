@@ -1,0 +1,235 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { getClientRuntime } from "../../../shared/api/connection.js";
+import { Button } from "../../../shared/components/ui/button.js";
+import { ExternalLink } from "../../../shared/components/ui/external-link.js";
+import { Input } from "../../../shared/components/ui/input.js";
+
+function nonce() {
+	return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("");
+}
+interface Attempt {
+	state: string;
+	verifier: string;
+	clientId: string;
+	redirectUri: string;
+	expires: number;
+}
+export function MalAuthorization({
+	registration,
+	busy,
+	connect,
+}: {
+	registration: string;
+	busy: boolean;
+	connect: (credential: string) => void;
+}) {
+	const { t } = useTranslation();
+	const { platform } = getClientRuntime();
+	const callback = platform.authorizeMal
+		? "http://127.0.0.1:38471/mal-callback.html"
+		: new URL("/mal-callback.html", window.location.origin).href;
+	const [redirectUri, setRedirect] = useState(callback);
+	const [copied, setCopied] = useState(false);
+	const [clientId, setClientId] = useState("");
+	const [waiting, setWaiting] = useState(false);
+	const [failed, setFailed] = useState(false);
+	const [result, setResult] = useState("");
+	const attempt = useRef<Attempt | null>(null);
+	function reset(error: boolean) {
+		attempt.current = null;
+		setResult("");
+		setWaiting(false);
+		setFailed(error);
+	}
+	function finish(raw: string, manual = false) {
+		const current = attempt.current;
+		if (!current) return;
+		const params = new URLSearchParams(raw.trim());
+		if (params.get("state") !== current.state) {
+			if (manual) setFailed(true);
+			return;
+		}
+		const code = params.get("code");
+		if (!code || params.has("error") || current.expires <= Date.now()) {
+			reset(true);
+			return;
+		}
+		reset(false);
+		connect(
+			JSON.stringify({
+				clientId: current.clientId,
+				redirectUri: current.redirectUri,
+				verifier: current.verifier,
+				code,
+			}),
+		);
+	}
+	const receive = useEffectEvent(finish);
+	const expire = useEffectEvent(() => reset(true));
+	useEffect(() => {
+		if (!waiting) return;
+		const state = attempt.current?.state;
+		const channel =
+			typeof BroadcastChannel === "undefined"
+				? null
+				: new BroadcastChannel("anishelf-mal");
+		if (channel)
+			channel.onmessage = (event) => {
+				if (typeof event.data === "string") receive(event.data);
+			};
+		const timer = setTimeout(
+			() => expire(),
+			Math.max(0, (attempt.current?.expires ?? 0) - Date.now()),
+		);
+		return () => {
+			if (state)
+				void platform
+					.cancelMal?.(state)
+					.catch(() => console.warn("tracking.callback_cleanup_failed"));
+			channel?.close();
+			clearTimeout(timer);
+		};
+	}, [waiting, platform]);
+	useEffect(
+		() => () => {
+			attempt.current = null;
+		},
+		[],
+	);
+	function begin() {
+		const redirect = URL.parse(redirectUri);
+		if (
+			!redirect ||
+			redirect.search ||
+			redirect.hash ||
+			redirect.username ||
+			redirect.password ||
+			(redirect.protocol !== "https:" &&
+				!(
+					redirect.protocol === "http:" &&
+					["localhost", "127.0.0.1"].includes(redirect.hostname)
+				))
+		) {
+			setFailed(true);
+			return;
+		}
+		const state = nonce();
+		const verifier = nonce();
+		attempt.current = {
+			state,
+			verifier,
+			redirectUri,
+			clientId: clientId.trim(),
+			expires: Date.now() + 300000,
+		};
+		setFailed(false);
+		setWaiting(true);
+		const url = new URL("https://myanimelist.net/v1/oauth2/authorize");
+		url.search = new URLSearchParams({
+			response_type: "code",
+			client_id: clientId.trim(),
+			redirect_uri: redirectUri,
+			code_challenge: verifier,
+			code_challenge_method: "plain",
+			state,
+		}).toString();
+		if (platform.authorizeMal && redirectUri === callback) {
+			void platform
+				.authorizeMal(url.href)
+				.then((raw) => finish(raw))
+				.catch(() => {
+					if (attempt.current?.state === state) reset(true);
+				});
+		} else platform.openExternal(url.href);
+	}
+	return (
+		<div className="space-y-3 text-sm">
+			<p className="text-muted-foreground">{t("trackingAccount.malHelp")}</p>
+			<ExternalLink className="underline" href={registration}>
+				{t("trackingAccount.malRegister")}
+			</ExternalLink>
+			<label htmlFor="mal-redirect" className="block space-y-1">
+				App Redirect URL
+				<Input
+					id="mal-redirect"
+					type="url"
+					value={redirectUri}
+					onChange={(event) => {
+						setCopied(false);
+						setRedirect(event.target.value.trim());
+					}}
+					disabled={busy || waiting}
+				/>
+			</label>
+			<Button
+				variant="outline"
+				type="button"
+				disabled={!redirectUri}
+				onClick={async () => {
+					try {
+						await platform.copyText(redirectUri);
+						setCopied(true);
+					} catch {
+						document.getElementById("mal-redirect")?.focus();
+					}
+				}}
+			>
+				{copied ? t("trackingAccount.malCopied") : t("actions.copy")}
+			</Button>
+			<label htmlFor="mal-client" className="block space-y-1">
+				Client ID
+				<Input
+					id="mal-client"
+					type="password"
+					autoComplete="off"
+					value={clientId}
+					maxLength={256}
+					onChange={(event) => setClientId(event.target.value)}
+					disabled={busy || waiting}
+				/>
+			</label>
+			{waiting ? (
+				<>
+					<label htmlFor="mal-result" className="block space-y-1">
+						{t("trackingAccount.malResult")}
+						<Input
+							id="mal-result"
+							type="password"
+							autoComplete="off"
+							value={result}
+							onChange={(event) => setResult(event.target.value)}
+						/>
+					</label>
+					<div className="action-row">
+						<Button
+							type="button"
+							disabled={!result.trim() || busy}
+							onClick={() => finish(result, true)}
+						>
+							{t("trackingAccount.connect", { provider: "MyAnimeList" })}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => reset(false)}
+						>
+							{t("actions.cancel")}
+						</Button>
+					</div>
+				</>
+			) : (
+				<Button
+					type="button"
+					disabled={busy || !clientId.trim() || !redirectUri}
+					onClick={begin}
+				>
+					{t("trackingAccount.authorize", { provider: "MyAnimeList" })}
+				</Button>
+			)}
+			{failed && <p role="alert">{t("trackingAccount.malFailed")}</p>}
+		</div>
+	);
+}

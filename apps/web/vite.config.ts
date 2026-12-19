@@ -79,6 +79,7 @@ export default defineConfig({
 					{
 						urlPattern: ({ request, url }) =>
 							request.mode === "navigate" &&
+							url.pathname !== "/mal-callback.html" &&
 							!/^\/api(?:\/|$)/.test(url.pathname),
 						handler: "NetworkFirst",
 						options: {
