@@ -362,12 +362,14 @@ See the [archived V2 requirements and design](history.md#v2-requirements).
 
 ### Provider integration boundary
 
-Metadata supports AniList and Bangumi. Tracking connects one account from either
-source and uses that source as authoritative for viewing state and episode
-progress. Bangumi writes main-episode marks using Bangumi chapter IDs. Basic
-metadata lookup and identification are available independently of Tracking
-authorization. Simultaneous accounts and cross-source episode mappings remain
-future work. See [Architecture](development/architecture.md#source-organization-and-dependency-boundaries).
+Metadata supports AniList, Bangumi and MyAnimeList. Tracking can store progress
+locally or use one connected cloud account as the authority for viewing state
+and episode progress. Bangumi writes main-episode marks using Bangumi chapter
+IDs. Cross-provider tracking uses verified correspondence or a manual binding
+with an optional episode offset. Metadata lookup and identification work
+independently of Tracking authorization. MyAnimeList support was added in 3.4.0
+with Jikan for public metadata and the official API for OAuth tracking.
+See [Architecture](development/architecture.md#source-organization-and-dependency-boundaries).
 
 ### 2.4 Viewing History and Tracking
 

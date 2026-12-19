@@ -537,11 +537,11 @@ initiate verification. Detail headers display only the selected primary title,
 without an alternative-title list or expansion control.
 Unsupported capabilities return `unavailable: true`. Immutable historical snapshots
 remain confirmation evidence. Verified supplemental data is projected separately from source identity.
-Detail pages load and link related works on demand from the work's own source
-(both AniList and Bangumi; non-anime relations link externally).
-Tracking resolves the work's own source ID and requires a matching connected
-account for that provider (AniList or Bangumi). Works from another provider show
-a provider-mismatch or connection action rather than syncing across sources.
+Detail pages load and link related works on demand when supported by the work's
+metadata source. Non-anime relations link externally when a URL is available.
+Cloud Tracking resolves the target in the connected provider's ID space.
+Cross-provider updates require an eligible tracking binding, resolved through
+verified correspondence or configured manually.
 Existing queued updates retain their captured target and delivery state.
 
 ### Metadata implementation responsibilities

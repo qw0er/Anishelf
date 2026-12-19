@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.4.0
+
+### Added
+
+- Search and identify anime with MyAnimeList metadata from Jikan. Select
+  MyAnimeList as the default metadata source in Library settings. Metadata
+  lookup works without a MyAnimeList account.
+- Connect MyAnimeList in Account settings to sync viewing status and episode
+  progress through the official API. Register a personal MyAnimeList app and
+  authorize it in your browser. Web and Desktop can receive the authorization
+  result automatically on supported setups, with a manual return option.
+  See the [MyAnimeList setup guide](docs/guide/operations.md#myanimelist).
+
+### Fixed
+
+- Update `libmedia-react-player` to `1.7.5` for playback fixes.
+
 ## 3.3.1
 
 ### Fixed

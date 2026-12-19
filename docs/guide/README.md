@@ -42,6 +42,11 @@ regular episode, including aired episodes without local files. For AniList
 works, Anishelf can use Bangumi titles after verifying the work and episode
 numbering. Custom episode labels take priority.
 
+Choose AniList, Bangumi or MyAnimeList as the default metadata source in
+**Settings → Library**. Automatic identification searches the selected default.
+MyAnimeList metadata comes from Jikan and is available without signing in to
+MyAnimeList. Choose your tracking service separately in Account settings.
+
 ## Navigation
 
 Use **Browse** to open Library, History and Schedule. On narrow screens, open
@@ -60,8 +65,8 @@ matching local episode is available.
 Use the refresh button to request updated times. Broadcasts whose scheduled
 time has passed can appear under **Awaiting confirmation** until the provider
 confirms them. Cached or partially refreshed times may be outdated. Local
-tracking uses cached metadata; connected providers must supply broadcast times
-for their schedules to be available.
+tracking uses cached metadata. Jikan does not supply precise broadcast times
+for MyAnimeList works.
 
 ## Review
 

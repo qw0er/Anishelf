@@ -14,13 +14,14 @@ from a browser or desktop client.
 - **Organize your library.** Scan multiple media directories, browse files,
   posters and related works, and automatically identify anime and episodes.
   Review uncertain matches and choose between available versions.
+  Use AniList, Bangumi or MyAnimeList as your metadata source.
 - **Watch your way.** Play supported media in Web and desktop with
   libmedia-react-player and its bundled software decoding fallback. Select audio
   and subtitle tracks, jump to chapters, and resume from saved progress. Use
   styled ASS/SSA subtitles, prepare a compatible copy, or open the original in
   an external player.
 - **Keep track of viewing.** Store viewing status and episode progress on your
-  Anishelf server with Local tracking, or connect AniList or Bangumi to
+  Anishelf server with Local tracking, or connect AniList, Bangumi or MyAnimeList to
   synchronize them with your account. Browse upcoming broadcasts in the
   14-day [airing schedule](docs/guide/README.md#airing-schedule). Playback history
   is shared by clients connected to the same server.
