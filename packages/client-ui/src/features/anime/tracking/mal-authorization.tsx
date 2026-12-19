@@ -7,6 +7,31 @@ import { Button } from "../../../shared/components/ui/button.js";
 import { FieldHelp } from "../../../shared/components/ui/field-help.js";
 import { Input } from "../../../shared/components/ui/input.js";
 
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "../../../shared/components/ui/native-select.js";
+
+const pages = "https://qw0er.github.io/Anishelf/mal-callback.html";
+const loopback = ["localhost", "127.0.0.1", "[::1]"];
+export function automaticCallback(
+	desktop: boolean,
+	origin: string,
+	channel: boolean,
+) {
+	if (desktop) return "http://127.0.0.1:38471/mal-callback.html";
+	const url = URL.parse(origin);
+	if (
+		!channel ||
+		!url ||
+		!(
+			url.protocol === "https:" ||
+			(url.protocol === "http:" && loopback.includes(url.hostname))
+		)
+	)
+		return null;
+	return new URL("/mal-callback.html", url).href;
+}
 function nonce() {
 	return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
 		byte.toString(16).padStart(2, "0"),
@@ -30,10 +55,15 @@ export function MalAuthorization({
 }) {
 	const { t } = useTranslation();
 	const { platform } = getClientRuntime();
-	const callback = platform.authorizeMal
-		? "http://127.0.0.1:38471/mal-callback.html"
-		: new URL("/mal-callback.html", window.location.origin).href;
-	const [redirectUri, setRedirect] = useState(callback);
+	const callback = automaticCallback(
+		Boolean(platform.authorizeMal),
+		window.location.origin,
+		typeof BroadcastChannel !== "undefined",
+	);
+	const [mode, setMode] = useState(callback ? "auto" : "pages");
+	const [custom, setRedirect] = useState("");
+	const redirectUri = { auto: callback, pages, custom }[mode] ?? "";
+	const manual = redirectUri !== callback;
 	const [copied, setCopied] = useState(false);
 	const [clientId, setClientId] = useState("");
 	const [waiting, setWaiting] = useState(false);
@@ -75,7 +105,7 @@ export function MalAuthorization({
 		if (!waiting) return;
 		const state = attempt.current?.state;
 		const channel =
-			typeof BroadcastChannel === "undefined"
+			manual || typeof BroadcastChannel === "undefined"
 				? null
 				: new BroadcastChannel("anishelf-mal");
 		if (channel)
@@ -94,7 +124,7 @@ export function MalAuthorization({
 			channel?.close();
 			clearTimeout(timer);
 		};
-	}, [waiting, platform]);
+	}, [waiting, platform, manual]);
 	useEffect(
 		() => () => {
 			attempt.current = null;
@@ -111,8 +141,7 @@ export function MalAuthorization({
 			redirect.password ||
 			(redirect.protocol !== "https:" &&
 				!(
-					redirect.protocol === "http:" &&
-					["localhost", "127.0.0.1"].includes(redirect.hostname)
+					redirect.protocol === "http:" && loopback.includes(redirect.hostname)
 				))
 		) {
 			setFailed(true);
@@ -129,6 +158,7 @@ export function MalAuthorization({
 		};
 		setFailed(false);
 		setWaiting(true);
+		console.info("tracking.mal_authorization_started", { mode });
 		const url = new URL("https://myanimelist.net/v1/oauth2/authorize");
 		url.search = new URLSearchParams({
 			response_type: "code",
@@ -176,12 +206,8 @@ export function MalAuthorization({
 						id="mal-redirect"
 						className="min-w-0 flex-1"
 						type="url"
+						readOnly
 						value={redirectUri}
-						onChange={(event) => {
-							setCopied(false);
-							setRedirect(event.target.value.trim());
-						}}
-						disabled={busy || waiting}
 					/>
 					<Button
 						size="icon"
@@ -210,6 +236,51 @@ export function MalAuthorization({
 					</Button>
 				</div>
 			</div>
+			{redirectUri === pages && (
+				<p className="text-muted-foreground">
+					{t("trackingAccount.malPagesHint")}
+				</p>
+			)}
+			<details className="space-y-2">
+				<summary className="cursor-pointer font-medium">
+					{t("trackingAccount.malAdvanced")}
+				</summary>
+				<NativeSelect
+					aria-label={t("trackingAccount.malMode")}
+					disabled={busy || waiting}
+					value={mode}
+					onChange={(event) => {
+						setMode(event.target.value);
+						setCopied(false);
+						setFailed(false);
+					}}
+				>
+					{callback && (
+						<NativeSelectOption value="auto">
+							{t("trackingAccount.malAuto")}
+						</NativeSelectOption>
+					)}
+					<NativeSelectOption value="pages">
+						{t("trackingAccount.malPages")}
+					</NativeSelectOption>
+					<NativeSelectOption value="custom">
+						{t("trackingAccount.malCustom")}
+					</NativeSelectOption>
+				</NativeSelect>
+				{mode === "custom" && (
+					<Input
+						type="url"
+						aria-label={t("trackingAccount.malCustom")}
+						placeholder="https://example.org/mal-callback.html"
+						value={custom}
+						disabled={busy || waiting}
+						onChange={(event) => {
+							setCopied(false);
+							setRedirect(event.target.value.trim());
+						}}
+					/>
+				)}
+			</details>
 			<label htmlFor="mal-client" className="block space-y-1 font-medium">
 				Client ID
 				<Input
@@ -225,7 +296,9 @@ export function MalAuthorization({
 			{waiting ? (
 				<>
 					<label htmlFor="mal-result" className="block space-y-1">
-						{t("trackingAccount.malResult")}
+						{manual
+							? t("trackingAccount.malPaste")
+							: t("trackingAccount.malResult")}
 						<Input
 							id="mal-result"
 							type="password"

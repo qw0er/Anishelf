@@ -231,7 +231,14 @@ from reverse proxy access logs.
 - Web uses `/mal-callback.html` on the current HTTPS origin or localhost.
   Keep the settings tab open in the same browser profile.
 - Desktop listens on `http://127.0.0.1:38471/mal-callback.html` during authorization.
-- If a direct callback is unavailable, host the two files `mal-callback.html`
+- For non-loopback HTTP or browsers without BroadcastChannel, Web defaults to
+  [manual return via GitHub Pages](https://qw0er.github.io/Anishelf/mal-callback.html).
+  GitHub receives the authorization code and may log the request. Copy the
+  result back to the original settings tab. HTTP does not protect the grant
+  in transit to your server. Prefer HTTPS.
+- In **Advanced settings**, select manual return for a different browser or
+  an unavailable Desktop port. Update the registered URL before authorizing.
+  To use a custom URL, select **Custom redirect URL** and host the two files `mal-callback.html`
   and `mal-callback.js` from the Web build together on a trusted HTTPS origin.
   Enter the same page URL in MAL and Anishelf, then paste the returned result
   into settings within five minutes. Never share this result.

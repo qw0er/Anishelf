@@ -4,7 +4,7 @@ const input = document.querySelector("input");
 const button = document.querySelector("button");
 const params = new URLSearchParams(result);
 if (params.has("state") && (params.has("code") || params.has("error"))) {
-	if ("BroadcastChannel" in window) {
+	if (location.hostname !== "qw0er.github.io" && "BroadcastChannel" in window) {
 		const channel = new BroadcastChannel("anishelf-mal");
 		channel.postMessage(result);
 		channel.close();
